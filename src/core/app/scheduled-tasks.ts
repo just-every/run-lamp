@@ -46,6 +46,7 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     (work.sms || work.incidents || work.maintenance) && changes.then(() => services.sms.dispatchPending()),
     // Relay reads run beside this minute's deliveries, never ahead of them.
     work.relaySubscribers && services.subscribers.reconcileRelaySubscribers(),
+    work.relayActive && services.subscribers.reconcileActiveRelaySubscribers(),
     work.pageCheck && services.overview.live.runChecks(),
     work.sender && services.overview.live.checkSenderIfDue(),
   ]);

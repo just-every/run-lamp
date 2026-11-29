@@ -27,6 +27,8 @@ const PENDING_WINDOW_MS = 72 * 60 * 60 * 1000;
 const CUSTODY_ERASURES_PER_RUN = 3;
 /** Relay status reads per scheduled run; the oldest-checked pending addresses go first. */
 const RELAY_CHECKS_PER_RUN = 20;
+/** Active addresses read per pass (the scheduler starts a pass every five minutes): the relay holds who has unsubscribed. */
+const RELAY_ACTIVE_CHECKS_PER_PASS = 20;
 
 export type SubscriberView = StoredSubscriber & { incident: IncidentSubscription | null; componentSelections: StoredSubscriberComponent[]; addedBy: AddedBy | null;webhookFormat:WebhookFormat|null; preferences: SubscriberPreferences };
 
@@ -45,6 +47,8 @@ export interface SubscribersService {
   requestRelaySubscription(email: string, turnstileToken: string, remoteIp: string | undefined, componentIds?: string[], preferences?: SubscriberPreferences): Promise<RelayConfirmAnswer>;
   /** Reads the relay's answer for a few pending relay subscribers: confirmed ones become active. */
   reconcileRelaySubscribers(): Promise<void>;
+  /** Reads the relay's answer for the next few active relay subscribers: unsubscribed ones are deactivated, so the count is true without a send. */
+  reconcileActiveRelaySubscribers(): Promise<void>;
   /** Records whether the relay takes this Business's subscribers; a change rebuilds the public page. */
   checkRelayReadiness(): Promise<void>;
   relayTakesSubscribers(): Promise<boolean>;
@@ -342,6 +346,21 @@ export function createSubscribersService(
           if (await options.relay.status(subscriber.destination) !== "confirmed") continue;
           const timestamp = nowIso();
           if (await repository.relay.activate(subscriber.id, timestamp)) await emitAfterCommit(() => events.subscriberConfirmed({ subscriberId: subscriber.id, channel: "email", occurredAt: timestamp }));
+        } catch (cause) { failures.push(cause); }
+      }
+      if (failures.length) throw new AggregateError(failures, `The mail relay could not answer ${failures.length} subscriber status reads.`);
+    },
+    async reconcileActiveRelaySubscribers() {
+      if (!options.relay?.configured) return;
+      const { rows, next } = await repository.relay.activeEmailAfterCursor(RELAY_ACTIVE_CHECKS_PER_PASS);
+      await repository.relay.activeChecked(next, nowIso());
+      const failures: unknown[] = [];
+      for (const subscriber of rows) {
+        try {
+          // Only the relay's "unsubscribed" ends a subscription here, as in a refused send: any other answer keeps the row.
+          if (await options.relay.status(subscriber.destination) !== "unsubscribed") continue;
+          const timestamp = nowIso();
+          if (await repository.relay.leave(subscriber.id, timestamp)) await emitAfterCommit(() => events.subscriberDeactivated({ subscriberId: subscriber.id, channel: "email", occurredAt: timestamp, reason: "unsubscribed" }));
         } catch (cause) { failures.push(cause); }
       }
       if (failures.length) throw new AggregateError(failures, `The mail relay could not answer ${failures.length} subscriber status reads.`);

@@ -605,11 +605,24 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         relayStates.set(reader, 'pending');
         await publish('Synthetic payments are still delayed.');
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']]);
-        // Unsubscribed at the relay: the next send is refused, the relay's status says gone, Lamp stops.
+        // Unsubscribed at the relay with no send in between: the scheduled pass (one every five minutes) reads the active
+        // address, flips its row and the owner's subscriber count drops. Only the relay's "unsubscribed" counts.
+        const activeCount = async () => (await (await call('/api/app/subscriber-reporting')).json()).counts.find(row => row.channel === 'email' && row.state === 'active').count;
+        const nextPass = async () => { await db.prepare("DELETE FROM setup_readiness WHERE step = 'relay-active-check'").run(); await tick(); };
+        const statusReads = () => relayCalls.filter(row => row.door === 'status' && row.body.email === reader).length;
+        assert.equal(await activeCount(), 1);
+        const readsBefore = statusReads();
+        await nextPass();
+        assert.ok(statusReads() > readsBefore, 'the pass asks the relay about the active address');
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']], 'a relay that says pending keeps the subscription');
         relayStates.set(reader, 'unsubscribed');
-        await publish('Synthetic payments are recovering.');
-        assert.deepEqual(relayCalls.filter(row => row.door === 'send').map(row => row.body.to), [reader, reader, reader]);
+        await tick();
+        assert.equal(await activeCount(), 1, 'a pass runs at most every five minutes');
+        await nextPass();
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'deactivated']]);
+        assert.equal(await activeCount(), 0, 'the count the owner sees drops without a send');
+        await publish('Synthetic payments are recovering.');
+        assert.deepEqual(relayCalls.filter(row => row.door === 'send').map(row => row.body.to), [reader, reader], 'nothing is sent to the address that left');
         // Incident follows confirm in Lamp's own mail, so this mode refuses them before storing anything.
         const follow = await submitPublicSubscription(runtime.dispatchFetch.bind(runtime), pageOrigin + '/subscribe/incident',
           { method: 'POST', headers: visitor, body: new URLSearchParams({ incidentId: incident.id, channel: 'email', email: 'follower@example.test' }) });

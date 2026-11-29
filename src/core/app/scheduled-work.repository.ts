@@ -14,6 +14,8 @@ export interface ScheduledWork {
   subscriberExpiry: number;
   /** A pending email address may have pressed Confirm in the relay's mail (MAIL_RECIPIENTS=subscribers). */
   relaySubscribers: number;
+  /** An active email address may have unsubscribed at the relay; one pass of reads every five minutes. */
+  relayActive: number;
   /** Five minutes since Lamp last asked whether the relay takes this Business's subscribers. */
   relayReadiness: number;
   heldExpiry: number;
@@ -49,6 +51,8 @@ const dueSql = `
       OR EXISTS(SELECT 1 FROM incident_subscriptions WHERE ended_at IS NULL AND include_report=0 AND resolution_at<=?6)
       OR EXISTS(SELECT 1 FROM incident_subscriptions WHERE ended_at IS NULL AND include_report=1 AND resolution_at<=?7)) AS subscriberExpiry,
     EXISTS(SELECT 1 FROM subscribers WHERE state='pending' AND channel='email') AS relaySubscribers,
+    (EXISTS(SELECT 1 FROM subscribers WHERE state='active' AND channel='email')
+      AND NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-active-check' AND checked_at>?12)) AS relayActive,
     NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12) AS relayReadiness,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason IN ('held for Sorry cutover','held for Business cutover')
       AND created_at<?8) AS heldExpiry,
