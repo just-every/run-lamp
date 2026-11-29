@@ -1,5 +1,5 @@
-/* The overall state: the first thing on the page, one white plate overlapping the brand band, tinted only when
-   something is wrong. Its update time and time details close the plate under a hairline. */
+/* The default page's cool background and the white status card that overlaps its brand band. */
+:root { --paper: var(--cool-paper); }
 .status-banner { position: relative; z-index: 1; overflow: hidden; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-card); padding: 34px 40px 20px; }
 .masthead + .status-banner { margin-top: calc(-1 * var(--band-overlap)); }
 #status-live { position: relative; min-width: 0; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 26px; }
@@ -11,15 +11,17 @@
 .overall-status-icon { display: grid; width: 80px; height: 80px; flex: none; place-items: center; border-radius: 50%; background: var(--ok-wash); color: var(--ok); }
 .overall-status-icon svg { width: 38px; height: 38px; stroke-width: 2.25; }
 .status-live-update { position: relative; margin: 12px 0 0 108px; color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }
-.status-generated { position: relative; display: inline-block; margin: 0; color: var(--ink-3); font-size: 14px; line-height: 24px; vertical-align: top; }
+.status-generated { position: relative; display: inline-flex; align-items: baseline; gap: 6px; margin: 0; color: var(--ink-3); font-size: 14px; line-height: 24px; vertical-align: top; }
+.status-clock { align-self: start; display: flex; flex: none; padding-top: 4px; }
+.status-clock svg { width: 16px; height: 16px; }
 .status-banner [data-generation-details] { position: relative; display: inline-block; margin-left: 14px; border-left: 1px solid var(--line-strong); padding-left: 14px; vertical-align: top; }
 .status-banner .time-details { font-size: 14px; }
 
 .status-banner.operational { --status-wave: var(--ok-wash); }
-.status-banner.partially-unavailable, .status-banner.degraded-performance { --status-wave: #fbedc9; border-color: rgb(201 138 18 / .32); background: #fffaee; }
+.status-banner.partially-unavailable, .status-banner.degraded-performance { --status-wave: #fbedc9; border-color: rgb(201 138 18 / .32); }
 .status-banner.partially-unavailable .overall-status-icon, .status-banner.degraded-performance .overall-status-icon { background: #fbedc9; color: var(--amber-ink); }
-.status-banner.major-outage { --status-wave: #f6dfd9; border-color: rgb(180 68 50 / .26); background: #fdf3f1; }
+.status-banner.major-outage { --status-wave: #f6dfd9; border-color: rgb(180 68 50 / .26); }
 .status-banner.major-outage .overall-status-icon { background: #f6dfd9; color: var(--down); }
-.status-banner.under-maintenance { --status-wave: #e1e8f4; border-color: rgb(79 111 168 / .26); background: #f3f6fb; }
+.status-banner.under-maintenance { --status-wave: #e1e8f4; border-color: rgb(79 111 168 / .26); }
 .status-banner.under-maintenance .overall-status-icon { background: #e1e8f4; color: var(--maint); }
 .status-banner.under-maintenance .overall-status-icon svg { stroke-width: 1.9; }

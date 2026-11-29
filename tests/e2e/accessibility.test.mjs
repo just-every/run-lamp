@@ -398,7 +398,7 @@ async function scriptFreeSubscriptionJourney() {
 
 // The header band takes the business's brand colour; its text ink is chosen from that colour, so a dark and a pale
 // brand both leave every header word readable on the painted band and on the wave laid over it.
-test("PAGE-012 — the public header reads at AA on a dark and a pale brand colour", async () => {
+test("PAGE-012 — automatic header contrast and the owner’s header text choice reach the public page", async () => {
   const relative = (channel) => { const unit = channel / 255; return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4; };
   const luminance = ([red, green, blue]) => 0.2126 * relative(red) + 0.7152 * relative(green) + 0.0722 * relative(blue);
   const ratio = (left, right) => { const [light, dark] = [luminance(left), luminance(right)].sort((a, b) => b - a); return (light + 0.05) / (dark + 0.05); };
@@ -406,10 +406,16 @@ test("PAGE-012 — the public header reads at AA on a dark and a pale brand colo
   const current = await currentSettings();
   const decoder = await context.newPage();
   try {
-    for (const accentColor of ["#1B2340", "#F3E9B5"]) {
-      const saved = await appFetch("/api/app/page-settings", { method: "PUT", body: JSON.stringify({ pageName: current.pageName, tagline: "Service updates for customers", accentColor, timezone: current.timezone, hostname: current.hostname, footerCreditEnabled: current.footerCreditEnabled, mailFromAddress: current.mailFromAddress }) });
+    for (const { accentColor, headerText } of [
+      { accentColor: "#1B2340" },
+      { accentColor: "#FFD84D" },
+      { accentColor: "#00B8E6", headerText: "white" },
+      { accentColor: "#767676", headerText: "dark" },
+    ]) {
+      const saved = await appFetch("/api/app/page-settings", { method: "PUT", body: JSON.stringify({ pageName: current.pageName, tagline: "Service updates for customers", accentColor, timezone: current.timezone, hostname: current.hostname, footerCreditEnabled: current.footerCreditEnabled, mailFromAddress: current.mailFromAddress, theme: headerText ? { ...current.theme, headerText } : undefined }) });
       assert.equal(saved.status, 200);
-      for (let attempt = 0; attempt < 80 && !(await (await fetch(`${pageUrl}/assets/status-page.css`)).text()).includes(`--accent:${accentColor}`); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal((await currentSettings()).theme.headerText, headerText);
+      await waitForPublicContent("/assets/status-page.css", `--accent:${accentColor}`);
       for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
         const page = await browser.newPage({ viewport });
         try {
@@ -434,10 +440,19 @@ test("PAGE-012 — the public header reads at AA on a dark and a pale brand colo
             return { text: element.textContent.trim(), color: style.color, background: style.backgroundColor };
           }));
           assert.equal(header.length, 5, "page name, tagline and the three header links are on the band");
+          const subscribe = header.pop();
+          assert.deepEqual(rgb(subscribe.color), [255, 255, 255], "Subscribe uses white text independently of the header");
+          assert.ok(ratio(rgb(subscribe.color), rgb(subscribe.background)) >= 4.5, "Subscribe reads at AA");
           for (const item of header) {
+            const ink = rgb(item.color);
+            if (headerText === "white") assert.deepEqual(ink, [255, 255, 255], "the owner's white choice wins on cyan");
+            if (headerText === "dark") assert.ok(luminance(ink) < luminance(brand), "the owner's dark choice wins on grey");
             const surfaces = item.background === "rgba(0, 0, 0, 0)" ? [band, wave] : [rgb(item.background)];
-            const worst = Math.min(...surfaces.map((surface) => ratio(rgb(item.color), surface)));
-            assert.ok(worst >= 4.5, `"${item.text}" reads at ${worst.toFixed(2)}:1 on ${accentColor} at ${viewport.width}px`);
+            for (const surface of surfaces) {
+              const contrast = ratio(ink, surface);
+              const target = headerText === "white" ? ratio(ink, band) : 4.5;
+              assert.ok(contrast >= target, `"${item.text}" reads at ${contrast.toFixed(2)}:1 on ${accentColor} at ${viewport.width}px`);
+            }
           }
         } finally {
           await page.close();

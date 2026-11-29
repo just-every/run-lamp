@@ -14,7 +14,7 @@ export function LookSettingsTab({ settings, saved, components, update, adoptSave
 }) {
   return <>
     <TemplateChoice value={settings.template} showing={saved.template} regionsAvailable={saved.regionsAvailable} onChange={value => update("template", value, true)} />
-    <BrandCard settings={saved} accentColor={settings.accentColor} footerCreditEnabled={settings.footerCreditEnabled} onAccentChange={(value, immediate) => update("accentColor", value, immediate)} onFooterCreditChange={value => update("footerCreditEnabled", value, true)} onSettings={adoptSaved} busy={busy} setBusy={setBusy} setStatus={setStatus} />
+    <BrandCard settings={saved} accentColor={settings.accentColor} headerText={settings.theme.headerText ?? "automatic"} footerCreditEnabled={settings.footerCreditEnabled} onAccentChange={(value, immediate) => update("accentColor", value, immediate)} onHeaderTextChange={headerText => update("theme", { ...settings.theme, headerText }, true)} onFooterCreditChange={value => update("footerCreditEnabled", value, true)} onSettings={adoptSaved} busy={busy} setBusy={setBusy} setStatus={setStatus} />
     {status && <p className="save-message" role="status">{status}</p>}
     <ThemeSettings value={settings.theme} saved={saved} components={components} onChange={theme => update("theme", theme)} onSettings={adoptSaved} busy={busy} setBusy={setBusy} />
   </>;

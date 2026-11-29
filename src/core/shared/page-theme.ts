@@ -3,6 +3,9 @@ import { z } from "zod";
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Theme colours must use #RRGGBB.");
 const link = z.object({ label: z.string(), href: z.string() }).strict();
 
+const headerTexts = ["automatic", "white", "dark"] as const;
+export type HeaderText = typeof headerTexts[number];
+
 export const themeSchema = z.object({
   palette: z.object({
     background: colour,
@@ -16,6 +19,7 @@ export const themeSchema = z.object({
     maintenance: colour,
   }).strict().nullable().default(null),
   font: z.enum(["default", "system", "serif", "mono", "uploaded"]).default("default"),
+  headerText: z.enum(headerTexts).optional(),
   headerImage: z.boolean().default(false),
   headerLinks: z.array(link).default([]),
   footerLinks: z.array(link).default([]),

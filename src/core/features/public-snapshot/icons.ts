@@ -3,6 +3,7 @@
 const paths = {
   check: '<path d="m5.5 12.5 4.25 4.25L18.5 7.5"/>',
   alert: '<path d="M12 5.5v8"/><path d="M12 18.25h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5h3.5"/>',
   maintenance: '<circle cx="12" cy="12" r="7.75"/><path d="M12 8v4.25l2.75 1.75"/>',
 };
 
