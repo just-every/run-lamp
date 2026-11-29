@@ -8532,7 +8532,7 @@
       "executable": false
     },
     "tests/baseline/e2e-baseline/core-baseline.test.mjs": {
-      "sha256": "ddf88e56e06f44713cb82f00a52fe1ab0df8cfce3f485e8641b5b5371f5ce796",
+      "sha256": "e7b14f90909ad4f8d7afa7b2cc7ed7e95286eb014fb4ee4c0172f5aad234de47",
       "executable": false
     },
     "tests/baseline/e2e-baseline/driver.mjs": {

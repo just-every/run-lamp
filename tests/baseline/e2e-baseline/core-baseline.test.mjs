@@ -67,7 +67,7 @@ baseline(["BASE-ACCESS-001","BASE-ACCESS-002","BASE-ACCESS-003","BASE-ACCESS-004
   const writes = await Promise.all(Array.from({ length: 16 }, (_, attempt) => submitPublicSubscription(publicFetch, `${fixture.pageUrl}/subscribe`, {
     method: "POST", body: new URLSearchParams({ email: `reader-${attempt}@baseline.test` }),
   })));
-  assert.ok(writes.some(response => response.status === 503), "eligible submissions reach the unconfigured sender");
+  assert.ok(writes.some(response => response.status === 409), "eligible submissions receive the unavailable-channel decline");
   assert.ok(writes.some(response => response.status === 202), "rate-limited submissions quietly skip the unconfigured sender");
   assert.equal(fixture.sql("SELECT COUNT(*) AS n FROM subscribers WHERE destination LIKE 'reader-%@baseline.test'", true)[0].n, 0);
   assert.equal((await fixture.fetch("/not-a-public-path")).status, 404);
