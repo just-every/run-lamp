@@ -78,7 +78,8 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     const body = await context.req.parseBody({ all: true });
     const parsed = emailSchema.safeParse({ email: body.email });
     if (!parsed.success) return result("Check your email address", "Enter a valid email address.", 400);
-    if (productMailOff(context.env) && !options.relaySubscribers) return unavailable();
+    // The relay refuses subscribers until the company's domain is proved: until then this is owner-only mail.
+    if (productMailOff(context.env) && !(options.relaySubscribers && await service.relayTakesSubscribers())) return unavailable();
     try {
       const componentIds = parsedComponentIds(body.componentId);
       if (options.relaySubscribers) {
@@ -91,6 +92,7 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
           if (answer === "check_failed") return checkFailed();
           if (answer === "limited") return result("Too many requests", "This page is taking a lot of subscriptions right now. Try again in a minute.", 429);
           if (answer === "unavailable") return result("Subscriptions unavailable", "Subscriptions are unavailable right now. Try again later.", 503);
+          if (answer === "off") return unavailable();
         }
       } else if (await options.check?.(context.req.raw, body)) {
         const preferences = formPreferences(body);

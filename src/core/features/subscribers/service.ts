@@ -43,8 +43,11 @@ export interface SubscribersService {
   requestEmailSubscription(email: string, origin: string, componentIds?: string[], preferences?: SubscriberPreferences): Promise<void>;
   /** MAIL_RECIPIENTS=subscribers: the relay confirms the address in its own mail; Lamp keeps the address pending until the relay says confirmed. */
   requestRelaySubscription(email: string, turnstileToken: string, remoteIp: string | undefined, componentIds?: string[], preferences?: SubscriberPreferences): Promise<RelayConfirmAnswer>;
-  /** Reads the relay's answer for a few pending relay subscribers: confirmed ones become active, ones that left are deactivated. */
+  /** Reads the relay's answer for a few pending relay subscribers: confirmed ones become active. */
   reconcileRelaySubscribers(): Promise<void>;
+  /** Records whether the relay takes this Business's subscribers; true when that changed. */
+  checkRelayReadiness(): Promise<boolean>;
+  relayTakesSubscribers(): Promise<boolean>;
   confirm(token: string): Promise<boolean>;
   confirmLocally(subscriberId: string): Promise<boolean>;
   getManagedSubscription(token: string): Promise<{ unsubscribeToken: string; subscriber: SubscriberView; components: Array<{ id: string; name: string }> } | null>;
@@ -323,6 +326,11 @@ export function createSubscribersService(
       await checkLimits();
       return answer;
     },
+    async checkRelayReadiness() {
+      if (!options.relay?.configured) return false;
+      return repository.relayReadiness.record(await options.relay.takesSubscribers(), nowIso());
+    },
+    relayTakesSubscribers: () => repository.relayReadiness.proved(),
     async reconcileRelaySubscribers() {
       if (!options.relay?.configured) return;
       const failures: unknown[] = [];

@@ -1,4 +1,5 @@
 import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from "../subscribers/public-subscription-channels";
+import { createRelayReadinessRepository } from "../subscribers/relay-readiness.repository";
 import { loadArchiveSource, publicIncident, publicMaintenance, scopedRecord } from "./archive.repository";
 import { projectImportedIncidentUpdates } from "../statuspage-import/imported-update.repository";
 import type { createStatusPageRepository } from "../page-settings/status-page.repository";
@@ -111,13 +112,14 @@ export interface PublicSnapshotSource {
 export function createSnapshotRepository(
   binding: D1Database,
   publicOrigin?: string,
-  configuration: PublicSubscriptionChannels & { mailFromAddress?: string } = noPublicSubscriptionChannels,
+  configuration: PublicSubscriptionChannels & { mailFromAddress?: string; relayGated?: boolean } = noPublicSubscriptionChannels,
   scope?: { path: string; pages: ReturnType<typeof createStatusPageRepository> },
 ): SnapshotRepository {
-  const { mailFromAddress, ...channels } = configuration;
-  function subscriptionChannels(settings: PublicSnapshotSource["settings"]): PublicSubscriptionChannels {
+  const { mailFromAddress, relayGated, ...channels } = configuration;
+  /** relayTakes: with MAIL_RECIPIENTS=subscribers, the relay takes this Business's subscribers (its domain is proved). */
+  function subscriptionChannels(settings: PublicSnapshotSource["settings"], relayTakes = false): PublicSubscriptionChannels {
     const from = Boolean(settings.mailFromAddress ?? mailFromAddress);
-    const email = channels.email && from, lampEmail = channels.lampEmail && from;
+    const email = channels.email && from && (!relayGated || relayTakes), lampEmail = channels.lampEmail && from;
     // Webhook deliveries still require the subscriber to confirm in Lamp's own email.
     return { ...channels, email, lampEmail, webhook: lampEmail && channels.webhook };
   }
@@ -261,7 +263,7 @@ export function createSnapshotRepository(
         D1Result<{ at: string | null }>,
       ]>;
       const [[componentRows, standingClaims, incidentClaims, maintenanceClaims, history, corrections, attachedComponents, updates, maintenanceRows, attachedMaintenanceComponents],
-        [reports, maintenanceNotices, importedMaintenanceUpdates, reliability, oldestRecord], website, incidentFollow, dependencies, importedPublicRecords, importedNamespaces, publicApiIds, metrics] = await Promise.all([
+        [reports, maintenanceNotices, importedMaintenanceUpdates, reliability, oldestRecord], website, incidentFollow, dependencies, importedPublicRecords, importedNamespaces, publicApiIds, metrics, relayTakes] = await Promise.all([
         sourceRows,
         supplementalRows,
         createWebsiteRepository(binding).get(),
@@ -271,12 +273,13 @@ export function createSnapshotRepository(
         scope ? [] : readImportedNamespaces(binding),
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
+        relayGated ? createRelayReadinessRepository(binding).proved() : false,
       ]);
       return {
         bounded: true,
         protectedPage: scope?.path,
         websiteUrl: website?.url ?? null,
-        subscriptionChannels: subscriptionChannels(settings),
+        subscriptionChannels: subscriptionChannels(settings, relayTakes),
         incidentIncludeReport: incidentFollow.includeReport,
         publicOrigin,
         publicApiIds, incidentImpacts: Object.fromEntries(incidentRowsWithImpact.flatMap(({ id, peakImpact }) => peakImpact === null ? [] : [[id, peakImpact]])),

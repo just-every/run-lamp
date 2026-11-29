@@ -45,6 +45,7 @@ export function createSnapshotServices(
     // Incident follows and webhooks confirm in Lamp's own mail, which the relay's subscriber mode does not carry.
     lampEmail: mailConfiguration.primaryProvider !== null && !mailConfiguration.subscribers && Boolean(bindings.SUBSCRIBER_TOKEN_SECRET),
     mailFromAddress: bindings.MAIL_FROM_ADDRESS,
+    relayGated: mailConfiguration.subscribers,
     sms: smsSubscriberConfigured(smsConfiguration),
     webhook: Boolean(webhookSecrets?.length) && bindings.EFFECTS_PAUSED !== "1",
     slack: Boolean(

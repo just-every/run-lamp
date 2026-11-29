@@ -475,6 +475,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
     const { provider, ready, recipients } = configuration;
     const state = await mkdtemp(join(tmpdir(), 'synthetic-lamp-sender-'));
     const submissions = [], relayCalls = [], relayStates = new Map();
+    let relayDomainProved = false;
     const runtime = new Miniflare(convertV4MiniflareOptions({
       name: 'synthetic-lamp-sender', modules: true, script: built.outputFiles[0].text,
       port: 0, inspectorPort: 0, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'],
@@ -496,6 +497,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           assert.equal(url.origin, 'https://relay.example.test');
           assert.equal(request.headers.get('Authorization'), 'Bearer synthetic-lamp-managed-key');
           relayCalls.push({ door: url.pathname.slice('/api/managed-mail/subscribers/'.length), body });
+          if (!relayDomainProved) return Response.json({ code: 'business_mail_subscribers_domain_unproved' }, { status: 409 });
           if (url.pathname.endsWith('/confirm')) return body.turnstileToken === 'synthetic-turnstile-pass' ? Response.json({ accepted: true }, { status: 202 }) : Response.json({ code: 'subscriber_check_failed' }, { status: 403 });
           if (url.pathname.endsWith('/status')) return Response.json({ list: 'updates', state: relayStates.get(body.email) ?? 'none' });
           return relayStates.get(body.to) === 'confirmed' ? Response.json({ accepted: true, queued: true, messageId: `<synthetic-lamp-update-${relayCalls.length}@relay.example.test>` }, { status: 202 })
@@ -539,12 +541,22 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         const visitor = { Host: 'status.example.test', Origin: pageOrigin, Accept: 'text/html', 'CF-Connecting-IP': '192.0.2.7', 'Content-Type': 'application/x-www-form-urlencoded' };
         const subscribe = (email, token) => submitPublicSubscription(runtime.dispatchFetch.bind(runtime), pageOrigin + '/subscribe',
           { method: 'POST', headers: visitor, body: new URLSearchParams({ email, ...(token ? { 'cf-turnstile-response': token } : {}) }) });
+        const confirms = () => relayCalls.filter(row => row.door === 'confirm');
+        // Until the company's domain is proved the relay takes no subscribers: Lamp declines as owner-only does.
+        await tick();
+        const off = await subscribe(reader, 'synthetic-turnstile-pass');
+        assert.equal(off.status, 409);
+        assert.match(await off.text(), /email updates.*switched on/i);
+        assert.equal(confirms().length, 0);
+        relayDomainProved = true;
+        await db.prepare("DELETE FROM setup_readiness WHERE step = 'relay-subscribers'").run();
+        await tick();
         const challenge = await (await runtime.dispatchFetch(pageOrigin + '/subscribe/challenge', { headers: { Host: 'status.example.test', Accept: 'application/json' } })).json();
         assert.equal(challenge.siteKey, '1x00000000000000000000AA', 'the form renders the relay\'s widget');
         assert.equal(challenge.action, 'subscribe');
         // A submit without a passing bot check is refused, and stores nothing.
         assert.equal((await subscribe(reader)).status, 403);
-        assert.equal(relayCalls.length, 0, 'no token, no relay call');
+        assert.equal(confirms().length, 0, 'no token, no relay call');
         assert.equal((await subscribe(reader, 'synthetic-turnstile-refused')).status, 403);
         assert.deepEqual(await listed(), []);
         // Confirm-first: the relay mails its own confirmation; every address gets the same answer.
@@ -555,7 +567,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           answers.push((await response.text()).replaceAll(email, 'ADDRESS'));
         }
         assert.equal(answers[0], answers[1], 'no address enumeration');
-        assert.deepEqual(relayCalls.filter(row => row.door === 'confirm').slice(1).map(row => row.body),
+        assert.deepEqual(confirms().slice(1).map(row => row.body),
           [reader, pending].map(email => ({ email, turnstileToken: 'synthetic-turnstile-pass', remoteIp: '192.0.2.7' })), 'the token goes to the relay unverified');
         assert.equal(submissions.length, 0, 'Lamp sends no confirmation of its own');
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'pending']]);

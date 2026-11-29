@@ -212,6 +212,10 @@ above, except the public page's email form:
   adds its own one-click unsubscribe. An address that unsubscribed is refused
   by the relay and Lamp stops sending to it.
 
+The relay takes subscribers only after the company's owner has proved its
+domain with Run Edit Run. Until then Lamp asks every five minutes and behaves
+exactly as owner-only: no email form, and a direct signup gets HTTP 409.
+
 Incident follows by email and webhook subscriptions confirm in Lamp's own mail,
 so they stay unavailable in this mode. Email subscribers Lamp already had keep
 their rows but get nothing until they subscribe again on the form and confirm
