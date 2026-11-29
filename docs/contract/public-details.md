@@ -42,7 +42,7 @@ The public read paths marked `read` in `seed.json → deploy.publicPaths` never 
 
 ## PAGE-009 — Time display
 
-Every timestamp on a public surface or in a notification is rendered in the page's configured timezone with its UTC offset, and every timestamp on the page carries the same instant as an ISO 8601 value in a machine-readable attribute. Owner exception (S4, DIVERGENCE.md "Public page clarity — owner L10, 20 October 2026"): while script runs, the page's generation time shows a relative label, refreshed while the page is open. Its tooltip gives the absolute time in the configured timezone with its UTC offset, and its `datetime` keeps the ISO 8601 instant. The initial HTML and script-disabled readers see the absolute time. Incident, maintenance, feed and notification timestamps keep the absolute display.
+Every timestamp on a public surface or in a notification is rendered in the page's configured timezone with its UTC offset, and every timestamp on the page carries the same instant as an ISO 8601 value in a machine-readable attribute. Owner exception (S4, DIVERGENCE.md "Public page clarity — owner L10, 20 October 2026"): while script runs, alternate templates can show a relative generation label with an absolute configured-zone tooltip. The default status card shows a clock and the absolute generation time with its UTC offset in the configured zone, including when script refreshes the time. Time details gives the exact UTC offset, and `datetime` keeps the ISO 8601 instant. Initial HTML gives the absolute time for every template. Incident, maintenance, feed and notification timestamps keep the absolute display.
 
 ## PAGE-010 — Atom feed
 

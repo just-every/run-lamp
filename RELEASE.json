@@ -1,22 +1,24 @@
 {
-  "version": "1.11.51",
-  "previousVersion": "1.11.50",
+  "version": "1.11.52",
+  "previousVersion": "1.11.51",
   "date": "2026-11-29",
-  "publicReleaseNotes": "- **The public status page explains when email updates are off.** The page shows a notice in place of email signup and keeps its feed links. Direct signup attempts receive HTTP 409 and create no subscription.\n\n### Upgrading from 1.11.50\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.51`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.50`.",
-  "contractChanges": {},
-  "proseChanges": [
-    {
-      "document": "OPERATIONS.md",
-      "section": "Dependency failure",
+  "publicReleaseNotes": "- **The default status page uses the approved 2A design.** Settings → Look → Brand lets you set Header text to Automatic (by contrast), White or Dark. Existing pages start with Automatic.\n- **The status card has a white surface and a visible clock.** Its edge and icon show the current state. The timestamp shows the full date and time with the UTC offset in the page’s time zone. Time details stays available. A cool grey-blue page and a deep brand-colour Subscribe button finish the design.\n\n### Upgrading from 1.11.51\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.52`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.51`.",
+  "contractChanges": {
+    "PAGE-009": {
       "change": "changed",
-      "date": "2026-11-29",
-      "summary": "Visitor email signup declines cleanly when product mail is off.",
-      "was": "A valid visitor signup returned HTTP 503 when the installation had email off.",
-      "now": "The published page explains that email updates are off and keeps its feed links. Direct signup returns HTTP 409 without creating a subscriber."
+      "summary": "The default status card shows a clock and the public generation’s full date and time.",
+      "was": "The public generation label showed relative time with an absolute configured-zone tooltip when scripts ran. Initial HTML showed absolute time.",
+      "now": "The default card displays absolute configured-zone time with its UTC offset with or without scripting and updates it in place outside the live region. Time details stays available. Alternate templates retain the relative-time exception."
+    },
+    "PAGE-012": {
+      "change": "changed",
+      "summary": "The owner can choose the ink for the branded header.",
+      "was": "The branded header chose a readable ink by contrast against the saved accent.",
+      "now": "The branded header still chooses its ink by contrast by default. An owner can instead choose white or dark text in the Brand settings."
     }
-  ],
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.51`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.50`. On the public page of a copy with product mail off, check the notice and the feed links. Submit a signed challenge to the signup endpoint and check for HTTP 409 and an unchanged subscriber list."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.52`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.51`. On the status page of a restored copy, change Header text in Settings → Look → Brand and open the published page signed out. Verify the writing, current link, status card and buttons at desktop and phone widths. Open Time details and check the offset."
 }

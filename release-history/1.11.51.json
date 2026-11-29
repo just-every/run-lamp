@@ -1,0 +1,22 @@
+{
+  "version": "1.11.51",
+  "previousVersion": "1.11.50",
+  "date": "2026-11-29",
+  "publicReleaseNotes": "- **The public status page explains when email updates are off.** The page shows a notice in place of email signup and keeps its feed links. Direct signup attempts receive HTTP 409 and create no subscription.\n\n### Upgrading from 1.11.50\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.51`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.50`.",
+  "contractChanges": {},
+  "proseChanges": [
+    {
+      "document": "OPERATIONS.md",
+      "section": "Dependency failure",
+      "change": "changed",
+      "date": "2026-11-29",
+      "summary": "Visitor email signup declines cleanly when product mail is off.",
+      "was": "A valid visitor signup returned HTTP 503 when the installation had email off.",
+      "now": "The published page explains that email updates are off and keeps its feed links. Direct signup returns HTTP 409 without creating a subscriber."
+    }
+  ],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.51`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.50`. On the public page of a copy with product mail off, check the notice and the feed links. Submit a signed challenge to the signup endpoint and check for HTTP 409 and an unchanged subscriber list."
+}

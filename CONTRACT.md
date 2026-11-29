@@ -271,11 +271,11 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 #### PAGE-009 — Time display
 
-**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. Under RL-1, the owner’s S4 exception permits a relative generation label while scripting runs.
+**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
 
 **Acceptance.**
 1. Public page timestamps use the configured zone’s local time and name, with exact UTC offsets in Time details and ISO instants as machine-readable data. Feed and notification timestamps retain the configured UTC offset.
-2. With scripting available, the generation label is relative and refreshes while the page stays open. Its tooltip gives the absolute configured-zone time, Time details gives the offset, and its machine-readable value retains the instant.
+2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip. Time details gives the offset and the machine-readable value retains the instant.
 3. Initial HTML and script-disabled readers see the absolute generation time; incident, maintenance, feed and notification timestamps remain absolute.
 
 #### PAGE-010 — Atom feed
@@ -300,7 +300,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 **Requirement.** The owner configures branding and status artwork without changing source.
 
 **Acceptance.**
-1. Settings control page name, logo, accent color, time zone, hostname and footer-credit visibility.
+1. Settings control page name, logo, accent color, header text, time zone, hostname and footer-credit visibility. The branded header selects its ink by contrast unless the owner chooses white or dark ink.
 2. The footer credit is the plain text Powered by Lamp, starts enabled, and disabling it performs no network action.
 3. The logo is served from the installation’s origin.
 4. The favicon combines the configured logo with a mark for the current overall state; Open Graph title and image state that overall status.
