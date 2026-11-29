@@ -45,8 +45,8 @@ export interface SubscribersService {
   requestRelaySubscription(email: string, turnstileToken: string, remoteIp: string | undefined, componentIds?: string[], preferences?: SubscriberPreferences): Promise<RelayConfirmAnswer>;
   /** Reads the relay's answer for a few pending relay subscribers: confirmed ones become active. */
   reconcileRelaySubscribers(): Promise<void>;
-  /** Records whether the relay takes this Business's subscribers; true when that changed. */
-  checkRelayReadiness(): Promise<boolean>;
+  /** Records whether the relay takes this Business's subscribers; a change rebuilds the public page. */
+  checkRelayReadiness(): Promise<void>;
   relayTakesSubscribers(): Promise<boolean>;
   confirm(token: string): Promise<boolean>;
   confirmLocally(subscriberId: string): Promise<boolean>;
@@ -327,8 +327,8 @@ export function createSubscribersService(
       return answer;
     },
     async checkRelayReadiness() {
-      if (!options.relay?.configured) return false;
-      return repository.relayReadiness.record(await options.relay.takesSubscribers(), nowIso());
+      if (!options.relay?.configured) return;
+      await repository.relayReadiness.record(await options.relay.takesSubscribers(), nowIso());
     },
     relayTakesSubscribers: () => repository.relayReadiness.proved(),
     async reconcileRelaySubscribers() {

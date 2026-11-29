@@ -548,9 +548,13 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.equal(off.status, 409);
         assert.match(await off.text(), /email updates.*switched on/i);
         assert.equal(confirms().length, 0);
+        const publicForm = async () => (await (await runtime.dispatchFetch(pageOrigin + '/', { headers: { Host: 'status.example.test' } })).text()).includes('action="/subscribe"');
+        assert.equal(await publicForm(), false, 'no email form while the relay takes no subscribers');
         relayDomainProved = true;
         await db.prepare("DELETE FROM setup_readiness WHERE step = 'relay-subscribers'").run();
         await tick();
+        await tick();
+        assert.equal(await publicForm(), true, 'the page offers the form once the relay takes subscribers');
         const challenge = await (await runtime.dispatchFetch(pageOrigin + '/subscribe/challenge', { headers: { Host: 'status.example.test', Accept: 'application/json' } })).json();
         assert.equal(challenge.siteKey, '1x00000000000000000000AA', 'the form renders the relay\'s widget');
         assert.equal(challenge.action, 'subscribe');

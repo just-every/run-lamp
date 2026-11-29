@@ -15,6 +15,7 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     work.automation && services.alertRules.processPending(scheduledAt),
     work.metrics && services.metrics.runDue(scheduledAt),
     work.subscriberExpiry && services.subscribers.expirePending(scheduledAt),
+    work.relayReadiness && services.subscribers.checkRelayReadiness(),
     work.heldExpiry && expireHeldSorrySubscribers(bindings.DB, scheduledAt),
     work.restoreExpiry && services.pageExport.expireHeld(scheduledAt),
     work.incidents && services.incidents.publishDue(dueThrough),
@@ -25,7 +26,7 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
   const traffic = services.trafficAlerts.run(scheduledAt);
   const changesMayNotify = work.automation || work.dependencies || work.incidents || work.maintenance
     || work.updateReminders || work.reports || work.subscriberExpiry;
-  const changesMayPublish = work.metrics || work.incidents || work.maintenance || work.dependencies;
+  const changesMayPublish = work.metrics || work.incidents || work.maintenance || work.dependencies || work.relayReadiness;
   const deliveries = async () => {
     await changes;
     // A transition or a newly queued operator alert can commit mail after the
@@ -45,7 +46,6 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     (work.sms || work.incidents || work.maintenance) && changes.then(() => services.sms.dispatchPending()),
     // Relay reads run beside this minute's deliveries, never ahead of them.
     work.relaySubscribers && services.subscribers.reconcileRelaySubscribers(),
-    work.relayReadiness && services.subscribers.checkRelayReadiness().then(async changed => { if (changed) await services.publicSnapshots.rebuild(); }),
     work.pageCheck && services.overview.live.runChecks(),
     work.sender && services.overview.live.checkSenderIfDue(),
   ]);
