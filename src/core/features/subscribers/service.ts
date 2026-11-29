@@ -325,16 +325,18 @@ export function createSubscribersService(
     },
     async reconcileRelaySubscribers() {
       if (!options.relay?.configured) return;
+      const failures: unknown[] = [];
       for (const subscriber of await repository.relay.pendingEmail(RELAY_CHECKS_PER_RUN)) {
-        const state = await options.relay.status(subscriber.destination);
-        const timestamp = nowIso();
-        if (state === "confirmed") {
+        // Marked first, so one address the relay cannot answer never holds up the others.
+        await repository.relay.checked(subscriber.id, nowIso());
+        try {
+          // A pending address only becomes active or expires; the relay's link lasts as long as the pending window.
+          if (await options.relay.status(subscriber.destination) !== "confirmed") continue;
+          const timestamp = nowIso();
           if (await repository.relay.activate(subscriber.id, timestamp)) await emitAfterCommit(() => events.subscriberConfirmed({ subscriberId: subscriber.id, channel: "email", occurredAt: timestamp }));
-        } else if (state === "unsubscribed") {
-          await repository.deactivateSubscriber(subscriber.id, "unsubscribed", timestamp);
-          await emitAfterCommit(() => events.subscriberDeactivated({ subscriberId: subscriber.id, channel: "email", occurredAt: timestamp, reason: "unsubscribed" }));
-        } else await repository.relay.checked(subscriber.id, timestamp);
+        } catch (cause) { failures.push(cause); }
       }
+      if (failures.length) throw new AggregateError(failures, `The mail relay could not answer ${failures.length} subscriber status reads.`);
     },
     async confirmLocally(subscriberId) {
       const subscriber = await repository.findSubscriber(subscriberId);

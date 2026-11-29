@@ -15,7 +15,6 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     work.automation && services.alertRules.processPending(scheduledAt),
     work.metrics && services.metrics.runDue(scheduledAt),
     work.subscriberExpiry && services.subscribers.expirePending(scheduledAt),
-    work.relaySubscribers && services.subscribers.reconcileRelaySubscribers(),
     work.heldExpiry && expireHeldSorrySubscribers(bindings.DB, scheduledAt),
     work.restoreExpiry && services.pageExport.expireHeld(scheduledAt),
     work.incidents && services.incidents.publishDue(dueThrough),
@@ -44,6 +43,8 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     (work.channels || changesMayNotify) && changes.then(() => services.channels.dispatchPending()),
     (work.social || work.incidents || work.maintenance) && changes.then(() => services.social.dispatchPending()),
     (work.sms || work.incidents || work.maintenance) && changes.then(() => services.sms.dispatchPending()),
+    // Relay reads run beside this minute's deliveries, never ahead of them.
+    work.relaySubscribers && services.subscribers.reconcileRelaySubscribers(),
     work.pageCheck && services.overview.live.runChecks(),
     work.sender && services.overview.live.checkSenderIfDue(),
   ]);

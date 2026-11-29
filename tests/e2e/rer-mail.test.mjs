@@ -580,11 +580,20 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.ok(sends[0].body.text.includes('Synthetic payments are delayed.'));
         assert.doesNotMatch(sends[0].body.text, /\/unsubscribe\/|\/manage\//, 'the relay\'s unsubscribe is the only one');
         assert.equal(sends[0].body.listUnsubscribe, undefined);
+        // Not confirmed with the relay right now (asking again): the send is refused and the subscription is kept.
+        relayStates.set(reader, 'pending');
+        await publish('Synthetic payments are still delayed.');
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']]);
         // Unsubscribed at the relay: the next send is refused, the relay's status says gone, Lamp stops.
         relayStates.set(reader, 'unsubscribed');
         await publish('Synthetic payments are recovering.');
-        assert.deepEqual(relayCalls.filter(row => row.door === 'send').map(row => row.body.to), [reader, reader]);
+        assert.deepEqual(relayCalls.filter(row => row.door === 'send').map(row => row.body.to), [reader, reader, reader]);
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'deactivated']]);
+        // Incident follows confirm in Lamp's own mail, so this mode refuses them before storing anything.
+        const follow = await submitPublicSubscription(runtime.dispatchFetch.bind(runtime), pageOrigin + '/subscribe/incident',
+          { method: 'POST', headers: visitor, body: new URLSearchParams({ incidentId: incident.id, channel: 'email', email: 'follower@example.test' }) });
+        assert.equal(follow.status, 503);
+        assert.equal((await listed()).length, 2);
         continue;
       }
       const before = await live();

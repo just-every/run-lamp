@@ -213,7 +213,9 @@ above, except the public page's email form:
   by the relay and Lamp stops sending to it.
 
 Incident follows by email and webhook subscriptions confirm in Lamp's own mail,
-so they stay unavailable in this mode.
+so they stay unavailable in this mode. Email subscribers Lamp already had keep
+their rows but get nothing until they subscribe again on the form and confirm
+with the relay.
 
 ```text
 MAIL_PROVIDER=rer

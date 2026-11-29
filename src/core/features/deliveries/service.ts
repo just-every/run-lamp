@@ -249,11 +249,13 @@ export function createDeliveriesService(
     let message;
     try { message = await mail.send(messageInput); }
     catch (error) {
-      // The relay refuses anyone not confirmed; its status says whether this subscriber has left.
-      if (!relay || await relay.status(delivery.destination) === "confirmed") throw error;
+      // The relay refuses anyone not confirmed with it. Only its "unsubscribed" ends the subscription here: an address
+      // the relay has not confirmed (yet, or never, as with subscribers kept from another mode) keeps its row and gets nothing.
+      const state = relay ? await relay.status(delivery.destination) : "confirmed";
+      if (state === "confirmed") throw error;
       const timestamp = nowIso();
       await repository.markOutcome(delivery.id, "suppressed", timestamp, timestamp);
-      await deactivateSubscriber(delivery, "unsubscribed", timestamp);
+      if (state === "unsubscribed") await deactivateSubscriber(delivery, "unsubscribed", timestamp);
       return;
     }
     if (message.disposition === 'suppressed') {

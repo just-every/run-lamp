@@ -23,6 +23,7 @@ export function registerIncidentSubscriberRoutes(app:Hono<AppEnv>,service:Subscr
   rateLimiter?:PublicWriteRateLimiter;
   check?:ReturnType<typeof createPublicSubscribeCheck>;
   localMail?:boolean;
+  relaySubscribers?:boolean;
   response:(request:Request,body:string,status?:number)=>Response;
   full:(request:Request,pageName:string)=>Response;
 }) {
@@ -36,6 +37,8 @@ export function registerIncidentSubscriberRoutes(app:Hono<AppEnv>,service:Subscr
     if(!input.success)return result("Check your subscription","Choose a valid incident, channel and address.",400);
     try {
       if(input.data.channel!=="sms") {
+        // Email follows and webhook contacts confirm in Lamp's own mail, which MAIL_RECIPIENTS=subscribers does not send.
+        if(options.relaySubscribers)return result("Subscriptions unavailable","Subscriptions are not configured for this channel.",503);
         if(await options.check?.(context.req.raw,body))await service.requestIncidentSubscription(input.data,new URL(context.req.url).origin);
         return options.localMail
           ? result("Local subscription","No email was sent on this computer. The local owner can confirm pending subscribers in Subscribers → Delivery log.",202)
