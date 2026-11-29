@@ -233,6 +233,8 @@ existing incident actions in place of the update form.
 
 **Console CPU budget:** The HTTP Worker admits the app hostname and forwards sign-in, first-run, incident preparation, and console reads to named instances in the existing SQLite Durable Object namespace. Those instances run the usual Hono and Start handlers, including the original session and origin checks, under their own CPU limit. Public incident documents, publication status checks and retained homepage reads use another named instance in that namespace. The homepage streams a current prepared snapshot directly from R2. Settings reads the data used by its initial Page pane, and the browser reads the other panes as they open.
 
+**Public CPU budget:** The page Worker streams an uploaded logo from the current R2 snapshot and checks conditional requests without opening the image body. A named instance records aggregate logo traffic outside the HTTP Worker. Public history and retained logo reads use the same named read instance as public incident documents. The page Worker serves the lightweight subscription challenge, and a separate named instance runs the existing form and mail handler using the public form's signing settings and owner-only mail policy.
+
 **For the shared docs:** "availability isolation — the public surface must survive the operator surface" is a concrete reason and is not in the listed three. Worth naming, so a later build pass does not read the one-Worker rule as forbidding it if the snapshot approach turns out to be insufficient under load.
 
 ## 6 — Magic-link sign-in depends on the channel that fails during an incident

@@ -13,7 +13,7 @@ import { applyPublicIsolationHeaders } from "../public-snapshot/headers";
 import { renderSubscribeResult, renderSubscriberManagementPage, renderSubscriberTokenPage, type SubscribersService } from "./service";
 import { registerSubscriberIntakeRoutes } from "./intake-routes";
 import { webhookFormatSchema } from "./webhook-format";
-import { issuePublicSubscribeChallenge, type createPublicSubscribeCheck } from "./public-subscribe-check";
+import { answerPublicSubscribeChallenge, type createPublicSubscribeCheck } from "./public-subscribe-check";
 
 const subscriberQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
@@ -66,12 +66,7 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
   const subscribeOffered = async () => !(await options.prelaunch?.());
   const full = (request: Request, pageName: string) => tokenResponse(request, renderSubscriberTokenPage("Subscriptions full", `<p>This page cannot take new subscriptions on that channel right now.</p><p>Follow the feeds for updates.</p><nav class="status-utilities" aria-label="Feeds"><a href="/feed.atom">Atom feed</a><a href="/feed.rss">RSS feed</a></nav>`, pageName), 409);
   registerIncidentSubscriberRoutes(app,service,{...options,response:tokenResponse,full});
-  app.get("/subscribe/challenge", async (context) => {
-    context.header("Cache-Control", "no-store");
-    if (context.req.header("Sec-Fetch-Site") === "cross-site") return context.body(null, 403);
-    const challenge = await issuePublicSubscribeChallenge(context.env, context.req.raw);
-    return challenge ? context.json(challenge) : context.body(null, 503);
-  });
+  app.get("/subscribe/challenge", context => answerPublicSubscribeChallenge(context.req.raw, context.env));
   app.post("/subscribe", bodyLimit({ maxSize: 16_384 }), async (context) => {
     const pageName = await service.getPageName();
     const result = (title: string, message: string, status: number) => publicFormResponse(context.req.raw, title, message, status, pageName);

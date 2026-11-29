@@ -49,6 +49,13 @@ export async function issuePublicSubscribeChallenge(settings: Settings, request:
   };
 }
 
+export async function answerPublicSubscribeChallenge(request: Request, settings: Settings) {
+  const headers = { "Cache-Control": "no-store" };
+  if (request.headers.get("Sec-Fetch-Site") === "cross-site") return new Response(null, { status: 403, headers });
+  const challenge = await issuePublicSubscribeChallenge(settings, request);
+  return challenge ? Response.json(challenge, { headers }) : new Response(null, { status: 503, headers });
+}
+
 async function verifyTurnstile(settings: Settings, request: Request, token: unknown) {
   const secret = settings.TURNSTILE_SECRET_KEY?.trim();
   if (!secret && !settings.TURNSTILE_SITE_KEY?.trim()) return true;

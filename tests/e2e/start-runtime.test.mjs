@@ -68,7 +68,9 @@ function request(path, host, init = {}, targetPort = port) {
           if (Array.isArray(value)) value.forEach((entry) => headers.append(name, entry));
           else if (value !== undefined) headers.set(name, String(value));
         }
-        resolveResponse(new Response(Buffer.concat(chunks), { status: response.statusCode ?? 500, headers }));
+        const status = response.statusCode ?? 500;
+        const body = init.method === "HEAD" || [204, 205, 304].includes(status) ? null : Buffer.concat(chunks);
+        resolveResponse(new Response(body, { status, headers }));
       });
     });
     client.once("error", reject);
@@ -182,7 +184,9 @@ async function stopWorker(child) {
 
 async function startPageWorker() {
   pagePort = await reservePort({ label: "page-host Worker" });
-  pageWorker = spawn("pnpm", ["exec", "wrangler", "dev", "--local", "--config", artifactPath, ...envArgs, "--persist-to", statePath, "--show-interactive-dev-session=false", "--ip", "127.0.0.1", "--port", String(pagePort), "--inspector-port", "0", "--local-upstream", `${pageHost}:${pagePort}`, "--var", `LAMP_PAGE_HOST:${pageHost}`, "--var", `LAMP_APP_HOST:${appHost}`, "--var", `AUTH_ORIGIN:${appOrigin}`, "--var", "AUTH_LOCAL:true", "--var", `SESSION_SECRET:${secret}`, "--var", "SETUP_OPERATOR_EMAIL:operator@example.test", "--log-level", "warn"], {
+  const mailBindings = ["MAIL_PROVIDER:sendgrid", "MAIL_RECIPIENTS:owner", "MAIL_FROM_ADDRESS:status@example.test",
+    "MAIL_PROVIDER_API_KEY:synthetic-sendgrid-key", `SUBSCRIBER_TOKEN_SECRET:${secret}`].flatMap(binding => ["--var", binding]);
+  pageWorker = spawn("pnpm", ["exec", "wrangler", "dev", "--local", "--config", artifactPath, ...envArgs, "--persist-to", statePath, "--show-interactive-dev-session=false", "--ip", "127.0.0.1", "--port", String(pagePort), "--inspector-port", "0", "--local-upstream", `${pageHost}:${pagePort}`, "--var", `LAMP_PAGE_HOST:${pageHost}`, "--var", `LAMP_APP_HOST:${appHost}`, "--var", `AUTH_ORIGIN:${appOrigin}`, "--var", "AUTH_LOCAL:true", "--var", `SESSION_SECRET:${secret}`, "--var", "SETUP_OPERATOR_EMAIL:operator@example.test", ...mailBindings, "--log-level", "warn"], {
     cwd: process.cwd(),
     env: fixtureProcessEnv(),
     stdio: ["ignore", "pipe", "pipe"],
@@ -444,6 +448,16 @@ test("DOCS-001 PAGE-020 — the built single Worker preserves public docs, Hono 
 
   await rebuildPublicSnapshot();
   const browser = await browserNavigationProof();
+  const logoBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR42mP8z8BQDwAF/gL+3N9nPwAAAABJRU5ErkJggg==", "base64");
+  const form = new FormData();
+  form.set("logo", new Blob([logoBytes], { type: "image/png" }), "logo.png");
+  const multipart = new Request(appOrigin, { method: "POST", body: form });
+  const upload = Buffer.from(await multipart.arrayBuffer());
+  const uploaded = await appRequest("/api/app/page-settings/logo", {
+    method: "POST", body: upload,
+    headers: { "Content-Type": multipart.headers.get("content-type"), "Content-Length": String(upload.length) },
+  });
+  assert.equal(uploaded.status, 200);
   await stopWorker(worker);
   await startPageWorker();
   assert.equal((await pageRequest("/auth/confirm")).status, 404, "the public host refuses sign-in confirmation");
@@ -473,6 +487,39 @@ test("DOCS-001 PAGE-020 — the built single Worker preserves public docs, Hono 
   const publicIncident = await pageRequest("/incidents/INC-4821");
   assert.equal(publicIncident.status, 200, "a published incident stays readable on the public host");
   assert.ok((await publicIncident.text()).includes("<h1>Elevated API error rates</h1>"), "the public document contains the seeded incident");
+
+  const publicLogo = await pageRequest("/assets/logo");
+  assert.equal(publicLogo.status, 200);
+  assert.equal(publicLogo.headers.get("content-type"), "image/png");
+  assert.equal(publicLogo.headers.get("content-disposition"), "attachment");
+  assert.deepEqual(Buffer.from(await publicLogo.arrayBuffer()), logoBytes);
+  const publicHistory = await pageRequest("/history");
+  assert.equal(publicHistory.status, 200);
+  assert.match(await publicHistory.text(), /<h1>[^<]*History/i);
+  for (const [path, response] of [["/assets/logo", publicLogo], ["/history", publicHistory]]) {
+    const etag = response.headers.get("etag");
+    assert.ok(etag);
+    const unchanged = await pageRequest(path, { headers: { "If-None-Match": etag } });
+    assert.equal(unchanged.status, 304);
+    assert.equal(unchanged.headers.get("etag"), etag);
+    const head = await pageRequest(path, { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("etag"), etag);
+  }
+  const submit = (body, headers = {}) => pageRequest("/subscribe", {
+    method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded",
+      "Content-Length": String(Buffer.byteLength(body)), ...headers },
+  });
+  assert.equal((await submit("email=invalid")).status, 400, "subscription validation survives forwarding the request body");
+  assert.equal((await submit("email=reader%40example.test", { "Sec-Fetch-Site": "cross-site" })).status, 403);
+  assert.equal((await submit("email=reader%40example.test")).status, 202, "a request without a bot check receives the neutral response");
+  const challenge = await pageRequest("/subscribe/challenge");
+  assert.equal(challenge.status, 200);
+  const { token, waitMs } = await challenge.json();
+  await new Promise(resolveWait => setTimeout(resolveWait, waitMs));
+  const guarded = await submit(new URLSearchParams({ email: "reader@example.test", subscribeToken: token, subscribeWebsite: "" }).toString());
+  assert.equal(guarded.status, 503, "owner-only mail refuses a visitor even with a valid challenge");
+
   const snapshotBeforeD1Failure = await waitForPublicSnapshot();
   await run("pnpm", ["exec", "wrangler", "d1", "execute", "DB", "--local", "--config", artifactPath, "--persist-to", statePath, "--command", "DROP TABLE page_settings"]);
   const snapshotAfterD1Failure = await pageRequest("/?r2-proof=after-d1-failure");

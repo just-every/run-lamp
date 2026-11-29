@@ -6,7 +6,9 @@ import type { AppBindings } from "./core/app/types";
 import { isMoveInApi } from "./core/features/statuspage-import/request-path";
 import { answerHealth } from "./core/features/health/endpoint";
 import { answerPublicArtifact, staticPublicArtifact } from "./core/features/public-snapshot/home";
-import { isPublicIncidentRead, publicSnapshotObject } from "./core/features/public-snapshot/publication-request-path";
+import { answerPublishedLogo } from "./core/features/public-snapshot/logo";
+import { isPublicSnapshotRead, publicSnapshotObject, publicSubscribeObject } from "./core/features/public-snapshot/publication-request-path";
+import { answerPublicSubscribeChallenge } from "./core/features/subscribers/public-subscribe-check";
 import { runQueue } from "./core/app/worker-lifecycle";
 import { runScheduled } from "./core/app/scheduled-worker";
 export { HealthWorker } from "./core/features/health/worker";
@@ -65,8 +67,26 @@ export default withDemo({
       if (surface === "app") {
         const object = operatorRequestObject(request.method, url.pathname, bindings);
         if (object) return forwardOperatorRequest(request, bindings.SNAPSHOT_CACHE.getByName(object));
-      } else if (surface === "page" && isPublicIncidentRead(request.method, url.pathname)) {
-        return bindings.SNAPSHOT_CACHE.getByName(publicSnapshotObject).fetch(request);
+      } else if (surface === "page") {
+        if (url.pathname === "/subscribe/challenge" && (request.method === "GET" || request.method === "HEAD")) {
+          const response = await answerPublicSubscribeChallenge(request, bindings);
+          return request.method === "HEAD" ? new Response(null, response) : response;
+        }
+        if (isPublicSnapshotRead(request.method, url.pathname)) {
+          if (url.pathname === "/assets/logo") {
+            const logo = await answerPublishedLogo(request, bindings, executionContext, url).catch(() => null);
+            if (logo) return logo;
+          }
+          return bindings.SNAPSHOT_CACHE.getByName(publicSnapshotObject).fetch(request);
+        }
+        if (request.method === "POST" && url.pathname === "/subscribe") {
+          return bindings.SNAPSHOT_CACHE.getByName(publicSubscribeObject).subscribe(request, {
+            SUBSCRIBER_TOKEN_SECRET: bindings.SUBSCRIBER_TOKEN_SECRET,
+            TURNSTILE_SITE_KEY: bindings.TURNSTILE_SITE_KEY,
+            TURNSTILE_SECRET_KEY: bindings.TURNSTILE_SECRET_KEY,
+            MAIL_RECIPIENTS: bindings.MAIL_RECIPIENTS,
+          });
+        }
       }
     }
     const { fetchApplication } = await import("./server-fetch");

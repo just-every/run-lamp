@@ -2,8 +2,11 @@ import type { BackgroundJob, QueueResult } from "../../app/queue-job";
 import type { AppBindings } from "../../app/types";
 import { operatorRequestObject, publicationObject } from "../../app/operator-request-path";
 import { SnapshotCache as RetainedReplica } from "../../platform/blobs/snapshot-cache";
-import { isPublicIncidentRead, publicSnapshotObject } from "./publication-request-path";
+import { isPublicSnapshotRead, publicSnapshotObject, publicSubscribeObject, publicAssetTrafficObject } from "./publication-request-path";
 import { answerStoredPublicArtifact } from "./home";
+import { createTrafficStorage } from "../traffic-alerts/storage";
+
+type SubscribeBindings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY" | "MAIL_RECIPIENTS">;
 
 /** Publication writes, sign-in, console requests, background builds and retained replicas
  * have separate named instances in the installed namespace. Only replicas use
@@ -14,12 +17,38 @@ export class SnapshotCache extends RetainedReplica<AppBindings> {
     return runQueueJob(this.env, job);
   }
 
+  async countPublicAssetRead(now: number) {
+    if (!this.ctx.id.equals(this.env.SNAPSHOT_CACHE.idFromName(publicAssetTrafficObject))) throw new Error("Invalid public asset counter.");
+    await createTrafficStorage(this.env.SNAPSHOTS).increment("asset", now);
+  }
+
+  async subscribe(request: Request, pageBindings: SubscribeBindings) {
+    const url = new URL(request.url);
+    if (request.method !== "POST" || url.pathname !== "/subscribe"
+      || url.hostname !== this.env.LAMP_PAGE_HOST.trim().toLowerCase()
+      || !this.ctx.id.equals(this.env.SNAPSHOT_CACHE.idFromName(publicSubscribeObject))) {
+      return new Response("Not found.", { status: 404 });
+    }
+    // Split installations can retain different signing keys on their two
+    // Workers. Use the same key as the public form and subscriber link pages.
+    const { SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, MAIL_RECIPIENTS } = pageBindings;
+    const bindings = {
+      ...this.env, SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY,
+      MAIL_RECIPIENTS: this.env.MAIL_RECIPIENTS === "owner" ? "owner" as const : MAIL_RECIPIENTS,
+    };
+    const execution = { waitUntil: promise => this.ctx.waitUntil(promise) } as ExecutionContext;
+    const { fetchApplication } = await import("../../../server-fetch");
+    const response = await fetchApplication(request, bindings, execution, url, "page");
+    if (!request.bodyUsed && !request.body?.locked) await request.body?.cancel();
+    return response;
+  }
+
   async fetch(request: Request) {
     const url = new URL(request.url);
     if (url.hostname === "snapshot.internal") return super.fetch(request);
     const pageHost = url.hostname === this.env.LAMP_PAGE_HOST.trim().toLowerCase();
     const storedHome = pageHost && url.pathname === "/" && (request.method === "GET" || request.method === "HEAD");
-    const page = storedHome || (pageHost && isPublicIncidentRead(request.method, url.pathname));
+    const page = storedHome || (pageHost && isPublicSnapshotRead(request.method, url.pathname));
     const object = page ? publicSnapshotObject
       : url.hostname === this.env.LAMP_APP_HOST.trim().toLowerCase()
         ? operatorRequestObject(request.method, url.pathname, this.env)
