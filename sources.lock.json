@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "53955bd9f869ded5312ba97c3c39f53a400341866352d53375713cce007e2777",
+      "sha256": "74003943f37d81bb20875d2f4408bb41acc2e12599d25ed262784e9c7ba51567",
       "executable": false
     },
     "CLAUDE.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "07d5475329feeacfe18628f8dbfcf8df3c447ba99373ffc806e50de9343e3927",
+      "sha256": "bfd2f62801aeaf7f38fb287b3fe54eb18b843dee575d93a300a3399dadf0d991",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -2672,7 +2672,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "fc8878d283cbd5a7b346a384fdd74b29e328b6cea436dc9846ee06545fc32891",
+      "sha256": "f68c7a34cb16ae606d71b939fe08580fe49db4dd545fad90383c34a97e7b87bc",
       "executable": false
     },
     "patches/@runeditrun__rer@0.2.139.patch": {
@@ -3095,6 +3095,14 @@
       "sha256": "7a4d1f8dcab73efb6ee27881f88a1a592c8b9a5d6d7be3aaf55d0ffe37c85077",
       "executable": false
     },
+    "release-history/1.11.52.CONTRACT.md": {
+      "sha256": "ec79a5b86a9ba44c2b788b01b3172e58c92e397715f6ad117d4f0a206ecacfcb",
+      "executable": false
+    },
+    "release-history/1.11.52.json": {
+      "sha256": "7b50db2ac29a095ef32c8c2c0f4e005b3837b799373357abbcc81fd2f18faabd",
+      "executable": false
+    },
     "release-history/1.11.6.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -3224,11 +3232,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7b50db2ac29a095ef32c8c2c0f4e005b3837b799373357abbcc81fd2f18faabd",
+      "sha256": "0c506ede30b9739ef33cac8db4fb28a5952ab86ab45210d99fc42c4434f9b324",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "31608e37a63e1ad47a7ec863ce40e99817d00c08062f59c71698dc576e7d97c6",
+      "sha256": "33ad23b259d88b0eaf09b7154a05dfe3e73af72d277e0efd64f0836e7ea747ee",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4376,7 +4384,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f6fc0e7d37397c509487b00e9b2fb22fa9fc4c1218c8314b1c19c7d05dd90d64",
+      "sha256": "decdcf9d3f714e43e8310ae2c8ee07d2cb9d7ec781531c9822757d2aa5c19d0e",
       "executable": false
     },
     "src/base/actor.ts": {

@@ -1,24 +1,22 @@
 {
-  "version": "1.11.52",
-  "previousVersion": "1.11.51",
+  "version": "1.11.53",
+  "previousVersion": "1.11.52",
   "date": "2026-11-29",
-  "publicReleaseNotes": "- **The default status page uses the approved 2A design.** Settings → Look → Brand lets you set Header text to Automatic (by contrast), White or Dark. Existing pages start with Automatic.\n- **The status card has a white surface and a visible clock.** Its edge and icon show the current state. The timestamp shows the full date and time with the UTC offset in the page’s time zone. Time details stays available. A cool grey-blue page and a deep brand-colour Subscribe button finish the design.\n\n### Upgrading from 1.11.51\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.52`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.51`.",
-  "contractChanges": {
-    "PAGE-009": {
-      "change": "changed",
-      "summary": "The default status card shows a clock and the public generation’s full date and time.",
-      "was": "The public generation label showed relative time with an absolute configured-zone tooltip when scripts ran. Initial HTML showed absolute time.",
-      "now": "The default card displays absolute configured-zone time with its UTC offset with or without scripting and updates it in place outside the live region. Time details stays available. Alternate templates retain the relative-time exception."
-    },
-    "PAGE-012": {
-      "change": "changed",
-      "summary": "The owner can choose the ink for the branded header.",
-      "was": "The branded header chose a readable ink by contrast against the saved accent.",
-      "now": "The branded header still chooses its ink by contrast by default. An owner can instead choose white or dark text in the Brand settings."
+  "publicReleaseNotes": "- **Visitors can subscribe by email through Run Edit Run's mail relay, confirm-first.** With `MAIL_PROVIDER=rer`, set `MAIL_RECIPIENTS=subscribers` and the relay's `MAIL_SUBSCRIBE_SITE_KEY`. Every other email stays owner-only. The public form carries the relay's Turnstile check and gives every address the same answer. The relay sends the confirmation in its own words, and Lamp makes the address active once the relay says it confirmed. Published updates reach confirmed addresses only, each with the relay's one-click unsubscribe. Until the relay takes the company's subscribers (its domain is proved), the page stays owner-only: no email form, and direct signup gets HTTP 409.\n- **The subscribe answer no longer claims a mail was sent.** It says a link is on its way if the address can get updates, so an address held by a confirmation limit is not told otherwise.\n- **A relay update whose incident's first message went to no one is sent.** Before, it waited for that message's relay ID forever.\n\n### Upgrading from 1.11.52\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.53`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.52`.",
+  "contractChanges": {},
+  "proseChanges": [
+    {
+      "document": "docs/deploy.md",
+      "section": "Or let visitors subscribe through the Run Edit Run relay",
+      "change": "added",
+      "date": "2026-11-29",
+      "summary": "Visitor email subscriptions through the platform relay, confirm-first.",
+      "was": "With the managed relay, visitor signup was available only by mailing anyone (MAIL_RECIPIENTS=any) or declined with owner-only mail.",
+      "now": "MAIL_RECIPIENTS=subscribers keeps owner-only mail and lets visitors subscribe through the relay's confirmation, bot check and one-click unsubscribe."
     }
-  },
+  ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.52`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.51`. On the status page of a restored copy, change Header text in Settings → Look → Brand and open the published page signed out. Verify the writing, current link, status card and buttons at desktop and phone widths. Open Time details and check the offset."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.53`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.52`. To turn on visitor subscriptions on a relay installation, add MAIL_RECIPIENTS=subscribers and MAIL_SUBSCRIBE_SITE_KEY (from mail.sender) to the input file and redeploy. Within five minutes the signed-out public page offers the email form if the relay takes the company's subscribers. Subscribe an address you own, press Confirm in the relay's mail, publish an update with Email selected, and check it arrives with the relay's unsubscribe link."
 }
