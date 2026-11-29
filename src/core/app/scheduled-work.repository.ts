@@ -12,6 +12,8 @@ export interface ScheduledWork {
   dependencies: number;
   metrics: number;
   subscriberExpiry: number;
+  /** A pending email address may have pressed Confirm in the relay's mail (MAIL_RECIPIENTS=subscribers). */
+  relaySubscribers: number;
   heldExpiry: number;
   restoreExpiry: number;
   incidents: number;
@@ -44,6 +46,7 @@ const dueSql = `
       OR EXISTS(SELECT 1 FROM incident_subscriptions WHERE ended_at IS NOT NULL)
       OR EXISTS(SELECT 1 FROM incident_subscriptions WHERE ended_at IS NULL AND include_report=0 AND resolution_at<=?6)
       OR EXISTS(SELECT 1 FROM incident_subscriptions WHERE ended_at IS NULL AND include_report=1 AND resolution_at<=?7)) AS subscriberExpiry,
+    EXISTS(SELECT 1 FROM subscribers WHERE state='pending' AND channel='email') AS relaySubscribers,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason IN ('held for Sorry cutover','held for Business cutover')
       AND created_at<?8) AS heldExpiry,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason='held for page data confirmation'

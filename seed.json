@@ -533,7 +533,13 @@
       "name": "MAIL_RECIPIENTS",
       "required": false,
       "secret": false,
-      "why": "any (default) keeps ordinary mail. owner turns every product email off exactly as MAIL_PROVIDER=none does, and the selected provider sends one message only: the sign-in link the installation owner (the setup claim's active Owner account) asks for on the sign-in page. Any other address gets the same answer and no mail."
+      "why": "any (default) keeps ordinary mail. owner turns every product email off exactly as MAIL_PROVIDER=none does, and the selected provider sends one message only: the sign-in link the installation owner (the setup claim's active Owner account) asks for on the sign-in page. Any other address gets the same answer and no mail. subscribers (MAIL_PROVIDER=rer only) is owner plus the public email form: the platform relay checks the visitor's Turnstile token, sends its own confirmation, and carries published updates only to addresses that pressed Confirm, each with its one-click unsubscribe."
+    },
+    {
+      "name": "MAIL_SUBSCRIBE_SITE_KEY",
+      "required": false,
+      "secret": false,
+      "why": "With MAIL_RECIPIENTS=subscribers: the relay's public Turnstile sitekey from mail.sender's answer. The public form renders that widget and the relay verifies its token."
     },
     {
       "name": "SENDGRID_WEBHOOK_PUBLIC_KEY",

@@ -13,3 +13,4 @@ export { RerMailSender } from "./rer";
 export { createMailSendRepository } from "./repository";
 export { verifySendGridWebhook } from "./sendgrid-webhooks";
 export { developmentMail } from "./development";
+export { RelaySubscriberMail, type RelayConfirmAnswer, type RelaySubscriberState } from "./relay-subscribers";

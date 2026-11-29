@@ -14,6 +14,11 @@ subscriber delivery; the steps below cover email and texts.
 
 Run Edit Run fleet, 17 November 2026.
 
+On Run Edit Run's managed relay, `MAIL_RECIPIENTS=subscribers` lets visitors
+subscribe while every other email stays owner-only: the relay checks the form,
+sends the confirmation and the unsubscribe link, and mails only addresses that
+confirmed ([deploy guide](deploy.md#or-let-visitors-subscribe-through-the-run-edit-run-relay)).
+
 **Settings → Notifications → Email delivery** reports the sender this installation
 actually uses. On a local `rer dev` installation, email is off even when a provider
 name is present: sign-in uses the one-click owner entry, subscriber pages say no

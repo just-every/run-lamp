@@ -6,7 +6,7 @@ import { isPublicSnapshotRead, publicSnapshotObject, publicSubscribeObject, publ
 import { answerStoredPublicArtifact } from "./home";
 import { createTrafficStorage } from "../traffic-alerts/storage";
 
-type SubscribeBindings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY" | "MAIL_RECIPIENTS">;
+type SubscribeBindings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY" | "MAIL_RECIPIENTS" | "MAIL_SUBSCRIBE_SITE_KEY">;
 
 /** Publication writes, sign-in, console requests, background builds and retained replicas
  * have separate named instances in the installed namespace. Only replicas use
@@ -31,9 +31,9 @@ export class SnapshotCache extends RetainedReplica<AppBindings> {
     }
     // Split installations can retain different signing keys on their two
     // Workers. Use the same key as the public form and subscriber link pages.
-    const { SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, MAIL_RECIPIENTS } = pageBindings;
+    const { SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, MAIL_RECIPIENTS, MAIL_SUBSCRIBE_SITE_KEY } = pageBindings;
     const bindings = {
-      ...this.env, SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY,
+      ...this.env, SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, MAIL_SUBSCRIBE_SITE_KEY,
       MAIL_RECIPIENTS: this.env.MAIL_RECIPIENTS === "owner" ? "owner" as const : MAIL_RECIPIENTS,
     };
     const execution = { waitUntil: promise => this.ctx.waitUntil(promise) } as ExecutionContext;

@@ -194,6 +194,39 @@ First check: open the sign-in page signed out, enter the owner address, and
 open the link in that inbox. Entering any other address must send nothing.
 Remove `MAIL_RECIPIENTS` and redeploy to turn ordinary email on.
 
+### Or let visitors subscribe through the Run Edit Run relay
+
+With Run Edit Run's managed relay (`MAIL_PROVIDER=rer`), set
+`MAIL_RECIPIENTS=subscribers` and `MAIL_SUBSCRIBE_SITE_KEY` (the relay's public
+form sitekey, in the relay sender's answer). Everything stays owner-only as
+above, except the public page's email form:
+
+- the form carries the relay's Cloudflare Turnstile check, and Lamp passes the
+  visitor's token to the relay unverified; a submit without a passing check is
+  refused;
+- the relay sends the one confirmation, in its own words, and hosts the
+  Confirm link; every visitor sees the same answer whether or not mail went;
+- Lamp keeps the address pending, and makes it an active subscriber once the
+  relay says it confirmed (checked every minute);
+- published updates go only to confirmed addresses, through the relay, which
+  adds its own one-click unsubscribe. An address that unsubscribed is refused
+  by the relay and Lamp stops sending to it.
+
+Incident follows by email and webhook subscriptions confirm in Lamp's own mail,
+so they stay unavailable in this mode.
+
+```text
+MAIL_PROVIDER=rer
+MAIL_RECIPIENTS=subscribers
+MAIL_FROM=…
+MAIL_RELAY_URL=…
+MAIL_API_KEY=…
+MAIL_SUBSCRIBE_SITE_KEY=…
+```
+
+First check: subscribe an address you own on the public page signed out,
+press Confirm in the relay's mail, then publish an update with Email selected.
+
 
 Lamp sends mail through SendGrid or Resend from an address on a domain you have
 authenticated there. Authenticate the exact domain of your sender address: for

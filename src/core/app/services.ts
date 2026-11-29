@@ -61,7 +61,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const extensions = createServerExtensionMount();
   const {
     publicSnapshots: inlineSnapshots, statusPages, scopedSnapshots,
-    mail, local, mailConfiguration, smsConfiguration, webhookSecrets,
+    mail, local, mailConfiguration, relaySubscribers, smsConfiguration, webhookSecrets,
   } = createSnapshotServices(bindings, blobs, extensions, execution);
   const ownerSignInMail = createOwnerSignInTransport(bindings, extensions.adapters["mail.sender.v1"]);
   const requestPublication = createRequestPublication(inlineSnapshots, bindings.JOBS, async () =>
@@ -121,6 +121,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     pageStatusRollup: extensions.publicSnapshotPolicies.pageStatusRollup,
     effectsPaused: bindings.EFFECTS_PAUSED === "1",
     mail,
+    relaySubscribers: relaySubscribers?.configured ? relaySubscribers : undefined,
     pageName: configuredPageName,
     emailBranding: async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { branding: settings.emailBranding, hasLogo: Boolean(settings.logoKey) }; },
     fromAddress: configuredFromAddress,
@@ -216,6 +217,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     sms,
     onLimitAlert: alert=>deliveries.queueOperatorAlert(alert),
     mail,
+    relay: relaySubscribers,
     pageName: configuredPageName,
     fromAddress: configuredFromAddress,
     tokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,

@@ -56,8 +56,11 @@ export interface AppBindings {
   MAIL_FROM_ADDRESS: string;
   MAIL_PROVIDER_API_KEY?: string;
   MAIL_PROVIDER?: "none" | "rer" | "resend" | "sendgrid" | "mailgun" | "ses" | "postmark";
-  /** owner: product mail stays off and only the owner's own sign-in link is sent. Default any. */
-  MAIL_RECIPIENTS?: "any" | "owner";
+  /** owner: product mail stays off and only the owner's own sign-in link is sent. subscribers (MAIL_PROVIDER=rer only): the
+   * same, plus visitor subscriptions confirmed by the platform relay and updates to those confirmed subscribers. Default any. */
+  MAIL_RECIPIENTS?: "any" | "owner" | "subscribers";
+  /** The relay's public Turnstile sitekey for the visitor subscribe form (mail.sender's answer). */
+  MAIL_SUBSCRIBE_SITE_KEY?: string;
   MAIL_SECONDARY_PROVIDER?: "resend" | "sendgrid" | "mailgun" | "ses" | "postmark";
   MAIL_SECONDARY_API_KEY?: string;
   SES_REGION?: string;

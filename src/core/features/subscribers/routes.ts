@@ -62,7 +62,7 @@ function parsedComponentIds(value: unknown) {
   });
 }
 
-export function registerSubscriberRoutes(app: Hono<AppEnv>, service: SubscribersService, options: { rateLimiter?: PublicWriteRateLimiter; check?: ReturnType<typeof createPublicSubscribeCheck>; prelaunch?: () => Promise<boolean>; localMail?: boolean; smsConfigured?: () => boolean } = {}) {
+export function registerSubscriberRoutes(app: Hono<AppEnv>, service: SubscribersService, options: { rateLimiter?: PublicWriteRateLimiter; check?: ReturnType<typeof createPublicSubscribeCheck>; prelaunch?: () => Promise<boolean>; localMail?: boolean; smsConfigured?: () => boolean; relaySubscribers?: boolean } = {}) {
   registerSubscriberIntakeRoutes(app,service,options);
   // The link pages of existing subscribers keep working before launch, but offer no way back to a form that is not there.
   const subscribeOffered = async () => !(await options.prelaunch?.());
@@ -78,10 +78,21 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     const body = await context.req.parseBody({ all: true });
     const parsed = emailSchema.safeParse({ email: body.email });
     if (!parsed.success) return result("Check your email address", "Enter a valid email address.", 400);
-    if (productMailOff(context.env)) return unavailable();
+    if (productMailOff(context.env) && !options.relaySubscribers) return unavailable();
     try {
       const componentIds = parsedComponentIds(body.componentId);
-      if (await options.check?.(context.req.raw, body)) {
+      if (options.relaySubscribers) {
+        // The relay's Turnstile widget: the token goes to the relay unverified, with the confirm call.
+        const checkFailed = () => result("Subscription check failed", "The subscription check didn’t finish. Go back and try again.", 403);
+        const token = body["cf-turnstile-response"];
+        if (typeof token !== "string" || !token || token.length > 2048) return checkFailed();
+        if (await options.check?.(context.req.raw, body)) {
+          const answer = await service.requestRelaySubscription(parsed.data.email, token, context.req.header("CF-Connecting-IP")?.trim() || undefined, componentIds, formPreferences(body));
+          if (answer === "check_failed") return checkFailed();
+          if (answer === "limited") return result("Too many requests", "This page is taking a lot of subscriptions right now. Try again in a minute.", 429);
+          if (answer === "unavailable") return result("Subscriptions unavailable", "Subscriptions are unavailable right now. Try again later.", 503);
+        }
+      } else if (await options.check?.(context.req.raw, body)) {
         const preferences = formPreferences(body);
         await service.requestEmailSubscription(parsed.data.email, new URL(context.req.url).origin, componentIds, preferences);
       }

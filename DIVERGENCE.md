@@ -141,6 +141,19 @@ With product mail off, the public page explains that email updates are off and
 keeps its feed links. A visitor's direct email signup receives HTTP 409 without
 storing a subscription.
 
+## Visitor subscriptions through the platform relay — 29 November 2026
+
+Owner-only mail declined every visitor, so a company's status page could not
+take subscribers. `MAIL_RECIPIENTS=subscribers` (Run Edit Run relay only) keeps
+all product mail owner-only and adds one recipient class the relay itself
+controls: an address that pressed Confirm in the relay's own mail. The relay
+checks the form's Turnstile token, words the confirmation, hosts its links,
+limits confirmations per address, company and tool, answers every request alike,
+and adds a one-click unsubscribe to each update. Lamp keeps the address only to
+know whom to send to; the relay's status decides active, pending or gone. The
+subscribe answer no longer claims a mail went: an address the relay's limits
+hold gets the same answer and no second link.
+
 ## Notification provider guidance — 12 November 2026
 
 Settings → Notifications reports the composed sender's actual configuration and

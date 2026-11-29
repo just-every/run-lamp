@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { appApi,useAppData } from '../../../app/client/ui/api';
 import { FormError } from '../../../app/client/ui/states';
 
-export type MailSettings={local:boolean;primaryProvider:string|null;configuredSecondaryProvider:string|null;secondaryProvider:string|null};
+export type MailSettings={local:boolean;primaryProvider:string|null;subscribers?:boolean;configuredSecondaryProvider:string|null;secondaryProvider:string|null};
 const names:Record<string,string>={rer:'RER',resend:'Resend',sendgrid:'SendGrid',mailgun:'Mailgun',ses:'Amazon SES',postmark:'Postmark',custom:'Custom adapter'};
 const label=(provider:string)=>names[provider]??provider;
 

@@ -461,19 +461,20 @@ test('BASE-ACCESS-001 BASE-ACCESS-002 SUB-001 SUB-002 SUB-003 SUB-005 SUB-006 SU
 
 // One sender-readiness behaviour across managed and owner-supplied mail.
 // Only transport replies and initial installation/session state are fixtures.
-test('Managed sender readiness clears an obsolete failure and enables subscriber mail; missing mail credentials remain actionable and unavailable', { timeout: 120_000 }, async () => {
+test('Managed sender readiness clears an obsolete failure and enables subscriber mail; relay subscribers confirm first and leave; missing mail credentials remain actionable and unavailable', { timeout: 180_000 }, async () => {
   const built = await buildMailWorker();
   const secret = 'synthetic-lamp-session-secret-aaaaaaaaaaaa';
   const session = randomBytes(32).toString('base64url');
   const sessionHash = await hashToken(secret, 'session', session);
   for (const configuration of [
     { provider: 'rer', ready: true },
+    { provider: 'rer', ready: true, recipients: 'subscribers' },
     { provider: 'rer', ready: false },
     { provider: 'resend', ready: false },
   ]) {
-    const { provider, ready } = configuration;
+    const { provider, ready, recipients } = configuration;
     const state = await mkdtemp(join(tmpdir(), 'synthetic-lamp-sender-'));
-    const submissions = [];
+    const submissions = [], relayCalls = [], relayStates = new Map();
     const runtime = new Miniflare(convertV4MiniflareOptions({
       name: 'synthetic-lamp-sender', modules: true, script: built.outputFiles[0].text,
       port: 0, inspectorPort: 0, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'],
@@ -482,14 +483,26 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         SUBSCRIBER_TOKEN_SECRET: 'synthetic-lamp-subscriber-secret-bbbbbbbb',
         MAIL_FROM_ADDRESS: 'status@example.test', MAIL_FROM: 'status@example.test',
         ...(ready ? { MAIL_API_KEY: 'synthetic-lamp-managed-key' } : {}),
+        ...(recipients ? { MAIL_RECIPIENTS: recipients, MAIL_SUBSCRIBE_SITE_KEY: '1x00000000000000000000AA' } : {}),
         MAIL_RELAY_URL: 'https://relay.example.test/api/managed-mail/send' },
       d1Databases: ['DB'], r2Buckets: ['SNAPSHOTS'],
       durableObjects: { SNAPSHOT_CACHE: { className: 'SnapshotCache', useSQLite: true } },
       queueProducers: { JOBS: 'synthetic-lamp-sender-jobs' }, resourcePersistencePath: join(state, 'storage'),
       outboundService: async request => {
-        assert.equal(request.url, 'https://relay.example.test/api/managed-mail/send', 'readiness never requests a platform provider account');
         assert.equal(request.method, 'POST');
-        submissions.push(await request.json());
+        const url = new URL(request.url), body = await request.json();
+        // The relay's subscriber doors (platform business.md): confirm, status and send, with the tool's key.
+        if (url.pathname.startsWith('/api/managed-mail/subscribers/')) {
+          assert.equal(url.origin, 'https://relay.example.test');
+          assert.equal(request.headers.get('Authorization'), 'Bearer synthetic-lamp-managed-key');
+          relayCalls.push({ door: url.pathname.slice('/api/managed-mail/subscribers/'.length), body });
+          if (url.pathname.endsWith('/confirm')) return body.turnstileToken === 'synthetic-turnstile-pass' ? Response.json({ accepted: true }, { status: 202 }) : Response.json({ code: 'subscriber_check_failed' }, { status: 403 });
+          if (url.pathname.endsWith('/status')) return Response.json({ list: 'updates', state: relayStates.get(body.email) ?? 'none' });
+          return relayStates.get(body.to) === 'confirmed' ? Response.json({ accepted: true, queued: true, messageId: `<synthetic-lamp-update-${relayCalls.length}@relay.example.test>` }, { status: 202 })
+            : Response.json({ code: 'business_mail_subscriber_not_confirmed' }, { status: 403 });
+        }
+        assert.equal(request.url, 'https://relay.example.test/api/managed-mail/send', 'readiness never requests a platform provider account');
+        submissions.push(body);
         return Response.json({ messageId: '<synthetic-lamp-sender-1@relay.example.test>' }, { status: 202 });
       },
     }));
@@ -515,6 +528,65 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.equal(response.status, 200);
         return (await response.json()).live;
       };
+      if (recipients === 'subscribers') {
+        const cookie = '__Host-operator_session=' + session;
+        const raw = (path, init = {}) => runtime.dispatchFetch(new URL(path, appOrigin).href, { redirect: 'manual', ...init, headers: { Host: new URL(path, appOrigin).host, ...init.headers } });
+        const call = async (path, body, method = body ? 'POST' : 'GET') => raw(path, await withDraftVersion(path,
+          { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { Origin: appOrigin, Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) } },
+          read => raw(read, { headers: { Cookie: cookie } })));
+        const tick = async () => assert.equal((await raw('/__test/tick')).status, 204);
+        const listed = async () => (await (await call('/api/app/subscribers')).json()).subscribers.map(row => [row.destination, row.state]).sort();
+        const visitor = { Host: 'status.example.test', Origin: pageOrigin, Accept: 'text/html', 'CF-Connecting-IP': '192.0.2.7', 'Content-Type': 'application/x-www-form-urlencoded' };
+        const subscribe = (email, token) => submitPublicSubscription(runtime.dispatchFetch.bind(runtime), pageOrigin + '/subscribe',
+          { method: 'POST', headers: visitor, body: new URLSearchParams({ email, ...(token ? { 'cf-turnstile-response': token } : {}) }) });
+        const challenge = await (await runtime.dispatchFetch(pageOrigin + '/subscribe/challenge', { headers: { Host: 'status.example.test', Accept: 'application/json' } })).json();
+        assert.equal(challenge.siteKey, '1x00000000000000000000AA', 'the form renders the relay\'s widget');
+        assert.equal(challenge.action, 'subscribe');
+        // A submit without a passing bot check is refused, and stores nothing.
+        assert.equal((await subscribe(reader)).status, 403);
+        assert.equal(relayCalls.length, 0, 'no token, no relay call');
+        assert.equal((await subscribe(reader, 'synthetic-turnstile-refused')).status, 403);
+        assert.deepEqual(await listed(), []);
+        // Confirm-first: the relay mails its own confirmation; every address gets the same answer.
+        const answers = [];
+        for (const email of [reader, pending]) {
+          const response = await subscribe(email, 'synthetic-turnstile-pass');
+          assert.equal(response.status, 202, await response.clone().text());
+          answers.push((await response.text()).replaceAll(email, 'ADDRESS'));
+        }
+        assert.equal(answers[0], answers[1], 'no address enumeration');
+        assert.deepEqual(relayCalls.filter(row => row.door === 'confirm').slice(1).map(row => row.body),
+          [reader, pending].map(email => ({ email, turnstileToken: 'synthetic-turnstile-pass', remoteIp: '192.0.2.7' })), 'the token goes to the relay unverified');
+        assert.equal(submissions.length, 0, 'Lamp sends no confirmation of its own');
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'pending']]);
+        relayStates.set(reader, 'confirmed');
+        await tick();
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']], 'the relay\'s confirmation makes the address active');
+        // An update reaches the confirmed subscriber only, through the relay's subscriber door, with no Lamp unsubscribe link.
+        const created = await call('/api/app/components', { groupId: null, name: 'Payments', description: '', internal: false, displayOrder: 0, note: '' });
+        assert.equal(created.status, 201); const component = (await created.json()).component;
+        const incidentResponse = await call('/api/app/incidents', { title: 'Synthetic payment delays', components: [{ componentId: component.id, state: 'Partially unavailable', relationship: 'Primary' }] });
+        assert.equal(incidentResponse.status, 201); const incident = (await incidentResponse.json()).incident;
+        const publish = async customerImpact => {
+          const saved = await call(`/api/app/incidents/${incident.id}/draft`, { lifecycle: 'Monitoring', affectedAudience: 'Payment customers', customerImpact, whatStillWorks: 'Balances remain readable.', details: 'Operators are restoring service.', nextUpdateAt: new Date(Date.now() + 3600000).toISOString() }, 'PUT');
+          assert.equal(saved.status, 200, await saved.clone().text());
+          const published = await call(`/api/app/incidents/${incident.id}/publish`, { channels: ['email'] });
+          assert.equal(published.status, 200, await published.clone().text());
+          await tick();
+        };
+        await publish('Synthetic payments are delayed.');
+        const sends = relayCalls.filter(row => row.door === 'send');
+        assert.deepEqual(sends.map(row => row.body.to), [reader], 'only the confirmed address is sent the update');
+        assert.ok(sends[0].body.text.includes('Synthetic payments are delayed.'));
+        assert.doesNotMatch(sends[0].body.text, /\/unsubscribe\/|\/manage\//, 'the relay\'s unsubscribe is the only one');
+        assert.equal(sends[0].body.listUnsubscribe, undefined);
+        // Unsubscribed at the relay: the next send is refused, the relay's status says gone, Lamp stops.
+        relayStates.set(reader, 'unsubscribed');
+        await publish('Synthetic payments are recovering.');
+        assert.deepEqual(relayCalls.filter(row => row.door === 'send').map(row => row.body.to), [reader, reader]);
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'deactivated']]);
+        continue;
+      }
       const before = await live();
       assert.equal(before.senderVerificationManaged, ready);
       assert.equal(before.sender.state, ready ? 'verified' : 'failed');

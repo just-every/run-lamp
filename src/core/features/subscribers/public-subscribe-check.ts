@@ -5,12 +5,18 @@ import type { PublicWriteRateLimiter } from "../../platform/security/rate-limite
 const minAgeMs = 1_000;
 const maxAgeMs = 15 * 60_000;
 export const turnstileAction = "lamp_subscribe";
+/** The platform relay's widget checks this action (platform public/agents/business.md). */
+const relayTurnstileAction = "subscribe";
 export const turnstileOrigin = "https://challenges.cloudflare.com";
 
-type Settings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY">;
+type Settings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY" | "MAIL_RECIPIENTS" | "MAIL_SUBSCRIBE_SITE_KEY">;
 type Form = Record<string, unknown>;
 
+/** MAIL_RECIPIENTS=subscribers: the relay's widget and the relay's own verification replace Lamp's Turnstile keys. */
+const relayChecked = (settings: Settings) => settings.MAIL_RECIPIENTS === "subscribers";
+
 export function publicTurnstileSiteKey(settings: Settings) {
+  if (relayChecked(settings)) return settings.MAIL_SUBSCRIBE_SITE_KEY?.trim() || undefined;
   return settings.TURNSTILE_SECRET_KEY?.trim() && settings.TURNSTILE_SITE_KEY?.trim() || undefined;
 }
 
@@ -39,13 +45,15 @@ async function signature(secret: string, request: Request, payload: string) {
 export async function issuePublicSubscribeChallenge(settings: Settings, request: Request) {
   const secret = settings.SUBSCRIBER_TOKEN_SECRET;
   const siteKey = publicTurnstileSiteKey(settings);
-  if (!secret || ((settings.TURNSTILE_SECRET_KEY?.trim() || settings.TURNSTILE_SITE_KEY?.trim()) && !siteKey)) return null;
+  const keysRequired = relayChecked(settings) || Boolean(settings.TURNSTILE_SECRET_KEY?.trim() || settings.TURNSTILE_SITE_KEY?.trim());
+  if (!secret || (keysRequired && !siteKey)) return null;
   const payload = `${Date.now()}.${createOpaqueToken()}`;
   return {
     token: `${payload}.${await signature(secret, request, payload)}`,
     waitMs: minAgeMs,
     expiresInMs: maxAgeMs,
     siteKey,
+    action: relayChecked(settings) ? relayTurnstileAction : turnstileAction,
   };
 }
 
@@ -99,6 +107,7 @@ export function createPublicSubscribeCheck(settings: Settings, limiter: PublicWr
       // With no durable reservation, the public request cannot send mail.
       return false;
     }
-    return verifyTurnstile(settings, request, body["cf-turnstile-response"]);
+    // A Turnstile token verifies once: with the relay's widget, the relay verifies it with the confirm call.
+    return relayChecked(settings) || verifyTurnstile(settings, request, body["cf-turnstile-response"]);
   };
 }

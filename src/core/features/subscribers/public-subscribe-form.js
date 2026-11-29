@@ -16,7 +16,7 @@
     return turnstileScript;
   }
 
-  async function solveTurnstile(form, sitekey) {
+  async function solveTurnstile(form, sitekey, action) {
     const turnstile = await loadTurnstile();
     const container = document.createElement("div");
     container.dataset.subscribeWidget = "";
@@ -26,7 +26,7 @@
       return await new Promise((resolve, reject) => {
         widget = turnstile.render(container, {
           sitekey,
-          action: "lamp_subscribe",
+          action,
           appearance: "interaction-only",
           size: "compact",
           "response-field": false,
@@ -92,7 +92,7 @@
       try {
         let data = await challenge();
         if (data.siteKey) {
-          field(form, "cf-turnstile-response", await solveTurnstile(form, data.siteKey));
+          field(form, "cf-turnstile-response", await solveTurnstile(form, data.siteKey, data.action));
           data = await challenge();
         }
         const remaining = data.ready - performance.now();
