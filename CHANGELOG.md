@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.54
+
+- **Every public page carries the status page's header.** The subscribe answer, the confirm, manage and unsubscribe pages, and the Teams, Slack and SMS answers show the uploaded logo whole, the tagline and the page tabs, as the status, incident and history pages do. Before, they showed a small square mark and no tagline.
+- **The current tab is a pale pill with the brand colour as its writing**, darkened where needed so it reads for any brand colour. The subscribe form's buttons take the header Subscribe's deep brand shade with white writing.
+- **A relay unsubscribe lowers the subscriber count without a send.** Every five minutes Lamp also reads the next active email addresses from the relay and deactivates any the relay says unsubscribed.
+
+### Upgrading from 1.11.53
+
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.54`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.53`.
+
 ## 1.11.53
 
 - **Visitors can subscribe by email through Run Edit Run's mail relay, confirm-first.** With `MAIL_PROVIDER=rer`, set `MAIL_RECIPIENTS=subscribers` and the relay's `MAIL_SUBSCRIBE_SITE_KEY`. Every other email stays owner-only. The public form carries the relay's Turnstile check and gives every address the same answer. The relay sends the confirmation in its own words, and Lamp makes the address active once the relay says it confirmed. Published updates reach confirmed addresses only, each with the relay's one-click unsubscribe. Until the relay takes the company's subscribers (its domain is proved), the page stays owner-only: no email form, and direct signup gets HTTP 409.

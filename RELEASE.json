@@ -1,22 +1,12 @@
 {
-  "version": "1.11.53",
-  "previousVersion": "1.11.52",
+  "version": "1.11.54",
+  "previousVersion": "1.11.53",
   "date": "2026-11-29",
-  "publicReleaseNotes": "- **Visitors can subscribe by email through Run Edit Run's mail relay, confirm-first.** With `MAIL_PROVIDER=rer`, set `MAIL_RECIPIENTS=subscribers` and the relay's `MAIL_SUBSCRIBE_SITE_KEY`. Every other email stays owner-only. The public form carries the relay's Turnstile check and gives every address the same answer. The relay sends the confirmation in its own words, and Lamp makes the address active once the relay says it confirmed. Published updates reach confirmed addresses only, each with the relay's one-click unsubscribe. Until the relay takes the company's subscribers (its domain is proved), the page stays owner-only: no email form, and direct signup gets HTTP 409.\n- **The subscribe answer no longer claims a mail was sent.** It says a link is on its way if the address can get updates, so an address held by a confirmation limit is not told otherwise.\n- **A relay update whose incident's first message went to no one is sent.** Before, it waited for that message's relay ID forever.\n\n### Upgrading from 1.11.52\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.53`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.52`.",
+  "publicReleaseNotes": "- **Every public page carries the status page's header.** The subscribe answer, the confirm, manage and unsubscribe pages, and the Teams, Slack and SMS answers show the uploaded logo whole, the tagline and the page tabs, as the status, incident and history pages do. Before, they showed a small square mark and no tagline.\n- **The current tab is a pale pill with the brand colour as its writing**, darkened where needed so it reads for any brand colour. The subscribe form's buttons take the header Subscribe's deep brand shade with white writing.\n- **A relay unsubscribe lowers the subscriber count without a send.** Every five minutes Lamp also reads the next active email addresses from the relay and deactivates any the relay says unsubscribed.\n\n### Upgrading from 1.11.53\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.54`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.53`.",
   "contractChanges": {},
-  "proseChanges": [
-    {
-      "document": "docs/deploy.md",
-      "section": "Or let visitors subscribe through the Run Edit Run relay",
-      "change": "added",
-      "date": "2026-11-29",
-      "summary": "Visitor email subscriptions through the platform relay, confirm-first.",
-      "was": "With the managed relay, visitor signup was available only by mailing anyone (MAIL_RECIPIENTS=any) or declined with owner-only mail.",
-      "now": "MAIL_RECIPIENTS=subscribers keeps owner-only mail and lets visitors subscribe through the relay's confirmation, bot check and one-click unsubscribe."
-    }
-  ],
+  "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.53`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.52`. To turn on visitor subscriptions on a relay installation, add MAIL_RECIPIENTS=subscribers and MAIL_SUBSCRIBE_SITE_KEY (from mail.sender) to the input file and redeploy. Within five minutes the signed-out public page offers the email form if the relay takes the company's subscribers. Subscribe an address you own, press Confirm in the relay's mail, publish an update with Email selected, and check it arrives with the relay's unsubscribe link."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.54`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.53`. On a restored copy with an uploaded logo, subscribe from the signed-out public page and check the answer page shows the logo whole, the tagline and the tabs at desktop and phone widths, the same header as the status page."
 }
