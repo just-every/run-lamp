@@ -5,6 +5,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 
 import type { AppEnv } from "../../app/types";
+import { productMailOff } from "../../app/mail";
 import { MailUnavailableError } from "../../platform/mail";
 import type { PublicWriteRateLimiter } from "../../platform/security/rate-limiter";
 import { bodyLimit } from "hono/body-limit";
@@ -14,6 +15,7 @@ import { renderSubscribeResult, renderSubscriberManagementPage, renderSubscriber
 import { registerSubscriberIntakeRoutes } from "./intake-routes";
 import { webhookFormatSchema } from "./webhook-format";
 import { answerPublicSubscribeChallenge, type createPublicSubscribeCheck } from "./public-subscribe-check";
+import { emailUpdatesOff } from "./public-subscription-channels";
 
 const subscriberQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
@@ -70,11 +72,13 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
   app.post("/subscribe", bodyLimit({ maxSize: 16_384 }), async (context) => {
     const pageName = await service.getPageName();
     const result = (title: string, message: string, status: number) => publicFormResponse(context.req.raw, title, message, status, pageName);
+    const unavailable = () => publicFormResponse(context.req.raw, "Email updates are off", emailUpdatesOff, 409, pageName, false);
     if (context.req.header("Sec-Fetch-Site") === "cross-site") return result("Subscription unavailable", "Cross-site subscription requests are not accepted.", 403);
     // all: true keeps every ticked componentId; without it Hono keeps only the last one.
     const body = await context.req.parseBody({ all: true });
     const parsed = emailSchema.safeParse({ email: body.email });
     if (!parsed.success) return result("Check your email address", "Enter a valid email address.", 400);
+    if (productMailOff(context.env)) return unavailable();
     try {
       const componentIds = parsedComponentIds(body.componentId);
       if (await options.check?.(context.req.raw, body)) {
@@ -89,7 +93,7 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     } catch (error) {
       if (error instanceof SubscriberLimitError) return full(context.req.raw, pageName);
       if (error instanceof z.ZodError) return result("Check your preferences", "Choose supported update events and an incident threshold.", 400);
-      if (error instanceof MailUnavailableError) return result("Subscriptions unavailable", "Subscriptions are not configured because this deployment has no mail sender. No confirmation email was sent.", 503);
+      if (error instanceof MailUnavailableError) return unavailable();
       throw error;
     }
   });

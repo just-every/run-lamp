@@ -663,7 +663,16 @@ test('Mail-off keeps email unavailable, operator alerts pending and status work 
     const publicPage = await raw(pageOrigin + '/'); assert.equal(publicPage.status, 200);
     const html = await publicPage.text(); assert.ok(html.includes(incident.title) && html.includes(maintenance.title));
     assert.doesNotMatch(html, /<form\b[^>]*action=["']\/subscribe["']/i, 'a deliberately mail-off page offers no email subscription form');
-    assert.match(html, /Email subscriptions are unavailable/i);
+    assert.match(html, /email updates.*switched on/i);
+    assert.match(html, /href="\/feed\.rss"/);
+    const subscription = await submitPublicSubscription(raw, pageOrigin + '/subscribe', {
+      method: 'POST', headers: { Origin: pageOrigin, Accept: 'text/html' }, body: new URLSearchParams({ email: reader }),
+    });
+    assert.equal(subscription.status, 409);
+    const decline = await subscription.text();
+    assert.match(decline, /email updates.*switched on/i);
+    assert.doesNotMatch(decline, /href="\/#subscribe"/);
+    assert.equal((await (await call('/api/app/subscribers')).json()).subscribers.length, 0);
     const permalink = await raw(`${pageOrigin}/incidents/${incident.reference}`);
     assert.equal(permalink.status, 200);
     const incidentHtml = await permalink.text();
@@ -808,7 +817,7 @@ test('The built hosted mail-off owner signs in, finishes native first-run after 
           assert.equal(await addSubscriber.locator('button[type="submit"]').isDisabled(), true);
           await page.goto(pageOrigin + '/');
           assert.equal(await page.locator('form[action="/subscribe"]').count(), 0, 'the hosted public page does not offer unusable email signup');
-          await page.getByText('Email subscriptions are unavailable for this installation.', { exact: true }).first().waitFor();
+          await page.getByText(/email updates.*switched on/i).first().waitFor();
         }
         if (provider === 'resend' && choice === 'skip') {
           await page.goto(appOrigin + '/app/incidents/new');

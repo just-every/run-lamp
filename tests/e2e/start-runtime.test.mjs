@@ -512,13 +512,14 @@ test("DOCS-001 PAGE-020 — the built single Worker preserves public docs, Hono 
   });
   assert.equal((await submit("email=invalid")).status, 400, "subscription validation survives forwarding the request body");
   assert.equal((await submit("email=reader%40example.test", { "Sec-Fetch-Site": "cross-site" })).status, 403);
-  assert.equal((await submit("email=reader%40example.test")).status, 202, "a request without a bot check receives the neutral response");
+  assert.equal((await submit("email=reader%40example.test")).status, 409, "the disabled channel also declines submissions without a challenge");
   const challenge = await pageRequest("/subscribe/challenge");
   assert.equal(challenge.status, 200);
   const { token, waitMs } = await challenge.json();
   await new Promise(resolveWait => setTimeout(resolveWait, waitMs));
   const guarded = await submit(new URLSearchParams({ email: "reader@example.test", subscribeToken: token, subscribeWebsite: "" }).toString());
-  assert.equal(guarded.status, 503, "owner-only mail refuses a visitor even with a valid challenge");
+  assert.equal(guarded.status, 409, "owner-only mail refuses a visitor even with a valid challenge");
+  assert.match(await guarded.text(), /email updates.*switched on/i);
 
   const snapshotBeforeD1Failure = await waitForPublicSnapshot();
   await run("pnpm", ["exec", "wrangler", "d1", "execute", "DB", "--local", "--config", artifactPath, "--persist-to", statePath, "--command", "DROP TABLE page_settings"]);

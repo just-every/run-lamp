@@ -137,6 +137,9 @@ confirmation email and a configured webhook sender. The incident's report
 choice accompanies each available incident channel.
 When local mail is suppressed, the public page and incident permalink hide
 email signup using the same sender availability shown in Settings.
+With product mail off, the public page explains that email updates are off and
+keeps its feed links. A visitor's direct email signup receives HTTP 409 without
+storing a subscription.
 
 ## Notification provider guidance — 12 November 2026
 

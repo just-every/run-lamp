@@ -544,7 +544,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "dfba474e86c34c26a0a492bec1cc2d0d4a35f04f2cdce26d194b76ec782a049c",
+      "sha256": "ac569a831b795d556a57c4768946f194c692cf0eab85514a123e7a3de52fcca7",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -6332,7 +6332,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/reader.ts": {
-      "sha256": "1742a372a896d250c3e9930a26d4e5c85e4535727fda8237ce5053e3f639b0d7",
+      "sha256": "10e8983d82289f52f9ae28d618eb3214ed88949a31d3c21579ac8c18c2930b26",
       "executable": false
     },
     "src/core/features/public-snapshot/record-markup.ts": {
@@ -7132,7 +7132,7 @@
       "executable": false
     },
     "src/core/features/subscribers/public-subscription-channels.ts": {
-      "sha256": "7f2e3b9acbc46e60f34a48a0ea89d039a3970b359bc9a8fde3e4c65ef068057c",
+      "sha256": "014f897a5f79ffbed681de1ac07658deb362519edccf181c2874b11dee0fd71f",
       "executable": false
     },
     "src/core/features/subscribers/repository.ts": {
@@ -7140,7 +7140,7 @@
       "executable": false
     },
     "src/core/features/subscribers/routes.ts": {
-      "sha256": "40eaf8b6d79848e4346f0d628d77204106fbdc0d5c08657196e0a44c4cf766a1",
+      "sha256": "2c5de32b7a0c76ae66e1efcc6b1005267ccf30ab33c89587b1b01ae22f9e0be0",
       "executable": false
     },
     "src/core/features/subscribers/service.ts": {
@@ -9336,7 +9336,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "55ef41ade475cc438cd2990f26000374b95f7fb42ad251e724376a67ad7a3536",
+      "sha256": "d8005ad87563bc071e14174a621c63b59d9989ed1fa758d5a4b1d18a17442a21",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {
@@ -9388,7 +9388,7 @@
       "executable": false
     },
     "tests/e2e/start-runtime.test.mjs": {
-      "sha256": "25124af5870b8844f933436ebdec5487b635521f7c4a814f25240be2c1ad8713",
+      "sha256": "8b72ab954223da1f955266c74b41cd237cb44b3be840bc5f681092b89daddd40",
       "executable": false
     },
     "tests/e2e/statuspage-import.test.mjs": {
