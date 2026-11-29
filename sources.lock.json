@@ -6348,7 +6348,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/reader.ts": {
-      "sha256": "e4357966ec1f11fa24043dd6d72266d5f1f5cf64e6e34f011f331573333ad8cb",
+      "sha256": "ce2c4e2ea39ad03d302ffbc87948b20b506036e2777d28d850365e90240806d4",
       "executable": false
     },
     "src/core/features/public-snapshot/record-markup.ts": {
