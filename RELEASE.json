@@ -1,22 +1,22 @@
 {
-  "version": "1.11.48",
-  "previousVersion": "1.11.47",
-  "date": "2026-11-28",
-  "publicReleaseNotes": "- **Signing in, setting up Lamp and running the console fit on Workers Free.** The affected paths used about 1 ms of Worker CPU or less in hosted measurements, down from a cold peak of 224 ms. This includes creating an incident, previewing it and saving its draft.\n- **Public incident pages and publication checks fit on Workers Free.** The homepage streams a current snapshot directly from storage. If Lamp needs a retained copy, it reads it in the same Durable Object instance that serves incident pages. An incident document request uses about two Durable Object requests. The public host continues to keep console and sign-in routes private.\n\n### Upgrading from 1.11.47\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.48`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. Upgrade in place with the existing SnapshotCache class, `SNAPSHOT_CACHE` binding and jobs Queue. The stored public page rebuilds once after the update.",
+  "version": "1.11.49",
+  "previousVersion": "1.11.48",
+  "date": "2026-11-29",
+  "publicReleaseNotes": "- **Your uploaded logo, the public history and the subscribe form fit on Workers Free.** In hosted measurements the Worker used about 2 ms of CPU or less on these paths, down from peaks of 73 ms for the logo, 49 ms for history and 39 ms for a subscription. The logo streams from the current stored snapshot and revalidates without opening the image. Public history uses the `public-snapshot-reads` Durable Object instance that already serves incident pages. A subscription runs the existing form, bot check and mail handler in a separate `public-subscribe` instance, and owner-only mail still sends nothing to visitors.\n\n### Upgrading from 1.11.48\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.49`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. Upgrade in place with the existing SnapshotCache class, `SNAPSHOT_CACHE` binding and jobs Queue. This update requires no new resources or migrations. The stored public page rebuilds once after the update.",
   "contractChanges": {},
   "proseChanges": [
     {
       "document": "OPERATIONS.md",
       "section": "Dependency failure",
       "change": "changed",
-      "date": "2026-11-28",
-      "summary": "Setup, sign-in, incident preparation and public incident reads fit the Workers Free CPU budget.",
-      "was": "The HTTP Worker handled first-run, incident drafts, incident pages and retained homepage reads.",
-      "now": "The HTTP Worker sends sign-in to operator-auth, console reads and incident preparation to operator-console-reads, and public incident and retained homepage reads to public-snapshot-reads. Publication status checks use public-snapshot-reads as well. These are named instances of the existing SnapshotCache Durable Object."
+      "date": "2026-11-29",
+      "summary": "The uploaded logo, public history and visitor subscriptions fit the Workers Free CPU budget.",
+      "was": "The HTTP Worker ran the full application for the uploaded logo, public history and the subscribe form.",
+      "now": "The HTTP Worker streams the uploaded logo from the current R2 snapshot and answers its revalidations from R2 metadata. Public history uses public-snapshot-reads. The subscription challenge stays in the HTTP Worker, and the subscribe form runs in public-subscribe. Aggregate logo traffic is counted in public-asset-traffic. These are named instances of the existing SnapshotCache Durable Object."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.48`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. Upgrade in place with the existing SnapshotCache class, `SNAPSHOT_CACHE` binding and jobs Queue. The stored public page rebuilds once after the update. Verify first setup on a disposable installation, then sign in, create and preview an incident, save its draft, publish it, and open its public page. Check cold HTTP Worker CPU against the 10 ms Free limit and SnapshotCache requests against the daily Free allowance."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.49`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. Upgrade in place with the existing SnapshotCache class, `SNAPSHOT_CACHE` binding and jobs Queue. This update requires no new resources or migrations. The stored public page rebuilds once after the update. Upload a logo and open the public page and history signed out, including a revalidation. Submit the subscribe form as a visitor and confirm the confirmation email arrives, or that owner-only mail sends nothing. Check HTTP Worker CPU against the 10 ms Free limit and SnapshotCache requests against the daily Free allowance."
 }

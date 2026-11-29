@@ -433,6 +433,12 @@ requests, including the check for a retained generation. These instances use the
 existing SnapshotCache namespace. The app host preserves the request headers and
 body when forwarding. The existing session and origin checks can reject a
 request without waiting for the body. The page host only serves public routes.
+The page host streams an uploaded logo from the current R2 snapshot and answers its
+revalidations from R2 metadata; aggregate logo traffic is counted in
+`public-asset-traffic`. Public history uses `public-snapshot-reads`. The page host
+answers the subscription challenge itself and sends the subscribe form to
+`public-subscribe`, which runs the existing form, bot check and mail handler with the
+page host's signing settings and keeps owner-only mail.
 Settings loads the Page pane first and fetches
 other panes when opened. In Cloudflare, check cold HTTP Worker and Queue consumer
 CPU separately from Durable Object usage. Compare SnapshotCache requests with the
