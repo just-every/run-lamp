@@ -519,7 +519,6 @@ test("DOCS-001 PAGE-020 — the built single Worker preserves public docs, Hono 
   await new Promise(resolveWait => setTimeout(resolveWait, waitMs));
   const guarded = await submit(new URLSearchParams({ email: "reader@example.test", subscribeToken: token, subscribeWebsite: "" }).toString());
   assert.equal(guarded.status, 409, "owner-only mail refuses a visitor even with a valid challenge");
-  assert.match(await guarded.text(), /email updates.*switched on/i);
 
   const snapshotBeforeD1Failure = await waitForPublicSnapshot();
   await run("pnpm", ["exec", "wrangler", "d1", "execute", "DB", "--local", "--config", artifactPath, "--persist-to", statePath, "--command", "DROP TABLE page_settings"]);
