@@ -4740,15 +4740,15 @@
       "executable": false
     },
     "src/core/app/scheduled-tasks.ts": {
-      "sha256": "e4a48e67161b1edc49f358b1686f946450105270fe31eedcb6c9732b4e70451b",
+      "sha256": "e94725e36bd68d46839acad2331f9407c8d95e5b68b0539076c1edb6685f6067",
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "c7bf06754e4b774ca5c18243647c3bec441532c78db75245ac3a0c142296bce2",
+      "sha256": "c3f065b3526a64be520d755b151017dec92135eb45dd8f78ac29fdaf31774b67",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
-      "sha256": "4c86a5d0e8a7006955a8329aaf197ba8d34a9dfd49314e8c37dd04485ed563ab",
+      "sha256": "4e36fd39d8db462a256fc446498354402dcf150ecd733d7525a937cb3a8faf74",
       "executable": false
     },
     "src/core/app/server.ts": {
@@ -7164,7 +7164,7 @@
       "executable": false
     },
     "src/core/features/subscribers/relay.repository.ts": {
-      "sha256": "2e7c407383d945beae2273246967efdb32ef8693ccb9cfc8019bff2274ecac07",
+      "sha256": "6acf18d48a9bee9da2a939539ce0e7855097672b5cda6acb1d1e37e95196f00d",
       "executable": false
     },
     "src/core/features/subscribers/repository.ts": {
@@ -7176,7 +7176,7 @@
       "executable": false
     },
     "src/core/features/subscribers/service.ts": {
-      "sha256": "932a64f741dba940b29ded6bd2e4de3647cc890f29a0edfcc595ef6d66f8c5c4",
+      "sha256": "08b100953872d90bd5b1a3388ed78059d07466f5b4159613a2425e21ff9df7fa",
       "executable": false
     },
     "src/core/features/subscribers/slack-subscriptions.ts": {
@@ -9372,7 +9372,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "03c58d0d6ebb8b094c3eaed77a742154b4bb90df2ae3b40ac680e7b4eca87069",
+      "sha256": "7be8b510d4c9ce02cc5de9e6dde50242007668b179a40a7b2e584c07505b17bd",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {
