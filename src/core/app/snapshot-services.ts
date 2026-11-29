@@ -9,7 +9,7 @@ import { createRetainedSnapshotCache } from "../platform/blobs/retained";
 import type { BlobStore } from "../platform/blobs/store";
 import { createServerExtensionMount } from "./extensions/server";
 import { outboundUnavailable } from "./hosting";
-import { createAppMailTransport, prepareAppMailBindings, type MailExecution } from "./mail";
+import { createAppMailTransport, createRelaySubscriberMail, prepareAppMailBindings, type MailExecution } from "./mail";
 import { publicPageOrigin } from "./public-origin";
 import type { AppBindings } from "./types";
 
@@ -23,11 +23,14 @@ export function createSnapshotServices(
   const { sender: mail, local } = createAppMailTransport(bindings, mailAdapter, execution);
   // Settings and the rendered subscription choices both use the composed sender's availability.
   const localMailSuppressed = local && bindings.RER_DEMO !== "1";
+  // MAIL_RECIPIENTS=subscribers: product mail stays owner-only; confirmed visitors get updates through the relay.
+  const relaySubscribers = createRelaySubscriberMail(bindings);
   const mailConfiguration = {
     local: localMailSuppressed,
     primaryProvider: mail.configured && !localMailSuppressed
       ? mailAdapter ? "custom" : bindings.MAIL_PROVIDER || "resend"
-      : null,
+      : relaySubscribers?.configured ? "rer" : null,
+    subscribers: relaySubscribers?.configured === true,
   };
   const smsConfiguration = {
     accountSid: bindings.TWILIO_ACCOUNT_SID, authToken: bindings.TWILIO_AUTH_TOKEN,
@@ -39,6 +42,8 @@ export function createSnapshotServices(
   const snapshotOrigin = bindings.LAMP_LOCAL_ORIGIN ? publicPageOrigin(bindings.LAMP_LOCAL_ORIGIN, bindings.LAMP_PAGE_HOST) : undefined;
   const repository = createSnapshotRepository(bindings.DB, snapshotOrigin, {
     email: mailConfiguration.primaryProvider !== null && Boolean(bindings.SUBSCRIBER_TOKEN_SECRET),
+    // Incident follows and webhooks confirm in Lamp's own mail, which the relay's subscriber mode does not carry.
+    lampEmail: mailConfiguration.primaryProvider !== null && !mailConfiguration.subscribers && Boolean(bindings.SUBSCRIBER_TOKEN_SECRET),
     mailFromAddress: bindings.MAIL_FROM_ADDRESS,
     sms: smsSubscriberConfigured(smsConfiguration),
     webhook: Boolean(webhookSecrets?.length) && bindings.EFFECTS_PAUSED !== "1",
@@ -65,7 +70,7 @@ export function createSnapshotServices(
       return await scopedSnapshots.forEach(snapshot => snapshot.retryPendingBuild()) || primaryChanged;
     },
   };
-  return { publicSnapshots, statusPages, scopedSnapshots, mail, local, mailConfiguration, smsConfiguration, webhookSecrets };
+  return { publicSnapshots, statusPages, scopedSnapshots, mail, local, mailConfiguration, relaySubscribers, smsConfiguration, webhookSecrets };
 }
 
 export async function createBackgroundSnapshots(bindings: AppBindings): Promise<PublicSnapshotService> {

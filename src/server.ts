@@ -85,6 +85,7 @@ export default withDemo({
             TURNSTILE_SITE_KEY: bindings.TURNSTILE_SITE_KEY,
             TURNSTILE_SECRET_KEY: bindings.TURNSTILE_SECRET_KEY,
             MAIL_RECIPIENTS: bindings.MAIL_RECIPIENTS,
+            MAIL_SUBSCRIBE_SITE_KEY: bindings.MAIL_SUBSCRIBE_SITE_KEY,
           });
         }
       }

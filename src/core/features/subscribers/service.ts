@@ -7,7 +7,7 @@ import { defaultPreferences, storedPreferences, renderPreferenceFields, type Sub
 import type { SubscriberCapacity } from "./limits";
 import { publicMasthead } from "../public-snapshot/page-chrome";
 import { lampConfig } from "../../../ext/config";
-import { MailUnavailableError, type MailMessage, type MailSender } from "../../platform/mail";
+import { MailUnavailableError, type MailMessage, type MailSender, type RelayConfirmAnswer, type RelaySubscriberMail } from "../../platform/mail";
 import { createOpaqueToken, hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { createUlid, nowIso } from "../../shared/ids";
 import { defaultSubscriberEvents, type SubscriberEvents } from "./events";
@@ -25,6 +25,8 @@ const CONFIRMATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PENDING_WINDOW_MS = 72 * 60 * 60 * 1000;
 /** Each import custody erasure is its own bounded D1 batch; a scheduled run takes a few. */
 const CUSTODY_ERASURES_PER_RUN = 3;
+/** Relay status reads per scheduled run; the oldest-checked pending addresses go first. */
+const RELAY_CHECKS_PER_RUN = 20;
 
 export type SubscriberView = StoredSubscriber & { incident: IncidentSubscription | null; componentSelections: StoredSubscriberComponent[]; addedBy: AddedBy | null;webhookFormat:WebhookFormat|null; preferences: SubscriberPreferences };
 
@@ -39,6 +41,10 @@ export interface SubscribersService {
   list(limit?: number, offset?: number): Promise<SubscriberView[]>;
   listPage(limit: number, offset: number): Promise<{ subscribers: SubscriberView[]; hasMore: boolean }>;
   requestEmailSubscription(email: string, origin: string, componentIds?: string[], preferences?: SubscriberPreferences): Promise<void>;
+  /** MAIL_RECIPIENTS=subscribers: the relay confirms the address in its own mail; Lamp keeps the address pending until the relay says confirmed. */
+  requestRelaySubscription(email: string, turnstileToken: string, remoteIp: string | undefined, componentIds?: string[], preferences?: SubscriberPreferences): Promise<RelayConfirmAnswer>;
+  /** Reads the relay's answer for a few pending relay subscribers: confirmed ones become active, ones that left are deactivated. */
+  reconcileRelaySubscribers(): Promise<void>;
   confirm(token: string): Promise<boolean>;
   confirmLocally(subscriberId: string): Promise<boolean>;
   getManagedSubscription(token: string): Promise<{ unsubscribeToken: string; subscriber: SubscriberView; components: Array<{ id: string; name: string }> } | null>;
@@ -71,7 +77,7 @@ export function renderSubscribeResult(input: { email: string; components: string
   const scope = `<div class="subscriber-scope"><p class="subscriber-kicker">You'll hear about</p><p class="subscriber-scope-value">${input.components.length ? input.components.map(escapeHtml).join(", ") : "All components"}</p></div>`;
   const again = `<p><a class="subscriber-again" href="/#subscribe">Wrong address? Subscribe again <span aria-hidden="true">→</span></a></p>`;
   if (localMail) return renderSubscriberTokenPage("Local subscription", `<p>No email was sent on this computer for ${email}.</p>${scope}<p>The local owner can confirm pending subscribers in Subscribers → Delivery log.</p>${again}`, pageName, "mail");
-  return renderSubscriberTokenPage("Check your inbox", `<p>We sent ${email} a link to confirm or manage your ${escapeHtml(pageName)} updates.</p>${scope}<p>Confirmation links work for 3 days.</p>${again}`, pageName, "mail");
+  return renderSubscriberTokenPage("Check your inbox", `<p>If ${email} can get ${escapeHtml(pageName)} updates, a link to confirm them is on its way.</p>${scope}<p>Confirmation links work for 3 days. An address that already asked today gets no second link.</p>${again}`, pageName, "mail");
 }
 
 function escapeHtml(value: string) {
@@ -80,7 +86,7 @@ function escapeHtml(value: string) {
 
 export function createSubscribersService(
   repository: SubscriberRepository,
-  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageName?: () => Promise<string>; mail?: MailSender; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents } = {},
+  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageName?: () => Promise<string>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents } = {},
 ): SubscribersService {
   const policy = options.confirmationPolicy ?? defaultSubscriberConfirmationPolicy;
   const tokens = options.tokenSecret ? new SubscriberTokenCodec(options.tokenSecret) : null;
@@ -294,6 +300,41 @@ export function createSubscribersService(
         text: `${pageName}\n\nConfirm this subscription: ${confirmationUrl}\n\nIf this was not you, you can ignore this email. Unsubscribe: ${unsubscribeUrl}\nReturn to status: ${new URL("/", origin).href}`,
         headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `subscriber-confirmation/${subscriber.id}/${subscriber.createdAt}`,
       });
+    },
+    async requestRelaySubscription(rawEmail, turnstileToken, remoteIp, componentIds = [], preferences) {
+      if (!options.relay?.configured) throw new MailUnavailableError();
+      await repository.limits.assertAvailable("email");
+      const email = normalizeEmail(rawEmail);
+      const answer = await options.relay.confirm(email, turnstileToken, remoteIp);
+      if (answer !== "accepted") return answer;
+      // The relay holds consent. Lamp keeps the address (to know whom to send to) and the form's selection,
+      // pending until the relay says confirmed. An existing pending or active address is left as it is (SUB-012).
+      const existing = await repository.findSubscriberByDestination(email);
+      if (existing && existing.state !== "deactivated") return answer;
+      const timestamp = nowIso();
+      await repository.createPendingSubscriber({
+        id: existing?.id ?? createUlid(), channel: "email", destination: email, contactEmail: null, state: "pending", selectionMode: "all",
+        tokenHash: existing?.tokenHash ?? await hashOpaqueToken(createOpaqueToken()), deactivationReason: null, deactivatedAt: null, createdAt: timestamp, updatedAt: timestamp,
+      });
+      const subscriber = await repository.findSubscriberByDestination(email);
+      if (!subscriber) throw new Error("Subscriber was not stored.");
+      await repository.updateSelection(subscriber.id, await visibleSelection(componentIds), timestamp);
+      await repository.preferences.set(subscriber.id, preferences ?? defaultPreferences("email"));
+      await checkLimits();
+      return answer;
+    },
+    async reconcileRelaySubscribers() {
+      if (!options.relay?.configured) return;
+      for (const subscriber of await repository.relay.pendingEmail(RELAY_CHECKS_PER_RUN)) {
+        const state = await options.relay.status(subscriber.destination);
+        const timestamp = nowIso();
+        if (state === "confirmed") {
+          if (await repository.relay.activate(subscriber.id, timestamp)) await emitAfterCommit(() => events.subscriberConfirmed({ subscriberId: subscriber.id, channel: "email", occurredAt: timestamp }));
+        } else if (state === "unsubscribed") {
+          await repository.deactivateSubscriber(subscriber.id, "unsubscribed", timestamp);
+          await emitAfterCommit(() => events.subscriberDeactivated({ subscriberId: subscriber.id, channel: "email", occurredAt: timestamp, reason: "unsubscribed" }));
+        } else await repository.relay.checked(subscriber.id, timestamp);
+      }
     },
     async confirmLocally(subscriberId) {
       const subscriber = await repository.findSubscriber(subscriberId);

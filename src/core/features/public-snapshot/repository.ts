@@ -116,9 +116,10 @@ export function createSnapshotRepository(
 ): SnapshotRepository {
   const { mailFromAddress, ...channels } = configuration;
   function subscriptionChannels(settings: PublicSnapshotSource["settings"]): PublicSubscriptionChannels {
-    const email = channels.email && Boolean(settings.mailFromAddress ?? mailFromAddress);
-    // Webhook deliveries still require the subscriber to confirm by email.
-    return { ...channels, email, webhook: email && channels.webhook };
+    const from = Boolean(settings.mailFromAddress ?? mailFromAddress);
+    const email = channels.email && from, lampEmail = channels.lampEmail && from;
+    // Webhook deliveries still require the subscriber to confirm in Lamp's own email.
+    return { ...channels, email, lampEmail, webhook: lampEmail && channels.webhook };
   }
   const database = createDatabase(binding);
   const path = scope?.path ?? "public";

@@ -1,5 +1,5 @@
 import type { AppBindings } from './types';
-import { UnavailableMailSender, developmentMail, SesMailSender, PostmarkMailSender, MailgunMailSender, FailoverMailSender, MailRouteGuardSender, createMailRouteRepository, type DirectMailProvider, ResendMailSender, SendGridMailSender, RerMailSender, createMailSendRepository, type MailSender } from '../platform/mail';
+import { UnavailableMailSender, developmentMail, SesMailSender, PostmarkMailSender, MailgunMailSender, FailoverMailSender, MailRouteGuardSender, createMailRouteRepository, type DirectMailProvider, ResendMailSender, SendGridMailSender, RerMailSender, RelaySubscriberMail, createMailSendRepository, type MailSender } from '../platform/mail';
 
 export type MailExecution = Request | 'background';
 
@@ -18,9 +18,18 @@ export async function prepareAppMailBindings(bindings: AppBindings, _execution?:
 
 // MAIL_RECIPIENTS=owner: the installation behaves exactly as mail-off (MAIL_PROVIDER=none) for every message,
 // and the configured provider carries one thing only, the owner's own sign-in link (platform/auth/owner-signin-mail).
+// MAIL_RECIPIENTS=subscribers is owner-only for every product message too; only relaySubscriberMail adds to it.
 export function ownerOnlyMail(bindings: AppBindings): boolean {
-  if (bindings.MAIL_RECIPIENTS && !['any', 'owner'].includes(bindings.MAIL_RECIPIENTS)) throw new Error('MAIL_RECIPIENTS must be any or owner.');
-  return bindings.MAIL_RECIPIENTS === 'owner';
+  if (bindings.MAIL_RECIPIENTS && !['any', 'owner', 'subscribers'].includes(bindings.MAIL_RECIPIENTS)) throw new Error('MAIL_RECIPIENTS must be any, owner or subscribers.');
+  if (bindings.MAIL_RECIPIENTS === 'subscribers' && bindings.MAIL_PROVIDER !== 'rer') throw new Error('MAIL_RECIPIENTS=subscribers needs MAIL_PROVIDER=rer.');
+  return bindings.MAIL_RECIPIENTS === 'owner' || bindings.MAIL_RECIPIENTS === 'subscribers';
+}
+
+/** MAIL_RECIPIENTS=subscribers: the platform relay confirms visitors in its own mail and carries updates to confirmed
+ * subscribers only (platform/mail/relay-subscribers). Undefined in every other mode, and on this computer. */
+export function createRelaySubscriberMail(bindings: AppBindings): RelaySubscriberMail | undefined {
+  if (!ownerOnlyMail(bindings) || bindings.MAIL_RECIPIENTS !== 'subscribers' || isLocalMailExecution(bindings)) return undefined;
+  return new RelaySubscriberMail({ apiKey: bindings.MAIL_API_KEY, fromAddress: bindings.MAIL_FROM, relayUrl: bindings.MAIL_RELAY_URL, siteKey: bindings.MAIL_SUBSCRIBE_SITE_KEY }, createMailSendRepository(bindings.DB));
 }
 
 /** Product mail is off: deliberately (MAIL_PROVIDER=none) or because only the owner's sign-in link may be sent. */

@@ -10,7 +10,7 @@ import { parsePublishedComponentChanges } from "../../shared/incident-component-
 import { renderNotificationUpdate } from "../../shared/update-renderer";
 import { impactLabel } from "../../shared/incident-impact";
 import { brandEmail, defaultEmailBranding, type EmailBranding } from "../../shared/email-branding";
-import { type MailMessage, type MailSender } from "../../platform/mail";
+import { type MailMessage, type MailSender, type RelaySubscriberMail } from "../../platform/mail";
 import { hmacSha256 } from "../../platform/security/opaque-tokens";
 import { hasSafeWebhookDestination as isSafeWebhookDestination } from "../subscribers/destination";
 import { SubscriberTokenCodec } from "../subscribers/tokens";
@@ -102,7 +102,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; fromAddress?: string | (() => Promise<string>); subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -199,20 +199,23 @@ export function createDeliveriesService(
   }
 
   async function sendEmail(delivery: DispatchableDelivery, origin: string) {
-    if (!options.mail?.configured) throw new Error("mail.sender.v1 is unavailable.");
+    // MAIL_RECIPIENTS=subscribers: subscriber mail goes to the relay's subscriber door, which mails only confirmed
+    // addresses and adds its own unsubscribe link (header with one-click, and footer).
+    const relay = options.relaySubscribers;
+    const mail = relay?.sender ?? options.mail;
+    if (!mail?.configured) throw new Error("mail.sender.v1 is unavailable.");
     let envelope: FrozenMailPayload;
     if (delivery.mailPayloadJson) {
       envelope = parseFrozenMailPayload(delivery.mailPayloadJson);
     } else {
       const fromAddress = await configuredFromAddress();
-      const links = await stableTokens(delivery.subscriberId);
-      if (!links) {
+      const links = relay ? null : await stableTokens(delivery.subscriberId);
+      if (!relay && !links) {
         await repository.markOutcome(delivery.id, "suppressed", nowIso(), nowIso());
         return;
       }
-      const { manage, unsubscribe } = links;
-      const manageUrl = new URL(`/manage/${encodeURIComponent(manage)}`, origin).toString();
-      const unsubscribeUrl = new URL(`/unsubscribe/${encodeURIComponent(unsubscribe)}`, origin).toString();
+      const manageUrl = links ? new URL(`/manage/${encodeURIComponent(links.manage)}`, origin).toString() : null;
+      const unsubscribeUrl = links ? new URL(`/unsubscribe/${encodeURIComponent(links.unsubscribe)}`, origin).toString() : null;
       const rendered = delivery.componentEventId
         ? { email: { subject: `${delivery.componentName}: ${delivery.newComponentState}`, plainText: `${delivery.componentName}: ${delivery.previousComponentState} → ${delivery.newComponentState}\n\nChanged: ${displayNotificationTime(delivery.componentChangedAt!, delivery.timezone)}\nClaimant: ${delivery.componentClaimantKind}` } }
         : delivery.incidentReportId && delivery.incidentReference && delivery.incidentTitle
@@ -225,14 +228,15 @@ export function createDeliveriesService(
       const pageName = options.pageName ? await options.pageName() : lampConfig.pageName;
       const statusUrl = new URL("/", origin).href;
       const brand = options.emailBranding ? await options.emailBranding() : { branding: defaultEmailBranding, hasLogo: false };
-      const branded = brandEmail(rendered.email, { ...brand, pageName, fromAddress, origin, subscriptionLinks: { manageUrl, unsubscribeUrl } });
+      const branded = brandEmail(rendered.email, { ...brand, pageName, fromAddress, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
       const candidate: FrozenMailPayload = {
-        frozenAt: nowIso(), from: branded.from, ...(branded.replyTo ? { replyTo: branded.replyTo } : {}), to: delivery.destination, subject: branded.subject,
-        text: `${branded.plainText}\n\nManage this subscription: ${manageUrl}\nUnsubscribe: ${unsubscribeUrl}\nReturn to status: ${statusUrl}`,
+        // The relay names the sender (the company) and sets no Reply-To.
+        frozenAt: nowIso(), from: relay ? fromAddress : branded.from, ...(branded.replyTo && !relay ? { replyTo: branded.replyTo } : {}), to: delivery.destination, subject: branded.subject,
+        text: `${branded.plainText}\n\n${manageUrl && unsubscribeUrl ? `Manage this subscription: ${manageUrl}\nUnsubscribe: ${unsubscribeUrl}\n` : ""}Return to status: ${statusUrl}`,
         html: branded.html,
         headers: {
-          "List-Unsubscribe": `<mailto:${fromAddress}?subject=unsubscribe>, <${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-          "List-Id": `<${host}>`, "List-Archive": `${origin}/history`, "List-Help": manageUrl, "Auto-Submitted": "auto-generated",
+          ...(manageUrl && unsubscribeUrl ? { "List-Unsubscribe": `<mailto:${fromAddress}?subject=unsubscribe>, <${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click", "List-Help": manageUrl } : {}),
+          "List-Id": `<${host}>`, "List-Archive": `${origin}/history`, "Auto-Submitted": "auto-generated",
           "Message-ID": delivery.incidentId && delivery.isFirstIncidentUpdate ? `<lamp-${delivery.incidentId}@${host}>` : `<lamp-notification-${delivery.id}@${host}>`,
           ...(delivery.incidentId && !delivery.isFirstIncidentUpdate ? { "In-Reply-To": `<lamp-${delivery.incidentId}@${host}>`, References: `<lamp-${delivery.incidentId}@${host}>` } : {}),
         },
@@ -242,7 +246,16 @@ export function createDeliveriesService(
     }
     if (Date.now() - new Date(envelope.frozenAt).getTime() >= RESEND_IDEMPOTENCY_WINDOW_MS) throw permanentDeliveryError("The mail provider idempotency window expired before delivery could be confirmed.");
     const { frozenAt: _frozenAt, ...messageInput } = envelope;
-    const message = await options.mail.send(messageInput);
+    let message;
+    try { message = await mail.send(messageInput); }
+    catch (error) {
+      // The relay refuses anyone not confirmed; its status says whether this subscriber has left.
+      if (!relay || await relay.status(delivery.destination) === "confirmed") throw error;
+      const timestamp = nowIso();
+      await repository.markOutcome(delivery.id, "suppressed", timestamp, timestamp);
+      await deactivateSubscriber(delivery, "unsubscribed", timestamp);
+      return;
+    }
     if (message.disposition === 'suppressed') {
       const timestamp = nowIso();
       await repository.markOutcome(delivery.id, 'suppressed', timestamp, timestamp);
