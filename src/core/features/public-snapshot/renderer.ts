@@ -7,7 +7,7 @@ import { renderMaintenanceCalendar } from "./maintenance-calendar";
 import { subscriptionMarkup } from "./subscription-markup";
 import { PRELAUNCH_ROBOTS_KEY, PRELAUNCH_ROBOTS_TXT } from "../prelaunch/policy";
 import { incidentFollowMarkup } from "../subscribers/incident-follow-markup";
-import { publicMasthead } from "./page-chrome";
+import { publicBrand, publicMasthead } from "./page-chrome";
 import { effectiveTemplate, renderTemplatePage, templateArtifacts } from "./templates/index";
 import { publicUpdate } from "./public-update";
 import { incidentImpact } from "../../shared/incident-impact";
@@ -147,7 +147,7 @@ function footerResources(model: PublicSnapshotModel, signIn?: string) {
 function pageShell(title: string, body: string, model: ReturnType<typeof toPublicModel>, slots: LampServerSlots, current: "root" | "history" | "other", signIn?: string) {
   const { settings, overall } = model;
   const publicOrigin = model.origin;
-  const masthead = publicMasthead(settings.pageName, current === "root" ? "status" : current === "history" ? "history" : undefined, settings.tagline, !model.prelaunch, Boolean(settings.logoKey));
+  const masthead = publicMasthead(publicBrand(settings), current === "root" ? "status" : current === "history" ? "history" : undefined, !model.prelaunch);
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
   const websiteLink = website ? `<a href="${escapeHtml(website.href)}">← ${escapeHtml(website.hostname)}</a>` : "";
   const meta = `<p class="page-meta">${websiteLink}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(timezoneLabel(settings.timezone))}">Times shown in ${escapeHtml(timezoneLabel(settings.timezone))}</span></p>`;

@@ -45,6 +45,7 @@ import { createOperatorRepository } from "../features/operators/repository";
 import { createSignInService } from "../features/sign-in-providers/service";
 import { createSubscriberRepository, createSubscribersService } from "../features/subscribers";
 import { formatPageTime, formatTime } from "../features/public-snapshot/format";
+import { publicBrand } from "../features/public-snapshot/page-chrome";
 import { createReportRepository, createReportsService } from "../features/reports";
 import { createAiService } from "../features/ai";
 import { createBriefRepository, createBriefService } from "../features/brief";
@@ -83,6 +84,11 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     const settings = await pageSettings.get();
     if (!settings) throw new Error("Page settings are not configured.");
     return settings.pageName;
+  };
+  const configuredPageBrand = async () => {
+    const settings = await pageSettings.get();
+    if (!settings) throw new Error("Page settings are not configured.");
+    return publicBrand(settings);
   };
   const formatPreviewTimestamp = async (timestamp: string) => {
     const settings = await pageSettings.get();
@@ -218,7 +224,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     onLimitAlert: alert=>deliveries.queueOperatorAlert(alert),
     mail,
     relay: relaySubscribers,
-    pageName: configuredPageName,
+    pageBrand: configuredPageBrand,
     fromAddress: configuredFromAddress,
     tokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,
     confirmationPolicy: extensions.subscriberConfirmationPolicy,

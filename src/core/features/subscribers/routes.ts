@@ -16,6 +16,7 @@ import { registerSubscriberIntakeRoutes } from "./intake-routes";
 import { webhookFormatSchema } from "./webhook-format";
 import { answerPublicSubscribeChallenge, type createPublicSubscribeCheck } from "./public-subscribe-check";
 import { emailUpdatesOff } from "./public-subscription-channels";
+import type { PublicBrand } from "../public-snapshot/page-chrome";
 
 const subscriberQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
@@ -40,16 +41,16 @@ function tokenResponse(request: Request, body: string, status = 200) {
   return response;
 }
 
-function publicFormResponse(request: Request, title: string, message: string, status: number, pageName: string, subscribeOffered = true) {
+function publicFormResponse(request: Request, title: string, message: string, status: number, brand: PublicBrand, subscribeOffered = true) {
   if (request.headers.get("Accept")?.includes("text/html")) {
-    return tokenResponse(request, renderSubscriberTokenPage(title, `<p>${message}</p>${subscribeOffered ? '<p><a href="/#subscribe">Back to the subscribe form</a></p>' : ""}`, pageName, undefined, subscribeOffered), status);
+    return tokenResponse(request, renderSubscriberTokenPage(title, `<p>${message}</p>${subscribeOffered ? '<p><a href="/#subscribe">Back to the subscribe form</a></p>' : ""}`, brand, undefined, subscribeOffered), status);
   }
   return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-async function allowedTokenRequest(context: { req: { raw: Request } }, limiter: PublicWriteRateLimiter | undefined, scope: string, token: string, pageName: string, subscribeOffered: boolean) {
+async function allowedTokenRequest(context: { req: { raw: Request } }, limiter: PublicWriteRateLimiter | undefined, scope: string, token: string, brand: PublicBrand, subscribeOffered: boolean) {
   if (!limiter || await limiter.allow({ scope, subject: token, limit: 30 })) return null;
-  const response = publicFormResponse(context.req.raw, "Too many requests", "Too many requests for this subscription link. Try again in a minute.", 429, pageName, subscribeOffered);
+  const response = publicFormResponse(context.req.raw, "Too many requests", "Too many requests for this subscription link. Try again in a minute.", 429, brand, subscribeOffered);
   tokenHeaders(response.headers);
   return response;
 }
@@ -66,13 +67,13 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
   registerSubscriberIntakeRoutes(app,service,options);
   // The link pages of existing subscribers keep working before launch, but offer no way back to a form that is not there.
   const subscribeOffered = async () => !(await options.prelaunch?.());
-  const full = (request: Request, pageName: string) => tokenResponse(request, renderSubscriberTokenPage("Subscriptions full", `<p>This page cannot take new subscriptions on that channel right now.</p><p>Follow the feeds for updates.</p><nav class="status-utilities" aria-label="Feeds"><a href="/feed.atom">Atom feed</a><a href="/feed.rss">RSS feed</a></nav>`, pageName), 409);
+  const full = (request: Request, brand: PublicBrand) => tokenResponse(request, renderSubscriberTokenPage("Subscriptions full", `<p>This page cannot take new subscriptions on that channel right now.</p><p>Follow the feeds for updates.</p><nav class="status-utilities" aria-label="Feeds"><a href="/feed.atom">Atom feed</a><a href="/feed.rss">RSS feed</a></nav>`, brand), 409);
   registerIncidentSubscriberRoutes(app,service,{...options,response:tokenResponse,full});
   app.get("/subscribe/challenge", context => answerPublicSubscribeChallenge(context.req.raw, context.env));
   app.post("/subscribe", bodyLimit({ maxSize: 16_384 }), async (context) => {
-    const pageName = await service.getPageName();
-    const result = (title: string, message: string, status: number) => publicFormResponse(context.req.raw, title, message, status, pageName);
-    const unavailable = () => publicFormResponse(context.req.raw, "Email updates are off", emailUpdatesOff, 409, pageName, false);
+    const brand = await service.getPageBrand();
+    const result = (title: string, message: string, status: number) => publicFormResponse(context.req.raw, title, message, status, brand);
+    const unavailable = () => publicFormResponse(context.req.raw, "Email updates are off", emailUpdatesOff, 409, brand, false);
     if (context.req.header("Sec-Fetch-Site") === "cross-site") return result("Subscription unavailable", "Cross-site subscription requests are not accepted.", 403);
     // all: true keeps every ticked componentId; without it Hono keeps only the last one.
     const body = await context.req.parseBody({ all: true });
@@ -102,48 +103,48 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
       if (!context.req.header("Accept")?.includes("text/html")) return options.localMail
         ? result("Local subscription", "No email was sent on this computer. The local owner can confirm pending subscribers in Subscribers → Delivery log.", 202)
         : result("Check your inbox", "Check your email to confirm or manage this subscription.", 202);
-      return tokenResponse(context.req.raw, renderSubscribeResult({ email: parsed.data.email, components: await service.componentNames(componentIds) }, pageName, options.localMail), 202);
+      return tokenResponse(context.req.raw, renderSubscribeResult({ email: parsed.data.email, components: await service.componentNames(componentIds) }, brand, options.localMail), 202);
     } catch (error) {
-      if (error instanceof SubscriberLimitError) return full(context.req.raw, pageName);
+      if (error instanceof SubscriberLimitError) return full(context.req.raw, brand);
       if (error instanceof z.ZodError) return result("Check your preferences", "Choose supported update events and an incident threshold.", 400);
       if (error instanceof MailUnavailableError) return unavailable();
       throw error;
     }
   });
   app.get("/confirm-subscription/:token", async (context) => {
-    const pageName = await service.getPageName(), offered = await subscribeOffered();
-    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-confirm", context.req.param("token") ?? "", pageName, offered);
+    const brand = await service.getPageBrand(), offered = await subscribeOffered();
+    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-confirm", context.req.param("token") ?? "", brand, offered);
     if (limited) return limited;
     const incident = await service.getConfirmationIncident(context.req.param("token") ?? "");
     const confirmed = await service.confirm(context.req.param("token") ?? "");
-    return tokenResponse(context.req.raw, confirmed ? renderSubscriberTokenPage("Subscription confirmed", `${incident?`<p>Following ${escapeHtml(incident.reference)}</p>`:""}<p>${incident?`You'll get updates about ${escapeHtml(incident.reference)} only.`:`You'll get ${escapeHtml(pageName)} updates through this subscription.`}</p><p><a href="/">See current status</a></p>`, pageName, "done", offered) : renderSubscriberTokenPage("Subscription unavailable", "<p>This confirmation link is invalid or has expired.</p>", pageName, undefined, offered), confirmed ? 200 : 404);
+    return tokenResponse(context.req.raw, confirmed ? renderSubscriberTokenPage("Subscription confirmed", `${incident?`<p>Following ${escapeHtml(incident.reference)}</p>`:""}<p>${incident?`You'll get updates about ${escapeHtml(incident.reference)} only.`:`You'll get ${escapeHtml(brand.pageName)} updates through this subscription.`}</p><p><a href="/">See current status</a></p>`, brand, "done", offered) : renderSubscriberTokenPage("Subscription unavailable", "<p>This confirmation link is invalid or has expired.</p>", brand, undefined, offered), confirmed ? 200 : 404);
   });
   app.get("/manage/:token", async (context) => {
-    const pageName = await service.getPageName(), offered = await subscribeOffered();
+    const brand = await service.getPageBrand(), offered = await subscribeOffered();
     const token = context.req.param("token") ?? "";
-    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-manage", token, pageName, offered);
+    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-manage", token, brand, offered);
     if (limited) return limited;
     const managed = await service.getManagedSubscription(token);
-    return managed ? tokenResponse(context.req.raw, renderSubscriberManagementPage(managed, pageName, offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", pageName, undefined, offered), 404);
+    return managed ? tokenResponse(context.req.raw, renderSubscriberManagementPage(managed, brand, offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), 404);
   });
   app.post("/manage/:token", async (context) => {
-    const pageName = await service.getPageName(), offered = await subscribeOffered();
+    const brand = await service.getPageBrand(), offered = await subscribeOffered();
     const token = context.req.param("token") ?? "";
-    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-manage", token, pageName, offered);
+    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-manage", token, brand, offered);
     if (limited) return limited;
     const parsed=managementSchema.safeParse(await context.req.parseBody({all:true}));
-    if(!parsed.success)return tokenResponse(context.req.raw,renderSubscriberTokenPage("Subscription unavailable","<p>Choose valid components and a supported webhook format.</p>",pageName,undefined,offered),400);
+    if(!parsed.success)return tokenResponse(context.req.raw,renderSubscriberTokenPage("Subscription unavailable","<p>Choose valid components and a supported webhook format.</p>",brand,undefined,offered),400);
     const updated = await service.updateManagedSelection(token, parsedComponentIds(parsed.data.componentId),parsed.data.webhookFormat,formPreferences(parsed.data));
-    return updated ? tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription updated", "<p>Your selection is saved.</p><p><a href=\"/\">See current status</a></p>", pageName, "done", offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", pageName, undefined, offered), 404);
+    return updated ? tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription updated", "<p>Your selection is saved.</p><p><a href=\"/\">See current status</a></p>", brand, "done", offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), 404);
   });
   app.get("/unsubscribe/:token", async (context) => {
-    const pageName = await service.getPageName(), offered = await subscribeOffered();
-    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-unsubscribe", context.req.param("token") ?? "", pageName, offered);
-    return limited ?? tokenResponse(context.req.raw, renderSubscriberTokenPage("Unsubscribe", "<form method=\"post\"><input type=\"hidden\" name=\"action\" value=\"unsubscribe\"><button type=\"submit\">Unsubscribe</button></form>", pageName, undefined, offered));
+    const brand = await service.getPageBrand(), offered = await subscribeOffered();
+    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-unsubscribe", context.req.param("token") ?? "", brand, offered);
+    return limited ?? tokenResponse(context.req.raw, renderSubscriberTokenPage("Unsubscribe", "<form method=\"post\"><input type=\"hidden\" name=\"action\" value=\"unsubscribe\"><button type=\"submit\">Unsubscribe</button></form>", brand, undefined, offered));
   });
   app.post("/unsubscribe/:token", async (context) => {
-    const pageName = await service.getPageName(), offered = await subscribeOffered();
-    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-unsubscribe", context.req.param("token") ?? "", pageName, offered);
+    const brand = await service.getPageBrand(), offered = await subscribeOffered();
+    const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-unsubscribe", context.req.param("token") ?? "", brand, offered);
     if (limited) return limited;
     const form = await context.req.parseBody();
     const oneClick = form["List-Unsubscribe"] === "One-Click";
@@ -152,7 +153,7 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     if (!oneClick && context.req.header("Accept")?.includes("text/html")) {
       return tokenResponse(context.req.raw, renderSubscriberTokenPage(unsubscribed ? "Unsubscribed" : "Subscription unavailable", unsubscribed
         ? `<p>You won't get status updates any more.</p>${offered ? '<p><a href="/#subscribe">Subscribe again</a></p>' : ""}`
-        : "<p>This subscription link is invalid or no longer active.</p>", pageName, undefined, offered), unsubscribed ? 200 : 404);
+        : "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), unsubscribed ? 200 : 404);
     }
     const response = new Response(unsubscribed ? "" : "Subscription link is invalid or no longer active.", { status: unsubscribed ? 200 : 404 });
     tokenHeaders(response.headers);

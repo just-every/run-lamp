@@ -6,6 +6,7 @@ import { requestNetworkSubject } from "../../platform/security/rate-limiter";
 import { formPreferences } from "../subscribers/preferences";
 import { ulidSchema } from "../../shared/ids";
 import { renderSubscriberTokenPage } from "../subscribers/service";
+import type { PublicBrand } from "../public-snapshot/page-chrome";
 import { applyPublicIsolationHeaders } from "../public-snapshot/headers";
 import { SubscriberLimitError } from "../subscribers/limits";
 import { smsCountries } from "./phone";
@@ -13,14 +14,14 @@ import { verifyTwilioSignature } from "./twilio";
 import type { SmsService } from "./service";
 const settingsSchema=z.object({countries:z.array(z.enum(smsCountries)).min(1).max(smsCountries.length).transform(values=>[...new Set(values)]),supportContact:z.string().trim().min(1).max(200)}).strict();
 const formSchema=z.object({phone:z.string().max(16),componentId:z.union([ulidSchema,z.array(ulidSchema).max(200)]).optional(),preferencesPresent:z.literal('1').optional(),eventKind:z.union([z.enum(['incidents','maintenance','components']),z.array(z.enum(['incidents','maintenance','components'])).max(3)]).optional(),minimumImpact:z.literal('Partially unavailable').optional()}).strict();
-function formResponse(request:Request,pageName:string,title:string,message:string,status:number) {
+function formResponse(request:Request,brand:PublicBrand,title:string,message:string,status:number) {
   const safe=message.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-  const response=new Response(renderSubscriberTokenPage(title,`<p>${safe}</p><p><a href="/#subscribe">Back to subscriptions</a></p>`,pageName),{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  const response=new Response(renderSubscriberTokenPage(title,`<p>${safe}</p><p><a href="/#subscribe">Back to subscriptions</a></p>`,brand),{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
   applyPublicIsolationHeaders(response.headers,new URL(request.url).origin);return response;
 }
-export function registerSmsRoutes(app:Hono<AppEnv>,service:SmsService,pageName:()=>Promise<string>,authToken:string|undefined,limiter?:PublicWriteRateLimiter) {
+export function registerSmsRoutes(app:Hono<AppEnv>,service:SmsService,pageBrand:()=>Promise<PublicBrand>,authToken:string|undefined,limiter?:PublicWriteRateLimiter) {
   app.post('/subscribe/sms',async context=>{
-    const name=await pageName();
+    const name=await pageBrand();
     if(context.req.header('Sec-Fetch-Site')==='cross-site')return formResponse(context.req.raw,name,'Subscription unavailable','Cross-site subscription requests are not accepted.',403);
     if(limiter&&!await limiter.allow({scope:'sms-subscribe',subject:requestNetworkSubject(context.req.raw),limit:5}))return formResponse(context.req.raw,name,'Too many requests','Try again in a minute.',429);
     const parsed=formSchema.safeParse(await context.req.parseBody({all:true}));

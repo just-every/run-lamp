@@ -437,7 +437,7 @@ test("PAGE-012 — automatic header contrast and the owner’s header text choic
           const wave = rgb(await page.locator(".masthead-wave path").first().evaluate((path) => getComputedStyle(path).fill));
           const header = await page.locator(".masthead .brand span, .masthead .tagline, .masthead .status-utilities a").evaluateAll((elements) => elements.map((element) => {
             const style = getComputedStyle(element);
-            return { text: element.textContent.trim(), color: style.color, background: style.backgroundColor };
+            return { text: element.textContent.trim(), color: style.color, background: style.backgroundColor, current: element.getAttribute("aria-current") === "page" };
           }));
           assert.equal(header.length, 5, "page name, tagline and the three header links are on the band");
           const subscribe = header.pop();
@@ -445,12 +445,14 @@ test("PAGE-012 — automatic header contrast and the owner’s header text choic
           assert.ok(ratio(rgb(subscribe.color), rgb(subscribe.background)) >= 4.5, "Subscribe reads at AA");
           for (const item of header) {
             const ink = rgb(item.color);
-            if (headerText === "white") assert.deepEqual(ink, [255, 255, 255], "the owner's white choice wins on cyan");
-            if (headerText === "dark") assert.ok(luminance(ink) < luminance(brand), "the owner's dark choice wins on grey");
+            // The current tab is a pale pill in the brand colour's writing, read on its own pill below.
+            if (item.current) assert.notEqual(item.background, "rgba(0, 0, 0, 0)", "the current tab is a pill");
+            else if (headerText === "white") assert.deepEqual(ink, [255, 255, 255], "the owner's white choice wins on cyan");
+            else if (headerText === "dark") assert.ok(luminance(ink) < luminance(brand), "the owner's dark choice wins on grey");
             const surfaces = item.background === "rgba(0, 0, 0, 0)" ? [band, wave] : [rgb(item.background)];
             for (const surface of surfaces) {
               const contrast = ratio(ink, surface);
-              const target = headerText === "white" ? ratio(ink, band) : 4.5;
+              const target = headerText === "white" && !item.current ? ratio(ink, band) : 4.5;
               assert.ok(contrast >= target, `"${item.text}" reads at ${contrast.toFixed(2)}:1 on ${accentColor} at ${viewport.width}px`);
             }
           }

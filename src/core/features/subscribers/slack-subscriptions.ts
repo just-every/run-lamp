@@ -15,6 +15,7 @@ import { createChatSubscriptionRepository } from "./chat.repository";
 import { createSubscriberRepository } from "./repository";
 import { SubscriberTokenCodec } from "./tokens";
 import { renderSubscriberTokenPage } from "./service";
+import type { PublicBrand } from "../public-snapshot/page-chrome";
 
 const exchangeSchema = z.object({
   ok: z.literal(true), scope: z.literal("incoming-webhook"), team: z.object({ id: z.string().min(1).max(200) }),
@@ -26,12 +27,12 @@ const escapeHtml = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;'
 
 export function createSlackSubscriptionsService(db: D1Database, options: {
   clientId?: string; clientSecret?: string; signingSecret?: string; webhookSecret?: string; tokenSecret?: string;
-  pageName: () => Promise<string>; limitsChanged?: () => Promise<void>; unavailable?: string | null;
+  pageBrand: () => Promise<PublicBrand>; limitsChanged?: () => Promise<void>; unavailable?: string | null;
 }) {
   const chat = createChatSubscriptionRepository(db), subscribers = createSubscriberRepository(db), limits=createSubscriberLimitRepository(db);
   const tokens = options.tokenSecret ? new SubscriberTokenCodec(options.tokenSecret) : null;
   return {
-    pageName: options.pageName,
+    pageBrand: options.pageBrand,
     async start(origin: string, componentIds: string[], eventKinds: string[], minimumImpact: "Partially unavailable" | null) {
       await limits.assertAvailable("slack");
       if (options.unavailable || !options.clientId || !options.clientSecret || !options.webhookSecret || !options.signingSecret || !tokens) throw new Error("Slack subscriptions are not configured.");
@@ -84,12 +85,12 @@ export function createSlackSubscriptionsService(db: D1Database, options: {
   };
 }
 export function registerSlackSubscriptionRoutes(app:Hono<AppEnv>,service:ReturnType<typeof createSlackSubscriptionsService>,rateLimiter?:PublicWriteRateLimiter){
-  const resultPage = (title: string, body: string, pageName: string) => renderSubscriberTokenPage(title, `${body}<p><a href="/#subscribe">Back to subscriptions</a></p>`, pageName);
+  const resultPage = (title: string, body: string, brand: PublicBrand) => renderSubscriberTokenPage(title, `${body}<p><a href="/#subscribe">Back to subscriptions</a></p>`, brand);
 
   const isolation:MiddlewareHandler<AppEnv>=async(c,next)=>{await next();applyPublicIsolationHeaders(c.res.headers,new URL(c.req.url).origin);c.res.headers.set("Cache-Control","no-store");c.res.headers.set("Referrer-Policy","no-referrer");};
   app.use("/subscribe/slack",isolation);app.use("/subscribe/slack/*",isolation);
   app.post("/subscribe/slack",async c=>{
-    const pageName=await service.pageName();
+    const brand=await service.pageBrand();
     if(c.req.header("Sec-Fetch-Site")==="cross-site")return c.text("Cross-site subscription requests are not accepted.",403);
     if(rateLimiter&&!await rateLimiter.allow({scope:"subscribe",subject:requestNetworkSubject(c.req.raw),limit:5}))return c.text("Too many subscription requests.",429);
     const body=await c.req.parseBody({all:true}),values=(v:unknown)=>Array.isArray(v)?v: v===undefined?[]:[v];
@@ -100,14 +101,14 @@ export function registerSlackSubscriptionRoutes(app:Hono<AppEnv>,service:ReturnT
       // The public page permits only same-origin form actions. A local
       // continuation keeps that isolation intact; ordinary navigation to the
       // visitor-approved OAuth provider needs no form-action exception.
-      return html(resultPage("Continue to Slack",`<p>Choose your Slack workspace and channel to receive updates.</p><p><a href="${escapeHtml(started.url)}" rel="noreferrer">Continue to Slack</a></p>`,pageName));
-    }catch(error){if(error instanceof z.ZodError)return html(resultPage("Subscription unavailable","<p>Choose valid components and update preferences.</p>",pageName),400);if(error instanceof SubscriberLimitError)return html(resultPage("Subscriptions full",`<p>${error.message}</p><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a></p>`,pageName),409);return html(resultPage("Slack unavailable","<p>Slack subscriptions are not configured for this page.</p>",pageName),503);}
+      return html(resultPage("Continue to Slack",`<p>Choose your Slack workspace and channel to receive updates.</p><p><a href="${escapeHtml(started.url)}" rel="noreferrer">Continue to Slack</a></p>`,brand));
+    }catch(error){if(error instanceof z.ZodError)return html(resultPage("Subscription unavailable","<p>Choose valid components and update preferences.</p>",brand),400);if(error instanceof SubscriberLimitError)return html(resultPage("Subscriptions full",`<p>${error.message}</p><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a></p>`,brand),409);return html(resultPage("Slack unavailable","<p>Slack subscriptions are not configured for this page.</p>",brand),503);}
   });
   app.get("/subscribe/slack/callback",async c=>{
-    const pageName=await service.pageName(),state=c.req.query("state")??"";
-    if(!state)return html(resultPage("Subscription unavailable","<p>The Slack installation request could not be verified.</p>",pageName),400);
-    try{const token=await service.callback(new URL(c.req.url).origin,c.req.query("code")??"",state);return html(resultPage("Slack subscription active",`<p>Your channel will receive the selected updates.</p><p><a href="/manage/${escapeHtml(token)}">Manage subscription</a></p>`,pageName),200);}
-    catch(error){if(error instanceof SubscriberLimitError)return html(resultPage("Subscriptions full",`<p>${error.message}</p><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a></p>`,pageName),409);return html(resultPage("Subscription unavailable","<p>Slack did not confirm the installation. Start again from the subscribe form.</p>",pageName),400);}
+    const brand=await service.pageBrand(),state=c.req.query("state")??"";
+    if(!state)return html(resultPage("Subscription unavailable","<p>The Slack installation request could not be verified.</p>",brand),400);
+    try{const token=await service.callback(new URL(c.req.url).origin,c.req.query("code")??"",state);return html(resultPage("Slack subscription active",`<p>Your channel will receive the selected updates.</p><p><a href="/manage/${escapeHtml(token)}">Manage subscription</a></p>`,brand),200);}
+    catch(error){if(error instanceof SubscriberLimitError)return html(resultPage("Subscriptions full",`<p>${error.message}</p><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a></p>`,brand),409);return html(resultPage("Subscription unavailable","<p>Slack did not confirm the installation. Start again from the subscribe form.</p>",brand),400);}
   });
   app.post("/subscribe/slack/events",async c=>{
     const raw=await c.req.text();if(new TextEncoder().encode(raw).length>64*1024)return c.text("Request too large.",413);

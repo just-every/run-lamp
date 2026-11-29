@@ -73,7 +73,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .tagline:empty { display: none; }
 .status-utilities { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
 .status-utilities a { display: inline-flex; align-items: center; min-height: 40px; border-radius: 999px; padding: 8px 18px; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; }
-.status-utilities a:hover, .status-utilities a[aria-current="page"] { background: var(--band-current); color: inherit; }
+.status-utilities a:hover { background: var(--band-current); color: inherit; }
+/* The current tab is a pale pill with the brand colour as its writing, darkened where needed to read at AA. */
+.status-utilities a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-text); }
 .status-utilities .subscribe-link { margin-left: 6px; background: var(--subscribe-shade); color: #fff; padding-inline: 20px; box-shadow: 0 6px 16px -8px rgb(20 43 58 / .45); }
 .status-utilities .subscribe-link:hover { background: var(--subscribe-shade); color: #fff; filter: brightness(.94); }
 

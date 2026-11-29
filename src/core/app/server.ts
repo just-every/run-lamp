@@ -93,7 +93,7 @@ function createAppRouter(
   const linkPagesPrelaunch = () => readPrelaunch(snapshotBlobs).catch(() => true);
   registerSlackSubscriptionRoutes(app,createSlackSubscriptionsService(bindings.DB,{
     clientId:bindings.SLACK_CLIENT_ID,clientSecret:bindings.SLACK_CLIENT_SECRET,signingSecret:bindings.SLACK_SIGNING_SECRET,
-    webhookSecret:bindings.WEBHOOK_SIGNING_SECRET,tokenSecret:bindings.SUBSCRIBER_TOKEN_SECRET,pageName:()=>services.subscribers.getPageName(),limitsChanged:()=>services.subscribers.checkLimits(),
+    webhookSecret:bindings.WEBHOOK_SIGNING_SECRET,tokenSecret:bindings.SUBSCRIBER_TOKEN_SECRET,pageBrand:()=>services.subscribers.getPageBrand(),limitsChanged:()=>services.subscribers.checkLimits(),
   }),publicWriteLimiter);
   // Local development says its mail is suppressed; a demo completes sends as
   // mocked success, so its pages read as a configured installation's.
@@ -135,7 +135,7 @@ function createAppRouter(
   registerSubscriberRoutes(app, services.subscribers, { rateLimiter: publicWriteLimiter, check: createPublicSubscribeCheck(bindings, publicWriteLimiter), prelaunch: linkPagesPrelaunch, localMail, smsConfigured: services.sms.configured, relaySubscribers: services.mailConfiguration.subscribers });
   registerIncidentFollowSettingsRoutes(app,bindings.DB,services.publicSnapshots.rebuild);
   registerPrelaunchRoutes(app,snapshotBlobs,bindings.DB,()=>services.publicSnapshots.rebuild(true));
-  registerSmsRoutes(app,services.sms,()=>services.subscribers.getPageName(),bindings.TWILIO_AUTH_TOKEN,publicWriteLimiter);
+  registerSmsRoutes(app,services.sms,()=>services.subscribers.getPageBrand(),bindings.TWILIO_AUTH_TOKEN,publicWriteLimiter);
   registerTeamsSubscriptionRoutes(app, services.teamsSubscriptions, services.subscribers, publicWriteLimiter, linkPagesPrelaunch);
   registerStatusPageSettingsRoutes(app, services.pageSettings, services.statusPages, snapshotBlobs, path => services.scopedSnapshots.forPage(path).rebuild());
   registerPageSettingsRoutes(app, services.pageSettings, (key) => services.publicSnapshots.readArtifact(key));

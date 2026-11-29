@@ -8,6 +8,7 @@ import { MailUnavailableError } from "../../platform/mail";
 import { SubscriberLimitError } from "./limits";
 import { IncidentSubscriptionUnavailableError } from "./incident.repository";
 import { renderSubscriberTokenPage, type SubscribersService } from "./service";
+import type { PublicBrand } from "../public-snapshot/page-chrome";
 import type { createPublicSubscribeCheck } from "./public-subscribe-check";
 
 const includeReport=z.preprocess(value=>value===undefined?undefined:Array.isArray(value)?value.includes("1"):value==="1",z.boolean().optional());
@@ -25,11 +26,11 @@ export function registerIncidentSubscriberRoutes(app:Hono<AppEnv>,service:Subscr
   localMail?:boolean;
   relaySubscribers?:boolean;
   response:(request:Request,body:string,status?:number)=>Response;
-  full:(request:Request,pageName:string)=>Response;
+  full:(request:Request,brand:PublicBrand)=>Response;
 }) {
   app.post("/subscribe/incident",bodyLimit({maxSize:16_384}),async context=>{
-    const pageName=await service.getPageName();
-    const result=(title:string,message:string,status:number)=>options.response(context.req.raw,renderSubscriberTokenPage(title,`<p>${message}</p><p><a href="/">See current status</a></p>`,pageName),status);
+    const brand=await service.getPageBrand();
+    const result=(title:string,message:string,status:number)=>options.response(context.req.raw,renderSubscriberTokenPage(title,`<p>${message}</p><p><a href="/">See current status</a></p>`,brand),status);
     if(context.req.header("Sec-Fetch-Site")==="cross-site")return result("Subscription unavailable","Cross-site subscription requests are not accepted.",403);
     const body=await context.req.parseBody({all:true});
     const { subscribeWebsite, subscribeToken, "cf-turnstile-response": turnstile, ...subscription } = body;
@@ -48,7 +49,7 @@ export function registerIncidentSubscriberRoutes(app:Hono<AppEnv>,service:Subscr
       const incident=await service.requestIncidentSubscription(input.data,new URL(context.req.url).origin);
       return result("Check your messages",`Check your messages to confirm or manage this subscription. Following ${escapeHtml(incident.reference)} only.`,202);
     } catch(cause) {
-      if(cause instanceof SubscriberLimitError)return options.full(context.req.raw,pageName);
+      if(cause instanceof SubscriberLimitError)return options.full(context.req.raw,brand);
       if(cause instanceof IncidentSubscriptionUnavailableError)return result("Subscription unavailable","This incident is unavailable.",404);
       if(cause instanceof MailUnavailableError || cause instanceof Error&&cause.message.includes("not configured"))return result("Subscriptions unavailable","Subscriptions are not configured for this channel.",503);
       if(cause instanceof Error&&/Webhook destinations|phone|country|number/i.test(cause.message))return result("Check your subscription",escapeHtml(cause.message),400);

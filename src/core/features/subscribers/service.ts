@@ -5,7 +5,7 @@ import { renderEmailDocument } from "../../shared/email-branding";
 import { renderUpdateHtml } from "../../shared/update-links";
 import { defaultPreferences, storedPreferences, renderPreferenceFields, type SubscriberPreferences } from "./preferences";
 import type { SubscriberCapacity } from "./limits";
-import { publicMasthead } from "../public-snapshot/page-chrome";
+import { publicMasthead, type PublicBrand } from "../public-snapshot/page-chrome";
 import { lampConfig } from "../../../ext/config";
 import { MailUnavailableError, type MailMessage, type MailSender, type RelayConfirmAnswer, type RelaySubscriberMail } from "../../platform/mail";
 import { createOpaqueToken, hashOpaqueToken } from "../../platform/security/opaque-tokens";
@@ -36,6 +36,7 @@ export interface SubscribersService {
   intake: ReturnType<typeof createSubscriberIntakeService>;
   canSendConfirmationEmail(): Promise<boolean>;
   getPageName(): Promise<string>;
+  getPageBrand(): Promise<PublicBrand>;
   getLimits(): Promise<SubscriberCapacity[]>;
   checkLimits(): Promise<void>;
   /** Names of the visible components among these ids, in display order. */
@@ -73,18 +74,18 @@ const SUBSCRIBER_ICONS = {
 } as const;
 
 /** One branded card under the business's masthead: the subscribe result and every emailed-link page. */
-export function renderSubscriberTokenPage(title: string, body: string, pageName: string = lampConfig.pageName, icon?: keyof typeof SUBSCRIBER_ICONS, subscribeOffered = true) {
+export function renderSubscriberTokenPage(title: string, body: string, brand: PublicBrand, icon?: keyof typeof SUBSCRIBER_ICONS, subscribeOffered = true) {
   const mark = icon ? `<span class="subscriber-icon">${SUBSCRIBER_ICONS[icon]}</span>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)} · ${escapeHtml(pageName)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body><main class="page subscriber-page">${publicMasthead(pageName, subscribeOffered ? "subscribe" : undefined, "", subscribeOffered)}<section class="subscriber-document" aria-labelledby="subscriber-title">${mark}<h1 id="subscriber-title">${escapeHtml(title)}</h1>${body}</section></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)} · ${escapeHtml(brand.pageName)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body><main class="page subscriber-page">${publicMasthead(brand, subscribeOffered ? "subscribe" : undefined, subscribeOffered)}<section class="subscriber-document" aria-labelledby="subscriber-title">${mark}<h1 id="subscriber-title">${escapeHtml(title)}</h1>${body}</section></main></body></html>`;
 }
 
 /** What a visitor sees right after the subscribe form. The same for new, pending, active and suppressed addresses. */
-export function renderSubscribeResult(input: { email: string; components: string[] }, pageName: string, localMail = false) {
+export function renderSubscribeResult(input: { email: string; components: string[] }, brand: PublicBrand, localMail = false) {
   const email = `<strong class="subscriber-email">${escapeHtml(input.email)}</strong>`;
   const scope = `<div class="subscriber-scope"><p class="subscriber-kicker">You'll hear about</p><p class="subscriber-scope-value">${input.components.length ? input.components.map(escapeHtml).join(", ") : "All components"}</p></div>`;
   const again = `<p><a class="subscriber-again" href="/#subscribe">Wrong address? Subscribe again <span aria-hidden="true">→</span></a></p>`;
-  if (localMail) return renderSubscriberTokenPage("Local subscription", `<p>No email was sent on this computer for ${email}.</p>${scope}<p>The local owner can confirm pending subscribers in Subscribers → Delivery log.</p>${again}`, pageName, "mail");
-  return renderSubscriberTokenPage("Check your inbox", `<p>If ${email} can get ${escapeHtml(pageName)} updates, a link to confirm them is on its way.</p>${scope}<p>Confirmation links work for 3 days. An address that already asked today gets no second link.</p>${again}`, pageName, "mail");
+  if (localMail) return renderSubscriberTokenPage("Local subscription", `<p>No email was sent on this computer for ${email}.</p>${scope}<p>The local owner can confirm pending subscribers in Subscribers → Delivery log.</p>${again}`, brand, "mail");
+  return renderSubscriberTokenPage("Check your inbox", `<p>If ${email} can get ${escapeHtml(brand.pageName)} updates, a link to confirm them is on its way.</p>${scope}<p>Confirmation links work for 3 days. An address that already asked today gets no second link.</p>${again}`, brand, "mail");
 }
 
 function escapeHtml(value: string) {
@@ -93,7 +94,7 @@ function escapeHtml(value: string) {
 
 export function createSubscribersService(
   repository: SubscriberRepository,
-  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageName?: () => Promise<string>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents } = {},
+  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageBrand?: () => Promise<PublicBrand>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents } = {},
 ): SubscribersService {
   const policy = options.confirmationPolicy ?? defaultSubscriberConfirmationPolicy;
   const tokens = options.tokenSecret ? new SubscriberTokenCodec(options.tokenSecret) : null;
@@ -161,7 +162,8 @@ export function createSubscribersService(
     if(options.onLimitAlert) for(const alert of await repository.limits.alerts()) await options.onLimitAlert(alert);
   }
 
-  const pageName=async()=>options.pageName?options.pageName():lampConfig.pageName;
+  const pageBrand=async():Promise<PublicBrand>=>options.pageBrand?options.pageBrand():{ pageName: lampConfig.pageName, tagline: "", hasLogo: false };
+  const pageName=async()=>(await pageBrand()).pageName;
   const sendIntakeConfirmation=createIntakeConfirmationSender(repository,{
     mail:()=>requiredMailAndTokens().mail,from:configuredFromAddress,pageName,issue:issuedToken,
     send:(mail,subscriberId,message)=>sendSubscriptionMail(mail,subscriberId,"confirmation",message),
@@ -205,7 +207,8 @@ export function createSubscribersService(
     },
     getLimits:()=>repository.limits.report(),
     checkLimits,
-    async getPageName() { return options.pageName ? options.pageName() : lampConfig.pageName; },
+    getPageName: pageName,
+    getPageBrand: pageBrand,
     async componentNames(componentIds) {
       const wanted = new Set(componentIds);
       return wanted.size ? (await repository.listVisibleComponents()).filter((component) => wanted.has(component.id)).map((component) => component.name) : [];
@@ -478,10 +481,10 @@ export function createSubscribersService(
   };
 }
 
-export function renderSubscriberManagementPage(input: { unsubscribeToken: string; subscriber: SubscriberView; components: Array<{ id: string; name: string }> }, pageName: string = lampConfig.pageName, subscribeOffered = true) {
+export function renderSubscriberManagementPage(input: { unsubscribeToken: string; subscriber: SubscriberView; components: Array<{ id: string; name: string }> }, brand: PublicBrand, subscribeOffered = true) {
   const selected = new Set(input.subscriber.componentSelections.map((selection) => selection.componentId));
   const checks = input.components.map((component) => `<label><input type="checkbox" name="componentId" value="${escapeHtml(component.id)}"${input.subscriber.selectionMode === "all" || selected.has(component.id) ? " checked" : ""}> ${escapeHtml(component.name)}</label>`).join("");
   const format = input.subscriber.channel === "webhook" ? renderWebhookFormatField(input.subscriber.webhookFormat) : "";
   const selection = !input.subscriber.incident && (checks || format || input.subscriber.preferences) ? `<form method="post">${checks?`<fieldset><legend>Components</legend><p>Clear every selection to follow all current and future visible components.</p>${checks}</fieldset>`:""}${format}${renderPreferenceFields(input.subscriber.preferences)}<button type="submit">Save selection</button></form>` : "";
-  return renderSubscriberTokenPage("Manage subscription", `${input.subscriber.incident?`<p>Following ${escapeHtml(input.subscriber.incident.reference)}</p>`:""}<p>Channel: ${escapeHtml(input.subscriber.channel)}</p>${selection}<form method="post" action="/unsubscribe/${encodeURIComponent(input.unsubscribeToken)}"><input type="hidden" name="action" value="unsubscribe"><button type="submit">Unsubscribe</button></form>`, pageName, undefined, subscribeOffered);
+  return renderSubscriberTokenPage("Manage subscription", `${input.subscriber.incident?`<p>Following ${escapeHtml(input.subscriber.incident.reference)}</p>`:""}<p>Channel: ${escapeHtml(input.subscriber.channel)}</p>${selection}<form method="post" action="/unsubscribe/${encodeURIComponent(input.unsubscribeToken)}"><input type="hidden" name="action" value="unsubscribe"><button type="submit">Unsubscribe</button></form>`, brand, undefined, subscribeOffered);
 }
