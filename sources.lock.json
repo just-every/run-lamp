@@ -7496,11 +7496,11 @@
       "executable": false
     },
     "src/core/platform/mail/repository.ts": {
-      "sha256": "91e946343a9343b4aa9d500e7771bb70d08e57c13b42571ac20a599b09be2db9",
+      "sha256": "ba7144c42e530fb5fbb0f623919fe5c2790014fd212556ada5016361d3e27700",
       "executable": false
     },
     "src/core/platform/mail/rer.ts": {
-      "sha256": "81c53bfc3f2ad9248ac5345045b3295051a89a8931da8f347f60722108968049",
+      "sha256": "0bc6fbc0a3a463a61631f8bc0415f96c1d70c2ee3f002825c5eca17e28e96232",
       "executable": false
     },
     "src/core/platform/mail/resend-webhooks.ts": {
@@ -9364,7 +9364,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "5ff1a948c94866d1014cad7a5fba95aa7cfd72f6759c1f84f5c26d8ed0c3cafc",
+      "sha256": "03c58d0d6ebb8b094c3eaed77a742154b4bb90df2ae3b40ac680e7b4eca87069",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {

@@ -575,10 +575,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           [reader, pending].map(email => ({ email, turnstileToken: 'synthetic-turnstile-pass', remoteIp: '192.0.2.7' })), 'the token goes to the relay unverified');
         assert.equal(submissions.length, 0, 'Lamp sends no confirmation of its own');
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'pending']]);
-        relayStates.set(reader, 'confirmed');
-        await tick();
-        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']], 'the relay\'s confirmation makes the address active');
-        // An update reaches the confirmed subscriber only, through the relay's subscriber door, with no Lamp unsubscribe link.
+        // The incident's first update goes out while both addresses are unconfirmed: nobody is sent it.
         const created = await call('/api/app/components', { groupId: null, name: 'Payments', description: '', internal: false, displayOrder: 0, note: '' });
         assert.equal(created.status, 201); const component = (await created.json()).component;
         const incidentResponse = await call('/api/app/incidents', { title: 'Synthetic payment delays', components: [{ componentId: component.id, state: 'Partially unavailable', relationship: 'Primary' }] });
@@ -590,8 +587,16 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           assert.equal(published.status, 200, await published.clone().text());
           await tick();
         };
+        await publish('Synthetic payments are slow.');
+        assert.equal(relayCalls.filter(row => row.door === 'send').length, 0, 'an unconfirmed address is sent nothing');
+        relayStates.set(reader, 'confirmed');
+        await tick();
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']], 'the relay\'s confirmation makes the address active');
+        // The confirmed subscriber gets the next update, through the relay's subscriber door, with no Lamp unsubscribe link and
+        // no thread to a first update nobody was sent.
         await publish('Synthetic payments are delayed.');
         const sends = relayCalls.filter(row => row.door === 'send');
+        assert.equal(sends[0]?.body.inReplyTo, undefined);
         assert.deepEqual(sends.map(row => row.body.to), [reader], 'only the confirmed address is sent the update');
         assert.ok(sends[0].body.text.includes('Synthetic payments are delayed.'));
         assert.doesNotMatch(sends[0].body.text, /\/unsubscribe\/|\/manage\//, 'the relay\'s unsubscribe is the only one');

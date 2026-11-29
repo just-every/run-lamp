@@ -26,9 +26,13 @@ export class RerMailSender implements MailSender {
     const messageKey = `lamp:${await hash(logicalId ?? message.idempotencyKey)}`;
     for (const name of Object.keys(headers)) {
       if (!['in-reply-to', 'references'].includes(name.toLowerCase())) continue;
-      const root = await this.repository.receiptForMessageKey(`lamp:${await hash(headers[name]!)}`);
-      if (!root) throw failure('The first incident message has not been accepted by Managed mail. Lamp has queued another attempt.', true);
-      headers[name] = root;
+      const rootKey = `lamp:${await hash(headers[name]!)}`;
+      const root = await this.repository.receiptForMessageKey(rootKey);
+      if (root) { headers[name] = root; continue; }
+      if (await this.repository.messageKeyInFlight(rootKey)) throw failure('The first incident message has not been accepted by Managed mail. Lamp has queued another attempt.', true);
+      // The first incident message went to no one through the relay (no subscriber yet, or it was refused): there is no
+      // thread to join, so this update starts its own instead of waiting for a message that will never be accepted.
+      delete headers[name];
     }
     let id: string, envelopeHash: string, claimed: boolean, sender;
     const wire = { deliveryId: message.idempotencyKey, messageKey, from: this.configuration.fromAddress!, to: [message.to], subject: message.subject,

@@ -9,6 +9,10 @@ export function createMailSendRepository(database: D1Database) {
     async receiptForMessageKey(messageKey: string) {
       return (await database.prepare("SELECT provider_receipt FROM mail_send_ledger WHERE message_key = ? AND state = 'accepted' AND provider_receipt IS NOT NULL LIMIT 1").bind(messageKey).first<{ provider_receipt: string }>())?.provider_receipt ?? null;
     },
+    /** A message with this key is being submitted now, so its relay Message-ID may still come. */
+    async messageKeyInFlight(messageKey: string) {
+      return Boolean(await database.prepare("SELECT 1 FROM mail_send_ledger WHERE message_key = ? AND state = 'sending' LIMIT 1").bind(messageKey).first());
+    },
     async finish(id: string, state: 'accepted' | 'uncertain' | 'rejected', providerReceipt: string | null = null) { await database.prepare('UPDATE mail_send_ledger SET state = ?, provider_receipt = COALESCE(?, provider_receipt), updated_at = ? WHERE id = ?').bind(state, providerReceipt, new Date().toISOString(), id).run(); },
     async releaseRejected(id: string) { await database.prepare("DELETE FROM mail_send_ledger WHERE id = ? AND state = 'sending'").bind(id).run(); },
   };
