@@ -439,6 +439,9 @@ revalidations from R2 metadata; aggregate logo traffic is counted in
 answers the subscription challenge itself and sends the subscribe form to
 `public-subscribe`, which runs the existing form, bot check and mail handler with the
 page host's signing settings and keeps owner-only mail.
+In a started demo copy, the Hono routes use the prepared bindings so the public
+challenge and subscribe form can use that copy's signing material. Sign-in and
+authentication keep their existing bindings.
 Settings loads the Page pane first and fetches
 other panes when opened. In Cloudflare, check cold HTTP Worker and Queue consumer
 CPU separately from Durable Object usage. Compare SnapshotCache requests with the

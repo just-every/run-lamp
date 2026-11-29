@@ -1,8 +1,8 @@
 {
-  "version": "1.11.49",
-  "previousVersion": "1.11.48",
+  "version": "1.11.50",
+  "previousVersion": "1.11.49",
   "date": "2026-11-29",
-  "publicReleaseNotes": "- **Your uploaded logo, the public history and the subscribe form fit on Workers Free.** In hosted measurements the Worker used about 2 ms of CPU or less on these paths, down from peaks of 73 ms for the logo, 49 ms for history and 39 ms for a subscription. The logo streams from the current stored snapshot and revalidates without opening the image. Public history uses the `public-snapshot-reads` Durable Object instance that already serves incident pages. A subscription runs the existing form, bot check and mail handler in a separate `public-subscribe` instance, and owner-only mail still sends nothing to visitors.\n\n### Upgrading from 1.11.48\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.49`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. Upgrade in place with the existing SnapshotCache class, `SNAPSHOT_CACHE` binding and jobs Queue. This update requires no new resources or migrations. The stored public page rebuilds once after the update.",
+  "publicReleaseNotes": "- **The public subscribe challenge works in started Lamp demos.** In 1.11.49, the challenge returned HTTP 503 because the Hono routes received the raw demo bindings. Lamp now passes the prepared bindings to Hono so the public challenge and subscription handler can use the copy’s signing material. The sign-in and authentication paths keep their existing bindings.\n\n### Upgrading from 1.11.49\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.50`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.49`.",
   "contractChanges": {},
   "proseChanges": [
     {
@@ -10,13 +10,13 @@
       "section": "Dependency failure",
       "change": "changed",
       "date": "2026-11-29",
-      "summary": "The uploaded logo, public history and visitor subscriptions fit the Workers Free CPU budget.",
-      "was": "The HTTP Worker ran the full application for the uploaded logo, public history and the subscribe form.",
-      "now": "The HTTP Worker streams the uploaded logo from the current R2 snapshot and answers its revalidations from R2 metadata. Public history uses public-snapshot-reads. The subscription challenge stays in the HTTP Worker, and the subscribe form runs in public-subscribe. Aggregate logo traffic is counted in public-asset-traffic. These are named instances of the existing SnapshotCache Durable Object."
+      "summary": "The started demo can issue public subscription challenges.",
+      "was": "Hono received raw demo bindings and returned HTTP 503 when the challenge needed the copy's signing material.",
+      "now": "Hono receives the prepared bindings, including the copy's signing material. The authentication path still receives the existing bindings."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.49`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. Upgrade in place with the existing SnapshotCache class, `SNAPSHOT_CACHE` binding and jobs Queue. This update requires no new resources or migrations. The stored public page rebuilds once after the update. Upload a logo and open the public page and history signed out, including a revalidation. Submit the subscribe form as a visitor and confirm the confirmation email arrives, or that owner-only mail sends nothing. Check HTTP Worker CPU against the 10 ms Free limit and SnapshotCache requests against the daily Free allowance."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.50`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.49`. On the test demo host, start an isolated visitor copy and request a subscription challenge on its public page. Submit the form with the challenge and check the response and the configured mail policy."
 }
