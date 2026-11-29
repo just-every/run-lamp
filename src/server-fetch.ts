@@ -87,14 +87,15 @@ export async function fetchApplication(request: Request, bindings: AppBindings, 
     return protectedStatusPage(request, bindings, executionContext, createApp(bindings, request), protectedPageAddress(url.pathname)!);
   }
 
-  const runtime = createApp(await prepareAppMailBindings(bindings, request), request, options);
+  const appBindings = await prepareAppMailBindings(bindings, request);
+  const runtime = createApp(appBindings, request, options);
   if (surface === "app" && (url.pathname === "/signin" || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/.well-known/rer-"))) {
     return authResponse(request, bindings, runtime.services);
   }
   await ensureDevelopmentSnapshot(runtime);
 
   if (isHonoRequest(surface, request, url.pathname)) {
-    const response = await runtime.app.fetch(request, bindings, executionContext);
+    const response = await runtime.app.fetch(request, appBindings, executionContext);
     queueDueWork(runtime, bindings, executionContext, request, response);
     return response;
   }

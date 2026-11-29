@@ -59,6 +59,10 @@ same demo Worker and reaches the same visitor's isolate, so the visitor's
 public status page, subscribe form and feeds answer there; an anonymous
 request to it returns to the start page.
 
+Lamp uses each copy's generated signing material for both the public
+subscription challenge and its POST check. Pages with email disabled can issue
+a challenge and still decline subscriptions without sending mail.
+
 The dispatch input `test_only` uses Cloudflare's published Turnstile test keys
 for a separate `demo-test` Worker at `demo.test.run-lamp.com`; starts there need
 the private measurement token. Base's template scopes only the declaration's

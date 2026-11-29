@@ -528,7 +528,7 @@
       "executable": false
     },
     "DEMO.md": {
-      "sha256": "58c9bda1fb46e0deb1254c67dadcf1739516adbf2db474bfb9c02bde35e4d4c8",
+      "sha256": "4da6ef61a32ff8ef57d9441e26ccdb983589bb09a7ca4eebbfc1fdaf5240a0d2",
       "executable": false
     },
     "deploy-demo.json": {
@@ -7844,7 +7844,7 @@
       "executable": false
     },
     "src/server-fetch.ts": {
-      "sha256": "6453eb8599adc7718a7cdd7a98e93cf0127ff242d15329fd46ab8780d6f3bcfd",
+      "sha256": "627382251173ae42244f1b5b9284c1797a8023f58a71098ee5f691881e1b3875",
       "executable": false
     },
     "src/server.dev.ts": {
