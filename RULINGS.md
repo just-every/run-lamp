@@ -4,7 +4,7 @@
 
 **Date:** 2026-10-20 · **Ruled by:** owner L10 (S4) · **Clauses governed:** PAGE-009.
 
-The owner’s S4 public-page clarity exception permits the page generation timestamp to show a refreshed relative label while scripting runs. Its tooltip retains absolute configured-zone time and offset, its machine-readable value retains the exact instant, and initial HTML and script-disabled readers retain absolute time. Incident, maintenance, feed and notification timestamps remain absolute. The original authority is DIVERGENCE.md, Public page clarity — owner L10, 20 October 2026; no status changes.
+The owner’s S4 public-page clarity exception permits the page generation timestamp to show a refreshed relative label while scripting runs. Its tooltip retains absolute configured-zone time and offset, its machine-readable value retains the exact instant, and initial HTML and script-disabled readers retain absolute time. Incident, maintenance, feed and notification timestamps remain absolute. The owner’s 2A pick, restated by strategy on 29 November 2026, uses a visible clock and absolute generation time on the default status card. Alternate templates retain the S4 exception. The original authority is DIVERGENCE.md, Public page clarity — owner L10, 20 October 2026; no status changes.
 
 ### RL-2 — Short uptime coverage and No data labels
 

@@ -149,11 +149,11 @@ Core · published · **partial** · Cites BASE-ACCESS-003
 
 Core · published · **partial**
 
-**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. Under RL-1, the owner’s S4 exception permits a relative generation label while scripting runs.
+**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time. Under RL-1, alternate templates may show a relative generation label while scripting runs.
 
 **Acceptance.**
 1. Public page timestamps use the configured zone’s local time and name, with exact UTC offsets in Time details and ISO instants as machine-readable data. Feed and notification timestamps retain the configured UTC offset.
-2. With scripting available, the generation label is relative and refreshes while the page stays open. Its tooltip gives the absolute configured-zone time, Time details gives the offset, and its machine-readable value retains the instant.
+2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip. Time details gives the offset and the machine-readable value retains the instant.
 3. Initial HTML and script-disabled readers see the absolute generation time; incident, maintenance, feed and notification timestamps remain absolute.
 
 **Evidence.** `tests/e2e/public-contract.test.mjs`. The PAGE-014/PAGE-009 journey finds the relative generation label with the absolute zone-and-offset tooltip and ISO datetime (`tests/e2e/public-contract.test.mjs`, lines 622-627). Changed in 1.11.0 by the owner's S4 exception (DIVERGENCE.md "Public page clarity"): the generation time shows a relative label while script runs; RELEASE.json records the change.
@@ -193,7 +193,7 @@ Core · published · **partial**
 **Requirement.** The owner configures branding and status artwork without changing source.
 
 **Acceptance.**
-1. Settings control page name, logo, accent color, time zone, hostname and footer-credit visibility.
+1. Settings control page name, logo, accent color, header text, time zone, hostname and footer-credit visibility. The branded header selects its ink by contrast unless the owner chooses white or dark ink.
 2. The footer credit is the plain text Powered by Lamp, starts enabled, and disabling it performs no network action.
 3. The logo is served from the installation’s origin.
 4. The favicon combines the configured logo with a mark for the current overall state; Open Graph title and image state that overall status.
