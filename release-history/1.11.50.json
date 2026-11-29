@@ -1,0 +1,22 @@
+{
+  "version": "1.11.50",
+  "previousVersion": "1.11.49",
+  "date": "2026-11-29",
+  "publicReleaseNotes": "- **The public subscribe challenge works in started Lamp demos.** In 1.11.49, the challenge returned HTTP 503 because the Hono routes received the raw demo bindings. Lamp now passes the prepared bindings to Hono so the public challenge and subscription handler can use the copy’s signing material. The sign-in and authentication paths keep their existing bindings.\n\n### Upgrading from 1.11.49\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.50`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.49`.",
+  "contractChanges": {},
+  "proseChanges": [
+    {
+      "document": "OPERATIONS.md",
+      "section": "Dependency failure",
+      "change": "changed",
+      "date": "2026-11-29",
+      "summary": "The started demo can issue public subscription challenges.",
+      "was": "Hono received raw demo bindings and returned HTTP 503 when the challenge needed the copy's signing material.",
+      "now": "Hono receives the prepared bindings, including the copy's signing material. The authentication path still receives the existing bindings."
+    }
+  ],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.50`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.49`. On the test demo host, start an isolated visitor copy and request a subscription challenge on its public page. Submit the form with the challenge and check the response and the configured mail policy."
+}
