@@ -1,11 +1,13 @@
 import type { BlobStore } from "../../platform/blobs/store";
 import { createUlid, nowIso } from "../../shared/ids";
 import { sanitizeThemeHtml } from "./theme-html";
-import { themeSchema } from "../../shared/page-theme";
+import { themeSchema, type HeaderText } from "../../shared/page-theme";
 import type { PageSettingsRepository } from "./repository";
 
 export type ThemeAssetKind = "font" | "header" | "icon";
 export type ThemeAssets = Partial<Record<ThemeAssetKind, { key: string; contentType: string }>>;
+
+export type StoredThemeAssets = ThemeAssets & { headerText?: HeaderText };
 
 function validatedType(kind: ThemeAssetKind, bytes: ArrayBuffer, contentType: string) {
   const data = new Uint8Array(bytes);
@@ -35,21 +37,17 @@ export function createThemeAssetsService<T>(repository: PageSettingsRepository, 
       const existing = await repository.get();
       if (!existing) throw new Error("Page settings are not configured.");
       const theme = themeSchema.parse(JSON.parse(existing.theme));
-      const assets = JSON.parse(existing.themeAssets) as ThemeAssets;
       const key = `branding/theme/${createUlid()}`;
       await blobs.putBytes(key, input.bytes, contentType);
-      assets[kind] = { key, contentType };
       if (kind === "font") theme.font = "uploaded";
       else if (kind === "header") theme.headerImage = true;
-      await repository.updateThemeAssets({ theme: JSON.stringify(theme), themeAssets: JSON.stringify(assets), updatedAt: nowIso() });
+      await repository.updateThemeAssets({ theme: JSON.stringify(theme), updatedAt: nowIso() }, kind, { key, contentType });
       return rebuild();
     },
     async remove(kind: ThemeAssetKind) {
       const existing = await repository.get();
       if (!existing) throw new Error("Page settings are not configured.");
       const theme = themeSchema.parse(JSON.parse(existing.theme));
-      const assets = JSON.parse(existing.themeAssets) as ThemeAssets;
-      delete assets[kind];
       if (kind === "font") theme.font = "default";
       else if (kind === "header") {
         theme.headerImage = false;
@@ -57,7 +55,7 @@ export function createThemeAssetsService<T>(repository: PageSettingsRepository, 
         theme.headerHtml = sanitizeThemeHtml(theme.headerHtml, "headerHtml", options).html;
         theme.footerHtml = sanitizeThemeHtml(theme.footerHtml, "footerHtml", options).html;
       }
-      await repository.updateThemeAssets({ theme: JSON.stringify(theme), themeAssets: JSON.stringify(assets), updatedAt: nowIso() });
+      await repository.updateThemeAssets({ theme: JSON.stringify(theme), updatedAt: nowIso() }, kind);
       return rebuild();
     },
   };

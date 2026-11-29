@@ -34,13 +34,15 @@ export function mix(colour: string, toward: string, share: number) {
  *  at AA where white does not). */
 export function accentInk(accentColor: string) {
   if (contrast(WHITE, accentColor) >= AA) return WHITE;
+  return darkAccentInk(accentColor);
+}
+
+export function darkAccentInk(accentColor: string) {
   return contrast(PAGE_INK, accentColor) >= AA ? PAGE_INK : BLACK;
 }
 
-/** A shade of the accent for a quiet surface laid on it (the header wave, the current link): lighter when the
- *  accent's ink still reads on it at AA, otherwise darker, so the ink never loses contrast. */
-export function accentLift(accentColor: string, share: number) {
-  const ink = accentInk(accentColor);
+/** The wave and current-link chip shade away from the header ink to keep the text legible. */
+export function accentLift(accentColor: string, ink: string, share: number) {
   const lighter = mix(accentColor, WHITE, share);
   if (ink !== WHITE || contrast(WHITE, lighter) >= AA) return lighter;
   return mix(accentColor, BLACK, share);
@@ -48,10 +50,10 @@ export function accentLift(accentColor: string, share: number) {
 
 /** The accent as text on white and on its own pale tint: the accent itself when it reads at AA there, otherwise
  *  the accent darkened just enough. */
-export function accentText(accentColor: string, surface: string) {
+export function accentText(accentColor: string, ...surfaces: string[]) {
   for (let step = 0; step <= 20; step += 1) {
     const candidate = mix(accentColor, BLACK, step / 20);
-    if (contrast(candidate, surface) >= AA) return candidate;
+    if (surfaces.every(surface => contrast(candidate, surface) >= AA)) return candidate;
   }
   return BLACK;
 }

@@ -20,8 +20,10 @@ import type { LampServerSlots } from "../../api/extensions";
 import { groupComponentsByHeading } from "../../shared/component-order";
 
 import type { PublicSnapshotSource } from "./repository";
-import { publicPageScript, publicPageStyles } from "./assets";
+import { publicPageScript } from "./assets";
+import { publicStyles } from "./public-styles";
 import { publicIcon } from "./icons";
+import type { StoredThemeAssets } from "../page-settings/theme-assets";
 import { defaultPublicSnapshotPolicies, type PublicSnapshotPolicies } from "./policies";
 import { renderBrandSvg } from "./branding";
 import { statusPayload, updateSummary } from "./feed-widget";
@@ -32,7 +34,7 @@ import { renderPublicApi } from "./public-api";
 import { nativeIncidentArtifacts, nativeMaintenanceArtifacts } from "./native-api";
 import { publicComponentResources } from "./component-address";
 import { incidentMarkup, maintenanceMarkup, resolvedMarkup, statePill, type PublicIncident, type PublicMaintenance } from "./record-markup";
-import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, stateClass, timestamp, timestampDetails, timezoneLabel } from "./format";
+import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, formatTime, stateClass, timestamp, timestampDetails, timezoneLabel } from "./format";
 import { computeUptime, reportingDays, type Uptime, uptimeMarkup } from "./uptime";
 import { uptimeMethod } from "./uptime-method";
 import { computeReliability } from "./reliability";
@@ -238,7 +240,7 @@ function renderPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSl
   const { settings, incidents, overall, generatedAt } = model;
   const newest = incidents.filter((incident) => incident.lifecycle !== "Resolved").flatMap((incident) => incident.updates.map((update) => ({ incident, update }))).sort((left, right) => right.update.publishedAt.localeCompare(left.update.publishedAt))[0];
   const statusIcon = overall === "Operational" ? "check" : overall === "Under maintenance" ? "maintenance" : "alert";
-  const status = `<section class="status-banner ${stateClass(overall)}" aria-labelledby="overall-status"><svg class="status-wave" viewBox="0 0 250 62" aria-hidden="true" focusable="false"><path d="M6 46c34 10 58 4 86-16 30-22 60-26 92-10 22 11 40 22 60 26"/></svg><div id="status-live" role="status" aria-live="polite" aria-atomic="true"><div class="status-summary">${publicIcon(statusIcon, "overall-status-icon")}<div><p class="eyebrow">Current status</p><h1 id="overall-status" data-overall>${escapeHtml(componentStateLabel(overall))}</h1></div></div><p class="status-live-update" data-newest-update>${escapeHtml(newest ? updateSummary(newest.incident, newest.update) : "There are no open incidents.")}</p></div><p class="status-generated" data-generated-at>Updated ${timestamp(generatedAt, settings.timezone)}.</p><div data-generation-details>${timestampDetails(settings.timezone, ["Updated", generatedAt])}</div></section>`;
+  const status = `<section class="status-banner ${stateClass(overall)}" aria-labelledby="overall-status"><svg class="status-wave" viewBox="0 0 250 62" aria-hidden="true" focusable="false"><path d="M6 46c34 10 58 4 86-16 30-22 60-26 92-10 22 11 40 22 60 26"/></svg><div id="status-live" role="status" aria-live="polite" aria-atomic="true"><div class="status-summary">${publicIcon(statusIcon, "overall-status-icon")}<div><p class="eyebrow">Current status</p><h1 id="overall-status" data-overall>${escapeHtml(componentStateLabel(overall))}</h1></div></div><p class="status-live-update" data-newest-update>${escapeHtml(newest ? updateSummary(newest.incident, newest.update) : "There are no open incidents.")}</p></div><p class="status-generated" data-generated-at>${publicIcon("clock", "status-clock")}Updated: <time datetime="${escapeHtml(generatedAt)}" data-local-time>${escapeHtml(formatTime(generatedAt, settings.timezone))}</time></p><div data-generation-details>${timestampDetails(settings.timezone, ["Updated", generatedAt])}</div></section>`;
   const pageTitle = /\bstatus\s*$/i.test(settings.pageName.trim()) ? settings.pageName : `${settings.pageName} status`;
   const timeline = timelineMarkup(model, slots);
   return pageShell(pageTitle, `${status}${timeline.active}${componentHealthMarkup(model)}<div class="component-extension">${slotMarkup(slots, "status-page.components.after.v1", model)}</div>${timeline.rest}${subscriptionMarkup(model)}`, model, slots, "root", signIn);
@@ -288,7 +290,7 @@ export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt =
     { key: "embed/script.js", body: renderWidget(statusPayload(model), model.settings, "floating", protectedPrefix, model.origin), contentType: "application/javascript; charset=utf-8" },
     { key: "status.json", body: JSON.stringify(statusPayload(model)), contentType: "application/json; charset=utf-8" },
     { key: "assets/status-page.js", body: protectedPrefix ? publicPageScript.replace("fetch('/api/public/status'", `fetch('${protectedPrefix}/api/public/status'`) : publicPageScript, contentType: "application/javascript; charset=utf-8" },
-    { key: "assets/status-page.css", body: publicPageStyles(model.settings.accentColor, model.theme, model.origin), contentType: "text/css; charset=utf-8" },
+    { key: "assets/status-page.css", body: publicStyles(model.settings.accentColor, model.theme, model.origin, (JSON.parse(model.settings.themeAssets ?? "{}") as StoredThemeAssets).headerText), contentType: "text/css; charset=utf-8" },
     { key: "assets/mark.svg", body: renderBrandSvg({ settings: model.settings, overall: model.overall, logoDataUrl: branding.logoDataUrl, iconDataUrl: branding.iconDataUrl }, "mark"), contentType: "image/svg+xml; charset=utf-8" },
     { key: "assets/favicon.svg", body: renderBrandSvg({ settings: model.settings, overall: model.overall, logoDataUrl: branding.logoDataUrl, iconDataUrl: branding.iconDataUrl }, "favicon"), contentType: "image/svg+xml; charset=utf-8" },
     { key: "assets/og.svg", body: renderBrandSvg({ settings: model.settings, overall: model.overall, logoDataUrl: branding.logoDataUrl, iconDataUrl: branding.iconDataUrl }, "og"), contentType: "image/svg+xml; charset=utf-8" },

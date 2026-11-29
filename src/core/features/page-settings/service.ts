@@ -1,6 +1,6 @@
 import { themeSchema, type PageTheme } from "../../shared/page-theme";
 import { ThemeValidationError, validatePageTheme } from "./theme-safety";
-import { createThemeAssetsService, type ThemeAssetKind } from "./theme-assets";
+import { createThemeAssetsService, type StoredThemeAssets, type ThemeAssetKind } from "./theme-assets";
 import { createUlid, nowIso } from "../../shared/ids";
 import type { PageSettingsInput } from "../../shared/schemas";
 import { parseWidgetAllowedOrigins } from "../../shared/widget-origins";
@@ -41,9 +41,10 @@ export interface PageSettingsService {
 }
 
 function toView(settings: StoredPageSettings, mailIdentityEditable: boolean, regionsAvailable: boolean): PageSettingsView {
+  const assets = JSON.parse(settings.themeAssets) as StoredThemeAssets;
   const wordingBlockedTerms: unknown = JSON.parse(settings.wordingBlockedTerms);
   if (!Array.isArray(wordingBlockedTerms) || wordingBlockedTerms.some(term => typeof term !== "string")) throw new Error("Wording check terms are invalid.");
-  return { ...settings, themeAssetAvailability: { font: Boolean(JSON.parse(settings.themeAssets).font), header: Boolean(JSON.parse(settings.themeAssets).header), icon: Boolean(JSON.parse(settings.themeAssets).icon) }, theme: themeSchema.parse(JSON.parse(settings.theme)), emailBranding: emailBrandingSchema.parse(JSON.parse(settings.emailBranding)), widgetAppearance: widgetAppearanceSchema.parse(JSON.parse(settings.widgetAppearance)), mailIdentityEditable, regionsAvailable, wordingBlockedTerms, widgetAllowedOrigins: parseWidgetAllowedOrigins(settings.widgetAllowedOrigins) };
+  return { ...settings, themeAssetAvailability: { font: Boolean(assets.font), header: Boolean(assets.header), icon: Boolean(assets.icon) }, theme: themeSchema.parse({ ...JSON.parse(settings.theme), headerText: assets.headerText }), emailBranding: emailBrandingSchema.parse(JSON.parse(settings.emailBranding)), widgetAppearance: widgetAppearanceSchema.parse(JSON.parse(settings.widgetAppearance)), mailIdentityEditable, regionsAvailable, wordingBlockedTerms, widgetAllowedOrigins: parseWidgetAllowedOrigins(settings.widgetAllowedOrigins) };
 }
 
 export function createPageSettingsService(
@@ -84,10 +85,12 @@ export function createPageSettingsService(
       const timestamp = nowIso();
       const mailFromAddress = settings.mailFromAddress ?? initialMailFromAddress;
       if (!mailFromAddress) throw new Error("Lamp requires MAIL_FROM_ADDRESS to initialize the email sender setting.");
+      const { headerText, ...theme } = validatePageTheme(settings.theme ?? {}, { origin: `https://${settings.hostname}`, imagePaths: [] }).theme;
       await repository.insertIfMissing({
         id: "default",
         ...settings,
-        theme: JSON.stringify(validatePageTheme(settings.theme ?? {}, { origin: `https://${settings.hostname}`, imagePaths: [] }).theme),
+        theme: JSON.stringify(theme),
+        themeAssets: JSON.stringify({ headerText }),
         template: settings.template ?? "default",
         emailBranding: JSON.stringify(settings.emailBranding ?? {}),
         widgetAllowedOrigins: JSON.stringify(settings.widgetAllowedOrigins ?? []),
@@ -103,7 +106,7 @@ export function createPageSettingsService(
     },
     async update(settings, operatorId) {
       const existing = await readRequired();
-      const assets = JSON.parse(existing.themeAssets) as { header?: unknown; font?: unknown };
+      const assets = JSON.parse(existing.themeAssets) as StoredThemeAssets;
       const checkedTheme = settings.theme ? validatePageTheme(settings.theme, {
         origin: `https://${settings.hostname}`,
         imagePaths: [...(assets.header ? ["/assets/theme-header"] : []), ...(existing.logoKey ? ["/assets/logo"] : [])],
@@ -115,8 +118,10 @@ export function createPageSettingsService(
       // the public page then shows Calm headline and Settings says why.
       if (template === "regions" && existing.template !== "regions" && !await regionsAvailable()) throw new UnavailablePageTemplateError("Regions map needs public components in at least two regions. Add regions in the component editor, or choose another template.");
       if (!mailIdentityEditable && (settings.emailBranding?.displayName || settings.emailBranding?.replyTo)) throw new UnsupportedMailIdentityError("Managed mail controls From and Reply-To. Clear those fields; subject, logo and message wording remain editable.");
+      const { headerText, ...theme } = checkedTheme?.theme ?? {};
       await repository.update({
-        theme: checkedTheme ? JSON.stringify(checkedTheme.theme) : existing.theme,
+        theme: checkedTheme ? JSON.stringify(theme) : existing.theme,
+        headerText,
         pageName: settings.pageName,
         tagline: settings.tagline,
         accentColor: settings.accentColor,

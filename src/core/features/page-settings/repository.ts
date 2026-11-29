@@ -1,8 +1,10 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { createDatabase } from "../../platform/db/client";
 import { pageSettings } from "../../shared/schema";
 import { createUlid } from "../../shared/ids";
+import type { HeaderText } from "../../shared/page-theme";
+import type { ThemeAssets, ThemeAssetKind } from "./theme-assets";
 
 export type StoredPageSettings = typeof pageSettings.$inferSelect;
 
@@ -11,8 +13,8 @@ export interface PageSettingsRepository {
   /** The regions written on components the public page shows, each as stored. */
   visibleRegions(): Promise<string[]>;
   insertIfMissing(settings: typeof pageSettings.$inferInsert): Promise<void>;
-  update(settings: Pick<StoredPageSettings, "theme" | "pageName" | "tagline" | "accentColor" | "timezone" | "hostname" | "footerCreditEnabled" | "template" | "widgetAllowedOrigins" | "widgetAppearance" | "mailFromAddress" | "emailBranding" | "aiToneInstructions" | "wordingBlockedTerms" | "wordingFriendlyLength" | "updatedAt">, operatorId: string): Promise<void>;
-  updateThemeAssets(input: Pick<StoredPageSettings, "theme" | "themeAssets" | "updatedAt">): Promise<void>;
+  update(settings: Pick<StoredPageSettings, "theme" | "pageName" | "tagline" | "accentColor" | "timezone" | "hostname" | "footerCreditEnabled" | "template" | "widgetAllowedOrigins" | "widgetAppearance" | "mailFromAddress" | "emailBranding" | "aiToneInstructions" | "wordingBlockedTerms" | "wordingFriendlyLength" | "updatedAt"> & { headerText?: HeaderText }, operatorId: string): Promise<void>;
+  updateThemeAssets(input: Pick<StoredPageSettings, "theme" | "updatedAt">, kind: ThemeAssetKind, asset?: ThemeAssets[ThemeAssetKind]): Promise<void>;
   updateLogo(input: Pick<StoredPageSettings, "logoKey" | "logoContentType" | "updatedAt">, operatorId: string): Promise<void>;
 }
 
@@ -42,8 +44,10 @@ export function createPageSettingsRepository(binding: D1Database): PageSettingsR
     async insertIfMissing(settings) {
       await database.insert(pageSettings).values(settings).onConflictDoNothing();
     },
-    async update(settings, operatorId) {
-      const update = database.update(pageSettings).set(settings).where(eq(pageSettings.id, "default")).toSQL();
+    async update({ headerText, ...settings }, operatorId) {
+      // The existing theme metadata is forward-compatible. The previous renderer strictly parses the theme itself.
+      const themeAssets = headerText === undefined ? undefined : sql`json_set(${pageSettings.themeAssets}, '$.headerText', ${headerText})`;
+      const update = database.update(pageSettings).set({ ...settings, themeAssets }).where(eq(pageSettings.id, "default")).toSQL();
       // Read the previous zone and write its audit entry in the same transaction as the settings write.
       await binding.batch([
         binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, reason, payload_json, created_at, updated_at)
@@ -55,8 +59,12 @@ export function createPageSettingsRepository(binding: D1Database): PageSettingsR
         binding.prepare(update.sql).bind(...update.params),
       ]);
     },
-    async updateThemeAssets(input) {
-      await database.update(pageSettings).set(input).where(eq(pageSettings.id, "default"));
+    async updateThemeAssets(input, kind, asset) {
+      const path = `$.${kind}`;
+      const themeAssets = asset
+        ? sql`json_set(${pageSettings.themeAssets}, ${path}, json(${JSON.stringify(asset)}))`
+        : sql`json_remove(${pageSettings.themeAssets}, ${path})`;
+      await database.update(pageSettings).set({ ...input, themeAssets }).where(eq(pageSettings.id, "default"));
     },
     async updateLogo(input, operatorId) {
       // Select the logo being destroyed inside the same transaction as its

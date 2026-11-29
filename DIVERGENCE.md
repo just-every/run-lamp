@@ -1,5 +1,20 @@
 # DIVERGENCE.md
 
+## Default status page in the owner’s 2A design — 29 November 2026
+
+The branded header starts with contrast-based ink. In Settings › Look › Brand,
+the owner can choose white or dark header text for that page. The header’s
+wave and current link are shaded for the chosen ink. The default page uses
+a cool grey-blue background, a white status card with a state-coloured edge
+and icon, and a deep brand shade behind white Subscribe lettering.
+
+The default status card shows a clock and the full configured-zone date and
+time with the UTC offset (PAGE-009). The display updates in place when a new snapshot arrives.
+Time details keeps the exact UTC offset, and both times stay outside the
+live region. This applies the owner’s 2A pick, restated by strategy on
+29 November, to the default layout. Alternate templates keep the earlier
+S4 relative-time exception.
+
 ## Scheduled reads stay flat as history grows — 25 November 2026
 
 Every tool on a Workers Free account shares one daily D1 read allowance, so a
