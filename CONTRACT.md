@@ -271,11 +271,11 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 #### PAGE-009 — Time display
 
-**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
+**Requirement.** Public timestamps use the configured time zone, each written with its exact UTC offset, and the page names the zone. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
 
 **Acceptance.**
-1. Public page timestamps use the configured zone’s local time and name, with exact UTC offsets in Time details and ISO instants as machine-readable data. Feed and notification timestamps retain the configured UTC offset.
-2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip. Time details gives the offset and the machine-readable value retains the instant.
+1. Public page timestamps use the configured zone’s local time written with its exact UTC offset (UTC itself reads “UTC”), the page names the zone, and ISO instants are machine-readable data. Feed and notification timestamps retain the configured UTC offset.
+2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip; their Time details give the absolute time with its offset, and the machine-readable value retains the instant.
 3. Initial HTML and script-disabled readers see the absolute generation time; incident, maintenance, feed and notification timestamps remain absolute.
 
 #### PAGE-010 — Atom feed
@@ -319,7 +319,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 **Requirement.** When scripting is available, public status refreshes in place without disturbing assistive announcements or the configured time zone.
 
 **Acceptance.**
-1. The page polls at most every 30 seconds and replaces the overall status and newest update in place.
+1. The page polls at most every 30 seconds and replaces the overall status, the newest update and each component’s state in place.
 2. The response has a fixed field set and its size does not grow with component count.
 3. With scripting disabled, no automatic refresh occurs and the generation instant is shown.
 
@@ -466,12 +466,12 @@ The primary journey: An operator sets up the page and components, accepts eviden
 4. Deletion, restart and failed creation never permit reference reuse; a failed creation may leave a gap.
 5. Legacy timestamp-sized references do not choose the sequence’s starting point.
 
-#### INCIDENT-004 — Published updates are immutable
+#### INCIDENT-004 — Published updates keep their place in the record
 
-**Requirement.** Corrections add to the public record without changing earlier wording.
+**Requirement.** Corrections add to the public record without changing earlier wording. An Owner or Admin may instead replace a published update’s wording in place; the update keeps its publication time, lifecycle and the incident’s resolution time, no one is notified, and the earlier wording stays in the private audit record.
 
 **Acceptance.**
-1. Published updates cannot be edited or deleted.
+1. Published updates cannot be deleted. Only an Owner or Admin can replace an update’s wording in place, which keeps its publication time, lifecycle and the incident’s resolution time, sends no notification and records the earlier wording in the private audit entry.
 2. A correction is a new publication identifying the update it corrects.
 3. Original and correction remain on the public timeline in publication order.
 
@@ -1298,14 +1298,14 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 *Tier:* Core · *Cites:* BASE-ACCESSIBILITY-001, BASE-PUBLIC-003, BASE-DOCS-001 · *Register:* R-1, R-2
 
-**Requirement.** Public page, private page, subscription and email journeys use Base’s accessibility bar. The public footer links the app-host accessibility report; private-page coverage follows AUD-002.
+**Requirement.** Public page, private page, subscription and email journeys use Base’s accessibility bar. The public footer links the accessibility report on the status host, or the report address the company sets; private-page coverage follows AUD-002.
 
 **Acceptance.**
 1. Component and incident states have text in addition to color.
 2. The persistent status region announces changed customer facts, keeps generation clocks outside announcements, remains silent on unchanged refreshes and omits internal incident identifiers.
 3. Public, history, incident, maintenance and subscription-management journeys apply the Base bar; the keyboard-only journey subscribes and manages a subscription.
 4. The ITI VPAT 2.5 Rev 508 report names its release version, evaluation date and methods and contains Chapter 3 Functional Performance Criteria, Chapter 5 Software, Chapter 6 Support Documentation and the WCAG 2.x A and AA tables; release validation refuses an absent report, missing required chapters/tables or a wrong release version.
-5. The public-footer link opens the same report on the app host.
+5. The public-footer link opens the same report on the status host, or the company’s own report address when one is set.
 
 #### PAGE-021 — Public read capacity of the hosted page
 
@@ -3285,7 +3285,7 @@ NOTIFY-003 retry proof from the replay of `b230f541de4a00168670888ce74e1fdad91bb
 | `INCIDENT-001` | Lifecycle | published | partial | `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): a new incident is Investigating (54); publishing Resolved and Investigating updates sets those lifecycles (145-148, 168-171); a saved, reviewed and scheduled Resolved draft leaves the incident Investigating until its scheduled publication, then Resolved (194-205); `tests/e2e/public-contract.test.mjs` (owner maintains a complete catalogue and customers read, refresh, embed and retain its public story, line 213) reads Identified after publication; `tests/e2e/helpers/pagerduty-flow.mjs` (pagerDutyFlow, line 247), loaded at line 439 of `tests/e2e/channels-and-presets.test.mjs`, reads Monitoring after published Monitoring updates. | No journey tries to save an update with two lifecycles or with a lifecycle outside Investigating, Identified, Monitoring and Resolved and checks that it is refused with the incident and draft unchanged, so exactly one state is unasserted. |
 | `INCIDENT-002` | Impact | published | done | `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): the incident keeps Major outage as its impact after its attached components drop to Degraded performance and after a cleared override (100-112), and resolution retains it with effective impact critical (145-150); a never-published incident whose only component is detached has no impact (277-283), and publishing its reviewed draft is refused 400 with the draft, persisted publications and four public surfaces unchanged (284-299). |  |
 | `INCIDENT-003` | Reference | published | partial | `tests/e2e/publishing-contract.test.mjs`, `tests/e2e/publishing-contract.test.mjs` | Old cited evidence asserts numeric reference; The numeric-reference permalink returns that incident’s title; increasing sequence; legacy reference unchanged. Unasserted: manual and intake share sequence; public address unchanged. |
-| `INCIDENT-004` | Published updates are immutable | published | partial | `tests/e2e/publishing-browser.test.mjs`, `tests/e2e/publishing-contract.test.mjs` | Asserted: original wording retained; correction identifies original; both updates retained. Unasserted in old cited evidence: published deletion refused; public publication order. |
+| `INCIDENT-004` | Published updates keep their place in the record | published | partial | `tests/e2e/publishing-browser.test.mjs`, `tests/e2e/publishing-contract.test.mjs` | Asserted: original wording retained; correction identifies original; both updates retained. Unasserted in old cited evidence: published deletion refused; public publication order. |
 | `INCIDENT-005` | Reopening | published | done | `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): publishing Investigating reopens the Resolved incident (168-171), and the public permalink keeps the resolution and the reopening as separate update articles, each with its lifecycle header and exact publication instant (172-193). |  |
 | `INCIDENT-006` | Overdue update | published | done | `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): after a published update whose next-update commitment has passed with no newer publication, the operator incident read marks the incident overdue (117-129); the public root page and permalink keep the labeled Next update by field with its exact committed instant and configured-zone text and carry no overdue label (130-142). |  |
 | `INCIDENT-007` | Deletion | published | partial | `tests/e2e/publishing-contract.test.mjs` | Old cited evidence asserts missing reason refused. Unasserted: public page removal; history removal after demonstrated pre-deletion public visibility; Atom removal after demonstrated pre-deletion public visibility; ten-second removal; deletion actor; deletion reason; deletion time. |

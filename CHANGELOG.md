@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.11.57
+
+- **A tapped mark's details are always seen whole on a phone.** The panel opens below the bar's end labels, never over them, or above the bar when only that fits, and a tapped panel scrolls into view. On touch screens each mark answers a little above and below the bar, and a tap between two marks picks the nearer one.
+- **The details say what happened in plain words.** A mark shows the share of its period that was up, then each notice with when it opened and what happened, such as "Slow for 4 h 59 min" or "Slow for under a minute". The weights, "worst" and "0 min" are gone, and every length on the page reads the same way.
+- **One way of writing a time.** Every time on the default page reads "Nov 18, 2025, 12:07 UTC" (or "23:07 UTC+11"), and the foot names the zone, so the Time details fold-outs that repeated each time are gone. The operator's page preview writes times the same way, and maintenance windows add the offset for zones with seasons.
+- **One set of state names.** "How availability is calculated" names the states as the page does (Working, Slow, Partly down, Down, Maintenance) and says how each counts.
+- **Notice pages read cleanly.** An update's component changes read as one line per kind of change instead of one line per component, an update with no promised next update leaves that field out instead of saying "Not yet committed", and a notice page links to the page's Subscribe where it cannot follow one incident by email instead of saying email updates are off.
+- **No record before the page holds one.** The all-time bar and every all-time figure start at the page's set-up, or at its oldest moved-in incident or maintenance record, whatever a component's start date says. A component or group shows its own all-time bar only where its colours differ from the page's.
+- **Components change during an incident without a reload.** When a newer page is published, the open page swaps in the status card, what is happening now, the components with their states and bars, and the records after them.
+- **Smaller wording.** A missing address says "We couldn't find that page"; a History month's tab reads "November 2025 · History"; Subscribe says "Choose how" only where there is a choice; the "Uptime over the last 90 days" line above the all-time bar is gone.
+- **Company controls for the public page.** Settings → Page takes a square icon for the browser tab and a link-preview image (served as a PNG, with a built-in status image when neither is uploaded), support contacts and links (including mailto) for the public footer, whether the footer shows the operator sign-in link, and the accessibility report address, which by default is on the status host. Components → Edit all → Public page order lets standalone components sit among the groups, with no invented heading.
+- **Reword a published update in place.** An Owner or Admin can replace a published incident update's wording from its Timeline entry; it keeps its time, lifecycle and the incident's resolution time, notifies no one, and the earlier wording is kept in the private audit record. Linked corrections remain available.
+
+### Upgrading from 1.11.56
+
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.57`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The company migration `migrations/ext/0001_component_page_order.sql` adds a nullable `page_order` column to `components`; it runs after the core migrations and changes no existing value. The stored public page rebuilds once. This release has no Durable Object class or binding changes. To roll back, redeploy `v1.11.56`; the added column stays and the earlier release ignores it.
+
 ## 1.11.56
 
 - **Every status bar says which end is today.** Each bar is labelled at both ends: "90 days ago" (or the first month of its history) on the left and "Today" on the right, with its uptime figure between them.

@@ -93,7 +93,7 @@ until its acceptance below passes through the public door it names.
 | INCIDENT-001 | Lifecycle | done | `tests/e2e/publishing-browser.test.mjs:222`, `tests/e2e/publishing-contract.test.mjs:478` |
 | INCIDENT-002 | Impact | done | `tests/e2e/publishing-contract.test.mjs:478` |
 | INCIDENT-003 | Reference | done | `tests/e2e/publishing-contract.test.mjs:478`, `tests/reference-storage/references.test.mjs:10` |
-| INCIDENT-004 | Published updates are immutable | done | `tests/e2e/publishing-browser.test.mjs:272`, `tests/e2e/publishing-contract.test.mjs:478` |
+| INCIDENT-004 | Published updates keep their place in the record | done | `tests/e2e/publishing-browser.test.mjs:272`, `tests/e2e/publishing-contract.test.mjs:478` |
 | INCIDENT-005 | Reopening | done | `tests/e2e/publishing-contract.test.mjs:478` |
 | INCIDENT-006 | Overdue update | done | `tests/e2e/publishing-contract.test.mjs:478` |
 | INCIDENT-007 | Deletion | done | `tests/e2e/publishing-contract.test.mjs:478` |

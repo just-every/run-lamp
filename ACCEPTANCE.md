@@ -149,11 +149,11 @@ Core · published · **partial** · Cites BASE-ACCESS-003
 
 Core · published · **partial**
 
-**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
+**Requirement.** Public timestamps use the configured time zone, each written with its exact UTC offset, and the page names the zone. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
 
 **Acceptance.**
-1. Public page timestamps use the configured zone’s local time and name, with exact UTC offsets in Time details and ISO instants as machine-readable data. Feed and notification timestamps retain the configured UTC offset.
-2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip. Time details gives the offset and the machine-readable value retains the instant.
+1. Public page timestamps use the configured zone’s local time written with its exact UTC offset (UTC itself reads “UTC”), the page names the zone, and ISO instants are machine-readable data. Feed and notification timestamps retain the configured UTC offset.
+2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip; their Time details give the absolute time with its offset, and the machine-readable value retains the instant.
 3. Initial HTML and script-disabled readers see the absolute generation time; incident, maintenance, feed and notification timestamps remain absolute.
 
 **Evidence.** `tests/e2e/public-contract.test.mjs`. The PAGE-014/PAGE-009 journey finds the relative generation label with the absolute zone-and-offset tooltip and ISO datetime (`tests/e2e/public-contract.test.mjs`, lines 622-627). Changed in 1.11.0 by the owner's S4 exception (DIVERGENCE.md "Public page clarity"): the generation time shows a relative label while script runs; RELEASE.json records the change.
@@ -222,7 +222,7 @@ Core · published · **done** · Cites BASE-ACCESSIBILITY-001
 **Requirement.** When scripting is available, public status refreshes in place without disturbing assistive announcements or the configured time zone.
 
 **Acceptance.**
-1. The page polls at most every 30 seconds and replaces the overall status and newest update in place.
+1. The page polls at most every 30 seconds and replaces the overall status, the newest update and each component’s state in place.
 2. The response has a fixed field set and its size does not grow with component count.
 3. With scripting disabled, no automatic refresh occurs and the generation instant is shown.
 
@@ -452,14 +452,14 @@ Core · published · **partial**
 **Evidence.** `tests/e2e/publishing-contract.test.mjs`, `tests/e2e/publishing-contract.test.mjs`
 **Gap.** Old cited evidence asserts numeric reference; The numeric-reference permalink returns that incident’s title; increasing sequence; legacy reference unchanged. Unasserted: manual and intake share sequence; public address unchanged.
 
-#### INCIDENT-004 — Published updates are immutable
+#### INCIDENT-004 — Published updates keep their place in the record
 
 Core · published · **partial**
 
-**Requirement.** Corrections add to the public record without changing earlier wording.
+**Requirement.** Corrections add to the public record without changing earlier wording. An Owner or Admin may instead replace a published update’s wording in place; the update keeps its publication time, lifecycle and the incident’s resolution time, no one is notified, and the earlier wording stays in the private audit record.
 
 **Acceptance.**
-1. Published updates cannot be edited or deleted.
+1. Published updates cannot be deleted. Only an Owner or Admin can replace an update’s wording in place, which keeps its publication time, lifecycle and the incident’s resolution time, sends no notification and records the earlier wording in the private audit entry.
 2. A correction is a new publication identifying the update it corrects.
 3. Original and correction remain on the public timeline in publication order.
 
@@ -1686,14 +1686,14 @@ Core · target · **done** · Cites BASE-PUBLIC-002
 
 Core · target · **partial** · Cites BASE-ACCESSIBILITY-001, BASE-PUBLIC-003, BASE-DOCS-001 · Register R-1, R-2
 
-**Requirement.** Public page, private page, subscription and email journeys use Base’s accessibility bar. The public footer links the app-host accessibility report; private-page coverage follows AUD-002.
+**Requirement.** Public page, private page, subscription and email journeys use Base’s accessibility bar. The public footer links the accessibility report on the status host, or the report address the company sets; private-page coverage follows AUD-002.
 
 **Acceptance.**
 1. Component and incident states have text in addition to color.
 2. The persistent status region announces changed customer facts, keeps generation clocks outside announcements, remains silent on unchanged refreshes and omits internal incident identifiers.
 3. Public, history, incident, maintenance and subscription-management journeys apply the Base bar; the keyboard-only journey subscribes and manages a subscription.
 4. The ITI VPAT 2.5 Rev 508 report names its release version, evaluation date and methods and contains Chapter 3 Functional Performance Criteria, Chapter 5 Software, Chapter 6 Support Documentation and the WCAG 2.x A and AA tables; release validation refuses an absent report, missing required chapters/tables or a wrong release version.
-5. The public-footer link opens the same report on the app host.
+5. The public-footer link opens the same report on the status host, or the company’s own report address when one is set.
 
 **Evidence.** `tests/e2e/maintenance-timezone.test.mjs` (maintenance creation and correction use the page zone; public maintenance and keyboard subscription journeys are accessible), `tests/e2e/helpers/accessibility-subscription-flow.mjs` (accessibilitySubscriptionFlow), `tests/e2e/start-runtime.test.mjs` (release validation). At 1440/390 the public page, history, incident and maintenance permalinks and subscription management pass axe; keyboard-only subscribe/manage retains visible focus. The public footer's Accessibility (VPAT) link opens the app-host document. Release validation rejects absent reports, missing required Section 508/WCAG tables and the wrong release version. Private-page axe belongs to AUD-002 after the approved carve. The VPAT records its evaluation methods and criterion limits; no whole-product conformance is claimed.  Additional push-Verify evidence: `tests/e2e/delivery-contract.test.mjs` (Attributed operator additions, confirmed component scope, private management and opt-out), loading `tests/e2e/helpers/subscriber-add-flow.mjs` in the delivery shard, captures real confirmation, incident-update and maintenance-notice HTML at the Resend edge and audits every document with axe and no horizontal overflow at 1440/390. Each is a complete English HTML document with wrapping body text and no pre element. `tests/e2e/start-runtime.test.mjs` in the runtime shard proves the app-host VPAT document. The VPAT includes the measured email scope and the existing footer link. Additional push-Verify screen evidence: `tests/e2e/publishing-browser.test.mjs` (HIST-002 — AGENT-005 TEAM-007 HIST-007 — an operator publishes a report, browses audit history and reports subscribers), loading `tests/e2e/publishing-browser.test.mjs` in the composer shard, audits the complete report screen in generated, draft, published-operator and public-published states at 1440/390. Brief disclosures have 44-pixel targets. The existing capacity-refusal journey in `tests/e2e/statuspage-import.test.mjs` (MOVE-002 — SUB-017 and SUB-020 imports keep history silent, CSV dry runs write nothing, pending subscribers need explicit invitations, and capacity refuses excess without writes) in the imports-statuspage shard passes its unchanged strict axe, overflow and hydration checks at both widths; the same Atom/RSS links use existing public utility navigation for stable targets without stylesheet changes. `tests/e2e/public-contract.test.mjs` (PAGE-013 PAGE-014 PAGE-008 PAGE-009 PAGE-003, public shard) proves the persistent role=status, aria-live=polite, aria-atomic=true region exists on first load; real operator publication, update and resolution change its customer-facing text at 1440/390 after the public snapshot is ready; unchanged polls and relative-time renders do not mutate the announcement; internal incident ids are absent. The default page keeps its generation clock outside the announcement and changes announcement text only when the public facts change. The two widths retain axe and overflow checks. This is browser live-region delivery evidence; incomplete VPAT criterion evaluations still prevent whole-product conformance. Proposal pending ct judgment. The existing `tests/e2e/public-contract.test.mjs` (PAGE-013 PAGE-014 PAGE-008 PAGE-009 PAGE-003, public shard) additionally asserts the same persistent polite/atomic live region, published incident text and resolution, unchanged-refresh silence, and exclusion of internal incident ids on Calm headline, Uptime-history-led and Regions map at 1440/390, with axe and overflow checks. Generation clocks stay outside every announcement; unchanged public facts retain their existing nodes. Regions reserves space for all state labels and refreshes map content in place, so incident state changes preserve the live region. This narrows the browser gap only; manual criterion evaluation and actual assistive-technology conformance remain unproved. Proposal pending ct judgment.
 **Gap.** Public, email and operator browser accessibility slices and the app-host report are delivered. The full Base keyboard and accessibility-tree journeys remain unproved; private-page work follows AUD-002. Manual screen-reader evaluation and criterion-complete VPAT proof remain not run in R-1 and R-2.
