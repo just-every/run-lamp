@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "333d7d40027c690013a78f812125ed558bf2819941dfdb9cdc69d56a9feb8aee",
+      "sha256": "b99394f597f9496095158b07a8afb10e598ad7325717ae5c90d5e0daa1a21a75",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1135,7 +1135,7 @@
       "sha256": "2a4cb3ea0b77ed075df5c09656a61780ba43b9cef6b7255791a706378b28a03c",
       "executable": false
     },
-    "migrations/ext/0001_component_page_order.sql": {
+    "migrations/core/0092_component_page_order.sql": {
       "sha256": "1cb31562cf8b8a5a6d917ebee04d71db8bcd14ec151cf9651f62daa19468b46f",
       "executable": false
     },
@@ -3268,11 +3268,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a7f7662c372a515fe61ab17a29086baab164e68d4304912d3c51d25e59f675a8",
+      "sha256": "a0e9826887553774fecef7c537745033dd51f185d2966eadfd481c41922fb4c4",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "96d8e0de05359c93a775abc6de78830f05bfcf1356c0e72d03274838c6de369a",
+      "sha256": "e78b261270905d3bd0f3ed9199c8daeb4d02faa711ffeae675a7a40f547af2de",
       "executable": false
     },
     "rer-packaging.json": {
@@ -8640,7 +8640,7 @@
       "executable": false
     },
     "tests/auth-adoption/dependencies.test.mjs": {
-      "sha256": "e725c6fef0038174f219af05572d0483109a12c1ca118c1e70cc5c94a2a1e8f3",
+      "sha256": "4fd203592e3295a5b9ce7d37f762130974d64e2a6c84cc181a002a52c53f159f",
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
@@ -8672,7 +8672,7 @@
       "executable": false
     },
     "tests/auth-adoption/setup-migrations.test.mjs": {
-      "sha256": "38e978d07096f870a98a40ff6d9c57e46251f9fff17baaa5fcd72c3a9744779e",
+      "sha256": "f8f48a71348e103275b4481ec621cd9ae9dbbb6478481edcc6b8805d2c436165",
       "executable": false
     },
     "tests/auth-adoption/sign-in-providers.test.mjs": {
@@ -8680,7 +8680,7 @@
       "executable": false
     },
     "tests/auth-adoption/upgrade.test.mjs": {
-      "sha256": "b9903385ed4829e2ddb71f084ff282ee3a25b2bcc06e58584d748f627348cb44",
+      "sha256": "bb4394f6468b0e5d87e0513ee4ea3c7dcb299bb476021cbd095fe9ae35cbe20a",
       "executable": false
     },
     "tests/baseline/e2e-baseline/case.mjs": {
@@ -8708,7 +8708,7 @@
       "executable": false
     },
     "tests/chat-desk/runtime.mjs": {
-      "sha256": "cae87c21d8178fc67a7698d623c70ea2e37c60c9d23024d95ee5562d1b3c46a2",
+      "sha256": "9827bff2144261411d1d207f49d514170e00fbcba6e7fd14659d01b8defef6f6",
       "executable": false
     },
     "tests/chat-desk/settings-browser-flow.mjs": {
@@ -8800,7 +8800,7 @@
       "executable": false
     },
     "tests/e2e/helpers/audience-archive-fixture.mjs": {
-      "sha256": "8c4762daaba9fa70d01db47a3e601826852499dec5da32df9f8a195f578fdb4a",
+      "sha256": "afcd0ebd355657ef163dbaed34e7f26ee0065fc2e4b8d7c9bf30727d9d6ae9bc",
       "executable": false
     },
     "tests/e2e/helpers/audience-pages-browser.mjs": {
@@ -9124,7 +9124,7 @@
       "executable": false
     },
     "tests/e2e/helpers/pagerduty-flow.mjs": {
-      "sha256": "071d8cb0901ffb047ecadabe128ef8ef14e4b99c676e427ec1ab269812a3bd4b",
+      "sha256": "f37e671c738b1dcf8cea9eb551479e099df3c282b39e230e85bf56cdacca2b21",
       "executable": false
     },
     "tests/e2e/helpers/per-update-channels-flow.mjs": {
@@ -9492,7 +9492,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "6b5c465abf0f35be0705aabe60b669e2f0b80d5313a87c7bcc979f0f318b01fa",
+      "sha256": "4b23be35b8563c6deb839f0a161409eb762fe8ae3b5a78b0eb4c3f06c8f75324",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {
@@ -10800,7 +10800,7 @@
       "executable": false
     },
     "tests/helpers/fake-wrangler.mjs": {
-      "sha256": "9cd108322df7dc7c9a3167a91412e68fd42111749fba6833225a4e30f122c033",
+      "sha256": "621065b7af95d7371722bf936587e49c8f73d8f63e3988903bd884910ff0a860",
       "executable": false
     },
     "tests/helpers/import-notifications.mjs": {
@@ -10868,7 +10868,7 @@
       "executable": false
     },
     "tests/reference-storage/runtime.mjs": {
-      "sha256": "2dd707d505027cc493dfdefdac3716d2c6897ed0d67dcbf24a088e48e770cc58",
+      "sha256": "13e3943f8460df750ca4c4a90d7a3bac55ca4fc86667260a15ad3f191eed5f6d",
       "executable": false
     },
     "tests/release/installation-browser.mjs": {

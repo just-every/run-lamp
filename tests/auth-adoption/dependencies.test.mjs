@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { database, load } from '../operator-readiness/runtime.mjs';
-import { migrate, migrateOwner, openRuntime } from '../reference-storage/runtime.mjs';
+import { migrate, openRuntime } from '../reference-storage/runtime.mjs';
 import { openSnapshotCacheRuntime } from '../e2e/snapshot-cache-runtime.mjs';
 import { ownerSigninDigest, OWNER_SIGNIN_SECONDS } from '@runeditrun/rer/internal/modules/operator-auth/owner-signin-grant.mjs';
 import { authFixture, installationKey, otherInstallationKey, secret, setupToken } from './runtime.mjs';
@@ -27,7 +27,6 @@ test('ACCESS-001 ACCESS-002 TEAM-001 TEAM-002 TEAM-003 TEAM-006 TEAM-007 native 
   const cache = await openSnapshotCacheRuntime(dir);
   const originalFetch = globalThis.fetch;
   try {
-    await migrateOwner(storage.db);
     const { createApp } = await load('src/core/app/server.ts');
     const origin = 'https://app.example.test', issuer = 'https://identity.example.test';
     const ownerEmail = ['owner', 'example.com'].join('@');

@@ -4,7 +4,7 @@ import {mkdtemp,readdir,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {unstable_splitSqlQuery} from 'wrangler';
 import {Hono} from 'hono';
-import {openRuntime,executeSql,migrateOwner} from '../reference-storage/runtime.mjs';
+import {openRuntime,executeSql} from '../reference-storage/runtime.mjs';
 import {load} from '../operator-readiness/runtime.mjs';
 import {authFixture,secret,setupToken} from './runtime.mjs';
 
@@ -15,8 +15,9 @@ async function migrateAfterDependencyApproval(db){
  const migrations=(await readdir(directory)).filter(name=>/^\d{4}_.+\.sql$/.test(name)&&Number(name.slice(0,4))>20).sort();
  for(const migration of migrations){
   await executeSql(db,await readFile(join(directory,migration),'utf8'));
+
  }
- await migrateOwner(db);
+
 }
 
 test('ACCESS-001 ACCESS-002 TEAM-001 TEAM-002 upgrade preserves identities, history and subscriber authority and destroys legacy credentials',async()=>{

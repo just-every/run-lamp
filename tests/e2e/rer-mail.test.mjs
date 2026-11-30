@@ -131,9 +131,7 @@ test('BASE-ACCESS-001 BASE-ACCESS-002 SUB-001 SUB-002 SUB-003 SUB-005 SUB-006 SU
       }, ...externalWorkers] }));
       const db = await runtime.getD1Database('DB');
       const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
-      for (const directory of ['migrations/core', 'migrations/ext']) {
-        for (const name of (await readdir(directory)).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join(directory, name), 'utf8'));
-      }
+      for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
       await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001','${owner}','Owner','owner','active',${Date.now()});
         INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000001',${Date.now()});
         INSERT INTO page_settings(id,page_name,tagline,accent_color,timezone,hostname,feed_id,mail_from_address,created_at,updated_at) VALUES('default','Lamp mail journey','Updates','#16794C','UTC','status.example.test','mail-journey','status@example.test','2026-10-01','2026-10-01');
@@ -514,9 +512,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
     try {
       const db = await runtime.getD1Database('DB');
       const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
-      for (const directory of ['migrations/core', 'migrations/ext']) {
-        for (const name of (await readdir(directory)).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join(directory, name), 'utf8'));
-      }
+      for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
       const now = Date.now();
       await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001','${owner}','Owner','owner','active',${now});
         INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000001',${now});
@@ -730,9 +726,7 @@ test('Mail-off keeps email unavailable, operator alerts pending and status work 
   try {
     const db = await runtime.getD1Database('DB');
     const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
-    for (const directory of ['migrations/core', 'migrations/ext']) {
-        for (const name of (await readdir(directory)).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join(directory, name), 'utf8'));
-      }
+    for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
     const now = Date.now();
     await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001','${owner}','Owner','owner','active',${now});
       INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000001',${now});
@@ -843,10 +837,8 @@ test('The built hosted mail-off owner signs in, finishes native first-run after 
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       try {
         const db = await runtime.getD1Database('DB');
-        for (const directory of ['migrations/core', 'migrations/ext']) {
-          for (const name of (await readdir(directory)).filter(n => n.endsWith('.sql')).sort()) {
-            await db.batch(unstable_splitSqlQuery(await readFile(join(directory, name), 'utf8')).map(statement => db.prepare(statement)));
-          }
+        for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) {
+          await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core', name), 'utf8')).map(statement => db.prepare(statement)));
         }
         const now = Date.now(), session = randomBytes(32).toString('base64url');
         await db.batch([

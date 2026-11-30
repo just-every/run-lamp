@@ -78,7 +78,7 @@ export async function runtime(t, keys, { configured = true, browser = false, req
     if (!browser) await worker.ready;
     const db = await worker.getD1Database('DB');
     const names = (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort();
-    const apply = async (name, directory = 'migrations/core') => db.batch(unstable_splitSqlQuery(await readFile(join(directory, name), 'utf8')).map(sql => db.prepare(sql)));
+    const apply = async name => db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core', name), 'utf8')).map(sql => db.prepare(sql)));
     for (const name of names.filter(name => !name.endsWith('_chat_desk_links.sql'))) await apply(name);
     const operator = '01J00000000000000000000001';
     await db.batch([
@@ -92,7 +92,6 @@ export async function runtime(t, keys, { configured = true, browser = false, req
     ]);
     const before = await db.prepare('SELECT * FROM operators').all();
     await apply(names.find(name => name.endsWith('_chat_desk_links.sql')));
-    for (const name of (await readdir('migrations/ext')).filter(name => name.endsWith('.sql')).sort()) await apply(name, 'migrations/ext');
     assert.deepEqual((await db.prepare('SELECT * FROM operators').all()).results, before.results, 'populated prior-schema upgrade preserves operator attribution');
     const cookie = await authFixture(db, { origin: runtimeOrigin, owner: 'operator@example.test' }).signIn();
     const call = async (path, body, method = body === undefined ? 'GET' : 'POST', credential = cookie) => {

@@ -2,7 +2,6 @@ import { createRequire } from 'node:module';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unstable_splitSqlQuery } from 'wrangler';
-import { ownerMigrationFiles } from '../../scripts/owner-migrations.mjs';
 
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve('wrangler'));
@@ -20,16 +19,9 @@ export function openRuntime(directory) {
 export async function executeSql(db, sql) {
   return db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
 }
-export async function migrate(db, predicate) {
-  const names = (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort();
-  for (const name of predicate ? names.filter(predicate) : names) {
+export async function migrate(db, predicate = () => true) {
+  for (const name of (await readdir('migrations/core')).filter(predicate).sort()) {
     await executeSql(db, await readFile(join('migrations/core', name), 'utf8'));
-  }
-  if (!predicate) await migrateOwner(db);
-}
-export async function migrateOwner(db) {
-  for (const name of await ownerMigrationFiles()) {
-    await executeSql(db, await readFile(join('migrations/ext', name), 'utf8'));
   }
 }
 export async function loadTypescript(path) {
