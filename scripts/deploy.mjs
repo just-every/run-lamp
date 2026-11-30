@@ -50,6 +50,7 @@ async function main() {
     return;
   }
   const config = deploymentConfig(process.env, environment);
+  if (config.ignoredSettings.length) console.log(`Lamp ignored the setting ${config.ignoredSettings.join(", ")} and does not deploy it, because only MAIL_RECIPIENTS=subscribers uses it.`);
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const restoreArgs = flags.get("restore-from") ? ["--restore-from", flags.get("restore-from")] : [];
   if (flags.get("dry-run")) {

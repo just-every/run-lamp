@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/deploy.md": {
-      "sha256": "554bc2f07d008b3583a2d235cc725f87291431eb6ce557a4a3bce3e0d72aab47",
+      "sha256": "904d27a1f54900c0778d36712e2548f64ea98451b8ed2fe4e6e60f8599d49207",
       "executable": false
     },
     "docs/deployment-reference.md": {
@@ -3516,7 +3516,7 @@
       "executable": false
     },
     "scripts/deploy.mjs": {
-      "sha256": "b7e497ed8d38beda9d2a0944b7db07354065a3e51f032c03bac70c9dd13eba49",
+      "sha256": "6cca2614f2bd5feaa8cd36037abab2ba490f474822793d9470f61f28e0c37810",
       "executable": false
     },
     "scripts/deployment-cpu-limit.mjs": {
@@ -4316,7 +4316,7 @@
       "executable": false
     },
     "scripts/ops-config.mjs": {
-      "sha256": "59893ce0b32f827b812ebbc5510e660c82988320b8452b37dc0fe7ecfb832249",
+      "sha256": "f915c5bc6bb2f23a135051dfec1988c52ad6e5afd99a39581cc5ea041bf543fd",
       "executable": false
     },
     "scripts/owner-claim-config.mjs": {
@@ -9500,7 +9500,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "4b23be35b8563c6deb839f0a161409eb762fe8ae3b5a78b0eb4c3f06c8f75324",
+      "sha256": "031b3e653e512e7d837d12b8163fa24197e3311c94ec12fed69b0649a30e4108",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {

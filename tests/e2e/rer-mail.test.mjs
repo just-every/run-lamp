@@ -692,6 +692,13 @@ test('A deliberate mail-off deployment passes native configuration and Base pref
       delete sending[provider === 'rer' ? 'MAIL_API_KEY' : 'MAIL_PROVIDER_API_KEY'];
       assert.throws(() => deploymentConfig(sending), /required/);
     }
+    // mail.sender's answer as given (owner-only mail): the subscribe sitekey is ignored and never deployed.
+    const relayAnswer = { ...env, MAIL_PROVIDER: 'rer', MAIL_RECIPIENTS: 'owner', MAIL_FROM: 'status@example.test', MAIL_RELAY_URL: 'https://relay.example.test/send',
+      TEXT_RELAY_URL: 'https://relay.example.test/text', MAIL_SUBSCRIBE_SITE_KEY: '1x00000000000000000000AA', MAIL_API_KEY: randomBytes(32).toString('hex'), OWNER_EMAIL: owner };
+    const relayConfig = deploymentConfig(relayAnswer);
+    assert.deepEqual(relayConfig.ignoredSettings, ['MAIL_SUBSCRIBE_SITE_KEY']);
+    assert.doesNotMatch(renderWranglerToml(relayConfig, { ...resourceNames('production'), databaseId: '00000000-0000-0000-0000-000000000000' }), /MAIL_SUBSCRIBE_SITE_KEY/);
+    assert.equal(deploymentConfig({ ...relayAnswer, MAIL_RECIPIENTS: 'subscribers' }).mailSubscribeSiteKey, '1x00000000000000000000AA');
     for (const name of ['MAIL_API_KEY','MAIL_PROVIDER_API_KEY','MAIL_RELAY_URL','MAIL_SECONDARY_API_KEY','RESEND_API_KEY','SENDGRID_API_KEY','MAIL_ACCOUNT_ID']) {
       assert.throws(() => deploymentConfig({ ...env, [name]: 'synthetic-lamp-credential' }), /conflicts/);
     }

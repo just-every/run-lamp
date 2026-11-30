@@ -181,9 +181,12 @@ export function deploymentConfig(env = process.env, environment = "production", 
   if (!["any", "owner", "subscribers"].includes(mailRecipients)) throw new Error("MAIL_RECIPIENTS must be any, owner or subscribers.");
   if (mailRecipients === "owner" && mailProvider === "none") throw new Error("MAIL_RECIPIENTS=owner sends the owner's sign-in link through a mail provider. Select MAIL_PROVIDER and its sender and key, or remove MAIL_RECIPIENTS.");
   if (mailRecipients === "subscribers" && mailProvider !== "rer") throw new Error("MAIL_RECIPIENTS=subscribers needs MAIL_PROVIDER=rer: the platform relay confirms and mails subscribers.");
-  const mailSubscribeSiteKey = optional(env.MAIL_SUBSCRIBE_SITE_KEY);
+  // The relay's mail.sender answer always carries its subscribe sitekey. Only MAIL_RECIPIENTS=subscribers uses it;
+  // otherwise it is left unbound and named in ignoredSettings, so an agent can write that answer as given.
+  const suppliedSubscribeSiteKey = optional(env.MAIL_SUBSCRIBE_SITE_KEY);
+  const mailSubscribeSiteKey = mailRecipients === "subscribers" ? suppliedSubscribeSiteKey : undefined;
+  const ignoredSettings = suppliedSubscribeSiteKey && !mailSubscribeSiteKey ? ["MAIL_SUBSCRIBE_SITE_KEY"] : [];
   if (mailRecipients === "subscribers" && !mailSubscribeSiteKey) throw new Error("MAIL_RECIPIENTS=subscribers needs MAIL_SUBSCRIBE_SITE_KEY from the relay's mail.sender answer.");
-  if (mailSubscribeSiteKey && mailRecipients !== "subscribers") throw new Error("MAIL_SUBSCRIBE_SITE_KEY is used only with MAIL_RECIPIENTS=subscribers.");
   if (mailSubscribeSiteKey && !/^[A-Za-z0-9_-]{1,100}$/.test(mailSubscribeSiteKey)) throw new Error("MAIL_SUBSCRIBE_SITE_KEY must be a Turnstile sitekey.");
   const senderName = mailProvider === "rer" ? "MAIL_FROM" : "MAIL_FROM_ADDRESS";
   const mailFromAddress = mailProvider === "none" ? "" : email(required(env, senderName), senderName);
@@ -257,6 +260,7 @@ export function deploymentConfig(env = process.env, environment = "production", 
     mailProvider,
     mailRecipients,
     mailSubscribeSiteKey,
+    ignoredSettings,
     sendGridWebhookPublicKey,
     subscriberTokenSecret,
     turnstileSiteKey,

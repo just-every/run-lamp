@@ -199,7 +199,9 @@ Remove `MAIL_RECIPIENTS` and redeploy to turn ordinary email on.
 With Run Edit Run's managed relay (`MAIL_PROVIDER=rer`), set
 `MAIL_RECIPIENTS=subscribers` and `MAIL_SUBSCRIBE_SITE_KEY` (the relay's public
 form sitekey, in the relay sender's answer). Everything stays owner-only as
-above, except the public page's email form:
+above, except the public page's email form. With any other `MAIL_RECIPIENTS`,
+deploy ignores `MAIL_SUBSCRIBE_SITE_KEY` and says so, so the relay sender's
+answer can go into the env file as given.
 
 - the form carries the relay's Cloudflare Turnstile check, and Lamp passes the
   visitor's token to the relay unverified; a submit without a passing check is
