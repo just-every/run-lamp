@@ -67,14 +67,15 @@ export async function hungUpPublicationFlow() {
     try { cancelledSave = await hangUp(signal => claim('Partially unavailable', signal)); }
     finally { releaseBackground(); holdBackground = undefined; }
     const afterCancelledSave = await published('the Queue completes the fast save after the client goes away');
-    await j.visible('/', 'Partly down');
+    // The status card's own words; the stated method names every state too.
+    await j.visible('/', 'Current statusPartly down');
 
     // An operator's save on a page whose last build took longer than a request can hold one.
     await j.db.prepare("UPDATE snapshot_builds SET started_at = strftime('%Y-%m-%dT%H:%M:%fZ', finished_at, '-40 seconds') WHERE status = 'published'").run();
     const saved = await hangUp(signal => claim('Major outage', signal));
     await j.tick(Date.now());
     const afterSave = await published('the page an interrupted operator save changed is published');
-    await j.visible('/', 'Major outage');
+    await j.visible('/', 'Current statusDown');
 
     return { j, facts: { before, health, afterHealth, pushed, afterPush, cancelledSave, afterCancelledSave, saved, afterSave } };
   } catch (cause) {
