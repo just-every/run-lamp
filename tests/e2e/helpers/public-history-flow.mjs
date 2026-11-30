@@ -58,7 +58,7 @@ export async function publicHistoryFlow() {
       assert.equal(saved.state, 'Completed');
       assert.deepEqual(saved.notices.map(row => row.id).sort(), updates.map(row => row.id).sort());
       assert.equal(saved.startsAt, input.startsAt); assert.equal(saved.endsAt, endsAt);
-      return { href: `/maintenance/${created.reference}`, title, state: 'Completed', startsAt: input.startsAt, endsAt, duration: '20m', components: [component.name, second.name], updates };
+      return { href: `/maintenance/${created.reference}`, title, state: 'Completed', startsAt: input.startsAt, endsAt, duration: '20 min', components: [component.name, second.name], updates };
     };
     const oldWindow = await makeWindow('Synthetic Lamp archived maintenance', '2029-01-15');
     await clock('2030-01-31T14:00:00.000Z');
@@ -77,7 +77,7 @@ export async function publicHistoryFlow() {
       const saved = await j.read(incident.id);
       assert.equal(saved.lifecycle, 'Resolved'); assert.equal(saved.openedAt, startsAt); assert.equal(saved.resolvedAt, endsAt);
       assert.deepEqual(saved.updates.map(row => row.id).sort(), updates.map(row => row.id).sort());
-      return { href: `/incidents/${incident.reference}`, title, state: 'Resolved', startsAt, endsAt, duration: '1h 37m', components: affected.map(row => row.name), updates };
+      return { href: `/incidents/${incident.reference}`, title, state: 'Resolved', startsAt, endsAt, duration: '1 h 37 min', components: affected.map(row => row.name), updates };
     };
     const oldIncident = await makeIncident('Synthetic Lamp archived incident', '2029-01-15T10:00:00.000Z', '2029-01-15T11:37:00.000Z');
     const december = await makeIncident('Synthetic Lamp December incident', '2029-12-15T10:00:00.000Z', '2029-12-15T11:37:00.000Z');

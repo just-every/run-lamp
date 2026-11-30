@@ -209,7 +209,7 @@ export async function maintenanceCancellationFlow() {
     const pageCard = preview.locator('.preview-card');
     assert.equal(await pageCard.locator('.state-pill').textContent(), 'Scheduled');
     const previewWindow = await readWindow(pageCard.locator('.maintenance-window'));
-    assert.deepEqual(previewWindow, { wording: 'Feb 11, 04:00 AM – 05:00 AM Brisbane time', instants: ['2031-02-10T18:00:00.000Z', '2031-02-10T19:00:00.000Z'] });
+    assert.deepEqual(previewWindow, { wording: 'Feb 11, 04:00 AM – 05:00 AM Brisbane time (UTC+10)', instants: ['2031-02-10T18:00:00.000Z', '2031-02-10T19:00:00.000Z'] });
     const previewWording = await readWording(pageCard);
     assert.deepEqual(previewWording, [['Who is affected', audience], ['Customer impact', impact]]);
     const previewProof = process.env.LAMP_MAINTENANCE_PREVIEW_EVIDENCE;

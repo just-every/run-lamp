@@ -1,7 +1,7 @@
 import { escapeHtml, zonedFormatter } from "./format";
 import { barEnds, markBar, type MarkView } from "./mark-markup";
 import { noticesWithin, type MarkNotice } from "./mark-notices";
-import { lossDetail, markTone } from "./mark-tone";
+import { NO_RECORD, lossDetail, markTone } from "./mark-tone";
 import type { Reliability, ReliabilityMark, ReliabilityRecord } from "./reliability";
 
 /** What every bar on one page shares: its zone, its instant and the public notices its marks can name. */
@@ -23,7 +23,7 @@ function periodText(mark: ReliabilityMark) {
 
 function markView(mark: ReliabilityMark, componentIds: ReadonlySet<string> | null, context: MarkContext): MarkView {
   const notices = mark.coverageMinutes > 0 ? noticesWithin(context.notices, componentIds, mark.startsAt, Math.min(mark.endsAt, context.now), context.now) : [];
-  const detail = mark.coverageMinutes <= 0 ? "No data" : lossDetail(mark.downtimeMinutes, mark.coverageMinutes, mark.worstState);
+  const detail = mark.coverageMinutes <= 0 ? NO_RECORD : lossDetail(mark.downtimeMinutes, mark.coverageMinutes);
   return { tone: markTone(mark.downtimeMinutes, mark.coverageMinutes), period: periodText(mark), detail, notices };
 }
 
@@ -55,14 +55,12 @@ export function allTimeOverview(record: ReliabilityRecord, context: MarkContext)
   return `<section class="all-time" aria-labelledby="all-time-title"><header class="all-time-head"><h3 id="all-time-title">All time, every service</h3><p>${escapeHtml(markSpan(page))}</p></header><div class="reliability">${allTimeBar(page, "every service", null, context)}</div></section>`;
 }
 
-/** A component's or group's all-time record, only where it differs from the page's: its own bar when its colours
- *  differ, its own figure when only the figure does, and nothing when both match. */
+/** A component's or group's all-time record, only where its colours differ from the page's bar: a figure a hundredth
+ *  apart under every row would say nothing the page's bar does not. */
 export function reliabilityMarkup(reliability: Reliability | undefined, record: ReliabilityRecord, subject: string, componentIds: ReadonlySet<string>, context: MarkContext, className = "") {
   if (!reliability || reliability.percentage === null || !reliability.since || !record.page) return "";
-  const sameMarks = tones(reliability) === tones(record.page);
-  if (sameMarks && reliability.percentage === record.page.percentage) return "";
-  const body = sameMarks ? `<p class="bar-ends">${figure(reliability, context.timezone)}</p>` : allTimeBar(reliability, subject, componentIds, context);
-  return `<div class="reliability${className ? ` ${className}` : ""}">${body}</div>`;
+  if (tones(reliability) === tones(record.page)) return "";
+  return `<div class="reliability${className ? ` ${className}` : ""}">${allTimeBar(reliability, subject, componentIds, context)}</div>`;
 }
 
 interface AllTimeModel {
@@ -82,4 +80,4 @@ export function groupAllTime(model: AllTimeModel, groupId: string | null | undef
 }
 
 /** The stated method beside the figures (plain text; the caller escapes it). */
-export const reliabilityMethod = "All time counts every public incident from its start to its resolution, or to now while it is open, on the components it affected, at the downtime weight of the incident's impact; when incidents overlap, the most severe counts once. The page's all-time bar counts the time any service was affected; a component or group shows its own all-time record only where it differs. A component's record starts at its uptime start date, or else at the earlier of its creation and its first incident. A group combines its components' downtime over their tracked time. Scheduled maintenance does not count.";
+export const reliabilityMethod = "The all-time bar counts each published notice from when it opened until it was resolved, or until now while it is open, on the services it affected, with the same weights; where notices overlap, the worst state counts once. Each component's all-time record starts when it was added, or when this page's record starts if that is later; a group adds its components together. A component or group shows its own all-time bar only where its colours differ from the page's. Planned maintenance does not count.";

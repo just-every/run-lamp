@@ -364,12 +364,12 @@ test('PAGE-001 — initial HTML lists all active maintenance and includes the fo
 });
 
 const statedMethod = [
-  'Operational counts as 0 downtime minutes',
-  'Under maintenance counts as 0 downtime minutes',
-  'Degraded performance counts as 0.5 downtime minutes',
-  'Partially unavailable counts as 1 downtime minute',
-  'Major outage counts as 1 downtime minute',
-  'Uptime uses a 90-day window',
+  'Working counts as up',
+  'Maintenance counts as up',
+  'Slow counts as half lost',
+  'Partly down counts as lost',
+  'Down counts as lost',
+  "figure covers the last 90 days",
 ];
 
 // A single isolated component keeps a published incident's contribution separate
@@ -1159,10 +1159,6 @@ test('SUB-019 PAGE-001 PAGE-002 PAGE-003 PAGE-004 PAGE-007 PAGE-008 PAGE-009 PAG
     const zoneLabel = await page.locator('[data-timezone-label]').innerText();
     const generation = page.locator('[data-generated-at] time');
     assertVisibleTime(await generation.innerText(), await generation.getAttribute('datetime'), 'America/Los_Angeles');
-    const generationDetails = page.locator('[data-generation-details] details');
-    assert.equal(await generationDetails.locator('time').isVisible(), false, 'the exact offset is hidden until requested');
-    await generationDetails.locator('summary').click();
-    assertVisibleTime(await generationDetails.locator('time').innerText(), await generation.getAttribute('datetime'), 'America/Los_Angeles');
     // The same publication stays absolute as it ages, in the page zone rather than the browser's own zone.
     const retainedDocument = await j.publicResponse('/');
     const retainedInstant = retainedDocument.headers.get('x-lamp-snapshot-generated-at');
@@ -1257,7 +1253,6 @@ test('SUB-019 PAGE-001 PAGE-002 PAGE-003 PAGE-004 PAGE-007 PAGE-008 PAGE-009 PAG
     assert.equal(await page.locator('[data-timezone-label]').getAttribute('data-timezone'), 'America/Los_Angeles');
     assert.equal(await generation.getAttribute('datetime'), refreshed.generatedAt);
     assertVisibleTime(await generation.innerText(), await generation.getAttribute('datetime'), 'America/Los_Angeles');
-    assertVisibleTime(await generationDetails.locator('time').innerText(), await generation.getAttribute('datetime'), 'America/Los_Angeles');
     assert.equal(await page.locator('#overall-status').innerText(), 'Down');
     // Later widget and accessibility checks use ordinary browser timers.
     await page.clock.resume();
@@ -1427,10 +1422,6 @@ test('SUB-019 PAGE-001 PAGE-002 PAGE-003 PAGE-004 PAGE-007 PAGE-008 PAGE-009 PAG
     assert.ok(initialGeneration);
     const plainGeneration = plain.locator('[data-generated-at] time');
     assert.equal(await plainGeneration.getAttribute('datetime'), initialGeneration);
-    const plainDetails = plain.locator('[data-generation-details] details');
-    await plainDetails.locator('summary').click();
-    assertVisibleTime(await plainDetails.locator('time').innerText(), initialGeneration, 'America/Los_Angeles');
-    await plainDetails.locator('summary').click();
     const absoluteGeneration = await plainGeneration.innerText();
     assertVisibleTime(absoluteGeneration, initialGeneration, 'America/Los_Angeles');
     assert.ok((await plain.locator('body').innerText()).includes(main.name));

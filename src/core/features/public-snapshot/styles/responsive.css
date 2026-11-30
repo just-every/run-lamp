@@ -17,7 +17,6 @@
   .status-utilities .subscribe-link { margin-left: auto; padding-inline: 16px; }
   .section-heading h2 { font-size: 24px; }
   .status-banner { padding: 22px 20px 14px; }
-  .status-banner [data-generation-details] { display: block; margin-left: 22px; border-left: 0; padding-left: 0; }
   .status-summary { gap: 16px; }
   .overall-status-icon { width: 52px; height: 52px; }
   .overall-status-icon svg { width: 28px; height: 28px; }

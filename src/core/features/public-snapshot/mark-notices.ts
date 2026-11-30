@@ -1,6 +1,6 @@
 import { componentStateLabel } from "../../shared/component-state-label";
 import { COMPONENT_STATE_SEVERITY, type ComponentState } from "../../shared/domain";
-import { escapeHtml, formatPageTime } from "./format";
+import { escapeHtml, lengthText, publicTime } from "./format";
 import type { ReliabilityRow } from "./reliability-history";
 
 /** A public incident as a bar mark names it: what happened, when, and where its notice lives. */
@@ -35,16 +35,16 @@ export function noticesWithin(notices: readonly MarkNotice[], componentIds: Read
     && (!componentIds || notice.componentIds.some(id => componentIds.has(id))));
 }
 
-function lasted(notice: MarkNotice, now: number) {
-  const minutes = Math.max(0, Math.round(((notice.resolvedAt ? Date.parse(notice.resolvedAt) : now) - Date.parse(notice.openedAt)) / 60_000));
-  const span = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
-  return notice.resolvedAt ? span : `open, ${span} so far`;
+/** What the notice says happened, in the page's state names: "Slow for 4 h 58 min", "Partly down for 20 min so far". */
+function happened(notice: MarkNotice, now: number) {
+  const minutes = Math.max(0, ((notice.resolvedAt ? Date.parse(notice.resolvedAt) : now) - Date.parse(notice.openedAt)) / 60_000);
+  return `${componentStateLabel(notice.impact)} for ${lengthText(minutes)}${notice.resolvedAt ? "" : " so far"}`;
 }
 
-/** The mark's notices as data the popover reads: [reference, title, start, length, impact]. */
+/** The mark's notices as data the popover reads: [reference, title, when it opened, what happened]. */
 export function noticesAttribute(notices: readonly MarkNotice[], timezone: string, now: number) {
   if (!notices.length) return "";
-  const data = notices.map(notice => [notice.reference, notice.title, formatPageTime(notice.openedAt, timezone), lasted(notice, now), componentStateLabel(notice.impact)]);
+  const data = notices.map(notice => [notice.reference, notice.title, publicTime(notice.openedAt, timezone), happened(notice, now)]);
   return ` data-notices="${escapeHtml(JSON.stringify(data))}"`;
 }
 

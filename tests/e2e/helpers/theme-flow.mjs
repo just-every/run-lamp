@@ -110,7 +110,7 @@ export async function themeFlow({ appFetch, fetch, appUrl, pageUrl, currentSetti
     assert.deepEqual(Buffer.from(await headerResponse.arrayBuffer()), image);
     const html = await snapshot("Service updates from the Atlas team.");
     assert.match(html, /<details class="component-group">/);
-    assert.match(html, /Uptime over the last 14 days/);
+    assert.match(html, />13 days ago</);
     const web = html.slice(html.indexOf('>Web application<'), html.indexOf('>API gateway<'));
     assert.doesNotMatch(web, /class="uptime-marks"/);
     assert.match(web, /class="uptime-number"/, "hiding the bar keeps the component’s numeric uptime");

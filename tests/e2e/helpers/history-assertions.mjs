@@ -10,7 +10,7 @@ const descendants = node => (node.childNodes ?? []).flatMap(child => [child, ...
 export function historyTime(instant) {
   const local = new Date(Date.parse(instant) + 10 * 3600_000);
   const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][local.getUTCMonth()];
-  return `${month} ${local.getUTCDate()}, ${local.getUTCFullYear()}, ${local.toISOString().slice(11, 16)} Brisbane time`;
+  return `${month} ${local.getUTCDate()}, ${local.getUTCFullYear()}, ${local.toISOString().slice(11, 16)} UTC+10`;
 }
 
 export function historyGroups(html) {
@@ -38,7 +38,7 @@ export function assertHistoryRecord(html, { href, title, state, startsAt, endsAt
   const times = descendants(metadata).filter(node => node.tagName === 'time');
   assert.deepEqual(times.map(node => [attr(node, 'datetime'), historyText(node)]),
     [startsAt, endsAt].map(instant => [instant, historyTime(instant)]), `${href}: start and end belong to the record metadata`);
-  assert.ok(historyText(metadata).includes(` · ${duration} · affected ${components.join(', ')}`), `${href}: exact duration and affected component names`);
+  assert.ok(historyText(metadata).includes(` · lasted ${duration} · affected ${components.join(', ')}`), `${href}: exact duration and affected component names`);
   const container = record.childNodes.find(node => hasClass(node, 'updates'));
   const articles = container.childNodes.filter(node => node.tagName === 'article');
   assert.equal(articles.length, updates.length, `${href}: the complete retained publication inventory`);
