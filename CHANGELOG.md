@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.60
+
+- **A busy relay gets an honest answer.** When the platform relay holds a visitor's sign-up back (its `subscriber_confirm_busy` 429: three confirmations a day to one email domain), the Subscribe page now answers HTTP 429 "Too many sign-ups right now; try again in N hours", from the relay's `Retry-After`, instead of the one-minute rate-limit copy. The relay's other limit (`managed_mail_limited`) keeps its earlier answer.
+- **The 202 page no longer promises mail.** After a sign-up the page and the plain answer say "If this address can get updates, a confirmation arrives within a few minutes", since nothing guarantees a confirmation went out.
+- **Source lock current** for these two changes (no behaviour).
+
 ## 1.11.59
 
 - **The day-mark details panel stays in view.** It always opens below the bar's end labels, so it never covers the key or the bar's name, and a tapped panel scrolls into view whole.
