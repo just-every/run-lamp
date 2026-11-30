@@ -3131,6 +3131,14 @@
       "sha256": "67c808eb6557b2ab4176addda9386b80a68a9d02cc6b6ed89b28e8a221dc4537",
       "executable": false
     },
+    "release-history/1.11.56.CONTRACT.md": {
+      "sha256": "dffa8f11cda1d7717cf70463108b883176faaf411093ed89575446bbf0f3d4a2",
+      "executable": false
+    },
+    "release-history/1.11.56.json": {
+      "sha256": "7838f9e1d4f3d608f1646c7b7ac66456be712622c4d1db581b669e885a91ea1d",
+      "executable": false
+    },
     "release-history/1.11.6.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
