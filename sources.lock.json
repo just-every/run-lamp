@@ -8916,7 +8916,7 @@
       "executable": false
     },
     "tests/e2e/helpers/hung-up-publication-flow.mjs": {
-      "sha256": "f11950aae0fe4a464912d46dc2d754ee29b38a1308861a287adfbb327df2fd3e",
+      "sha256": "fbd51b30fef76a0d18b92089288886d57755db3f5a07b5543739278e13d22dea",
       "executable": false
     },
     "tests/e2e/helpers/import-invitation-flow.mjs": {
@@ -9484,7 +9484,7 @@
       "executable": false
     },
     "tests/e2e/snapshot-retained.test.mjs": {
-      "sha256": "24c27a8cac5a16427571f2414b8df50130849bf23a168b7f45dd5eceacf4b409",
+      "sha256": "4cd1ff9c438e611ea4e98350d4f29c42a3776288e9df97aa406e57bf6ccfe31f",
       "executable": false
     },
     "tests/e2e/snapshot-retained.worker.ts": {
