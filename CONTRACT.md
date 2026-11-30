@@ -271,11 +271,11 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 #### PAGE-009 — Time display
 
-**Requirement.** Public timestamps use the configured time zone, each written with its exact UTC offset, and the page names the zone. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
+**Requirement.** Public timestamps use the configured time zone, named on the page with exact UTC offsets available in Time details. Feeds and notifications retain absolute timestamps with the configured offset. The default status card shows the absolute generation time with its UTC offset. Under RL-1, alternate templates may show a relative generation label while scripting runs.
 
 **Acceptance.**
-1. Public page timestamps use the configured zone’s local time written with its exact UTC offset (UTC itself reads “UTC”), the page names the zone, and ISO instants are machine-readable data. Feed and notification timestamps retain the configured UTC offset.
-2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip; their Time details give the absolute time with its offset, and the machine-readable value retains the instant.
+1. Public page timestamps use the configured zone’s local time and name, with exact UTC offsets in Time details and ISO instants as machine-readable data. Feed and notification timestamps retain the configured UTC offset.
+2. With scripting available, the default status card updates the visible date and time when a new generation arrives. The clock and timestamp sit outside the live region. The timestamp shows the UTC offset in the configured zone. Alternate templates may refresh a relative generation label with an absolute configured-zone tooltip. Time details gives the offset and the machine-readable value retains the instant.
 3. Initial HTML and script-disabled readers see the absolute generation time; incident, maintenance, feed and notification timestamps remain absolute.
 
 #### PAGE-010 — Atom feed
@@ -319,7 +319,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 **Requirement.** When scripting is available, public status refreshes in place without disturbing assistive announcements or the configured time zone.
 
 **Acceptance.**
-1. The page polls at most every 30 seconds and replaces the overall status, the newest update and each component’s state in place.
+1. The page polls at most every 30 seconds and replaces the overall status and newest update in place.
 2. The response has a fixed field set and its size does not grow with component count.
 3. With scripting disabled, no automatic refresh occurs and the generation instant is shown.
 
