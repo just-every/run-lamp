@@ -797,6 +797,36 @@ test('Imported incident wording stays whole beyond native field limits', { timeo
       const kept = await runtime.read(incident.id);
       assert.equal(kept.updates.find(row => row.id === update.id).customerImpact, body, 'conditional undo preserves readable source wording beside the owner publication');
       assert.equal(kept.updates.find(row => row.id === authored.id).details, authored.details);
+
+      // Reword to the native prefix itself. Matching the original stored value
+      // must not resurrect the full source message through the read projection.
+      const quiet = await notificationActivity(runtime);
+      const reword = await runtime.api(`/api/app/incidents/${incident.id}/updates/${update.id}`, {
+        method: 'PATCH',
+        headers: { 'If-Match': `"${update.updatedAt}"` },
+        body: JSON.stringify({ customerImpact: native.customer_impact }),
+      });
+      assert.equal(reword.status, 200);
+      const reworded = await runtime.read(incident.id);
+      assert.equal(reworded.resolvedAt, kept.resolvedAt);
+      assert.deepEqual(reworded.updates.find(row => row.id === update.id), reword.body.update);
+      assert.equal(reword.body.update.publishedAt, publishedAt);
+      assert.equal(reword.body.update.customerImpact, native.customer_impact);
+      const audit = (await runtime.json('/api/app/audit-log?action=reworded')).entries.find(row => row.entityId === update.id);
+      assert.equal(audit.previousWording.customerImpact, body);
+      await eventually(() => runtime.publicText(`/incidents/${incident.reference}`),
+        html => html.includes(native.customer_impact) && !html.includes(body), `${source} permalink shows the edited wording`);
+      const longReplacement = body.replace('The final source sentence remains part of this same update.', 'The payment queue has now cleared.');
+      const extendedReword = await runtime.api(`/api/app/incidents/${incident.id}/updates/${update.id}`, {
+        method: 'PATCH',
+        headers: { 'If-Match': `"${reword.body.update.updatedAt}"` },
+        body: JSON.stringify({ customerImpact: longReplacement }),
+      });
+      assert.equal(extendedReword.status, 200);
+      assert.equal((await runtime.read(incident.id)).updates.find(row => row.id === update.id).customerImpact, longReplacement);
+      await eventually(() => runtime.publicText(`/incidents/${incident.reference}`),
+        html => html.includes(longReplacement) && !html.includes(body), `${source} permalink contains the complete edited message`);
+      await assertNoNewNotifications(runtime, quiet);
     }
   } finally { await runtime.close(); }
 });

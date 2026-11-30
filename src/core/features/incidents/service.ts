@@ -80,6 +80,8 @@ export interface IncidentsService extends IncidentTemplateService {
   previewNew(input: { title: string; components: Array<{ componentId: string; state: IncidentClaimState }>; update: IncidentFirstUpdateInput }): Promise<RenderedIncidentUpdate>;
   create(input: { title: string; openedAt?: string; components: Array<{ componentId: string; state: ComponentState; relationship: "Primary" | "Dependent" }>; update?: IncidentFirstUpdateInput; pagePaths?: string[] }, operatorId: string): Promise<IncidentView>;
   publish(incidentId: string, operatorId: string, input: PublishInput): Promise<StoredIncidentUpdate | null>;
+  rewordUpdate: IncidentRepository["rewordUpdate"];
+  finishReword(): Promise<void>;
   publishForApp(incidentId: string, operatorId: string, input: PublishInput): Promise<{ update: StoredIncidentUpdate; reference: string; targets: PublicationTarget[] } | null>;
   schedule(incidentId: string, operatorId: string, publishAt: string, channels: Array<UpdateChannel>, expectedVersion: string, pagePaths?: string[]): Promise<PublishingDraft | null>;
   review(incidentId: string, operatorId: string, expectedVersion: string): Promise<boolean>;
@@ -427,6 +429,8 @@ export function createIncidentsService(
       return (await this.get(id))!;
     },
     publish,
+    rewordUpdate: repository.rewordUpdate,
+    finishReword: onPublicDataChanged,
     publishForApp: (incidentId, operatorId, input) => commitPublication(incidentId, operatorId, input, false, true),
     async schedule(incidentId, operatorId, publishAt, channels, expectedVersion, requestedPaths) {
       const [incident, draft] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId)]);

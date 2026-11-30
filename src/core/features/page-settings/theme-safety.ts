@@ -37,8 +37,8 @@ export function validatePageTheme(input: unknown, options: { origin: string; ima
   }
   for (const field of ["headerLinks", "footerLinks"] as const) {
     theme[field].forEach((link, index) => {
-      if (!validThemeHref(link.href, options.origin)) {
-        throw new ThemeValidationError(`${field}[${index}].href`, "Links must use HTTPS or a path on the page's own origin.");
+      if (!validThemeHref(link.href, options.origin, true)) {
+        throw new ThemeValidationError(`${field}[${index}].href`, "Use HTTPS, a path on the page's own origin, or a mailto link with one plain email address.");
       }
     });
   }

@@ -7,7 +7,7 @@ import type { AppEnv } from "../../app/types";
 import { INCIDENT_CLAIM_STATES } from "../../shared/incident-component-changes";
 import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../../shared/domain";
 import { ulidSchema } from "../../shared/ids";
-import { incidentDraftSchema, incidentFirstUpdateSchema } from "../../shared/schemas";
+import { incidentDraftSchema, incidentFirstUpdateSchema, publishedUpdateWordingSchema } from "../../shared/schemas";
 import { InvalidIncidentUpdateError, type IncidentsService } from "./service";
 import { RecoveryCheckError } from "../brief/recovery-check";
 import { draftFromIncident } from "./draft";
@@ -205,6 +205,23 @@ export function registerIncidentRoutes(app: Hono<AppEnv>, service: IncidentsServ
     const incidentId = incidentIdFrom(context);
     if (!incidentId.success) return context.json({ error: "Invalid incident identifier." }, 400);
     return (await service.review(incidentId.data, context.get("operator").id, context.req.header("If-Match")!)) ? context.json({ reviewed: true }) : context.json({ error: "A different operator must review a saved draft." }, 409);
+  });
+
+  app.patch("/api/app/incidents/:incidentId/updates/:updateId", async (context) => {
+    const incidentId = incidentIdFrom(context);
+    const updateId = ulidSchema.safeParse(context.req.param("updateId"));
+    const version = z.iso.datetime().safeParse(context.req.header("If-Match")?.match(/^"([^"]+)"$/)?.[1]);
+    const input = publishedUpdateWordingSchema.safeParse(await context.req.json().catch(() => null));
+    if (!incidentId.success || !updateId.success || !input.success) {
+      return context.json({ error: "Choose a published update and provide valid wording.", ...(!input.success ? { issues: input.error.issues } : {}) }, 400);
+    }
+    if (!version.success) return context.json({ error: "Provide the update's quoted updatedAt value in If-Match." }, 428);
+    const result = await service.rewordUpdate(incidentId.data, updateId.data, version.data, input.data, context.get("operator").id);
+    if (result.status === "missing") return context.json({ error: "Published update not found." }, 404);
+    if (result.status === "stale") return context.json({ error: "This update changed. Reopen the editor to get the current wording." }, 412);
+    if (result.changed) context.executionCtx.waitUntil(service.finishReword());
+    context.header("Cache-Control", "no-store");
+    return context.json({ update: result.update });
   });
 
   app.post("/api/app/incidents/:incidentId/draft/correction", async (context) => {

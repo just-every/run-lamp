@@ -1,13 +1,19 @@
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from "parse5";
+import { z } from "zod";
 import { ThemeValidationError } from "../../shared/page-theme";
 
 const allowedElements = new Set(["a", "p", "span", "strong", "em", "br", "ul", "ol", "li", "nav", "img"]);
 const htmlNamespace = "http://www.w3.org/1999/xhtml";
 const invalidUrlCharacters = /[\x00-\x20\x7f\\]/;
+const emailAddress = z.email();
 
-/** Navigational links may leave the page over HTTPS; resources may not. */
-export function validThemeHref(value: string, origin: string): boolean {
+export function validThemeHref(value: string, origin: string, allowMailto: boolean): boolean {
   if (!value || invalidUrlCharacters.test(value) || value.startsWith("//")) return false;
+  if (allowMailto && /^mailto:/i.test(value)) {
+    const address = value.slice("mailto:".length);
+    // Validate the literal recipient before any URL parser can normalize it.
+    return !/[%,;?&#]/.test(address) && emailAddress.safeParse(address).success;
+  }
   try {
     const url = new URL(value, origin);
     if (url.username || url.password) return false;
@@ -59,7 +65,7 @@ export function sanitizeThemeHtml(source: string, field: "headerHtml" | "footerH
         const name = attr.name;
         const permitted = !attr.namespace && !attr.prefix && (
           name === "class" || name === "alt" ||
-          (name === "href" && tag === "a" && validThemeHref(attr.value, options.origin)) ||
+          (name === "href" && tag === "a" && validThemeHref(attr.value, options.origin, field === "footerHtml")) ||
           (name === "src" && tag === "img" && images.has(imageUrl(attr.value, options.origin) ?? ""))
         );
         if (!permitted) removals.push(`${field}: removed ${name} attribute from <${tag}>.`);

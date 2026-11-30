@@ -1,10 +1,32 @@
+import { z } from "zod";
 import { createUlid, nowIso } from '../../shared/ids';
 export interface AuditFilter { actorId?: string; action?: string; from?: string; until?: string }
 export interface AuditEntry { id: string; entityType: string; entityId: string; entityName: string; action: string; actorId: string | null; actorName: string; reason: string | null; createdAt: string }
 
+const previousWordingSchema = z.object({
+  publishedAt: z.string(),
+  affectedAudience: z.string(),
+  customerImpact: z.string(),
+  whatStillWorks: z.string(),
+  details: z.string(),
+});
+export type AuditEntryWithWording = AuditEntry & { previousWording?: z.infer<typeof previousWordingSchema> };
+
+const previousWordingProjection = `, CASE WHEN a.entity_type = 'incident-update' AND a.action = 'reworded'
+  AND json_valid(a.payload_json) AND EXISTS (
+    SELECT 1 FROM incident_updates u JOIN incidents i ON i.id = u.incident_id
+    WHERE u.id = a.entity_id AND i.deleted_at IS NULL
+  ) THEN json_object(
+    'publishedAt', json_extract(a.payload_json, '$.publishedAt'),
+    'affectedAudience', json_extract(a.payload_json, '$.previous.affectedAudience'),
+    'customerImpact', json_extract(a.payload_json, '$.previous.customerImpact'),
+    'whatStillWorks', json_extract(a.payload_json, '$.previous.whatStillWorks'),
+    'details', json_extract(a.payload_json, '$.previous.details')
+  ) END AS previousWordingJson`;
+
 /** Read identities at display time so erasure never leaves a copied name behind. */
 export function createAuditLogRepository(db: D1Database) {
-  function query(filter: AuditFilter) {
+  function query(filter: AuditFilter, includePreviousWording = false) {
     const conditions: string[] = [], values: string[] = [];
     for (const [key, column, comparison] of [["actorId", "a.operator_id", "="], ["action", "a.action", "="], ["from", "a.created_at", ">="], ["until", "a.created_at", "<"]] as const) {
       if (filter[key]) { conditions.push(`${column} ${comparison} ?`); values.push(filter[key]!); }
@@ -56,7 +78,7 @@ export function createAuditLogRepository(db: D1Database) {
       CASE WHEN a.operator_id IS NULL THEN 'System'
         WHEN o.id IS NULL OR o.email = 'deleted-' || lower(o.id) || '@operator.invalid' THEN 'Erased operator'
         ELSE COALESCE(NULLIF(trim(o.display_name), ''), o.email) END AS actorName,
-      a.reason, a.created_at AS createdAt
+      a.reason, a.created_at AS createdAt${includePreviousWording ? previousWordingProjection : ""}
       FROM audit_entries a LEFT JOIN oa_operators o ON o.id = a.operator_id
       ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""}
       ORDER BY a.created_at DESC, a.id DESC`;
@@ -67,9 +89,15 @@ export function createAuditLogRepository(db: D1Database) {
       const at = nowIso();
       await db.prepare("INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at) VALUES(?,'chat-desk',?,'chat-desk',?,?,?,?)").bind(createUlid(),entity,operator,JSON.stringify({event}),at,at).run();
     },
-    async list(filter: AuditFilter, limit = 50, offset = 0) {
-      const { sql, values } = query(filter);
-      return (await db.prepare(`${sql} LIMIT ? OFFSET ?`).bind(...values, limit + 1, offset).all<AuditEntry>()).results;
+    async list(filter: AuditFilter, limit = 50, offset = 0): Promise<AuditEntryWithWording[]> {
+      const { sql, values } = query(filter, true);
+      const { results } = await db.prepare(`${sql} LIMIT ? OFFSET ?`).bind(...values, limit + 1, offset)
+        .all<AuditEntry & { previousWordingJson: string | null }>();
+      return results.map(({ previousWordingJson, ...entry }) => {
+        if (previousWordingJson === null) return entry;
+        const wording = previousWordingSchema.safeParse(JSON.parse(previousWordingJson));
+        return wording.success ? { ...entry, previousWording: wording.data } : entry;
+      });
     },
     async export(filter: AuditFilter) {
       const { sql, values } = query(filter);

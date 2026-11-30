@@ -35,6 +35,7 @@ export async function themeFlow({ appFetch, fetch, appUrl, pageUrl, currentSetti
   const hidden = components.find(component => component.name === "Web application");
   assert.ok(hidden, "the owner has a real public component to hide its bar");
   const theme = themeSettings(defaults, hidden.id);
+  theme.footerLinks.push({ label: "Email support", href: "mailto:status+help@example.test" });
   const requestTheme = async (value, status = 200) => {
     const response = await appFetch("/api/app/page-settings", { method: "PUT", body: JSON.stringify({ pageName: original.pageName, tagline: original.tagline, accentColor: original.accentColor, timezone: original.timezone, hostname: original.hostname, footerCreditEnabled: original.footerCreditEnabled, theme: value }) });
     const body = await response.json();
@@ -74,9 +75,30 @@ export async function themeFlow({ appFetch, fetch, appUrl, pageUrl, currentSetti
       assert.match(refused.error, new RegExp(`Palette ${key} against (background|surface)`));
       assert.deepEqual((await currentSettings()).theme, beforeRefusal.theme);
     }
-    const sanitized = await requestTheme({ ...theme, headerHtml: `${theme.headerHtml}<script>window.themeUnsafe=1</script><p onclick="window.themeUnsafe=2" style="color:red">Safe note</p><img src="https://example.test/pixel.png"><form><input></form><iframe src="https://example.test"></iframe>` });
+    const refusedHrefs = [
+      "mailto:status@example.test?subject=Status",
+      "mailto:status@example.test#footer",
+      "mailto:status@example.test,help@example.test",
+      "mailto:status%2bhelp@example.test",
+      "mailto:status@example.test%0d%0a",
+      "mailto:status",
+      "javascript:void(0)",
+      "data:text/plain,hello",
+    ];
+    for (const href of refusedHrefs) {
+      const refused = await requestTheme({ ...theme, footerLinks: [{ label: "Email support", href }] }, 400);
+      assert.match(refused.error, /footerLinks\[0\]\.href/);
+    }
+    assert.deepEqual((await currentSettings()).theme, beforeRefusal.theme, "refused links leave the saved theme unchanged");
+    const sanitized = await requestTheme({
+      ...theme,
+      headerHtml: `${theme.headerHtml}<script>window.themeUnsafe=1</script><p onclick="window.themeUnsafe=2" style="color:red">Safe note</p><img src="https://example.test/pixel.png"><form><input></form><iframe src="https://example.test"></iframe>`,
+      footerHtml: theme.footerHtml + refusedHrefs.map(href => `<a href="${href}">Support</a>`).join(""),
+    });
     assert.doesNotMatch(sanitized.settings.theme.headerHtml, /script|onclick|style=|<img|<form|<iframe/);
     for (const removal of [/<script>/, /onclick/, /src.*<img>/]) assert.ok(sanitized.settings.themeRemovals.some(value => removal.test(value)), `save response reports ${removal}`);
+    assert.equal(sanitized.settings.theme.footerHtml, theme.footerHtml + "<a>Support</a>".repeat(refusedHrefs.length));
+    assert.equal(sanitized.settings.themeRemovals.filter(value => /footerHtml.*href/.test(value)).length, refusedHrefs.length);
     const oversize = await requestTheme({ ...theme, footerHtml: "é".repeat(4097) }, 400);
     assert.match(oversize.error, /8192/);
     assert.deepEqual((await currentSettings()).theme, sanitized.settings.theme, "oversized HTML leaves the saved theme unchanged");

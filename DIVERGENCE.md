@@ -144,7 +144,7 @@ behavior.
 The first publication that reopens a resolved incident starts its component
 transition from the public state readers just saw. Resolution releases claims
 while retaining the old attachments; those retained claims must not become the
-reopening's previous state. Earlier publications remain immutable.
+reopening's previous state. Earlier publication identities and times are retained.
 
 Availability CSV and PDF downloads use short, file-safe component names, with
 numeric suffixes where names collide. Browser and direct downloads share the
@@ -157,12 +157,22 @@ self-hosted owner needs the provider app, installation settings and credential
 steps before creating a link code or connecting an account. Detailed guidance
 stays in docs; connecting, linking and posting behavior stays as implemented.
 
+## Published incident wording — 30 November 2026
+
+For the imported status-page workflow, bz requested a wording edit without a
+new resolution or notification. INCIDENT-004 previously reserved every change
+for a new correction. Owners and Admins can now replace the text of a published
+incident update in place, with the earlier wording recorded in its private
+audit entry. Revisions carry long replacement wording that exceeds the native
+column limit. The separate linked correction remains available. The published
+contract inventory records the last release until the next release is prepared.
+
 ## Resolved incident corrections and reopening — 12 November 2026
 
 Resolved incident records retain the same update composer, preview and publication
 options as active records. Operators can publish a correction while keeping the
 Resolved status, or explicitly choose Investigating to reopen. Each correction
-identifies its immutable original on the operator and public timelines and the
+identifies its original on the operator and public timelines and the
 permanent incident page. Publishing consumes correction feedback together with
 the draft, so it cannot label the next ordinary update. This supersedes the
 11 November presentation decision to hide the composer after resolution;

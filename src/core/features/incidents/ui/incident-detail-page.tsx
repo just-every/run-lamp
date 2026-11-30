@@ -1,3 +1,4 @@
+import { managesTeam } from "../../operators/permissions";
 import { ResolutionStatuses } from "./resolution-statuses";
 import { RecoveryCheckPanel } from "./recovery-check";
 import { TemplateControls } from "./template-controls";
@@ -61,7 +62,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
   }, [captureVisit]);
   const timezone = usePageTimezone();
   const pages = useStatusPages();
-  const { publicPageOrigin, emailOff } = operatorRoute.useLoaderData();
+  const { publicPageOrigin, emailOff, operator } = operatorRoute.useLoaderData();
   const impactId = useId();
   const publishReasonId = useId();
   const draftActionsId = useId();
@@ -437,7 +438,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
       </section>
       <div className="incident-side">
         <IncidentPreview preview={preview} error={previewError} hidden={!draftOpen} publicPage={publicSelected} emailOff={emailOff} />
-        <IncidentTimeline incident={incident} onCorrect={correctUpdate} disabled={publishState === "publishing" || Boolean(activeSave.current)} />
+        <IncidentTimeline incident={incident} onCorrect={correctUpdate} onReworded={managesTeam(operator.role) ? refresh : undefined} disabled={publishState === "publishing" || Boolean(activeSave.current)} />
       </div>
       <div className="composer-publish" id={draftActionsId} hidden={!draftOpen} inert={publishState === "publishing"}>
         <UpdateOptions publicationKey={updateGeneration.current} groups={groups}

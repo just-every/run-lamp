@@ -1,5 +1,10 @@
 #audit-log { scroll-margin-top: 90px; }
 #audit-log td { overflow-wrap: anywhere; }
+.audit-previous-wording { max-inline-size: 24rem; }
+.audit-previous-wording summary { min-height: 44px; align-content: center; color: var(--ink); cursor: pointer; }
+.audit-previous-wording dl { display: grid; gap: 8px; margin: 0; }
+.audit-previous-wording dt { color: var(--ink); font-weight: 500; }
+.audit-previous-wording dd { margin: 0; white-space: pre-wrap; }
 @media (max-width: 640px) {
   #audit-log table { min-width: 0; }
   #audit-log thead { display: none; }
@@ -8,4 +13,5 @@
   #audit-log td { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; border: 0; padding: 6px 0; }
   #audit-log td::before { content: attr(data-label); color: var(--ink-3); font-size: var(--text-small); }
   #audit-log td small { grid-column: 2; }
+  #audit-log .audit-previous-wording { grid-column: 2; }
 }

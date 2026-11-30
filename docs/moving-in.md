@@ -283,9 +283,10 @@ signed webhooks and [alert intake](alerts-from-monitoring-tools.md).
 
 Cutover lists how running Lamp differs from running Statuspage:
 
-- A published update is never edited in place. Fix a mistake with a correction
-  update that names it, and publish it with no channels selected when nobody
-  should be notified again. Both updates stay on the timeline.
+- Owners and Admins can use **Edit wording** in an incident's timeline to fix
+  published wording in place without notifying subscribers. **Correct** publishes
+  a separate update and keeps both on the timeline. Choose no channels when that
+  correction should send no notification.
 - Component states change with each update: set each affected component's state
   in the update you publish, and publishing applies the states and the update
   together.

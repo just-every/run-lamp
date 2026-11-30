@@ -138,4 +138,10 @@ Overview's **Follow-ups** lists commitments, scheduled publications, maintenance
 
 Imported historical incidents remain silent. An owed report can appear in Follow-ups, while automatic report reminders begin only after a live published update on that incident.
 
-When resolving an incident, check the warning for any component with a manual status: resolving leaves that status in place, and **Set to Automatic** lets the component follow other incidents and maintenance. The email preview shows the customer’s message, explains where incident impact comes from, and tells you when this computer sends no email. To fix published wording, choose **Correct** beside its timeline entry, edit the filled draft, then publish; customers see a correction linked to the original, which remains available. — Run Edit Run fleet, 2026-11-17.
+When resolving an incident, check the warning for any component with a manual status: resolving leaves that status in place, and **Set to Automatic** lets the component follow other incidents and maintenance. The email preview shows the customer’s message, explains where incident impact comes from, and tells you when this computer sends no email.
+
+### Published wording
+
+In **Incidents**, open the record, find the update by its publication time in **Timeline**, and choose **Edit wording**. Owners and Admins can save replacement text without changing the publication or resolution time or notifying subscribers. **Settings → Data → Audit log** records the previous wording. Use **Correct** to publish a separate update linked to the earlier one.
+
+The session-authenticated API uses `PATCH /api/app/incidents/{incidentId}/updates/{updateId}` with the same-origin `Origin` and a quoted `If-Match` value taken from the update's `updatedAt` in `GET /api/app/incidents/{incidentId}`. Send a JSON object with the changed fields from `customerImpact`, `affectedAudience`, `whatStillWorks` and `details`. A stale revision returns 412. Re-read the update before applying a new edit.

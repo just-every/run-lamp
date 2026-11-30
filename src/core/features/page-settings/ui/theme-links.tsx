@@ -12,7 +12,7 @@ export function ThemeLinks({ title, value, onChange }: {
     {value.map((link, index) => <div className="page-stack" key={index}>
       <div className="settings-grid">
         <label className="form-label">{title} link {index + 1} label<input value={link.label} onChange={event => edit(index, "label", event.target.value)} /></label>
-        <label className="form-label">{title} link {index + 1} address<input type="text" inputMode="url" placeholder="https://example.com or /path" value={link.href} onChange={event => edit(index, "href", event.target.value)} /></label>
+        <label className="form-label">{title} link {index + 1} address<input type="text" inputMode="url" placeholder="HTTPS, page path or mailto link" value={link.href} onChange={event => edit(index, "href", event.target.value)} /></label>
       </div>
       <div><Button type="button" variant="secondary" onClick={() => onChange(value.filter((_, position) => position !== index))}>Remove {title.toLowerCase()} link {index + 1}</Button></div>
     </div>)}

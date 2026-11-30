@@ -91,6 +91,16 @@ export const incidentDraftSchema = z.object({
 /** The update fields written on the new-incident screen, before the incident (and so any staged component change) exists. */
 export const incidentFirstUpdateSchema = incidentDraftSchema.omit({ componentChanges: true });
 
+/** Public wording only. An imported notice can have a longer main message than a native draft. */
+export const publishedUpdateWordingSchema = z.object({
+  customerImpact: nonEmptyText(5_000),
+  affectedAudience: optionalText(250),
+  whatStillWorks: optionalText(250),
+  details: optionalText(500),
+}).partial().strict().refine(input => Object.keys(input).length > 0, "Provide at least one wording field.");
+
+export type PublishedUpdateWording = z.infer<typeof publishedUpdateWordingSchema>;
+
 export type ComponentStandingClaimInput = z.infer<typeof componentStandingClaimSchema>;
 export type PageSettingsInput = z.input<typeof pageSettingsSchema>;
 export type ComponentInput = z.infer<typeof componentSchema>;
