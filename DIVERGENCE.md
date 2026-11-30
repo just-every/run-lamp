@@ -3,8 +3,9 @@
 ## Default status page in the owner’s 2A design — 29 November 2026
 
 The branded header starts with contrast-based ink. In Settings › Look › Brand,
-the owner can choose white or dark header text for that page. The header’s
-wave and current link are shaded for the chosen ink. The default page uses
+the owner can choose white or dark header text for that page. The header band
+is the plain brand colour with no shapes over it, and its current link is shaded
+for the chosen ink. The default page uses
 a cool grey-blue background, a white status card with a state-coloured edge
 and icon, and a deep brand shade behind white Subscribe lettering.
 

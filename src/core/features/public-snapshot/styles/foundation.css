@@ -1,5 +1,5 @@
 /* The business's public status page in Lamp's own quiet style: the business's brand colour fills a band across the
-   top with a soft wave and the current state sits on a white card overlapping it. The header uses the owner's
+   top and the current state sits on a white card overlapping it. The header uses the owner's
    chosen ink or picks from the brand colour by contrast. State
    colours stay semantic and apart from the brand. Inter. */
 :root {
@@ -54,14 +54,11 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 .page { width: min(100%, 1248px); min-height: 100vh; margin: 0 auto; padding: 0 24px 40px; }
 
-/* Masthead: the business, then the page's own few links, on a full-width band of its brand colour. The band and
-   its wave sit behind the masthead's own box; the first plate below overlaps the band's foot. */
+/* Masthead: the business, then the page's own few links, on a full-width band of its brand colour. The band sits
+   behind the masthead's own box; the first plate below overlaps the band's foot. */
 .masthead { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 32px; margin-bottom: 40px; padding: 34px 0 44px; color: var(--header-ink); }
 .masthead::before { content: ""; position: absolute; z-index: -2; inset: 0 calc(50% - 50vw); background: var(--accent); }
 .masthead:has(+ .status-banner, + .subscriber-document) { margin-bottom: 0; padding-bottom: calc(44px + var(--band-overlap)); }
-.masthead-wave { position: absolute; z-index: -1; top: 0; right: calc(50% - 50vw); width: max(42vw, 360px); height: 100%; pointer-events: none; }
-.masthead-wave path { fill: var(--band-wave); }
-.masthead-wave .wave-far { opacity: .55; }
 .masthead :focus-visible { outline-color: var(--header-ink); }
 .masthead-brand { min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; color: inherit; font-size: 26px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; text-decoration: none; overflow-wrap: anywhere; }

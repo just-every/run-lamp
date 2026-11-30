@@ -15,7 +15,6 @@ function brandTokens(accentColor: string, headerText: HeaderText) {
     `--accent:${accentColor}`,
     `--accent-ink:${automaticInk}`,
     `--header-ink:${ink}`,
-    `--band-wave:${accentLift(accentColor, ink, 0.2)}`,
     `--band-current:${accentLift(accentColor, ink, 0.42)}`,
     `--subscribe-shade:${subscribe}`,
     `--cool-paper:${coolPaper}`,

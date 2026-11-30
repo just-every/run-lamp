@@ -41,7 +41,7 @@ export function darkAccentInk(accentColor: string) {
   return contrast(PAGE_INK, accentColor) >= AA ? PAGE_INK : BLACK;
 }
 
-/** The wave and current-link chip shade away from the header ink to keep the text legible. */
+/** The current-link chip shades away from the header ink to keep the text legible. */
 export function accentLift(accentColor: string, ink: string, share: number) {
   const lighter = mix(accentColor, WHITE, share);
   if (ink !== WHITE || contrast(WHITE, lighter) >= AA) return lighter;

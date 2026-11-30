@@ -397,7 +397,7 @@ async function scriptFreeSubscriptionJourney() {
 }
 
 // The header band takes the business's brand colour; its text ink is chosen from that colour, so a dark and a pale
-// brand both leave every header word readable on the painted band and on the wave laid over it.
+// brand both leave every header word readable on the band, which is the plain brand colour edge to edge.
 test("PAGE-012 — automatic header contrast and the owner’s header text choice reach the public page", async () => {
   const relative = (channel) => { const unit = channel / 255; return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4; };
   const luminance = ([red, green, blue]) => 0.2126 * relative(red) + 0.7152 * relative(green) + 0.0722 * relative(blue);
@@ -420,9 +420,8 @@ test("PAGE-012 — automatic header contrast and the owner’s header text choic
         const page = await browser.newPage({ viewport });
         try {
           assert.equal((await page.goto(`${pageUrl}/`, { waitUntil: "networkidle" }))?.status(), 200);
-          // The band as painted: a pixel at the page's top-left corner, outside the wave.
-          const shot = (await page.screenshot({ clip: { x: 2, y: 2, width: 1, height: 1 } })).toString("base64");
-          const band = await decoder.evaluate(async (png) => {
+          // The band as painted at its top-left and top-right corners: one flat brand colour, no shapes over it.
+          const pixel = async (x, y) => decoder.evaluate(async (png) => {
             const image = new Image();
             image.src = `data:image/png;base64,${png}`;
             await image.decode();
@@ -431,10 +430,12 @@ test("PAGE-012 — automatic header contrast and the owner’s header text choic
             const drawing = canvas.getContext("2d");
             drawing.drawImage(image, 0, 0);
             return [...drawing.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-          }, shot);
+          }, (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString("base64"));
           const brand = [1, 3, 5].map((offset) => Number.parseInt(accentColor.slice(offset, offset + 2), 16));
-          assert.ok(band.every((channel, index) => Math.abs(channel - brand[index]) <= 2), `the band paints ${accentColor} at ${viewport.width}px, not rgb(${band})`);
-          const wave = rgb(await page.locator(".masthead-wave path").first().evaluate((path) => getComputedStyle(path).fill));
+          const band = await pixel(2, 2);
+          for (const [corner, painted] of [["left", band], ["right", await pixel(await page.evaluate(() => document.documentElement.clientWidth) - 3, 2)]]) {
+            assert.ok(painted.every((channel, index) => Math.abs(channel - brand[index]) <= 2), `the band's top ${corner} paints ${accentColor} at ${viewport.width}px, not rgb(${painted})`);
+          }
           const header = await page.locator(".masthead .brand span, .masthead .tagline, .masthead .status-utilities a").evaluateAll((elements) => elements.map((element) => {
             const style = getComputedStyle(element);
             return { text: element.textContent.trim(), color: style.color, background: style.backgroundColor, current: element.getAttribute("aria-current") === "page" };
@@ -449,12 +450,10 @@ test("PAGE-012 — automatic header contrast and the owner’s header text choic
             if (item.current) assert.notEqual(item.background, "rgba(0, 0, 0, 0)", "the current tab is a pill");
             else if (headerText === "white") assert.deepEqual(ink, [255, 255, 255], "the owner's white choice wins on cyan");
             else if (headerText === "dark") assert.ok(luminance(ink) < luminance(brand), "the owner's dark choice wins on grey");
-            const surfaces = item.background === "rgba(0, 0, 0, 0)" ? [band, wave] : [rgb(item.background)];
-            for (const surface of surfaces) {
-              const contrast = ratio(ink, surface);
-              const target = headerText === "white" && !item.current ? ratio(ink, band) : 4.5;
-              assert.ok(contrast >= target, `"${item.text}" reads at ${contrast.toFixed(2)}:1 on ${accentColor} at ${viewport.width}px`);
-            }
+            const surface = item.background === "rgba(0, 0, 0, 0)" ? band : rgb(item.background);
+            const contrast = ratio(ink, surface);
+            const target = headerText === "white" && !item.current ? ratio(ink, band) : 4.5;
+            assert.ok(contrast >= target, `"${item.text}" reads at ${contrast.toFixed(2)}:1 on ${accentColor} at ${viewport.width}px`);
           }
         } finally {
           await page.close();
