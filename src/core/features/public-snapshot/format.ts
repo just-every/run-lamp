@@ -64,7 +64,7 @@ function dateTimeText(date: Date, timezone: string) {
   return `${part("month")} ${part("day")}, ${part("year")}, ${part("hour")}:${part("minute")}`;
 }
 
-/** Technical timestamp for delivery, feeds and expanded time details. */
+/** Technical timestamp for delivery and feeds. */
 export function formatTime(value: string, timezone: string) {
   const date = validDate(value);
   return `${dateTimeText(date, timezone)} ${zoneOffset(timezone, date)}`;
@@ -74,27 +74,51 @@ export function formatPageTime(value: string, timezone: string) {
   return `${dateTimeText(validDate(value), timezone)} ${zoneLabel(timezone)}`;
 }
 
-export function timestampDetails(timezone: string, ...entries: Array<[label: string, instant: string]>) {
-  return `<details class="time-details"><summary>Time details</summary>${entries.map(([label, instant]) =>
-    `<div>${escapeHtml(label)}: <time datetime="${escapeHtml(instant)}">${escapeHtml(formatTime(instant, timezone))}</time></div>`).join("")}</details>`;
+const UNIVERSAL_ZONES = ["UTC", "Etc/UTC", "Etc/GMT", "GMT", "Etc/GMT0", "GMT0"];
+
+/** The exact offset as the public page writes it beside a time: "UTC", "UTC+11", "UTC+5:30", "UTC-3". */
+function pageOffset(timezone: string, at: Date) {
+  return zoneOffset(timezone, at).replace(/^UTC([+-])0?(\d{1,2}):(\d{2})$/, (_, sign: string, hours: string, minutes: string) => hours === "0" && minutes === "00" ? "UTC" : `UTC${sign}${hours}${minutes === "00" ? "" : `:${minutes}`}`);
 }
 
-export function timezoneLabel(timezone: string) {
-  return zoneLabel(timezone);
+/** Every time on the public page reads one way: "Nov 18, 2025, 12:07 UTC" (or "… 23:07 UTC+11"), the exact offset
+ *  beside the time, so no time needs a fold-out to say which clock it is on. */
+export function publicTime(value: string, timezone: string) {
+  const date = validDate(value);
+  return `${dateTimeText(date, timezone)} ${pageOffset(timezone, date)}`;
+}
+
+/** The absolute time behind an alternate template's relative "Updated 2 minutes ago" (PAGE-009, RL-1). */
+export function timestampDetails(timezone: string, ...entries: Array<[label: string, instant: string]>) {
+  return `<details class="time-details"><summary>Time details</summary>${entries.map(([label, instant]) =>
+    `<div>${escapeHtml(label)}: <time datetime="${escapeHtml(instant)}">${escapeHtml(publicTime(instant, timezone))}</time></div>`).join("")}</details>`;
+}
+
+/** The page's zone as its foot names it: "UTC", or the city's time for a zone with seasons. */
+export function pageZoneName(timezone: string) {
+  return UNIVERSAL_ZONES.includes(timezone) ? "UTC" : zoneLabel(timezone);
 }
 
 export function timestamp(value: string, timezone: string) {
-  return `<time datetime="${escapeHtml(value)}" data-local-time>${escapeHtml(formatPageTime(value, timezone))}</time>`;
+  return `<time datetime="${escapeHtml(value)}" data-local-time>${escapeHtml(publicTime(value, timezone))}</time>`;
 }
 
 export function dateLabel(value: string, timezone: string) {
   return dateLabelFormatter(timezone).format(validDate(value));
 }
 
+/** How long something lasted, as the page says it everywhere: "under a minute", "2 min", "4 h 58 min", "3 days 2 h". */
+export function lengthText(minutes: number) {
+  if (minutes < 1) return "under a minute";
+  const whole = Math.round(minutes);
+  if (whole < 60) return `${whole} min`;
+  if (whole < 48 * 60) return `${Math.floor(whole / 60)} h${whole % 60 ? ` ${whole % 60} min` : ""}`;
+  const hours = Math.round(whole / 60);
+  return `${Math.floor(hours / 24)} days${hours % 24 ? ` ${hours % 24} h` : ""}`;
+}
+
 export function durationText(startsAt: string, endsAt: string) {
-  const minutes = Math.max(0, Math.round((validDate(endsAt).getTime() - validDate(startsAt).getTime()) / MINUTE));
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+  return lengthText(Math.max(0, (validDate(endsAt).getTime() - validDate(startsAt).getTime()) / MINUTE));
 }
 
 export function stateClass(state: string) {
@@ -122,12 +146,14 @@ export function localMidnight(day: string, timezone: string) {
 
 export function formatMaintenanceWindow(startsAt: string, endsAt: string, timezone: string) {
   const start = validDate(startsAt), end = validDate(endsAt);
-  const universal = ["UTC", "Etc/UTC", "Etc/GMT"].includes(timezone);
+  const universal = UNIVERSAL_ZONES.includes(timezone);
   const date = (at: Date) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric" }).format(at);
   const clock = (at: Date) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", minute: "2-digit", ...(universal ? { hourCycle: "h23" } as const : { hour12: true }) }).format(at);
   const sameDay = dayKey(start.getTime(), timezone) === dayKey(end.getTime(), timezone);
   const startText = `${date(start)}, ${clock(start)}`;
-  const endText = `${sameDay ? "" : `${date(end)}, `}${clock(end)} ${zoneLabel(timezone)}`;
+  // The zone's name and, where it has seasons, its exact offset: "10:00 AM Brisbane time (UTC+10)", "13:00 UTC".
+  const zone = universal ? "UTC" : `${zoneLabel(timezone)} (${pageOffset(timezone, end)})`;
+  const endText = `${sameDay ? "" : `${date(end)}, `}${clock(end)} ${zone}`;
   return { startText, endText };
 }
 

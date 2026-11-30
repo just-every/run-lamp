@@ -215,7 +215,7 @@ export async function chatDeskNativeFlow(t) {
         { label: 'Who is affected', value: submitted.affectedAudience },
         { label: 'Customer impact', value: submitted.customerImpact },
         { label: 'What still works', value: submitted.whatStillWorks },
-        { label: 'Next update by', value: `${month} ${next.getUTCDate()}, ${next.getUTCFullYear()}, ${next.toISOString().slice(11, 16)} Universal time`, instant: submitted.nextUpdateAt },
+        { label: 'Next update by', value: `${month} ${next.getUTCDate()}, ${next.getUTCFullYear()}, ${next.toISOString().slice(11, 16)} UTC`, instant: submitted.nextUpdateAt },
         { label: 'Additional details', value: submitted.details },
       ];
       const expectedHeading = `${web.body.incident.reference}: ${open.title}`;
@@ -224,11 +224,17 @@ export async function chatDeskNativeFlow(t) {
       assert.equal(preview.public.heading, expectedHeading);
       assert.equal(preview.public.lifecycle, 'Identified');
       assert.deepEqual(preview.public.fields.filter(field => field.label !== 'Component state'), fields, `${name} preview independently retains every UPDATE-001 field and submitted value`);
-      const componentLines = expectedClaims.map(({ componentId, state }) => `synthetic-lamp-${componentIds.indexOf(componentId) + 1}: Working → ${expectedComponentLabels[state]}`);
-      assert.deepEqual(preview.public.fields.filter(field => field.label === 'Component state').map(field => field.value).sort(), [...componentLines].sort());
+      // One line per kind of change, naming every component that made it in the order the update lists them.
+      const changed = new Map();
+      for (const { componentId, state } of expectedClaims) changed.set(state, [...(changed.get(state) ?? []), `synthetic-lamp-${componentIds.indexOf(componentId) + 1}`]);
+      const sortedNames = line => line.replace(/^(.*): /u, (_, names) => `${names.split(/, | and /u).sort().join('|')}: `);
+      const componentLines = [...changed].map(([state, names]) => `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}: Working → ${expectedComponentLabels[state]}`);
+      const previewLines = preview.public.fields.filter(field => field.label === 'Component state').map(field => field.value);
+      assert.deepEqual(previewLines.map(sortedNames).sort(), componentLines.map(sortedNames).sort());
+      componentLines.splice(0, componentLines.length, ...previewLines);
       assert.equal(preview.email.subject, expectedSubject);
       const expectedEmail = ['Synthetic Lamp', expectedHeading, 'Status: Identified', ...fields.map(field => `${field.label}: ${field.value}`), ...componentLines.map(line => `Component state: ${line}`), `Incident impact: ${name === 'Slack' ? 'Major' : 'Critical'}`].join('\n\n');
-      assert.equal(preview.email.plainText, expectedEmail.replace('Universal time', 'UTC+00:00'), `${name} preview retains the complete outgoing email`);
+      assert.equal(preview.email.plainText, expectedEmail.replace(`${next.toISOString().slice(11, 16)} UTC`, `${next.toISOString().slice(11, 16)} UTC+00:00`), `${name} preview retains the complete outgoing email`);
       assert.ok(JSON.stringify(name === 'Teams' ? previewed.body.value : previewed.body.blocks).includes(open.update.customerImpact));
       const visible = name === 'Slack' ? previewed.body.blocks.filter(block => block.type === 'section').map(block => block.text.text).join('') : previewed.body.value.body.filter(block => block.type === 'TextBlock').map(block => block.text).join('\n');
       for (const text of [web.body.preview.public.heading, `Status: ${web.body.preview.public.lifecycle}`, ...web.body.preview.public.fields.map(field => `${field.label}: ${field.value}`), `Email subject: ${web.body.preview.email.subject}`, expectedEmail]) assert.ok(visible.includes(text), `${name}'s visible card carries UPDATE-004 preview: ${text}`);

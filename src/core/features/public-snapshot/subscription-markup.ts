@@ -20,6 +20,7 @@ export function subscriptionMarkup(model: PublicSnapshotModel, includeEmail = tr
   const sms = channels.sms ? `<details class="subscribe-channel"><summary>Get updates by SMS</summary><form method="post" action="/subscribe/sms"><label for="sms-phone">Mobile number</label><input id="sms-phone" name="phone" type="tel" autocomplete="tel" placeholder="+12025550100" required>${picker}${preferences}<button type="submit">Send opt-in text</button></form></details>` : "";
   const teams = channels.teams ? `<details class="subscribe-channel"><summary>Get updates in Teams</summary><form method="post" action="/subscribe/teams"><p><a href="/subscribe/teams/guide">Create a Teams Workflows webhook</a> before pasting its URL.</p><label for="teams-url">Teams Workflows webhook URL</label><input id="teams-url" name="url" type="url" autocomplete="off" required>${picker}${preferences}<button type="submit">Send verification card</button></form></details>` : "";
   const id = includeEmail ? "subscribe" : "subscribe-channels";
-  const description = (channels.email && includeEmail) || hasAlternatives ? "<p>Choose how to receive future updates.</p>" : "";
+  // "Choose how" only where there is a choice; with email alone the form says what it does.
+  const description = hasAlternatives ? "<p>Choose how to receive future updates.</p>" : channels.email && includeEmail ? "<p>Get an email when a notice is posted or updated.</p>" : "";
   return `<section id="${id}" class="subscribe" aria-labelledby="${id}-title"><div class="subscribe-copy"><h2 id="${id}-title">Subscribe to status updates</h2>${description}</div><div class="subscribe-options">${email}${sms}${slack}${teams}</div></section>`;
 }

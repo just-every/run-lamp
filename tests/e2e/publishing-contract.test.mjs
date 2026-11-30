@@ -51,7 +51,7 @@ function assertPublicationPage(html, publication, expectedFields, surface) {
   assert.equal(descendants(heading).find(node => node.tagName === 'time').attrs.find(attr => attr.name === 'datetime').value, publication.publishedAt, surface);
   const fields = descendants(update).filter(node => node.tagName === 'div' && node.childNodes.some(child => child.tagName === 'dt'));
   const expectedPageFields = expectedFields.map(([label, value]) =>
-    [label, label === 'Next update by' ? brisbaneTime(publication.nextUpdateAt, 'Brisbane time') : value]);
+    [label, label === 'Next update by' ? brisbaneTime(publication.nextUpdateAt, 'UTC+10') : value]);
   assert.deepEqual(fields.map(field => [nodeText(field.childNodes.find(node => node.tagName === 'dt')), nodeText(field.childNodes.find(node => node.tagName === 'dd'))])
     .filter(([label]) => label !== 'Component state'), expectedPageFields, `${surface}: the complete wording belongs to this publication`);
   if (publication.nextUpdateAt) {
@@ -220,7 +220,7 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
       ['Additional details', details],
     ];
     const monitoringDisplayFields = monitoringFields.map(([label, value]) =>
-      [label, label === 'Next update by' ? brisbaneTime(nextUpdateAt, 'Brisbane time') : value]);
+      [label, label === 'Next update by' ? brisbaneTime(nextUpdateAt, 'UTC+10') : value]);
     assert.equal(monitoringPreview.public.heading, incident.reference + ': ' + incident.title);
     assert.equal(monitoringPreview.public.lifecycle, 'Monitoring');
     assert.deepEqual(monitoringPreview.public.fields, [
@@ -378,7 +378,7 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
       const times = descendants(value).filter(node => node.tagName === 'time');
       assert.equal(times.length, 1, `${path}: the commitment has one semantic timestamp`);
       assert.equal(times[0].attrs.find(attr => attr.name === 'datetime')?.value, committedTime, `${path}: the committed instant is unchanged`);
-      assert.equal(nodeText(value), brisbaneTime(committedTime, 'Brisbane time'), `${path}: the commitment stays in the configured zone`);
+      assert.equal(nodeText(value), brisbaneTime(committedTime, 'UTC+10'), `${path}: the commitment stays in the configured zone`);
       assert.doesNotMatch(nodeText(parse(html)), /overdue/i, `${path}: no public overdue label`);
     }
 
@@ -512,13 +512,13 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     assert.deepEqual(retainedHistorical.updates.map(update => update.id).sort(), [original.id, historicalResolution.id].sort());
     assertHistoryRecord(await j.publicText(`/history/${start.slice(0, 7)}`), {
       href: `/incidents/${historical.reference}`, title: historical.title, state: 'Resolved', startsAt: start, endsAt: end,
-      duration: '1h 0m', components: [component.name], updates: [original, historicalResolution],
+      duration: '1 h', components: [component.name], updates: [original, historicalResolution],
     });
     for (const path of [`/incidents/${historical.reference}`, `/history/${start.slice(0, 7)}`]) {
       const html = await j.visible(path, resolutionDetails);
       for (const [details, lifecycle, instant, display] of [
-        [originalDetails, 'Investigating', start, 'Jun 15, 2024, 23:04 Brisbane time'],
-        [resolutionDetails, 'Resolved', end, 'Jun 16, 2024, 00:04 Brisbane time'],
+        [originalDetails, 'Investigating', start, 'Jun 15, 2024, 23:04 UTC+10'],
+        [resolutionDetails, 'Resolved', end, 'Jun 16, 2024, 00:04 UTC+10'],
       ]) {
         const update = publicUpdate(html, details);
         const heading = update.childNodes.find(node => node.tagName === 'div' && node.attrs.some(attr => attr.name === 'class' && attr.value === 'update-head'));

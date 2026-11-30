@@ -1,5 +1,39 @@
 # DIVERGENCE.md
 
+## What a customer would notice on the status page — 30 November 2026
+
+Before the owner is asked again to switch his status page, a reviewer with no
+part in the work read the live page as a customer. What it found that a
+customer would notice is answered on Lamp's default page for any company:
+
+- A tapped mark's details are always seen whole: they open below the bar's end
+  labels (never over them), above the bar when only that fits, and a tapped or
+  keyboard-opened panel scrolls into view. On touch screens each mark answers a
+  little above and below the bar, and a tap between two marks picks the nearer.
+- The details speak the page's own words: the share of the period that was up,
+  then each notice with when it opened and what happened ("Slow for 4 h 59
+  min", "Slow for under a minute"); no weights, no "worst". Every length on the
+  page reads that way. An update's component changes read as one line per kind
+  of change, and an update with no promised next update leaves that field out.
+- Every time on the default page reads one way, date, 24-hour time and its
+  exact offset ("Nov 18, 2025, 12:07 UTC"), and the foot names the zone, so the
+  Time details fold-outs that repeated each time are gone (PAGE-009). The
+  stated method names states as the page does (Working, Slow, Partly down,
+  Down, Maintenance).
+- No record before the page holds one: the all-time bar and every all-time
+  figure start at the page's set-up, or at its oldest incident or maintenance
+  record when history moved in from an earlier page, whatever a component's
+  start date says. A component or group shows its own all-time bar only where
+  its colours differ from the page's.
+- During an incident the components change without a reload: the page script
+  swaps each changed live part, not only the status card (PAGE-014).
+- A notice's own page, where Lamp cannot follow one incident by email, links to
+  the page's Subscribe instead of saying email updates are off; a page with no
+  way to subscribe says nothing there.
+- A missing address says "We couldn't find that page"; a History month's tab
+  reads "November 2025 · History"; Subscribe says "Choose how" only where there
+  is a choice.
+
 ## Status bars readable at a glance — 30 November 2026
 
 The owner, on his live page: "I can't mouse over it or discover what it is, and
@@ -13,7 +47,7 @@ beside its trailing figure. The replacement: the default page and the Calm,
 Uptime and Regions layouts show one all-time bar for every service at once (the
 time any public component was affected, at its most severe impact), and a
 component or group shows its own all-time bar only where its colours differ
-from that bar, or only its figure where just the figure differs. Each bar names
+from that bar. Each bar names
 its ends: its oldest mark on the left and Today on the right.
 
 A mark's colour follows the share of its period that was lost, in weighted

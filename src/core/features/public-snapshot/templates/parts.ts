@@ -9,7 +9,7 @@ import type { PublicSnapshotModel } from "../renderer";
 import type { PublicIncident, PublicMaintenance } from "../record-markup";
 import { mostSevereState, type ComponentState } from "../../../shared/domain";
 import { renderUpdateHtml } from "../../../shared/update-links";
-import { DAY, REPORTING_DAYS, dayKey, escapeHtml, formatPageTime, timestampDetails, timezoneLabel } from "../format";
+import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, pageZoneName, publicTime, timestampDetails } from "../format";
 import { uptimeMarkLabel, type Uptime } from "../uptime";
 import { lampMark, lineIcon } from "./icons";
 
@@ -29,7 +29,7 @@ export function templateShell(template: TemplateName, model: PublicSnapshotModel
   const { settings, overall } = model;
   const title = /\bstatus\s*$/i.test(settings.pageName.trim()) ? settings.pageName : `${settings.pageName} status`;
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
-  const meta = `<p class="tpl-foot-meta">${website ? `<a href="${escapeHtml(website.href)}">${escapeHtml(website.hostname)}</a>` : ""}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(timezoneLabel(settings.timezone))}">Times shown in ${escapeHtml(timezoneLabel(settings.timezone))}</span><a data-lamp-signin href="${escapeHtml(parts.signIn)}">Sign in</a></p>`;
+  const meta = `<p class="tpl-foot-meta">${website ? `<a href="${escapeHtml(website.href)}">${escapeHtml(website.hostname)}</a>` : ""}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(pageZoneName(settings.timezone))}">Times shown in ${escapeHtml(pageZoneName(settings.timezone))}</span><a data-lamp-signin href="${escapeHtml(parts.signIn)}">Sign in</a></p>`;
   const credit = settings.footerCreditEnabled ? `<p class="tpl-credit">${template === "calm" ? "" : lampMark()}<span>Powered by <span class="tpl-credit-name">Lamp</span></span></p>` : "";
   const footer = `<footer class="tpl-foot"><div class="wrap">${themeChrome(model.theme, "footer")}${parts.slot("status-page.footer.before.v1")}<div class="tpl-foot-row">${credit}${meta}</div>${parts.footerResources}</div></footer>`;
   const otherSubscriptions = parts.otherSubscriptions ? `<div class="wrap">${parts.otherSubscriptions}</div>` : "";
@@ -58,7 +58,7 @@ export function feedLinks(className = "", label = "Status feeds") {
 
 /** A timestamp in the page's zone with its zone name; the date is omitted on the day given. */
 export function when(value: string, timezone: string, sameDayAs?: string) {
-  const full = formatPageTime(value, timezone);
+  const full = publicTime(value, timezone);
   const shown = sameDayAs && dayKey(Date.parse(value), timezone) === dayKey(Date.parse(sameDayAs), timezone) ? full.replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4}, /, "") : full;
   return `<time datetime="${escapeHtml(value)}" data-local-time>${escapeHtml(shown)}</time>`;
 }
@@ -184,14 +184,12 @@ export function earlierText(update: PublicIncident["updates"][number]) {
 
 export function resolvedSpan(incident: PublicIncident, timezone: string) {
   if (!incident.resolvedAt) return "";
-  const minutes = Math.max(0, Math.round((Date.parse(incident.resolvedAt) - Date.parse(incident.openedAt)) / 60_000));
-  const length = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
-  return `${when(incident.openedAt, timezone)} – ${when(incident.resolvedAt, timezone, incident.openedAt)} (${length})`;
+  return `${when(incident.openedAt, timezone)} – ${when(incident.resolvedAt, timezone, incident.openedAt)} (${durationText(incident.openedAt, incident.resolvedAt)})`;
 }
 
 /** A maintenance window's times in the markup the public routes use to flag an overrun as it happens. */
 export function maintenanceWindow(item: PublicMaintenance, timezone: string) {
-  return `<p class="maintenance-window" data-maintenance-state="${escapeHtml(item.state)}" data-maintenance-ends-at="${escapeHtml(item.endsAt)}">${item.state === "Scheduled" ? "Planned" : "In progress"} · ${maintenanceTimeRange(item.startsAt, item.endsAt, timezone)}</p>${timestampDetails(timezone, ["Starts", item.startsAt], ["Ends", item.endsAt])}`;
+  return `<p class="maintenance-window" data-maintenance-state="${escapeHtml(item.state)}" data-maintenance-ends-at="${escapeHtml(item.endsAt)}">${item.state === "Scheduled" ? "Planned" : "In progress"} · ${maintenanceTimeRange(item.startsAt, item.endsAt, timezone)}</p>`;
 }
 
 export function maintenanceNotices(item: PublicMaintenance, timezone: string, currentNoticeId?: string) {

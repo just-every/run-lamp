@@ -851,7 +851,7 @@ test('INCIDENT-001 INCIDENT-004 INCIDENT-005 UPDATE-002 UPDATE-004 UPDATE-005 UP
     { label: 'Who is affected', value: submitted.affectedAudience },
     { label: 'Customer impact', value: submitted.customerImpact },
     { label: 'What still works', value: submitted.whatStillWorks },
-    { label: 'Next update by', value: 'Sep 8, 2027, 14:00 Los Angeles time' },
+    { label: 'Next update by', value: 'Sep 8, 2027, 14:00 UTC-7' },
     { label: 'Additional details', value: submitted.details },
     { label: 'Component state', value: 'Journey checkout API: Working → Down' },
   ];
