@@ -2,9 +2,10 @@
 // The details of a bar's mark: shown on hover or keyboard focus, and on a tap on touch screens, where a tap anywhere on
 // or near a bar picks the mark under the finger and the finger can slide along it. While open it sits right after its
 // bar's end labels, so Tab moves from a focused mark into its notice links; closed, it leaves the page as it was
-// published. It opens below the bar, or above when only that fits, and a tapped or keyboard-opened panel scrolls into
-// view whole. Arrow keys, Home and End move along a bar; Escape and × close it. Listeners sit on the document, so bars
-// a live refresh replaces keep working.
+// published. It opens below the bar's end labels and scrolls into view whole when the window is short; a mark's title,
+// which reads the same words with scripts off, goes once its own details open.
+// Arrow keys, Home and End move along a bar; Escape and × close it. Listeners sit on the document, so bars a live
+// refresh replaces keep working.
 (() => {
   if (!document.querySelector('[data-mark-bar]')) return;
   const pop = document.createElement('div');
@@ -94,21 +95,17 @@
     host.classList.add('mark-host');
     if (pop.previousElementSibling !== ends) ends.after(pop);
     pop.style.left = '0px';
-    // Below the end labels, never over them; above the bar when only that fits on screen.
-    const below = ends.offsetTop + ends.offsetHeight + 6, above = bar.offsetTop - pop.offsetHeight - 8;
+    // Always below the end labels: above the bar sits its name and the key, which the panel must never cover.
+    pop.style.top = (ends.offsetTop + ends.offsetHeight + 6) + 'px';
     const barBox = bar.getBoundingClientRect(), room = window.innerHeight - 8;
-    const fitsBelow = barBox.bottom + (below - bar.offsetTop - bar.offsetHeight) + pop.offsetHeight <= room;
-    const fitsAbove = barBox.top - pop.offsetHeight - 8 >= 8;
-    pop.style.top = (!fitsBelow && fitsAbove ? above : below) + 'px';
     const hostBox = host.getBoundingClientRect(), markBox = mark.getBoundingClientRect();
     const centre = markBox.left - hostBox.left + markBox.width / 2;
     pop.style.left = Math.max(0, Math.min(host.clientWidth - pop.offsetWidth, centre - pop.offsetWidth / 2)) + 'px';
     if (!reveal) return;
-    // A tapped or keyboard-opened panel that fits neither way scrolls into view whole, keeping its bar on screen.
+    // A panel that runs past the screen scrolls into view whole, keeping its bar on screen.
     const popBox = pop.getBoundingClientRect();
     const short = popBox.bottom - room;
     if (short > 0) window.scrollBy({ top: Math.min(short, Math.max(0, barBox.top - 8)), behavior: 'instant' });
-    else if (popBox.top < 8) window.scrollBy({ top: popBox.top - 8, behavior: 'instant' });
   };
   const show = (mark, pin) => {
     clearTimeout(leaveTimer);
@@ -116,13 +113,14 @@
       if (active) active.classList.remove('is-active');
       if (active && active.parentElement !== mark.parentElement) reset(active.parentElement);
       active = mark;
+      mark.removeAttribute('title');
       mark.classList.add('is-active');
       for (const other of mark.parentElement.querySelectorAll('[tabindex]')) other.tabIndex = -1;
       mark.tabIndex = 0;
       fill(mark);
     }
     pinned = pinned || pin;
-    place(mark, pin);
+    place(mark, true);
   };
   const within = target => active && target instanceof Node && (active.parentElement.parentElement.contains(target) || pop.contains(target));
   document.addEventListener('pointerover', event => {
