@@ -1,7 +1,7 @@
 import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from "../subscribers/public-subscription-channels";
 import { createRelayReadinessRepository } from "../subscribers/relay-readiness.repository";
 import { loadArchiveSource, publicIncident, publicMaintenance, scopedRecord } from "./archive.repository";
-import { projectImportedIncidentUpdates } from "../statuspage-import/imported-update.repository";
+import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import type { createStatusPageRepository } from "../page-settings/status-page.repository";
 import { createUlid } from "../../shared/ids";
 import { createDependencyRepository } from "../dependencies/repository";
@@ -299,7 +299,7 @@ export function createSnapshotRepository(
         corrections,
         incidents: incidentRowsWithImpact.map(({ peakImpact, ...incident }) => incident),
         incidentComponents: attachedComponents,
-        updates: await projectImportedIncidentUpdates(binding, updates, readPlans),
+        updates: await projectIncidentUpdateWording(binding, updates, readPlans),
         maintenance: maintenanceRows,
         maintenanceComponents: attachedMaintenanceComponents,
         reports: reports.results,

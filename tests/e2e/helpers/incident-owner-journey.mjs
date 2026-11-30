@@ -93,7 +93,7 @@ export async function incidentOwnerJourney({ page, browserContext, appUrl, pageU
   await composer.publish.click();
   await page.waitForFunction(() => document.querySelector('.composer-panel textarea')?.value === '');
   let incident = (await api(path)).incident;
-  const resolution = incident.updates[0];
+  let resolution = incident.updates[0];
   const publicPage = await browserContext.newPage();
   try {
     for (let attempt = 0; attempt < 60; attempt++) {
@@ -112,6 +112,26 @@ export async function incidentOwnerJourney({ page, browserContext, appUrl, pageU
     await capture(publicPage, 'public-resolved');
     observations.correctButtons = await page.locator('.timeline').getByRole('button', { name: 'Correct', exact: true }).count();
     await capture(page, 'timeline');
+    const resolvedAt = incident.resolvedAt;
+    const beforeTime = await entry.locator('.update-head time').getAttribute('datetime');
+    const reworded = 'Mobile requests are completing normally again.';
+    await page.locator(`#update-${resolution.id}`).getByRole('button', { name: 'Edit wording', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit published wording' });
+    await editor.getByLabel('Update', { exact: true }).fill(reworded);
+    await capture(page, 'edit-published-wording');
+    await editor.getByRole('button', { name: 'Save wording', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Published wording saved' }).waitFor();
+    await page.locator(`#update-${resolution.id}`).getByText(reworded, { exact: true }).waitFor();
+    await publicPage.waitForFunction(async ({ text }) => (await (await fetch(location.href)).text()).includes(text), { text: reworded });
+    await publicPage.reload();
+    assert.equal(await entry.locator('.update-head time').getAttribute('datetime'), beforeTime);
+    assert.equal(await entry.locator('[data-corrected-by-update-id]').count(), 0);
+    assert.ok(!(await entry.innerText()).includes(resolution.customerImpact));
+    await capture(publicPage, 'public-reworded');
+    incident = (await api(path)).incident;
+    assert.equal(incident.resolvedAt, resolvedAt);
+    assert.equal(incident.updates.length, 2);
+    resolution = incident.updates.find(row => row.id === resolution.id);
     await page.locator(`#update-${resolution.id}`).getByRole('button', { name: 'Correct', exact: true }).click();
     assert.equal(await composer.impact.inputValue(), resolution.customerImpact, 'Correct opens the original wording for editing');
     const corrected = 'Fixed. Mobile requests have finished normally since the recovery check.';

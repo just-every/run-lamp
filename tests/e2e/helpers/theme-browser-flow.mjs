@@ -173,11 +173,13 @@ export async function themeBrowserFlow({ appUrl, pageUrl, sessionId, cookieName,
     await expect.poll(async () => (await currentSettings()).theme.headerImage).toBe(true);
     await open("Header and footer links");
     await page.getByRole("button", { name: "Add header link", exact: true }).click();
-    await page.getByRole("button", { name: "Add footer link", exact: true }).click();
     await page.getByLabel("Header link 1 label").fill(theme.headerLinks[0].label);
     await page.getByLabel("Header link 1 address").fill(theme.headerLinks[0].href);
-    await page.getByLabel("Footer link 1 label").fill(theme.footerLinks[0].label);
-    await page.getByLabel("Footer link 1 address").fill(theme.footerLinks[0].href);
+    for (const [index, { label, href }] of theme.footerLinks.entries()) {
+      await page.getByRole("button", { name: "Add footer link", exact: true }).click();
+      await page.getByLabel(`Footer link ${index + 1} label`).fill(label);
+      await page.getByLabel(`Footer link ${index + 1} address`).fill(href);
+    }
     await open("Layout and history");
     await page.getByLabel("Collapse component groups by default").check();
     await page.getByLabel(/^History days/).fill("14");
@@ -235,6 +237,7 @@ export async function themeBrowserFlow({ appUrl, pageUrl, sessionId, cookieName,
     await literal.goto(`${pageUrl}/`);
     await expect(literal.locator(".owner-note")).toHaveText("Service updates from the Atlas team.");
     await expect(literal.locator(".theme-footer")).toContainText("Always here to help.");
+    await expect(literal.getByRole("link", { name: "Email support", exact: true })).toHaveAttribute("href", theme.footerLinks[1].href);
     await page.getByRole("combobox", { name: /^Page font/ }).selectOption("default");
     await saved();
     await expect.poll(async () => (await currentSettings()).theme.font).toBe("default");
@@ -257,7 +260,7 @@ export async function themeBrowserFlow({ appUrl, pageUrl, sessionId, cookieName,
       await literal.setViewportSize({ width, height: 1000 });
       for (const [field, key, position, chunks] of [
         ["Header HTML", "headerHtml", "header", ['<p class="typed">Planned work on the ', '<strong>payments', ' API</strong> tonight.</p>']],
-        ["Footer HTML", "footerHtml", "footer", ['<p>Questions? <a href="https://help.', 'northstar.example/">Ask our team', '</a></p>']],
+        ["Footer HTML", "footerHtml", "footer", ['<p>Questions? <a href="mailto:status+', 'help@example.test">Ask our team', '</a></p>']],
       ]) {
         const input = page.getByLabel(new RegExp(`^${field}`));
         await input.fill("");
@@ -281,7 +284,7 @@ export async function themeBrowserFlow({ appUrl, pageUrl, sessionId, cookieName,
         await literal.goto(`${pageUrl}/`);
         entry.published = await literal.locator(`.theme-${position} > p`).evaluate(element => element.outerHTML);
         assert.equal(entry.published, entry.complete, `${field} publishes intact without JavaScript at ${width}`);
-        if (key === "footerHtml") await expect(literal.getByRole("link", { name: "Ask our team", exact: true })).toHaveAttribute("href", "https://help.northstar.example/");
+        if (key === "footerHtml") await expect(literal.getByRole("link", { name: "Ask our team", exact: true })).toHaveAttribute("href", theme.footerLinks[1].href);
         await literal.locator(`.theme-${position}`).scrollIntoViewIfNeeded();
         await literal.screenshot({ path: `${directory}/typed-${key}-public-${width}.png` });
         typed.push(entry);

@@ -9,7 +9,7 @@ const columns = ["id", "createdAt", "actorId", "actorName", "action", "actionLab
 function cell(value: string | null) { const text = value ?? ""; return `"${(/^[=+\-@\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`; }
 export function auditCsv(rows: AuditEntry[]) { return [columns.join(","), ...rows.map(row => columns.map(key => cell(key === "actionLabel" ? auditActionLabel(row.action) : row[key])).join(","))].join("\r\n") + "\r\n"; }
 
-/** Uses the same session admission as Settings, under TEAM-001's equal operators. */
+/** The operator middleware limits audit reads to Owners and Admins. */
 export function registerAuditLogRoutes(app: Hono<AppEnv>, repository: ReturnType<typeof createAuditLogRepository>) {
   app.get("/api/app/audit-log", async context => {
     const parsed = filter.safeParse(context.req.query());

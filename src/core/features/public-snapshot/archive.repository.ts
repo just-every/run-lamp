@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from "drizzle-orm";
-import { projectImportedIncidentUpdates } from "../statuspage-import/imported-update.repository";
+import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import { readPublicPlans } from "../statuspage-import/public-plan-reader";
 import { createDatabase } from "../../platform/db/client";
 import { components, incidentComponents, incidents, incidentUpdates, maintenance, maintenanceComponents } from "../../shared/schema";
@@ -137,7 +137,7 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
     maintenanceIds.length && request.kind !== "feed" ? binding.prepare(`SELECT id,maintenance_id AS maintenanceId,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id IN (${maintenanceIds.map(() => "?").join(",")}) ORDER BY published_at DESC,id`).bind(...maintenanceIds).all<NonNullable<PublicSnapshotSource["importedMaintenanceUpdates"]>[number]>().then(rows => rows.results) : [],
   ]);
   const archive: ArchivePage = { kind: request.kind, cursor: request.cursor, month: request.month, previousMonth, nextMonth, componentSlug: request.componentSlug, nextCursor, nextAt, pageSize: ARCHIVE_PAGE_SIZE };
-  return { ...context, archive, incidents: incidentRows.map(({ retainedImpact, ...row }) => row), maintenance: maintenanceRows, incidentComponents: attachments, maintenanceComponents: maintenanceAttachments, updates: await projectImportedIncidentUpdates(binding, updates, readPlans), maintenanceNotices: notices, reports, importedMaintenanceUpdates: importedUpdates, incidentImpacts: Object.fromEntries(incidentRows.flatMap(({ id, retainedImpact }) => retainedImpact === null ? [] : [[id, retainedImpact]])) };
+  return { ...context, archive, incidents: incidentRows.map(({ retainedImpact, ...row }) => row), maintenance: maintenanceRows, incidentComponents: attachments, maintenanceComponents: maintenanceAttachments, updates: await projectIncidentUpdateWording(binding, updates, readPlans), maintenanceNotices: notices, reports, importedMaintenanceUpdates: importedUpdates, incidentImpacts: Object.fromEntries(incidentRows.flatMap(({ id, retainedImpact }) => retainedImpact === null ? [] : [[id, retainedImpact]])) };
 }
 
 export function scopedRecord(kind: "incident" | "maintenance", path: string) {

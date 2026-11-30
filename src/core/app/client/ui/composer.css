@@ -175,6 +175,7 @@ select.add-component { width: auto; min-height: 38px; border-style: dashed; bord
 .timeline li { position: relative; color: var(--ink); }
 .timeline li::before { content: ''; position: absolute; top: 5px; left: -22px; width: 7px; height: 7px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); }
 .timeline li strong { font-weight: 600; }
+.published-update-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
 .timeline li span { display: block; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .timeline li p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
 

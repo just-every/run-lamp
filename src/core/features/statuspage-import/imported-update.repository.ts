@@ -12,6 +12,7 @@ interface UpdateWording {
   whatStillWorks: string;
   details: string;
   publishedAt: string;
+  updatedAt: string;
   nextUpdateAt: string | null;
   lifecycle: string;
   authorOperatorId: string;
@@ -37,19 +38,31 @@ function retainedBodies(namespace: string, sourceId: string, raw: Record<string,
   });
 }
 
-/** Native incident wording is bounded. The applied import journal already
- * retains the source message without that bound, including after a conditional
- * undo preserves an owner's incident. Only unchanged imported updates receive
- * that read projection; this never changes native rows or sealed undo values. */
-export async function projectImportedIncidentUpdates<T extends UpdateWording>(db: D1Database, updates: T[], readPlans = readPublicPlans): Promise<T[]> {
-  const ids = [...new Set(updates.filter(update => update.isRetroactive).map(update => update.incidentId))];
-  if (!ids.length) return updates;
+/** Public wording follows the native row's current revision. A reworded
+ * message can exceed the native column's limit, just as an imported one can. */
+export async function projectIncidentUpdateWording<T extends UpdateWording>(db: D1Database, updates: T[], readPlans = readPublicPlans): Promise<T[]> {
+  if (!updates.length) return updates;
+  const editRows = (await db.prepare(`SELECT a.entity_id, json_extract(a.payload_json, '$.fullCustomerImpact') AS full
+    FROM json_each(?) revision
+    JOIN audit_entries a ON a.entity_type = 'incident-update' AND a.entity_id = json_extract(revision.value, '$[0]')
+      AND a.action = 'reworded' AND json_extract(a.payload_json, '$.revision') = json_extract(revision.value, '$[1]')`)
+    .bind(JSON.stringify(updates.map(update => [update.id, update.updatedAt])))
+    .all<{ entity_id: string; full: string | null }>()).results;
+  const edits = new Map(editRows.map(row => [row.entity_id, row.full]));
+  const current = updates.map(update => {
+    const full = edits.get(update.id);
+    return full == null ? update : { ...update, customerImpact: full };
+  });
+  // Import journals supply full bodies only for updates the owner has not
+  // edited. A reword to the original bounded value still supersedes the journal.
+  const ids = [...new Set(current.filter(update => update.isRetroactive && !edits.has(update.id)).map(update => update.incidentId))];
+  if (!ids.length) return current;
   const applied = (await db.prepare(`SELECT p.job_id,p.ordinal,p.target_id
     FROM ik_provenance p
     JOIN statuspage_import_targets t ON t.kind=p.target_kind AND t.id=p.target_id
     WHERE p.reversed=0 AND p.destination='lamp' AND p.target_kind='incident'
     AND p.target_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all<{ job_id: string; ordinal: number; target_id: string }>()).results;
-  if (!applied.length) return updates;
+  if (!applied.length) return current;
   // Load each journal once: many incidents can belong to one chunked plan.
   const jobs = (await db.prepare("SELECT id,plan_json FROM ik_jobs WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify([...new Set(applied.map(row => row.job_id))])).all<{ id: string; plan_json: string }>()).results;
   const plans = new Map([...(await readPlans(db, jobs))].map(([id, plan]) => [id, moveInPlan(plan)]));
@@ -67,7 +80,8 @@ export async function projectImportedIncidentUpdates<T extends UpdateWording>(db
       if (expected && expected.is_retroactive === 1) bodies.set(source.id, { body: source.body, expected, incidentId: row.target_id });
     }
   }
-  return updates.map(update => {
+  return current.map(update => {
+    if (edits.has(update.id)) return update;
     const source = bodies.get(update.id);
     const unchanged = source && ([
       ["customerImpact", "customer_impact"], ["affectedAudience", "affected_audience"], ["whatStillWorks", "what_still_works"], ["details", "details"],

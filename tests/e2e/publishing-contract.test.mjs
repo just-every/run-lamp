@@ -1,3 +1,4 @@
+import { notificationActivity, assertNoNewNotifications } from "../helpers/import-notifications.mjs";
 import { submitPublicSubscription } from "./helpers/public-subscribe-request.mjs";
 import { maintenanceCancellationFlow, maintenanceReminderTimingFlow } from "./helpers/maintenance-notices-flow.mjs";
 import assert from 'node:assert/strict';
@@ -404,7 +405,7 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     assertPublicationText(blankMail.text, incident, blank, blankFields, 'actual blank-optional email');
 
     await saveReviewed(incident.id, { lifecycle: 'Resolved', customerImpact: 'Payment processing has recovered.', whatStillWorks: '', details: '', nextUpdateAt: null });
-    const resolution = (await j.publish(incident.id, { channels: ['email'] })).update;
+    let resolution = (await j.publish(incident.id, { channels: ['email'] })).update;
     assert.equal(resolution.lifecycle, 'Resolved');
     const resolvedFields = [['Who is affected', wording.affectedAudience], ['Update', 'Payment processing has recovered.']];
     assert.equal(resolution.nextUpdateAt, null);
@@ -431,6 +432,33 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     assert.equal((await j.json('/api/app/components')).components.find(row => row.id === component.id).publicState, 'Operational');
     await j.visible('/history', incident.title);
     await assertUpdateLinkSurfaces(j, incident, component, first, { history: true });
+    const activityBeforeReword = await notificationActivity(j);
+    const mailBeforeReword = j.messages.length;
+    const rewordPath = `${endpoint}/updates/${resolution.id}`;
+    const replacement = 'Payment processing is back to normal and the backlog has cleared.';
+    const patch = { method: 'PATCH', headers: { 'If-Match': `"${resolution.updatedAt}"` }, body: JSON.stringify({ customerImpact: replacement }) };
+    const result = await j.api(rewordPath, patch);
+    assert.equal(result.status, 200);
+    assert.deepEqual({ ...result.body.update, updatedAt: resolution.updatedAt }, { ...resolution, customerImpact: replacement });
+    assert.equal((await j.api(rewordPath, patch)).status, 412, 'an older edit cannot replace the current wording');
+    const afterReword = await j.read(incident.id);
+    assert.equal(afterReword.resolvedAt, resolved.resolvedAt);
+    assert.equal(afterReword.lifecycle, resolved.lifecycle);
+    assert.deepEqual(afterReword.updates.map(update => update.id), resolved.updates.map(update => update.id));
+    const rewordedHtml = await j.visible(`/incidents/${incident.reference}`, replacement);
+    assert.ok(!visibleText(rewordedHtml).includes(resolution.customerImpact));
+    assert.equal(descendants(publicUpdate(rewordedHtml, replacement)).some(node => node.attrs?.some(attr => attr.name === 'data-corrected-by-update-id')), false);
+    const feed = await j.visible('/feed.atom', replacement);
+    assert.ok(!visibleText(feed).includes(resolution.customerImpact));
+    assertPublicationText(atomPublication(feed, resolution), incident, resolution, [['Who is affected', wording.affectedAudience], ['Update', replacement]], 'reworded Atom');
+    const audit = (await j.json('/api/app/audit-log?action=reworded')).entries.filter(row => row.entityId === resolution.id);
+    assert.equal(audit.length, 1, 'stale edits do not create audit entries');
+    assert.equal(audit[0].actorId, publisher.id);
+    assert.equal(audit[0].previousWording.customerImpact, resolution.customerImpact);
+    assert.equal(audit[0].previousWording.publishedAt, resolution.publishedAt);
+    await assertNoNewNotifications(j, activityBeforeReword, 'a wording edit creates no delivery or outbox work');
+    assert.equal(j.messages.length, mailBeforeReword);
+    resolution = result.body.update;
     const reportPath = `${endpoint}/report`;
     const generated = (await j.json(`${reportPath}/draft`, 'POST', {})).report;
     assert.equal(generated.publishedAt, null);
@@ -462,7 +490,7 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     const attribute = (node, name) => node.attrs?.find(attr => attr.name === name)?.value;
     const articles = timelineDescendants(parse(reopenedTimeline)).filter(node => node.tagName === 'article' && attribute(node, 'class')?.split(' ').includes('update'));
     for (const [update, lifecycle, customerImpact] of [
-      [resolution, 'Resolved', 'Payment processing has recovered.'],
+      [resolution, 'Resolved', replacement],
       [reopening, 'Investigating', 'Payments need another investigation.'],
     ]) {
       const matching = articles.filter(article => timelineDescendants(article).some(node => node.tagName === 'dd' && text(node) === customerImpact));
