@@ -7,6 +7,12 @@
 .uptime-mark:focus-visible, .reliability-mark:focus-visible, .uptime-mark.is-active, .reliability-mark.is-active { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); filter: brightness(.82); }
 
 [data-mark-bar] { touch-action: pan-y; }
+/* A finger needs more than a 3px mark: on touch screens each mark answers a little above and below the bar, and a tap
+   in the gap between two marks picks the nearer one. */
+@media (pointer: coarse) {
+  .uptime-mark, .reliability-mark { position: relative; }
+  .uptime-mark::after, .reliability-mark::after { content: ""; position: absolute; inset: -12px 0; }
+}
 .bar-ends { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 6px 0 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
 .bar-ends > :only-child { margin-left: auto; }
 .bar-end { white-space: nowrap; }
@@ -24,7 +30,7 @@
 .all-time-head p { margin: 0; color: var(--ink-3); font-size: 13px; }
 
 .mark-host { position: relative; }
-.mark-pop { position: absolute; z-index: 30; width: max-content; min-width: 220px; max-width: min(340px, 100%); border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); box-shadow: 0 14px 34px -10px rgb(20 43 58 / .28); padding: 12px 14px; color: var(--ink); font-size: 13.5px; line-height: 1.45; text-align: left; }
+.mark-pop { position: absolute; z-index: 30; overflow-y: auto; width: max-content; min-width: 220px; max-width: min(340px, 100%); max-height: min(60vh, 440px); border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); box-shadow: 0 14px 34px -10px rgb(20 43 58 / .28); padding: 12px 14px; color: var(--ink); font-size: 13.5px; line-height: 1.45; text-align: left; }
 .mark-pop[hidden] { display: none; }
 .mark-pop-period { margin: 0; padding-right: 22px; font-weight: 650; }
 .mark-pop-detail { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }

@@ -17,7 +17,7 @@ import { isPublicComponentShown } from "./component-visibility";
 import { renderImportAliases } from "./import-aliases";
 import { mostSevereState, type ComponentState } from "../../shared/domain";
 import type { LampServerSlots } from "../../api/extensions";
-import { groupComponentsByHeading, publicComponentOrder } from "../../shared/component-order";
+import { publicComponentOrder } from "../../shared/component-order";
 
 import type { PublicSnapshotSource } from "./repository";
 import { publicPageScript } from "./assets";
@@ -35,12 +35,12 @@ import { renderPublicApi } from "./public-api";
 import { nativeIncidentArtifacts, nativeMaintenanceArtifacts } from "./native-api";
 import { publicComponentResources } from "./component-address";
 import { incidentMarkup, maintenanceMarkup, resolvedMarkup, statePill, type PublicIncident, type PublicMaintenance } from "./record-markup";
-import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, formatTime, stateClass, timestamp, timestampDetails, timezoneLabel } from "./format";
-import { computeUptime, reportingDays, type Uptime, uptimeMarkup } from "./uptime";
-import { uptimeMethod } from "./uptime-method";
+import { DAY, REPORTING_DAYS, durationText, escapeHtml, pageZoneName, publicTime, stateClass, timestamp } from "./format";
+import { computeUptime, reportingDays, type Uptime } from "./uptime";
 import { computeReliability } from "./reliability";
-import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod, type MarkContext } from "./reliability-markup";
-import { markKey, markToneMethod } from "./mark-tone";
+import type { MarkContext } from "./reliability-markup";
+import { componentHealthMarkup } from "./components-markup";
+import { monthLabel } from "./history";
 
 export interface SnapshotArtifact {
   key: string;
@@ -90,8 +90,11 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   }));
   if (theme.historyDays !== REPORTING_DAYS) for (const component of components) component.uptime.marks = component.uptime.marks.slice(-theme.historyDays);
   const visibleComponents = components.filter(isPublicComponentShown);
+  // The page holds a record from its own set-up, or from its oldest incident or maintenance record when history moved
+  // in from an earlier page: no figure or mark speaks for time before that.
+  const recordStart = Math.min(Date.parse(source.settings.createdAt), source.oldestRecordAt ? Date.parse(source.oldestRecordAt) : Infinity);
   const reliability = includeUptime
-    ? computeReliability(source.reliabilityHistory ?? {}, source.components, now, source.settings.timezone, policies)
+    ? computeReliability(source.reliabilityHistory ?? {}, source.components, now, source.settings.timezone, policies, recordStart)
     : { components: new Map(), groups: new Map(), page: null };
   const marks: MarkContext = { timezone: source.settings.timezone, now, notices: source.reliabilityNotices ?? [] };
   const hiddenIds = new Set(components.filter(component => !isPublicComponentShown(component)).map(component => component.id));
@@ -156,41 +159,8 @@ function pageShell(title: string, body: string, model: ReturnType<typeof toPubli
   const masthead = publicMasthead(publicBrand(settings), current === "root" ? "status" : current === "history" ? "history" : undefined, !model.prelaunch);
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
   const websiteLink = website ? `<a href="${escapeHtml(website.href)}">← ${escapeHtml(website.hostname)}</a>` : "";
-  const meta = `<p class="page-meta">${websiteLink}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(timezoneLabel(settings.timezone))}">Times shown in ${escapeHtml(timezoneLabel(settings.timezone))}</span></p>`;
+  const meta = `<p class="page-meta">${websiteLink}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}">Times shown in ${escapeHtml(pageZoneName(settings.timezone))}</span></p>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body class="lamp-public"><main class="page${current === "root" ? " root-page" : ""}">${themeChrome(model.theme, "header")}${masthead}${slotMarkup(slots, "status-page.header.after.v1", model)}${body}${meta}<footer data-lamp-footer>${themeChrome(model.theme, "footer")}${slotMarkup(slots, "status-page.footer.before.v1", model)}${publicSupportBlock(model.theme.publicFooter)}${footerResources(model)}${footerSignIn(model.theme.publicFooter?.showOperatorSignIn, signIn ?? "/signin")}${settings.footerCreditEnabled ? `${model.theme.publicFooter?.showOperatorSignIn !== false ? " · " : ""}Powered by Lamp` : ""}</footer></main><script src="/assets/status-page.js" defer></script></body></html>`;
-}
-
-function componentMarkup(component: PublicComponent, model: PublicSnapshotModel, heading: "h3" | "h4") {
-  return `<article class="component"><div class="component-name"><${heading}>${escapeHtml(component.name)}</${heading}>${statePill(component.state, "component-state", componentStateLabel(component.state))}${component.description ? `<details class="component-description"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}${component.note ? `<p class="component-note">${escapeHtml(component.note)}</p>` : ""}</div><div class="component-status">${uptimeMarkup(component, model.marks, Date.parse(model.generatedAt) - model.theme.historyDays * DAY)}${componentAllTime(model, component)}</div></article>`;
-}
-
-// Each date names what it is: availability counts from the earliest component's first stored state (its
-// creation, here or on the page it moved from, or its uptime start date), which can precede every incident
-// and maintenance record the page holds.
-function availabilitySince(model: ReturnType<typeof toPublicModel>) {
-  const { settings, oldestRecordAt } = model;
-  const counted = model.visibleComponents.flatMap(component => component.uptime.trackingSince ? [component.uptime.trackingSince] : []).sort()[0];
-  if (!counted) return "";
-  const day = (instant: string) => dayKey(Date.parse(instant), settings.timezone);
-  const records = !oldestRecordAt ? " No incident or maintenance records yet."
-    : day(oldestRecordAt) > day(counted) ? ` Incident and maintenance records since ${timestamp(oldestRecordAt, settings.timezone)}.` : "";
-  return `<p class="availability-since">Availability counted since ${timestamp(counted, settings.timezone)}, the first component's recorded start.${records}</p>`;
-}
-
-function componentHealthMarkup(model: ReturnType<typeof toPublicModel>) {
-  const { visibleComponents: components, settings } = model;
-  const charts = groupComponentsByHeading(components).map(([heading, values]) => {
-    const rows = values.map((component) => componentMarkup(component, model, heading === null ? "h3" : "h4")).join("");
-    if (heading === null) return `<div class="component-group">${rows}</div>`;
-    const groupId = values[0]?.groupId ?? null;
-    const group = groupAllTime(model, groupId, heading);
-    return model.theme.groupsCollapsed ? `<details class="component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>` : `<section class="component-group">${group ? `<div class="group-head"><h3>${escapeHtml(heading)}</h3>${group}</div>` : `<h3>${escapeHtml(heading)}</h3>`}${rows}</section>`;
-  }).join("");
-  // A page with no visible components has no components section at all.
-  if (!charts) return "";
-  const since = availabilitySince(model);
-  const method = `<p>Availability days use ${escapeHtml(settings.timezone)}. ${escapeHtml(uptimeMethod(model.theme.historyDays, model.policies))} ${escapeHtml(reliabilityMethod)} ${escapeHtml(markToneMethod)}</p>`;
-  return `<section class="component-health" aria-labelledby="components-title"><header class="section-heading"><h2 id="components-title">Components</h2><p>Uptime over the last ${model.theme.historyDays} days</p></header>${markKey()}<div class="availability-charts">${allTimeOverview(model.reliability, model.marks)}${charts}</div>${since}<div class="availability-foot"><details class="availability-method"><summary>How availability is calculated</summary>${method}</details></div></section>`;
 }
 
 function timelineEntry(kind: "incident" | "maintenance" | "resolved", body: string) {
@@ -240,10 +210,13 @@ function renderPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSl
   const { settings, incidents, overall, generatedAt } = model;
   const newest = incidents.filter((incident) => incident.lifecycle !== "Resolved").flatMap((incident) => incident.updates.map((update) => ({ incident, update }))).sort((left, right) => right.update.publishedAt.localeCompare(left.update.publishedAt))[0];
   const statusIcon = overall === "Operational" ? "check" : overall === "Under maintenance" ? "maintenance" : "alert";
-  const status = `<section class="status-banner ${stateClass(overall)}" aria-labelledby="overall-status"><div id="status-live" role="status" aria-live="polite" aria-atomic="true"><div class="status-summary">${publicIcon(statusIcon, "overall-status-icon")}<div><p class="eyebrow">Current status</p><h1 id="overall-status" data-overall>${escapeHtml(componentStateLabel(overall))}</h1></div></div><p class="status-live-update" data-newest-update>${escapeHtml(newest ? updateSummary(newest.incident, newest.update) : "There are no open incidents.")}</p></div><p class="status-generated" data-generated-at>${publicIcon("clock", "status-clock")}Updated: <time datetime="${escapeHtml(generatedAt)}" data-local-time>${escapeHtml(formatTime(generatedAt, settings.timezone))}</time></p><div data-generation-details>${timestampDetails(settings.timezone, ["Updated", generatedAt])}</div></section>`;
+  const status = `<section class="status-banner ${stateClass(overall)}" aria-labelledby="overall-status" data-live-banner><div id="status-live" role="status" aria-live="polite" aria-atomic="true" data-live="status"><div class="status-summary">${publicIcon(statusIcon, "overall-status-icon")}<div><p class="eyebrow">Current status</p><h1 id="overall-status" data-overall>${escapeHtml(componentStateLabel(overall))}</h1></div></div><p class="status-live-update" data-newest-update>${escapeHtml(newest ? updateSummary(newest.incident, newest.update) : "There are no open incidents.")}</p></div><p class="status-generated" data-generated-at data-live="generated">${publicIcon("clock", "status-clock")}Updated: <time datetime="${escapeHtml(generatedAt)}" data-local-time>${escapeHtml(publicTime(generatedAt, settings.timezone))}</time></p></section>`;
   const pageTitle = /\bstatus\s*$/i.test(settings.pageName.trim()) ? settings.pageName : `${settings.pageName} status`;
   const timeline = timelineMarkup(model, slots);
-  return pageShell(pageTitle, `${status}${timeline.active}${componentHealthMarkup(model)}<div class="component-extension">${slotMarkup(slots, "status-page.components.after.v1", model)}</div>${timeline.rest}${subscriptionMarkup(model)}`, model, slots, "root", signIn);
+  // What a new snapshot can change sits in live parts the page script swaps in place (PAGE-014): notices, components
+  // and their states, and the records after them.
+  const live = (name: string, markup: string) => `<div class="live-part" data-live="${name}">${markup}</div>`;
+  return pageShell(pageTitle, `${status}${live("now", timeline.active)}${live("components", componentHealthMarkup(model))}<div class="component-extension">${slotMarkup(slots, "status-page.components.after.v1", model)}</div>${live("records", timeline.rest)}${subscriptionMarkup(model)}`, model, slots, "root", signIn);
 }
 
 function renderIncidentPage(incident: PublicIncident, model: ReturnType<typeof toPublicModel>, slots: LampServerSlots) {
@@ -253,17 +226,17 @@ function renderIncidentPage(incident: PublicIncident, model: ReturnType<typeof t
   const resolved = incident.lifecycle === "Resolved" && incident.resolvedAt
     ? `<p class="incident-resolution">${resolutionUpdateCarriesTime ? "" : `Resolved at ${timestamp(incident.resolvedAt, timezone)}. `}Duration: ${escapeHtml(durationText(incident.openedAt, incident.resolvedAt))}</p>`
     : "";
-  const content = `<div class="incident-document"><div class="incident-document-main">${incidentMarkup(incident, timezone, undefined, "Incident", "h1")}${resolved ? `<section class="about"><h2>About this incident</h2>${resolved}</section>` : ""}${report}${model.prelaunch ? "" : incidentFollowMarkup(incident, model.subscriptionChannels, model.incidentIncludeReport)}</div><aside class="incident-summary" aria-label="Incident status"><p class="eyebrow">Incident status</p><h2 class="summary-state">${statePill(incident.lifecycle)}</h2><dl><div><dt>Opened</dt><dd>${timestamp(incident.openedAt, timezone)}</dd></div><div><dt>Updates</dt><dd>${incident.updates.length}</dd></div></dl>${timestampDetails(timezone, ["Opened", incident.openedAt], ...(incident.resolvedAt ? [["Resolved", incident.resolvedAt] as [string, string]] : []))}<a class="text-link" href="/">Current status</a></aside></div>`;
+  const content = `<div class="incident-document"><div class="incident-document-main">${incidentMarkup(incident, timezone, undefined, "Incident", "h1")}${resolved ? `<section class="about"><h2>About this incident</h2>${resolved}</section>` : ""}${report}${model.prelaunch ? "" : incidentFollowMarkup(incident, model.subscriptionChannels, model.incidentIncludeReport, model.settings.pageName)}</div><aside class="incident-summary" aria-label="Incident status"><p class="eyebrow">Incident status</p><h2 class="summary-state">${statePill(incident.lifecycle)}</h2><dl><div><dt>Opened</dt><dd>${timestamp(incident.openedAt, timezone)}</dd></div><div><dt>Updates</dt><dd>${incident.updates.length}</dd></div></dl><a class="text-link" href="/">Current status</a></aside></div>`;
   return pageShell(`${incident.title} · ${model.settings.pageName}`, content, model, slots, "other");
 }
 
 function renderNotFoundPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSlots) {
-  const content = `<section class="history not-found" aria-labelledby="missing-incident-title"><p class="eyebrow">Incident record</p><h1 id="missing-incident-title">We couldn't find that incident</h1><p>The incident may have moved or been removed.</p><nav class="not-found-links" aria-label="Status navigation"><a class="text-link" href="/">Current status</a><a class="text-link" href="/history">History</a></nav></section>`;
-  return pageShell(`Incident not found · ${model.settings.pageName}`, content, model, slots, "other");
+  const content = `<section class="history not-found" aria-labelledby="missing-title"><h1 id="missing-title">We couldn't find that page</h1><p>The address may be mistyped, or what it pointed to may have moved. The current status and every past notice are a click away.</p><nav class="not-found-links" aria-label="Status navigation"><a class="text-link" href="/">Current status</a><a class="text-link" href="/history">History</a></nav></section>`;
+  return pageShell(`Page not found · ${model.settings.pageName}`, content, model, slots, "other");
 }
 
 function renderHistory(model: ReturnType<typeof toPublicModel>, slots: LampServerSlots, month?: string) {
-  return pageShell(`${month ?? "History"} · ${model.settings.pageName}`, `${renderHistoryContent(model, month)}`, model, slots, "history");
+  return pageShell(`${month ? `${monthLabel(month)} · History` : "History"} · ${model.settings.pageName}`, `${renderHistoryContent(model, month)}`, model, slots, "history");
 }
 
 export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt = new Date().toISOString(), policies: PublicSnapshotPolicies = defaultPublicSnapshotPolicies, branding: { logoDataUrl: string | null; iconDataUrl?: string | null; shareDataUrl?: string | null } = { logoDataUrl: null }, slots: LampServerSlots = {}, signIn?: string): RenderedSnapshot {

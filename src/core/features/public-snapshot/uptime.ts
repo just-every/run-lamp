@@ -5,7 +5,7 @@ import { mostSevereState, type ComponentState } from "../../shared/domain";
 import { DAY, REPORTING_DAYS, addCalendarDays, dayKey, escapeHtml, localMidnight, zonedFormatter } from "./format";
 import { barEnds, markBar, type MarkView } from "./mark-markup";
 import { noticesWithin } from "./mark-notices";
-import { lossDetail, markTone } from "./mark-tone";
+import { NO_RECORD, lossDetail, markTone } from "./mark-tone";
 import type { MarkContext } from "./reliability-markup";
 
 const MINUTE = 60_000;
@@ -104,8 +104,8 @@ function dayView(mark: Uptime["marks"][number], componentId: string, observedFro
   const date = dayFormatter("UTC").format(new Date(`${mark.day}T12:00:00Z`));
   const period = mark.day === today ? `Today, ${date} (so far)` : date;
   const notices = mark.downtimeMinutes === null ? [] : noticesWithin(context.notices, new Set([componentId]), startsAt, endsAt, context.now);
-  if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: "No data", notices };
-  return { tone: markTone(mark.downtimeMinutes, coverage), period, detail: lossDetail(mark.downtimeMinutes, coverage, mark.worstDowntimeState), notices };
+  if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices };
+  return { tone: markTone(mark.downtimeMinutes, coverage), period, detail: lossDetail(mark.downtimeMinutes, coverage), notices };
 }
 
 export function uptimeMarkup(component: { id: string; name: string; uptime: Uptime; hideUptime?: boolean }, context: MarkContext, windowStart: number) {

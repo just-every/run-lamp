@@ -1,7 +1,6 @@
-import type { ComponentState } from "../../shared/domain";
 import { MINUTE, dayKey, localMidnight } from "./format";
 import type { PublicSnapshotPolicies } from "./policies";
-import { mergeReliabilityHistories, severity, type ComponentHistory, type ReliabilityHistory } from "./reliability-history";
+import { mergeReliabilityHistories, type ComponentHistory, type ReliabilityHistory } from "./reliability-history";
 
 /** Older pages fold consecutive months into one mark. */
 const MAX_MARKS = 36;
@@ -13,7 +12,6 @@ export interface ReliabilityMark {
   endsAt: number;
   coverageMinutes: number;
   downtimeMinutes: number;
-  worstState: ComponentState | null;
 }
 
 export interface Reliability {
@@ -49,10 +47,6 @@ function reliabilityPeriods(from: number, to: number, timezone: string) {
   return periods;
 }
 
-function worse(left: ComponentState | null, right: ComponentState | null) {
-  return right !== null && (left === null || severity(right) < severity(left)) ? right : left;
-}
-
 function summarize(marks: ReliabilityMark[], start: number): Reliability {
   const coverageMinutes = marks.reduce((sum, mark) => sum + mark.coverageMinutes, 0);
   const downtimeMinutes = marks.reduce((sum, mark) => sum + mark.downtimeMinutes, 0);
@@ -77,14 +71,16 @@ export function computeReliability(
   now: number,
   timezone: string,
   policies: PublicSnapshotPolicies,
+  recordStart = Number.NEGATIVE_INFINITY,
 ): ReliabilityRecord {
   const record: ReliabilityRecord = { components: new Map(), groups: new Map(), page: null };
   if (!components.length) return record;
-  const starts = components.map(component => Math.min(now, component.uptimeStartDate
+  // No record speaks for time before the page's own record starts, whatever a component's start date says.
+  const starts = components.map(component => Math.min(now, Math.max(recordStart, component.uptimeStartDate
     ? localMidnight(component.uptimeStartDate, timezone)
-    : Math.min(Date.parse(component.createdAt), history[component.id]?.firstIncidentAt ?? now)));
+    : Math.min(Date.parse(component.createdAt), history[component.id]?.firstIncidentAt ?? now))));
   const periods = reliabilityPeriods(Math.min(...starts), now, timezone);
-  const emptyMarks = () => periods.map(({ from, to, startsAt, endsAt }): ReliabilityMark => ({ from, to, startsAt, endsAt, coverageMinutes: 0, downtimeMinutes: 0, worstState: null }));
+  const emptyMarks = () => periods.map(({ from, to, startsAt, endsAt }): ReliabilityMark => ({ from, to, startsAt, endsAt, coverageMinutes: 0, downtimeMinutes: 0 }));
   const periodMarks = (source: ComponentHistory | undefined, start: number) => {
     const marks = emptyMarks();
     for (const [i, period] of periods.entries()) {
@@ -103,7 +99,6 @@ export function computeReliability(
         const minutes = (Math.min(to, endsAt) - Math.max(from, startsAt)) / MINUTE;
         if (minutes <= 0) continue;
         marks[i]!.downtimeMinutes += minutes * weight;
-        marks[i]!.worstState = worse(marks[i]!.worstState, span.state);
       }
     }
     return marks;
@@ -120,7 +115,6 @@ export function computeReliability(
       const total = group.marks[i]!;
       total.coverageMinutes += mark.coverageMinutes;
       total.downtimeMinutes += mark.downtimeMinutes;
-      total.worstState = worse(total.worstState, mark.worstState);
     }
     groups.set(component.groupId, group);
   }

@@ -44,7 +44,7 @@ import { createLampAuth } from "../platform/auth";
 import { createOperatorRepository } from "../features/operators/repository";
 import { createSignInService } from "../features/sign-in-providers/service";
 import { createSubscriberRepository, createSubscribersService } from "../features/subscribers";
-import { formatPageTime, formatTime } from "../features/public-snapshot/format";
+import { formatTime, publicTime } from "../features/public-snapshot/format";
 import { publicBrand } from "../features/public-snapshot/page-chrome";
 import { createReportRepository, createReportsService } from "../features/reports";
 import { createAiService } from "../features/ai";
@@ -93,7 +93,8 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const formatPreviewTimestamp = async (timestamp: string) => {
     const settings = await pageSettings.get();
     if (!settings) throw new Error("Lamp cannot render an update preview before page settings are configured.");
-    return { offset: formatTime(timestamp, settings.timezone), name: formatPageTime(timestamp, settings.timezone) };
+    // The preview shows the public page's own writing of the time; delivery keeps the offset form.
+    return { offset: formatTime(timestamp, settings.timezone), name: publicTime(timestamp, settings.timezone) };
   };
   const operators = createOperatorRepository(bindings.DB);
   let authority: ReturnType<typeof createLampAuth> | undefined;

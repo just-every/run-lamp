@@ -42,7 +42,7 @@ The public read paths marked `read` in `seed.json → deploy.publicPaths` never 
 
 ## PAGE-009 — Time display
 
-Every timestamp on a public surface or in a notification is rendered in the page's configured timezone with its UTC offset, and every timestamp on the page carries the same instant as an ISO 8601 value in a machine-readable attribute. Owner exception (S4, DIVERGENCE.md "Public page clarity — owner L10, 20 October 2026"): while script runs, alternate templates can show a relative generation label with an absolute configured-zone tooltip. The default status card shows a clock and the absolute generation time with its UTC offset in the configured zone, including when script refreshes the time. Time details gives the exact UTC offset, and `datetime` keeps the ISO 8601 instant. Initial HTML gives the absolute time for every template. Incident, maintenance, feed and notification timestamps keep the absolute display.
+Every timestamp on a public surface or in a notification is rendered in the page's configured timezone with its UTC offset, and every timestamp on the page carries the same instant as an ISO 8601 value in a machine-readable attribute. Owner exception (S4, DIVERGENCE.md "Public page clarity — owner L10, 20 October 2026"): while script runs, alternate templates can show a relative generation label with an absolute configured-zone tooltip. The default status card shows a clock and the absolute generation time with its UTC offset in the configured zone, including when script refreshes the time. Every time on the default page is written the same way, date, 24-hour time and exact offset ("Nov 18, 2025, 12:07 UTC", "… 23:07 UTC+11"), so no time needs a Time details fold-out; an alternate template's relative label keeps one. `datetime` keeps the ISO 8601 instant. Initial HTML gives the absolute time for every template. Incident, maintenance, feed and notification timestamps keep the absolute display.
 
 ## PAGE-010 — Atom feed
 
@@ -62,7 +62,7 @@ Public page responses carry a `Content-Security-Policy` whose `default-src`, `sc
 
 ## PAGE-014 — Live refresh
 
-When script is available the page re-reads `/api/public/status` at most every 30 seconds and updates the overall status and the newest update in place. That response is a fixed set of fields whose size does not grow with the number of components. The region it updates is an ARIA live region, so a change is announced without a reload. With script disabled the page does not refresh itself and states the instant its content was generated.
+When script is available the page re-reads `/api/public/status` at most every 30 seconds. That response is a fixed set of fields whose size does not grow with the number of components. When it names a newer generation, the default page reads itself once and swaps each live part whose content changed: the overall status and newest update, the generation time, what is happening now, the components with their states and bars, and the records after them. A part holding the reader's focus or an open mark's details waits for the next poll. The region it updates is an ARIA live region, so a change is announced without a reload. With script disabled the page does not refresh itself and states the instant its content was generated.
 
 ## PAGE-015 — Served independently of what it reports
 

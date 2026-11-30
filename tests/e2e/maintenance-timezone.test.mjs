@@ -105,7 +105,7 @@ test("MAINT-009 PAGE-020 — operator schedules, reschedules and publishes maint
     const preview = create.getByRole("complementary", { name: "Scheduled notice preview" });
     await preview.getByRole("heading", { name: "Configured-zone window", exact: true }).waitFor();
     const previewWindow = preview.locator(".maintenance-window");
-    assert.equal((await previewWindow.innerText()).replace(/\s+/g, " "), "Jul 15, 09:00 AM – 10:00 AM Brisbane time");
+    assert.equal((await previewWindow.innerText()).replace(/\s+/g, " "), "Jul 15, 09:00 AM – 10:00 AM Brisbane time (UTC+10)");
     const times = target => target.locator("time").evaluateAll(nodes => nodes.map(node => node.dateTime));
     assert.deepEqual(await times(previewWindow), ["2027-07-14T23:00:00.000Z", "2027-07-15T00:00:00.000Z"]);
     assert.equal(await preview.getByRole("button", { name: "Email", exact: true }).count(), 0, "email-off local maintenance has only a page preview");
@@ -123,7 +123,7 @@ test("MAINT-009 PAGE-020 — operator schedules, reschedules and publishes maint
       await expect.poll(async () => (await permalink.goto(publicUrl)).status()).toBe(200);
       const publicWindow = permalink.locator("article.maintenance .maintenance-window");
       await publicWindow.waitFor();
-      assert.equal((await publicWindow.innerText()).replace(/\s+/g, " "), "Jul 15, 09:00 AM – 10:00 AM Brisbane time");
+      assert.equal((await publicWindow.innerText()).replace(/\s+/g, " "), "Jul 15, 09:00 AM – 10:00 AM Brisbane time (UTC+10)");
       assert.deepEqual(await times(publicWindow), [window.startsAt, window.endsAt]);
       const publicNotice = permalink.locator(".maintenance-notice").filter({ has: permalink.locator(".update-head strong", { hasText: /^scheduled$/ }) });
       assert.deepEqual(await publicNotice.locator("dd").allTextContents(), ["Customers using the configured-zone service.", revisedImpact]);
