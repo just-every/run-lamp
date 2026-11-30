@@ -3,8 +3,10 @@ import { createUlid, nowIso } from "../../shared/ids";
 import { sanitizeThemeHtml } from "./theme-html";
 import { themeSchema, type HeaderText } from "../../shared/page-theme";
 import type { PageSettingsRepository } from "./repository";
+import { pngSize } from "../../shared/png-size";
 
-export type ThemeAssetKind = "font" | "header" | "icon";
+export const themeAssetKinds = ["font", "header", "icon", "share"] as const;
+export type ThemeAssetKind = typeof themeAssetKinds[number];
 export type ThemeAssets = Partial<Record<ThemeAssetKind, { key: string; contentType: string }>>;
 
 export type StoredThemeAssets = ThemeAssets & { headerText?: HeaderText };
@@ -17,11 +19,13 @@ function validatedType(kind: ThemeAssetKind, bytes: ArrayBuffer, contentType: st
     if (data.length < 48 || !signature(0, "wOF2") || new DataView(bytes).getUint32(8) !== data.length) throw new Error("Font must be a valid WOFF2 file.");
     return "font/woff2";
   }
-  if (kind === "icon") {
-    if (contentType !== "image/png" || data.length < 33 || !signature(0, "\x89PNG\r\n\x1a\n") || !signature(12, "IHDR")) throw new Error("Icon must be a square PNG image.");
-    const header = new DataView(bytes);
-    const width = header.getUint32(16), height = header.getUint32(20);
-    if (header.getUint32(8) !== 13 || !width || width !== height) throw new Error("Icon must be a square PNG image.");
+  if (kind === "icon" || kind === "share") {
+    const message = kind === "icon" ? "Icon must be a square PNG image." : "Link preview must be a PNG between 600 × 315 and 2400 × 1260 pixels.";
+    const size = contentType === "image/png" ? pngSize(bytes) : null;
+    if (!size) throw new Error(message);
+    const { width, height } = size;
+    const validSize = kind === "icon" ? width === height : width >= 600 && width <= 2400 && height >= 315 && height <= 1260;
+    if (!validSize) throw new Error(message);
     return "image/png";
   }
   const valid = contentType === "image/png" ? signature(0, "\x89PNG\r\n\x1a\n") : contentType === "image/jpeg" ? data[0] === 255 && data[1] === 216 && data[2] === 255 : contentType === "image/webp" && signature(0, "RIFF") && signature(8, "WEBP");
@@ -41,7 +45,7 @@ export function createThemeAssetsService<T>(repository: PageSettingsRepository, 
       await blobs.putBytes(key, input.bytes, contentType);
       if (kind === "font") theme.font = "uploaded";
       else if (kind === "header") theme.headerImage = true;
-      await repository.updateThemeAssets({ theme: JSON.stringify(theme), updatedAt: nowIso() }, kind, { key, contentType });
+      await repository.updateThemeAssets({ theme: kind === "font" || kind === "header" ? JSON.stringify(theme) : undefined, updatedAt: nowIso() }, kind, { key, contentType });
       return rebuild();
     },
     async remove(kind: ThemeAssetKind) {
@@ -55,7 +59,7 @@ export function createThemeAssetsService<T>(repository: PageSettingsRepository, 
         theme.headerHtml = sanitizeThemeHtml(theme.headerHtml, "headerHtml", options).html;
         theme.footerHtml = sanitizeThemeHtml(theme.footerHtml, "footerHtml", options).html;
       }
-      await repository.updateThemeAssets({ theme: JSON.stringify(theme), updatedAt: nowIso() }, kind);
+      await repository.updateThemeAssets({ theme: kind === "font" || kind === "header" ? JSON.stringify(theme) : undefined, updatedAt: nowIso() }, kind);
       return rebuild();
     },
   };

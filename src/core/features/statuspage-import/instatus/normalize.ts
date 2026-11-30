@@ -28,7 +28,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   }
   for (const row of saved.details.values()) if (wrongPageHistory(row)) throw new Error("An Instatus maintenance detail belongs to a different page.");
   const resolved = resolveInstatusGroups(saved.collections.components.map((row) => componentSchema.parse(row)));
-  const data: SourceData = { groups: [], components: [], incidents: [], maintenance: [], subscribers: [] };
+  const data: SourceData = { groups: [], components: [], incidents: [], maintenance: [], subscribers: [], sharedComponentPositions: true };
   const records: SourceRecord[] = [], accounting: Accounting[] = [];
   const publicAddresses: Record<string, string[]> = {};
   const origins = new Map(saved.origins);

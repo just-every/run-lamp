@@ -18,13 +18,26 @@ function counts(previous: Array<{ id: string }>, next: Array<{ id: string }>) {
   };
 }
 
+function reviewedCatalogue(next: ComponentCatalogue, previous: ComponentCatalogue) {
+  const existing = new Map(previous.components.map(component => [component.id, component.pageOrder]));
+  return catalogueSchema.parse({
+    ...next,
+    components: next.components.map(component => ({
+      ...component,
+      pageOrder: component.groupId !== null ? null
+        : component.pageOrder === undefined ? existing.get(component.id) ?? null : component.pageOrder,
+    })),
+  });
+}
+
 export function createCatalogueService(repository: CatalogueRepository, onPublicDataChanged: () => Promise<void>) {
   return {
     read: () => repository.read(),
     async preview(input: { csv: string } | { catalogue: ComponentCatalogue; revision: number }): Promise<CataloguePreview> {
       const previous = await repository.read();
       if ("catalogue" in input && input.revision !== previous.revision) throw new CatalogueChangedError();
-      const catalogue = "csv" in input ? catalogueFromCsv(input.csv, previous.catalogue) : catalogueSchema.parse(input.catalogue);
+      const next = "csv" in input ? catalogueFromCsv(input.csv, previous.catalogue) : input.catalogue;
+      const catalogue = reviewedCatalogue(next, previous.catalogue);
       return {
         revision: previous.revision, catalogue,
         reviewToken: await reviewToken(previous.revision, catalogue),
@@ -36,10 +49,10 @@ export function createCatalogueService(repository: CatalogueRepository, onPublic
       };
     },
     async apply(input: { catalogue: ComponentCatalogue; revision: number; reviewToken: string }, operatorId: string) {
-      const catalogue = catalogueSchema.parse(input.catalogue);
-      if (await reviewToken(input.revision, catalogue) !== input.reviewToken) throw new Error("The input changed after review. Preview the current input before applying it.");
       const previous = await repository.read();
       if (previous.revision !== input.revision) throw new CatalogueChangedError();
+      const catalogue = reviewedCatalogue(input.catalogue, previous.catalogue);
+      if (await reviewToken(input.revision, catalogue) !== input.reviewToken) throw new Error("The input changed after review. Preview the current input before applying it.");
       await repository.apply(previous, catalogue, operatorId);
       await onPublicDataChanged();
       return repository.read();

@@ -111,10 +111,10 @@ export async function themeFlow({ appFetch, fetch, appUrl, pageUrl, currentSetti
     const html = await snapshot("Service updates from the Atlas team.");
     assert.match(html, /<details class="component-group">/);
     assert.match(html, /Uptime over the last 14 days/);
-    const web = html.slice(html.indexOf('<h4>Web application</h4>'), html.indexOf('<h4>API gateway</h4>'));
+    const web = html.slice(html.indexOf('>Web application<'), html.indexOf('>API gateway<'));
     assert.doesNotMatch(web, /class="uptime-marks"/);
     assert.match(web, /class="uptime-number"/, "hiding the bar keeps the component’s numeric uptime");
-    const api = html.slice(html.indexOf('<h4>API gateway</h4>'), html.indexOf('<h4>Customer portal</h4>'));
+    const api = html.slice(html.indexOf('>API gateway<'), html.indexOf('>Customer portal<'));
     assert.equal([...api.matchAll(/class="uptime-mark /g)].length, theme.historyDays, "the public bar has the chosen number of days");
     const css = await (await fetch(`${pageUrl}/assets/status-page.css`)).text();
     assert.match(css, /body\.lamp-public.*owner-note/);

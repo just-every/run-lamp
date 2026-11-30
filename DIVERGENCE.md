@@ -2064,3 +2064,16 @@ The builder loads the snapshot services it needs. The same renderer, retained re
 and generation selector publish the result.
 Incident deliveries and scheduled work can share a batch with the build and use their
 own instances and existing retry eligibility.
+
+## Company status page controls — 30 November 2026
+
+A separate square icon appears in the tab as supplied. The status title still
+describes the current state. The square icon is also served as a PNG for link previews. Companies can upload a separate PNG.
+Named groups and standalone components share the public page order. Standalone
+components appear under their own names. Older catalogues keep their relative
+order until the operator moves an entry.
+
+Settings → Page controls public support contacts, the optional operator
+sign-in link and the accessibility report address. By default the public footer
+links the current Lamp report on the status host, and the operator documentation
+continues to serve it on the app host. Companies can set their own report address.

@@ -14,7 +14,7 @@ import { preparePublicSubscribeDocument, wantsNativeSubscribeForm } from "../sub
 const artifacts = new Map<string, string>([
   ["/", "page.html"],
   ["/api/public/status", "status.json"],
-  ...["status-page.css", "status-page.js", "template.css", "template.js", "favicon.svg", "mark.svg", "og.svg"]
+  ...["status-page.css", "status-page.js", "template.css", "template.js", "favicon.svg", "mark.svg", "og.svg", "og.png"]
     .map(name => [`/assets/${name}`, `assets/${name}`] as const),
 ] as const);
 export function staticPublicArtifact(path: string) {
@@ -47,7 +47,7 @@ export async function answerPublicArtifact(request: Request, bindings: AppBindin
         "X-Lamp-Snapshot-Version": published.version,
         "X-Lamp-Snapshot-Retained": String(published.retainedReady),
       });
-      const representation = "installed-signin-footer-v3:" + published.home.signIn;
+      const representation = "installed-signin-footer-v4:" + published.home.signIn;
       const validator = `"${encodeURIComponent(published.version)}/page.html/${encodeURIComponent(representation)}"`;
       headers.set("ETag", "W/" + validator);
       if (published.prelaunch) headers.set("X-Robots-Tag", PRELAUNCH_ROBOTS_TAG);

@@ -21,7 +21,7 @@ export const LOGO_CONTENT_TYPES = new Set(["image/png", "image/jpeg", "image/web
 export type PageSettingsView = Omit<StoredPageSettings, "theme" | "widgetAllowedOrigins" | "widgetAppearance" | "wordingBlockedTerms" | "emailBranding"> & {
   theme: PageTheme;
   themeRemovals?: string[];
-  themeAssetAvailability: { font: boolean; header: boolean; icon: boolean };
+  themeAssetAvailability: Record<ThemeAssetKind, boolean>;
   emailBranding: EmailBranding;
   mailIdentityEditable: boolean;
   widgetAllowedOrigins: string[];
@@ -44,7 +44,7 @@ function toView(settings: StoredPageSettings, mailIdentityEditable: boolean, reg
   const assets = JSON.parse(settings.themeAssets) as StoredThemeAssets;
   const wordingBlockedTerms: unknown = JSON.parse(settings.wordingBlockedTerms);
   if (!Array.isArray(wordingBlockedTerms) || wordingBlockedTerms.some(term => typeof term !== "string")) throw new Error("Wording check terms are invalid.");
-  return { ...settings, themeAssetAvailability: { font: Boolean(assets.font), header: Boolean(assets.header), icon: Boolean(assets.icon) }, theme: themeSchema.parse({ ...JSON.parse(settings.theme), headerText: assets.headerText }), emailBranding: emailBrandingSchema.parse(JSON.parse(settings.emailBranding)), widgetAppearance: widgetAppearanceSchema.parse(JSON.parse(settings.widgetAppearance)), mailIdentityEditable, regionsAvailable, wordingBlockedTerms, widgetAllowedOrigins: parseWidgetAllowedOrigins(settings.widgetAllowedOrigins) };
+  return { ...settings, themeAssetAvailability: { font: Boolean(assets.font), header: Boolean(assets.header), icon: Boolean(assets.icon), share: Boolean(assets.share) }, theme: themeSchema.parse({ ...JSON.parse(settings.theme), headerText: assets.headerText }), emailBranding: emailBrandingSchema.parse(JSON.parse(settings.emailBranding)), widgetAppearance: widgetAppearanceSchema.parse(JSON.parse(settings.widgetAppearance)), mailIdentityEditable, regionsAvailable, wordingBlockedTerms, widgetAllowedOrigins: parseWidgetAllowedOrigins(settings.widgetAllowedOrigins) };
 }
 
 export function createPageSettingsService(
@@ -107,7 +107,10 @@ export function createPageSettingsService(
     async update(settings, operatorId) {
       const existing = await readRequired();
       const assets = JSON.parse(existing.themeAssets) as StoredThemeAssets;
-      const checkedTheme = settings.theme ? validatePageTheme(settings.theme, {
+      const checkedTheme = settings.theme ? validatePageTheme({
+        ...settings.theme,
+        publicFooter: settings.theme.publicFooter ?? JSON.parse(existing.theme).publicFooter,
+      }, {
         origin: `https://${settings.hostname}`,
         imagePaths: [...(assets.header ? ["/assets/theme-header"] : []), ...(existing.logoKey ? ["/assets/logo"] : [])],
       }) : null;

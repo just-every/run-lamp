@@ -52,7 +52,7 @@ First-run card: choose **Skip, I'll fill it in** (or **Read website**), then **O
 Set-up order and first check: the public page shows the company's components, so set Lamp up after
 the tools whose components it shows. Its first check is the public page address in a signed-out
 window: it lists every visible component with its state (a page with none has no Components
-section). Components without a group list after every group, under **Other services**. The
+section). Ungrouped components can appear anywhere in the public page order. The
 [first-run guide](docs/first-run.md#set-up-order-and-first-check) has the detail.
 
 Roles: an invitation gives the role chosen in Settings → Operators (default Communicator). Before

@@ -39,7 +39,8 @@ export function createSnapshotServices(
     unavailable: outboundUnavailable(bindings, "SMS messages"),
   };
   const webhookSecrets = bindings.WEBHOOK_SIGNING_SECRET?.split(",").map(secret => secret.trim()).filter(Boolean);
-  const snapshotOrigin = bindings.LAMP_LOCAL_ORIGIN ? publicPageOrigin(bindings.LAMP_LOCAL_ORIGIN, bindings.LAMP_PAGE_HOST) : undefined;
+  const developmentOrigin = bindings.LAMP_LOCAL_ORIGIN || bindings.RER_DEV_ORIGIN;
+  const snapshotOrigin = developmentOrigin ? publicPageOrigin(developmentOrigin, bindings.LAMP_PAGE_HOST) : undefined;
   const repository = createSnapshotRepository(bindings.DB, snapshotOrigin, {
     email: mailConfiguration.primaryProvider !== null && Boolean(bindings.SUBSCRIBER_TOKEN_SECRET),
     // Incident follows and webhooks confirm in Lamp's own mail, which the relay's subscriber mode does not carry.

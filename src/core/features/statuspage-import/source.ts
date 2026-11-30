@@ -56,6 +56,8 @@ export interface SorrySourceTemplate {
 export interface SourceData {
   sorryTemplates?: SorrySourceTemplate[];
   templates?: SourceTemplate[]; templateGroups?: SourceTemplateGroup[]; groups: SourceGroup[]; components: SourceComponent[]; incidents: SourceIncident[]; maintenance: SourceIncident[]; subscribers: SourceSubscriber[];
+  /** Group headings and ungrouped components use a shared position on the source page. */
+  sharedComponentPositions?: true;
   /** Read from the page's public feeds: an incident's listed components state nothing themselves, so only an update's
    * explicit states make claims, and an incident with none stays history that names its listed components. A component
    * with an empty created_at began, as far as Lamp knows, with the import. */
@@ -94,7 +96,7 @@ export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource
   const dataFiles = files.filter(file => !visibilityFiles.has(file.name));
   if (!dataFiles.some((file) => resourceOf(file.name) === "components")) throw new Error("Include components.json: every import starts from the page's components.");
 
-  const data: SourceData = { templates: [], templateGroups: [], groups: [], components: [], incidents: [], maintenance: [], subscribers: [] };
+  const data: SourceData = { templates: [], templateGroups: [], groups: [], components: [], incidents: [], maintenance: [], subscribers: [], sharedComponentPositions: true };
   const records: SourceRecord[] = [];
   const artifacts: SourceArtifact[] = [...visibility];
   const origins = new Map<string, SourceArtifact>();

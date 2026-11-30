@@ -1,4 +1,7 @@
 /* The other public documents: history, an incident's permanent page, a missing incident, and subscriber pages. */
+.public-vpat { padding-block: 24px 48px; overflow-wrap: anywhere; }
+.public-vpat table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.public-vpat th, .public-vpat td { padding: 8px; border: 1px solid var(--line); text-align: start; vertical-align: top; }
 .history { min-width: 0; }
 .history-intro h1, .not-found h1 { margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -.022em; }
 .history-intro p, .not-found > p { max-width: 62ch; margin: 10px 0 0; color: var(--ink-2); }

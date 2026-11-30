@@ -1,7 +1,7 @@
 import { createUlid } from "../../shared/ids";
 import { catalogueSchema, type ComponentCatalogue } from "./catalogue-schema";
 
-const COLUMNS = new Set(["id", "name", "group", "description", "display_order", "group_order", "internal", "only_show_if_degraded", "uptime_start_date", "note", "action"]);
+const COLUMNS = new Set(["id", "name", "group", "description", "display_order", "group_order", "page_order", "internal", "only_show_if_degraded", "uptime_start_date", "note", "action"]);
 
 function csvRows(text: string) {
   if (text.length > 1_000_000) throw new Error("The CSV must be at most 1 MB.");
@@ -71,18 +71,22 @@ export function catalogueFromCsv(csv: string, current: ComponentCatalogue): Comp
       if (matches.length > 1) throw new Error(`CSV row ${number}: group ${name} is ambiguous; rename the duplicate groups first.`);
       let group = matches[0];
       if (name && !group) {
-        group = { id: createUlid(), name, displayOrder: Math.max(-1, ...catalogue.groups.map(item => item.displayOrder)) + 1 };
+        const displayOrder = Math.max(-1, ...catalogue.groups.map(item => item.displayOrder), ...catalogue.components.map(item => item.pageOrder ?? -1)) + 1;
+        group = { id: createUlid(), name, displayOrder };
         catalogue.groups.push(group);
       }
       groupId = name ? group!.id : null;
       if (group && values.group_order?.trim()) group.displayOrder = order(values.group_order.trim(), "group_order", number);
     }
+    const pageOrder = values.page_order?.trim();
+    if (groupId && pageOrder) throw new Error(`CSV row ${number}: use page_order for components without a group.`);
     const component = {
       id, groupId,
       name: values.name.trim(),
       description: values.description ?? existing?.description ?? "",
       region: existing?.region ?? null,
       displayOrder: values.display_order?.trim() ? order(values.display_order.trim(), "display_order", number) : existing?.displayOrder ?? Math.max(-1, ...catalogue.components.map(item => item.displayOrder)) + 1,
+      pageOrder: groupId ? null : pageOrder ? order(pageOrder, "page_order", number) : existing?.pageOrder ?? null,
       note: values.note ?? existing?.note ?? "",
       internal: values.internal !== undefined ? boolean(values.internal.trim().toLowerCase(), "internal", number) : existing?.internal ?? false,
       onlyShowIfDegraded: values.only_show_if_degraded !== undefined ? boolean(values.only_show_if_degraded.trim().toLowerCase(), "only_show_if_degraded", number) : existing?.onlyShowIfDegraded ?? false,

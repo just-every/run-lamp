@@ -19,7 +19,7 @@ export type ComponentHistoryView = {
 };
 
 export interface ComponentsService {
-  move(kind: "components" | "groups", id: string, direction: "up" | "down", expectedIds: string[], groupId: string | null): Promise<void>;
+  move(kind: "components" | "groups", id: string, direction: "up" | "down", expectedIds: string[], groupId: string | null, scope?: "page"): Promise<void>;
   list(): Promise<ComponentView[]>;
   listGroups(): Promise<StoredComponentGroup[]>;
   history(componentId: string, page?: { limit: number; history: HistoryCursor | null; corrections: CorrectionCursor | null }): Promise<ComponentHistoryView | null>;
@@ -71,12 +71,13 @@ export function createComponentsService(
   };
 
   return {
-    async move(kind, id, direction, expectedIds, groupId) {
+    async move(kind, id, direction, expectedIds, groupId, scope) {
       const index = expectedIds.indexOf(id), next = index + (direction === "up" ? -1 : 1);
       if (index < 0 || next < 0 || next >= expectedIds.length || new Set(expectedIds).size !== expectedIds.length) throw new Error("Choose an adjacent position in the current list.");
       const orderedIds = [...expectedIds];
       [orderedIds[index], orderedIds[next]] = [orderedIds[next], orderedIds[index]];
-      await repository.reorder(kind, expectedIds, orderedIds, groupId);
+      if (scope === "page") await repository.reorderPage(kind, id, expectedIds, orderedIds);
+      else await repository.reorder(kind, expectedIds, orderedIds, groupId);
       await onPublicDataChanged();
     },
     async list() {

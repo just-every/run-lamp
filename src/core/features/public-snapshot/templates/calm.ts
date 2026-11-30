@@ -16,12 +16,12 @@ function componentRow(component: Component, heading: "h3" | "h4", model: PublicS
 
 function components(model: PublicSnapshotModel, parts: TemplateParts) {
   if (!model.visibleComponents.length) return "";
-  const named = model.visibleComponents.some((component) => component.groupName !== null);
   const groups = groupComponentsByHeading(model.visibleComponents).map(([heading, list]) => {
-    const rows = `<ul class="calm-list">${list.map(component => componentRow(component, named ? "h4" : "h3", model)).join("")}</ul>`;
+    const rows = `<ul class="calm-list">${list.map(component => componentRow(component, heading === null ? "h3" : "h4", model)).join("")}</ul>`;
+    if (heading === null) return rows;
     const groupId = list[0]?.groupId ?? null;
     const group = groupAllTime(model, groupId, heading);
-    return model.theme.groupsCollapsed ? `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>` : `${named ? `<h3 class="calm-group">${escapeHtml(heading)}</h3>${group}` : ""}${rows}`;
+    return model.theme.groupsCollapsed ? `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>` : `<h3 class="calm-group">${escapeHtml(heading)}</h3>${group}${rows}`;
   }).join("");
   const method = `<details class="tpl-about"><summary>How these figures are calculated</summary><p>Availability days use ${escapeHtml(model.settings.timezone)}. ${escapeHtml(uptimeMethod(model.theme.historyDays, model.policies))} ${escapeHtml(reliabilityMethod)}</p></details>`;
   return `<section class="calm-components" aria-labelledby="components-title" data-live="components"><h2 id="components-title" class="tpl-kicker">Components</h2>${allTimeOverview(model.reliability, model.marks)}${groups}${method}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>`;

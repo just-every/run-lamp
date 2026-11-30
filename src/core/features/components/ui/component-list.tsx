@@ -1,23 +1,27 @@
 import { componentStateLabel } from "../../../shared/component-state-label";
+import { componentPageEntries } from "../../../shared/component-order";
 import type { ComponentsService } from "../service";
 import { ClientExtensionSlot } from "../../../app/client/extensions";
 import { publicStateSource } from "./public-state-source";
 
 type Component = Awaited<ReturnType<ComponentsService["list"]>>[number];
 type Group = Awaited<ReturnType<ComponentsService["listGroups"]>>[number];
-type Section = { key: string; name: string; components: Component[] };
+type Section = { key: string; name: string | null; components: Component[] };
 
-/** Each group is a plain heading with its count over one white plate of rows; "Ungrouped" is named only beside named
- * groups. Groups, their names and order are edited in Edit all. */
 export function ComponentGroups({ groups, components, openId, onOpen }: { groups: Group[]; components: Component[]; openId: string | null; onOpen: (component: Component) => void }) {
-  const ungrouped = components.filter((component) => component.groupId === null);
-  const sections: Section[] = [
-    ...groups.map((group) => ({ key: group.id, name: group.name, components: components.filter((component) => component.groupId === group.id) })),
-    ...(ungrouped.length ? [{ key: "ungrouped", name: "Ungrouped", components: ungrouped }] : []),
-  ];
+  const sections: Section[] = [];
+  for (const entry of componentPageEntries(groups, components)) {
+    if (entry.kind === "group") {
+      sections.push({ key: `group:${entry.item.id}`, name: entry.item.name, components: components.filter(component => component.groupId === entry.item.id) });
+    } else {
+      const previous = sections.at(-1);
+      if (previous?.name === null) previous.components.push(entry.item);
+      else sections.push({ key: `component:${entry.item.id}`, name: null, components: [entry.item] });
+    }
+  }
   if (!sections.length) return null;
   return <div className="component-groups">{sections.map((section) => <div key={section.key} className="component-group">
-    {groups.length > 0 && <h2 className="component-group-heading">{section.name} <span className="component-group-count">{section.components.length}<span className="sr-only"> {section.components.length === 1 ? "component" : "components"}</span></span></h2>}
+    {section.name !== null && <h2 className="component-group-heading">{section.name} <span className="component-group-count">{section.components.length}<span className="sr-only"> {section.components.length === 1 ? "component" : "components"}</span></span></h2>}
     {section.components.length
       ? <ul className="data-card component-rows">{section.components.map((component) => <ComponentRow key={component.id} component={component} open={component.id === openId} onOpen={() => onOpen(component)} />)}</ul>
       : <p className="data-card empty-component-group">No components in this group yet.</p>}

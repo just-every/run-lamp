@@ -21,6 +21,8 @@ export interface Snapshot {
   references: Map<string, string>;
   /** The display order of each component and group already here. */
   orders: Map<string, number>;
+  /** Explicit page positions of standalone components already here. */
+  pageOrders: Map<string, number>;
   /** Each subscribed address, with its subscriber when an active import created it. */
   destinations: Map<string, string | null>;
   /** Each template name, with its template when an active import created it. */
@@ -60,6 +62,8 @@ const lifecycles: Record<string, IncidentLifecycle> = { investigating: "Investig
 const clip = (value: string, limit: number) => { const points = Array.from(value); return points.length > limit ? `${points.slice(0, limit - 1).join("")}…` : value; };
 const at = (update: { display_at?: string | null; created_at: string }) => new Date(update.display_at ?? update.created_at).toISOString();
 const iso = (value: string) => new Date(value).toISOString();
+const bySourcePosition = (a: { id: string; position: number }, b: { id: string; position: number }) =>
+  a.position - b.position || a.id.localeCompare(b.id);
 
 interface Claim { componentId: string; causeType: "standing-claim" | "incident" | "maintenance"; causeId: string | null; state: ComponentState | null; changedAt: string }
 
@@ -69,18 +73,32 @@ interface Claim { componentId: string; causeType: "standing-claim" | "incident" 
 export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: string, asOf: string, namespace = "statuspage"): Mapped[] {
   const identify = (key: string, at: string) => stableId(key, at, namespace);
   const results: Mapped[] = [];
-  const groupIds = new Map<string, string>();
-  [...data.groups].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).forEach((group, index) => {
-    const id = identify(`group:${group.id}`, group.created_at);
-    groupIds.set(group.id, id);
+  const orderedGroups = [...data.groups].sort(bySourcePosition);
+  const orderedComponents = [...data.components].sort(bySourcePosition);
+  const groupIds = new Map(orderedGroups.map(group => [group.id, identify(`group:${group.id}`, group.created_at)]));
+  const nativeGroupId = (id: string | null | undefined) => id ? groupIds.get(id) ?? null : null;
+  const pageEntries = orderedGroups.map(({ id, position }) => ({ kind: "group", id, position }));
+  if (data.sharedComponentPositions) {
+    for (const { id, position, group_id } of orderedComponents) {
+      if (!group_id) pageEntries.push({ kind: "component", id, position });
+    }
+    pageEntries.sort(bySourcePosition);
+  }
+  let nextPageOrder = snapshot.maxGroupOrder;
+  for (const order of snapshot.pageOrders.values()) nextPageOrder = Math.max(nextPageOrder, order);
+  // Existing rows keep their native slots during catch-up. New entries use
+  // the ordered slots after the current groups and positioned standalone rows.
+  const pageOrder = new Map(pageEntries.map(({ kind, id }) => [`${kind}:${id}`, ++nextPageOrder]));
+  for (const group of orderedGroups) {
+    const id = groupIds.get(group.id)!;
     const name = clip(group.name, 120);
-    results.push({ kind: "group", sourceId: group.id, value: { tables: { component_groups: [{ id, name, display_order: snapshot.orders.get(id) ?? snapshot.maxGroupOrder + index + 1, created_at: asOf, updated_at: asOf }] } },
+    results.push({ kind: "group", sourceId: group.id, value: { tables: { component_groups: [{ id, name, display_order: snapshot.orders.get(id) ?? pageOrder.get(`group:${group.id}`)!, created_at: asOf, updated_at: asOf }] } },
       accounting: [{ kind: "group", sourceId: group.id, name: group.name, outcome: name === group.name ? "imported" : "changed", reason: name === group.name ? "Group and its order carried over." : "Group name shortened to 120 characters." }] });
-  });
+  }
 
   const components = new Map<string, { id: string; name: string; created: string }>();
   const componentAccounting = new Map<string, Accounting[]>();
-  [...data.components].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).forEach((component) => {
+  for (const component of orderedComponents) {
     // A public feed may not say when a component began: its identity stays stable, and Lamp's record of it begins with this import.
     const begins = data.publicFeed === true && !component.created_at;
     components.set(component.id, { id: identify(`component:${component.id}`, begins ? "1970-01-01T00:00:00.000Z" : component.created_at), name: clip(component.name, 120), created: iso(begins ? asOf : component.created_at) });
@@ -88,7 +106,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     if (component.group_id && !groupIds.has(component.group_id)) notes.push("its group was not in the saved responses, so it is ungrouped");
     if (namespace === "statuspage" && component.status && component.status !== "operational") notes.push(`its current '${component.status}' status is set by open incidents and maintenance here, not carried as a manual status`);
     componentAccounting.set(component.id, [{ kind: "component", sourceId: component.id, name: component.name, outcome: notes.length ? "changed" : "imported", reason: notes.length ? `Imported; ${notes.join("; ")}.` : "Component, description and order carried over." }]);
-  });
+  }
   const claims: Claim[] = [];
 
   // A record this source already imported keeps its public reference when a
@@ -116,14 +134,17 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   // Components carry their whole derived history, so they are planned after
   // every claim is known; the plan still applies them before what cites them.
   const componentResults: Mapped[] = [];
-  [...data.components].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).forEach((component, index) => {
+  orderedComponents.forEach((component, index) => {
     const native = components.get(component.id)!;
+    const groupId = nativeGroupId(component.group_id);
+    const placement = groupId === null ? (snapshot.orders.has(native.id)
+      ? snapshot.pageOrders.get(native.id) : pageOrder.get(`component:${component.id}`)) : undefined;
     const own = claims.filter((claim) => claim.componentId === native.id).sort((a, b) => a.changedAt.localeCompare(b.changedAt));
     if (namespace !== "statuspage" && component.status && component.status !== "operational") own.push({ componentId: native.id, causeType: "standing-claim", causeId: null, state: componentStates[component.status], changedAt: asOf });
     const created = [native.created, ...own.map((claim) => claim.changedAt)].sort()[0];
     const history = deriveHistory(native.id, created, own, operatorId, asOf, identify);
     componentResults.push({ kind: "component", sourceId: component.id, accounting: componentAccounting.get(component.id)!, value: { tables: {
-      components: [{ id: native.id, group_id: component.group_id ? groupIds.get(component.group_id) ?? null : null, name: native.name, description: clip(component.description ?? "", 500), internal: 0, ...(component.only_show_if_degraded ? { only_show_if_degraded: 1 } : {}), display_order: snapshot.orders.get(native.id) ?? snapshot.maxComponentOrder + index + 1, note: "", created_at: created, updated_at: asOf }],
+      components: [{ id: native.id, group_id: groupId, name: native.name, description: clip(component.description ?? "", 500), internal: 0, ...(component.only_show_if_degraded ? { only_show_if_degraded: 1 } : {}), display_order: snapshot.orders.get(native.id) ?? snapshot.maxComponentOrder + index + 1, ...(placement === undefined ? {} : { page_order: placement }), note: "", created_at: created, updated_at: asOf }],
       ...(namespace !== "statuspage" && component.status && component.status !== "operational" ? { component_standing_claims: [{ id: identify(`standing:${component.id}`, asOf), component_id: native.id, state: componentStates[component.status], operator_id: operatorId, created_at: asOf, updated_at: asOf }] } : {}),
       component_claim_events: history.events,
       component_state_history: history.history,

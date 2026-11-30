@@ -1,4 +1,3 @@
-import { UNGROUPED_COMPONENTS_HEADING } from "../../../shared/component-order";
 import { EditableRow } from "./editable-row";
 import type { FoundPage } from "./found-card";
 
@@ -27,13 +26,13 @@ export function FoundComponents({ page, onChange }: { page: FoundPage; onChange:
   const label = page.existing ? `Components (${count} from ${page.existing.host})` : count ? `Components (${count} found)` : "Components";
   const grouped = page.groups.length > 0;
   const value = !count ? <span className="found-muted">None yet; add them any time</span>
-    : grouped ? <div className="found-groups">{[...layout.groups, ...(layout.components.length ? [{ name: UNGROUPED_COMPONENTS_HEADING, components: layout.components }] : [])].map((group, index) => <div key={index}><p className="found-group">{group.name}</p><List names={group.components} /></div>)}</div>
+    : grouped ? <div className="found-groups">{layout.groups.map((group, index) => <div key={index}><p className="found-group">{group.name}</p><List names={group.components} /></div>)}{layout.components.length > 0 && <List names={layout.components} />}</div>
     : <List names={layout.components} />;
   const hint = <small className="field-hint" id="first-run-components-help">One per line.</small>;
   const editor = grouped
     ? <><div className="found-groups-editor">
       {page.groups.map((group, index) => <div key={index} className="found-group-editor"><label className="form-label" htmlFor={`first-run-group-${index}`}>{group.name}</label><textarea id={`first-run-group-${index}`} rows={Math.max(2, group.components.length)} aria-describedby="first-run-components-help" value={group.components.join("\n")} onChange={(event) => onChange({ groups: page.groups.map((other, at) => at === index ? { ...other, components: lines(event.target.value) } : other) })} /></div>)}
-      <div className="found-group-editor"><label className="form-label" htmlFor="first-run-components">{UNGROUPED_COMPONENTS_HEADING}</label><textarea id="first-run-components" rows={Math.max(2, page.components.length)} aria-describedby="first-run-components-help" value={page.components.join("\n")} onChange={(event) => onChange({ components: lines(event.target.value) })} /></div>
+      <div className="found-group-editor"><label className="form-label" htmlFor="first-run-components">Ungrouped components</label><textarea id="first-run-components" rows={Math.max(2, page.components.length)} aria-describedby="first-run-components-help" value={page.components.join("\n")} onChange={(event) => onChange({ components: lines(event.target.value) })} /></div>
     </div>{hint}</>
     : <><textarea id="first-run-components" aria-label="Components" rows={Math.max(3, page.components.length)} aria-describedby="first-run-components-help" value={page.components.join("\n")} onChange={(event) => onChange({ components: lines(event.target.value) })} />{hint}</>;
   return <EditableRow label={label} name="components" value={value} editor={editor} />;

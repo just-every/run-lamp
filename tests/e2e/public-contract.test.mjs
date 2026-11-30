@@ -433,7 +433,7 @@ async function statedUptimeMethodJourney() {
     const section = nodes.find(node => hasClass(node, 'component-health'));
     assert.ok(section, 'initial HTML places the method beside the component figures');
     const componentRows = descendants(section).filter(node => node.tagName === 'article' && hasClass(node, 'component')
-      && descendants(node).some(child => child.tagName === 'h4' && nodeText(child) === component.name));
+      && descendants(node).some(child => (child.tagName === 'h3' || child.tagName === 'h4') && nodeText(child) === component.name));
     assert.equal(componentRows.length, 1);
     const figure = descendants(componentRows[0]).find(node => hasClass(node, 'uptime-number'));
     assert.equal(nodeText(figure), '66.66% over 1 hour 30 minutes', 'the associated initial-HTML figure agrees with the public collection');
@@ -710,12 +710,13 @@ async function catalogueOrderJourney() {
     const sessions = await j.component('Sessions', { groupId: accounts.id, displayOrder: 0, region: 'Europe' });
     const directory = await j.component('Directory', { groupId: accounts.id, displayOrder: 1, region: 'Europe' });
     const control = await j.component('Global routing', { displayOrder: 0 });
+    const website = await j.component('Website', { displayOrder: 1 });
 
     browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const layouts = [
-      ['default', '.component-health', '.component-name h4'],
-      ['calm', '.calm-components', '.calm-name h4'],
+      ['default', '.component-health', '.component-name :is(h3,h4)'],
+      ['calm', '.calm-components', '.calm-name :is(h3,h4)'],
       ['uptime', '.up-heatmap, .up-components', '.hm-name, .up-name'],
       ['regions', '.rg-components', '.rg-name-text'],
     ];
@@ -725,12 +726,12 @@ async function catalogueOrderJourney() {
       await response.arrayBuffer();
       return response.headers.get('x-lamp-snapshot-version');
     };
-    const assertOrder = async (phase, namedGroups) => {
+    const assertOrder = async (phase, sections) => {
       const saved = await j.json('/api/app/components');
-      assert.deepEqual(saved.groups.map(({ id, name, displayOrder }) => [id, name, displayOrder]),
-        namedGroups.map(([group], position) => [group.id, group.name, position]), `${phase}: saved groups`);
-      const sections = [...namedGroups, [{ id: null, name: 'Other services' }, [control]]];
-      const expectedMembers = sections.flatMap(([group, members]) => members.map(({ id, name }, position) => [id, name, group.id, position]));
+      const namedGroups = sections.filter(([group]) => group !== null);
+      assert.deepEqual(saved.groups.map(({ id, name }) => [id, name]),
+        namedGroups.map(([group]) => [group.id, group.name]), `${phase}: saved groups`);
+      const expectedMembers = sections.flatMap(([group, members]) => members.map(({ id, name, displayOrder }, position) => [id, name, group?.id ?? null, group ? position : displayOrder]));
       const byId = (a, b) => a[0].localeCompare(b[0]);
       assert.deepEqual(saved.components.map(({ id, name, groupId, displayOrder }) => [id, name, groupId, displayOrder]).sort(byId),
         expectedMembers.sort(byId), `${phase}: exact saved membership and positions`);
@@ -758,14 +759,15 @@ async function catalogueOrderJourney() {
               if (groupsCollapsed) {
                 const disclosures = componentArea.locator('details.component-group:visible, details.theme-component-group:visible');
                 assert.deepEqual(await disclosures.locator(':scope > summary').allTextContents(),
-                  sections.map(([group]) => group.name), `${context}: group order`);
-                for (const [position, [group, members]] of sections.entries()) {
+                  namedGroups.map(([group]) => group.name), `${context}: group order`);
+                for (const [position, [group, members]] of namedGroups.entries()) {
                   const disclosure = disclosures.nth(position);
                   await disclosure.locator(':scope > summary').click();
                   assert.deepEqual(await disclosure.locator(label).filter({ visible: true }).allTextContents(),
                     members.map(member => member.name), `${context}: ${group.name} membership and order`);
                 }
               }
+              assert.equal(await componentArea.getByText('Other services', { exact: true }).count(), 0, context);
               const names = componentArea.locator(label).filter({ visible: true });
               assert.deepEqual(await names.allTextContents(), expectedNames, `${context}: visible component order`);
               const rowTops = await names.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
@@ -780,12 +782,16 @@ async function catalogueOrderJourney() {
       }
     };
 
-    await assertOrder('before', [[delivery, [webhooks, dispatch]], [accounts, [sessions, directory]]]);
+    await assertOrder('before', [[delivery, [webhooks, dispatch]], [accounts, [sessions, directory]], [null, [control]], [null, [website]]]);
     await j.json(`/api/app/component-groups/${delivery.id}/move`, 'POST', { direction: 'down', expectedIds: [delivery.id, accounts.id] });
     await j.json(`/api/app/components/${dispatch.id}/move`, 'POST', { direction: 'up', expectedIds: [webhooks.id, dispatch.id], groupId: delivery.id });
     await j.json(`/api/app/components/${sessions.id}/move`, 'POST', { direction: 'down', expectedIds: [sessions.id, directory.id], groupId: accounts.id });
-    await assertOrder('after', [[accounts, [directory, sessions]], [delivery, [dispatch, webhooks]]]);
-    console.info('PROBE COMP-011 4: native group and member moves -> saved positions and public order reverse; Global routing stays under Other services');
+    const pageMove = (id, direction, expectedIds) => j.json(`/api/app/components/${id}/move`, 'POST', { scope: 'page', direction, expectedIds });
+    await pageMove(control.id, 'up', [accounts.id, delivery.id, control.id, website.id]);
+    await pageMove(website.id, 'up', [accounts.id, control.id, delivery.id, website.id]);
+    await pageMove(website.id, 'up', [accounts.id, control.id, website.id, delivery.id]);
+    await pageMove(website.id, 'up', [accounts.id, website.id, control.id, delivery.id]);
+    await assertOrder('after', [[null, [website]], [accounts, [directory, sessions]], [null, [control]], [delivery, [dispatch, webhooks]]]);
   } finally { await browser?.close(); await j.close(); }
 }
 
@@ -959,7 +965,7 @@ test('SUB-019 PAGE-001 PAGE-002 PAGE-003 PAGE-004 PAGE-007 PAGE-008 PAGE-009 PAG
       assert.equal(response.status, 200);
       const svg = await response.text();
       assert.ok(svg.includes(`data:image/png;base64,${iconPng.toString('base64')}`), `${path} uses the separately uploaded icon`);
-      if (path === '/assets/favicon.svg') assert.ok(svg.includes('<circle '), 'the favicon keeps its overall state mark');
+      if (path === '/assets/favicon.svg') assert.ok(!svg.includes('<circle '), 'the configured square mark is the tab icon without an overlay');
     }
 
     await publicCapacityJourney(j, limits);

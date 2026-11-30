@@ -1,5 +1,5 @@
 import { noScriptSubscribeLink, subscribeHoneypot } from "../subscribers/public-subscribe-markup";
-import { groupComponentsByHeading } from "../../shared/component-order";
+import { publicComponentOrder } from "../../shared/component-order";
 import { renderPreferenceFields } from "../subscribers/preferences";
 import { emailSubscriptionsUnavailable } from "../subscribers/public-subscription-channels";
 import { escapeHtml } from "./format";
@@ -12,7 +12,7 @@ export function subscriptionMarkup(model: PublicSnapshotModel, includeEmail = tr
   const hasAlternatives = channels.sms || channels.slack || channels.teams;
   if (!includeEmail && !hasAlternatives) return "";
   const components = model.visibleComponents;
-  const choices = groupComponentsByHeading(components).flatMap(([, values]) => values).map((component) => `<label><input type="checkbox" name="componentId" value="${escapeHtml(component.id)}"> ${escapeHtml(component.name)}</label>`).join("");
+  const choices = publicComponentOrder(components).map((component) => `<label><input type="checkbox" name="componentId" value="${escapeHtml(component.id)}"> ${escapeHtml(component.name)}</label>`).join("");
   const picker = choices ? `<details class="subscribe-components"><summary>Choose components</summary><fieldset><legend>Send me updates only about</legend><p>Leave every box clear to follow every component, including ones added later.</p>${choices}</fieldset></details>` : "";
   const preferences = `<details class="subscribe-components"><summary>Choose updates</summary>${renderPreferenceFields()}</details>`;
   const email = !includeEmail ? "" : channels.email ? `<form method="post" action="/subscribe" data-subscribe-check><label for="email">Email address</label><div class="subscribe-row"><input id="email" name="email" type="email" autocomplete="email" required><button type="submit">Subscribe</button></div>${picker}${preferences}${subscribeHoneypot}</form>${noScriptSubscribeLink("subscribe", "Subscribe by email")}` : emailSubscriptionsUnavailable;

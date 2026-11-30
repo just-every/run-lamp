@@ -11,8 +11,8 @@ organize those services on the public page.
 2. Check **Hidden from the public page** when a component should stay off the
    public page, Atom feed, widget, overall status and uptime figures. Its row
    then reads **Internal only**.
-3. Set the displayed order with **Position** in **Edit all**. A component can
-   belong to at most one group.
+3. Set the displayed order in **Edit all → Public page order**. Use **Position
+   within group** to order the members of a group.
 4. Choose a component's row to open its panel on **Details**, where you edit or
    delete it. In **Status**, set a standing operator status, or choose
    **Automatic** to clear that claim. Active incidents and in-progress
@@ -21,12 +21,9 @@ organize those services on the public page.
 5. In **History**, review state changes, or open **Correct a past period** to
    record a correction with its reason.
 
-Group order and component order are reflected on the public page. Components
-without a group list after every group, under the heading **Other services**
-(the heading appears only beside named groups; a page with no groups lists its
-components with none), and the operator's component list shows them last, under
-**Ungrouped**. Deleting a
-component removes its public state history and uptime, while published incident
+Groups and standalone components share the public page order. Move a standalone
+component above, below or between groups. It appears under its own name. Deleting
+a component removes its public state history and uptime, while published incident
 and maintenance updates keep its recorded name.
 
 Public descriptions accept up to 500 characters and appear behind an **About**
@@ -41,7 +38,7 @@ hides its component row and uptime again without deleting either record.
 Choose **Edit all** to edit component and group rows together; it is where
 groups are added, renamed, reordered and removed. Change names, descriptions,
 positions, groups, visibility or uptime dates, and add or remove rows. Choose
-**Review changes** to see the counts and deletions; the dry run writes nothing.
+**Review changes** to see the proposed order, counts and deletions; the dry run writes nothing.
 **Apply reviewed changes** commits that catalog. A concurrent edit makes the
 review stale, so choose **Reload** and review again.
 
@@ -49,7 +46,8 @@ review stale, so choose **Reload** and review again.
 **CSV format** lists the optional headers. Quote descriptions containing commas,
 quotes or newlines. Rows without an ID add components; rows naming an existing
 ID change it. Existing components stay unless an identified row says
-`action=delete`. New group names create groups. Review before applying.
+`action=delete`. New group names create groups. Use `group_order` for group positions and
+`page_order` for standalone positions in the same sequence. Review before applying.
 
 ## Download availability reports
 

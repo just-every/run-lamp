@@ -48,6 +48,7 @@ export const componentSchema = z.object({
   onlyShowIfDegraded: z.boolean().optional(),
   uptimeStartDate: z.iso.date().nullable().optional(),
   displayOrder: z.number().int().min(0),
+  pageOrder: z.number().int().min(0).nullable().optional(),
   note: optionalText(250),
 }).strict();
 

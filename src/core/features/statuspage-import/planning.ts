@@ -43,9 +43,7 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     const entry = byKey.get(key);
     if (entry) {
       if (entry.accounting.some(row => row.outcome === "rejected" || row.outcome === "skipped")) continue;
-      // A source-specific order change supersedes the generic component order claim.
-      const reason = namespace === "sorry" && item.kind === "component" && entry.accounting.every(row => row.outcome === "imported")
-        ? item.reason : [...entry.accounting.map(row => row.reason), item.reason].join(" ");
+      const reason = [...entry.accounting.map(row => row.reason), item.reason].join(" ");
       entry.accounting = [{ ...item, reason }];
     } else {
       const unhandled = { kind: item.kind as EntityKind, sourceId: item.sourceId, accounting: [item] };
@@ -64,6 +62,10 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
       field.outcome = "refused"; delete field.target;
       field.reason = owner.accounting.map(item => item.reason).join(" ");
       field.action = "Fix the source row or recreate it separately, then review a fresh dry run.";
+    }
+    if (field.target === "components.display_order" && owner?.value?.tables.components?.[0]?.page_order !== undefined) {
+      field.target = "components.page_order";
+      field.reason = "Relative page order is carried over in Lamp's positions.";
     }
     if (field.kind === "group" && field.target === "component_groups.name") {
       const full = read.data.groups.find(row => row.id === field.sourceId)?.name ?? "";

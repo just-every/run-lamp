@@ -1,4 +1,4 @@
-import { chooseSetupBranding, checkPublishedBranding, renamePage, scheduleLocalMaintenance, captureSetupScreen } from './helpers/setup-page-branding.mjs';
+import { chooseSetupBranding, checkPublishedBranding, renamePage, scheduleLocalMaintenance, captureSetupScreen, setPreviewAndFooter } from './helpers/setup-page-branding.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -209,8 +209,8 @@ contract('SETUP-002', 'a fresh owner gives their website first; Lamp fills in th
     await page.getByRole('option', { name: /^Toronto / }).click();
     // Its real components replace the navigation's guesses, labelled with where they came from, in its own groups.
     assert.equal(await label('components').textContent(), 'Components (8 from status.acme-tracking.com)');
-    const groups = async () => page.locator('[data-found="components"] .found-groups > div').evaluateAll(blocks => blocks.map(block => [block.querySelector('.found-group').textContent, [...block.querySelectorAll('li')].map(item => item.textContent)]));
-    assert.deepEqual(await groups(), [['Live Traffic', ['Free & Starter', 'Professional', 'Business']], ['Development Services', ['Free & Starter', 'Professional', 'Business']], ['Other services', ['convex.dev website', 'AI Gateway']]]);
+    const groups = async () => page.locator('[data-found="components"] .found-groups > :is(div,ul)').evaluateAll(blocks => blocks.map(block => [block.querySelector('.found-group')?.textContent ?? null, [...block.querySelectorAll('li')].map(item => item.textContent)]));
+    assert.deepEqual(await groups(), [['Live Traffic', ['Free & Starter', 'Professional', 'Business']], ['Development Services', ['Free & Starter', 'Professional', 'Business']], [null, ['convex.dev website', 'AI Gateway']]]);
     assert.match(await row('status page').innerText(), /status\.acme-tracking\.com\s*Bring its incident history too\s*50 past incidents, added as resolved history\. No one is notified\./);
     assert.equal(await history.isChecked(), false, 'history comes only when chosen');
     assert.equal(await page.locator('[data-found="logo"] img').evaluate(image => image.complete && image.naturalWidth > 0), true, 'the site\'s own mark is shown');
@@ -225,9 +225,9 @@ contract('SETUP-002', 'a fresh owner gives their website first; Lamp fills in th
     assert.ok(help, 'the components help is linked as a description');
     assert.equal(await page.locator(`#${help}`).innerText(), 'One per line.');
     await liveTraffic.fill('Free & Starter\nProfessional\n');
-    await page.getByLabel('Other services', { exact: true }).fill('Website\nAI Gateway\nStatus API\n\n');
+    await page.getByLabel('Ungrouped components', { exact: true }).fill('Website\nAI Gateway\nStatus API\n\n');
     await page.getByRole('button', { name: 'Done editing components', exact: true }).click();
-    const edited = [['Live Traffic', ['Free & Starter', 'Professional']], ['Development Services', ['Free & Starter', 'Professional', 'Business']], ['Other services', ['Website', 'AI Gateway', 'Status API']]];
+    const edited = [['Live Traffic', ['Free & Starter', 'Professional']], ['Development Services', ['Free & Starter', 'Professional', 'Business']], [null, ['Website', 'AI Gateway', 'Status API']]];
     assert.deepEqual(await groups(), edited);
     assert.equal(await label('components').textContent(), 'Components (8 from status.acme-tracking.com)');
     await history.check();
@@ -256,7 +256,7 @@ contract('SETUP-002', 'a fresh owner gives their website first; Lamp fills in th
     assert.deepEqual([settings.pageName, settings.tagline, settings.accentColor, settings.timezone], ['Acme Tracking Status', "Acme Tracking keeps your team's hours in one place.", '#0F7B6C', 'America/Toronto']);
     assert.ok(settings.logoKey, 'the mark became the page logo');
     const { components } = await api('/api/app/components');
-    const byGroup = edited.map(([group, names]) => [group === 'Other services' ? null : group, names]);
+    const byGroup = edited;
     assert.deepEqual(byGroup.map(([group]) => [group, components.filter(component => component.groupName === group).map(component => component.name)]), byGroup, 'the kept components, in the page\'s groups and the owner\'s names');
     // The history came through Move in as resolved, silent history: every past incident but those about a component left out.
     const source = JSON.parse(feeds['public-incidents.json']).incidents;
@@ -292,6 +292,7 @@ contract('SETUP-002', 'a fresh owner gives their website first; Lamp fills in th
     assert.ok(requests.every(path => /^(redirect\.example\.com|blocked\.example\.com|acme-tracking\.com|www\.acme-tracking\.com|status\.acme-tracking\.com)\//.test(path)), 'every read went to the named site or its linked status page');
 
     await renamePage(page, origin);
+    await setPreviewAndFooter(page, context, publicOrigin);
     await scheduleLocalMaintenance(page, origin, context, publicOrigin);
     // The saved first-run choice belongs to this installation, not its old
     // browser session. A new local owner entry opens the workspace directly.

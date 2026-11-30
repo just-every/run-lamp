@@ -5,6 +5,8 @@ import { maintenanceNoticeBody } from "../record-markup";
 import { maintenanceTimeRange } from "../format";
 import { importedMaintenanceUpdateLabel } from "../../../shared/imported-maintenance-update";
 import { themeChrome } from "../theme-rendering";
+import { openGraphBrand } from "../branding";
+import { footerSignIn, publicSupportBlock } from "../public-footer";
 import type { PublicSnapshotModel } from "../renderer";
 import type { PublicIncident, PublicMaintenance } from "../record-markup";
 import { mostSevereState, type ComponentState } from "../../../shared/domain";
@@ -29,11 +31,11 @@ export function templateShell(template: TemplateName, model: PublicSnapshotModel
   const { settings, overall } = model;
   const title = /\bstatus\s*$/i.test(settings.pageName.trim()) ? settings.pageName : `${settings.pageName} status`;
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
-  const meta = `<p class="tpl-foot-meta">${website ? `<a href="${escapeHtml(website.href)}">${escapeHtml(website.hostname)}</a>` : ""}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(timezoneLabel(settings.timezone))}">Times shown in ${escapeHtml(timezoneLabel(settings.timezone))}</span><a data-lamp-signin href="${escapeHtml(parts.signIn)}">Sign in</a></p>`;
+  const meta = `<p class="tpl-foot-meta">${website ? `<a href="${escapeHtml(website.href)}">${escapeHtml(website.hostname)}</a>` : ""}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(timezoneLabel(settings.timezone))}">Times shown in ${escapeHtml(timezoneLabel(settings.timezone))}</span>${footerSignIn(model.theme.publicFooter?.showOperatorSignIn, parts.signIn)}</p>`;
   const credit = settings.footerCreditEnabled ? `<p class="tpl-credit">${template === "calm" ? "" : lampMark()}<span>Powered by <span class="tpl-credit-name">Lamp</span></span></p>` : "";
-  const footer = `<footer class="tpl-foot"><div class="wrap">${themeChrome(model.theme, "footer")}${parts.slot("status-page.footer.before.v1")}<div class="tpl-foot-row">${credit}${meta}</div>${parts.footerResources}</div></footer>`;
+  const footer = `<footer class="tpl-foot" data-lamp-footer><div class="wrap">${themeChrome(model.theme, "footer")}${parts.slot("status-page.footer.before.v1")}${publicSupportBlock(model.theme.publicFooter)}<div class="tpl-foot-row">${credit}${meta}</div>${parts.footerResources}</div></footer>`;
   const otherSubscriptions = parts.otherSubscriptions ? `<div class="wrap">${parts.otherSubscriptions}</div>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}"><meta property="og:title" content="${escapeHtml(`${settings.pageName}: ${componentStateLabel(overall)}`)}"><meta property="og:image" content="${escapeHtml(`${model.origin}/assets/og.svg`)}"><meta property="og:image:alt" content="${escapeHtml(`${settings.pageName}: ${componentStateLabel(overall)}`)}"><title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/template.css"></head><body class="lamp-public" data-template="${template}"><main class="tpl tpl-${template}">${themeChrome(model.theme, "header")}${body}${otherSubscriptions}${footer}</main><script src="/assets/template.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/template.css"></head><body class="lamp-public" data-template="${template}"><main class="tpl tpl-${template}">${themeChrome(model.theme, "header")}${body}${otherSubscriptions}${footer}</main><script src="/assets/template.js" defer></script></body></html>`;
 }
 
 export function brand(model: PublicSnapshotModel) {

@@ -28,7 +28,7 @@ test('MOVE-001 Move in explains how Sorry component rows arrive as components an
     assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
     const { report, counts, diagnostics } = reviewed.body, reconciliation = report.reconciliation;
     assert.deepEqual(standalone(report).map(({ name, outcome }) => [name, outcome]), [['Website', 'imported'], ['Mobile app', 'imported']],
-      'standalone components after every group stay imported without an order change');
+      'standalone components keep their source positions');
     assert.equal(reconciliation.statement, "16 source component rows -> 14 components + 2 groups (a parent row is shown once, as its children's group)");
     assert.deepEqual([reconciliation.sourceRows, reconciliation.components, reconciliation.groups], [16, 14, 2]);
     assert.deepEqual(reconciliation.groupRows.map(row => row.name).sort(), ['Customer services', 'Platform']);
@@ -59,26 +59,21 @@ test('MOVE-001 Move in explains how Sorry component rows arrive as components an
     const reorder = await moveIn.preview({ ...source, files: withComponents(interleaved) });
     assert.equal(reorder.status, 200, JSON.stringify(reorder.body));
     const changes = standalone(reorder.body.report);
-    const groupsFirst = /groups first.*moves to Other services after the groups/i;
-    assert.deepEqual(changes.map(({ name, outcome }) => [name, outcome]), [['Website', 'changed'], ['Mobile app', 'changed']]);
-    assert.deepEqual([reorder.body.report.counts.component.imported, reorder.body.report.counts.component.changed], [14, 2]);
-    const positions = reorder.body.report.fieldLedger.filter(field => field.target === 'components.display_order' && ['40', '41'].includes(field.sourceId));
+    assert.deepEqual(changes.map(({ name, outcome }) => [name, outcome]), [['Website', 'imported'], ['Mobile app', 'imported']]);
+    assert.deepEqual([reorder.body.report.counts.component.imported, reorder.body.report.counts.component.changed], [14, 0]);
+    const positions = reorder.body.report.fieldLedger.filter(field => field.target === 'components.page_order' && ['40', '41'].includes(field.sourceId));
     assert.deepEqual(positions.map(({ sourceId, outcome }) => [sourceId, outcome]), [['40', 'changed'], ['41', 'changed']]);
-    for (const change of changes) {
-      assert.match(change.reason, groupsFirst);
-      assert.equal(positions.find(field => field.sourceId === change.sourceId).reason, change.reason);
-    }
-    t.diagnostic('PROBE report: ' + JSON.stringify({ components: reorder.body.report.counts.component, standalone: changes }));
     const reordered = await moveIn.apply(reorder.body);
     assert.equal(reordered.status, 200, JSON.stringify(reordered.body));
     assert.equal(reordered.body.job.state, 'completed');
     assert.deepEqual(standalone(reordered.body.report), changes, 'the job retains the dry-run explanation');
 
-    const markers = ['Customer services', 'Billing API', 'Platform', 'Platform part 26', 'Other services', 'Website', 'Mobile app'];
+    const markers = ['Customer services', 'Billing API', 'Website', 'Platform', 'Platform part 26', 'Mobile app'];
     const publicPage = await runtime.visible('/', 'Mobile app');
     const offsets = markers.map(name => publicPage.indexOf('>' + name + '<'));
     assert.ok(offsets.every((offset, index) => offset >= 0 && (index === 0 || offset > offsets[index - 1])),
-      'the public page lists both group sections before the standalone components in Other services: ' + JSON.stringify(offsets));
+      'the public page retains the source’s group and standalone order: ' + JSON.stringify(offsets));
+    assert.ok(!publicPage.includes('Other services'), 'the imported standalone rows have no generated heading');
     t.diagnostic('PROBE public order: ' + markers.join(' -> '));
     assert.equal((await moveIn.undo(reordered.body.door)).status, 200);
 
@@ -90,8 +85,7 @@ test('MOVE-001 Move in explains how Sorry component rows arrive as components an
     ]) });
     assert.equal(beforeFirstGroup.status, 200, JSON.stringify(beforeFirstGroup.body));
     const edge = standalone(beforeFirstGroup.body.report);
-    assert.deepEqual(edge.map(({ name, outcome }) => [name, outcome]), [['Website', 'changed'], ['Mobile app', 'imported']]);
-    assert.match(edge[0].reason, groupsFirst);
+    assert.deepEqual(edge.map(({ name, outcome }) => [name, outcome]), [['Website', 'imported'], ['Mobile app', 'imported']]);
 
     // Source defects are reviewed through the same ordinary Move in door.
     const capture = (patch, updatePatch = updates => updates) => withComponents(rows).map(file => {
@@ -146,15 +140,14 @@ test('MOVE-001 Move in explains how Sorry component rows arrive as components an
 
     t.diagnostic('PROBE: mixed parent/child selection affects only listed children; parent alone includes its group; malformed end uses latest authored resolution and discloses it; absent or pre-start resolution still refuses');
 
-    // A grandchild flattens the hierarchy and its later position also displaces both standalone rows.
+    // A grandchild still needs an explicit warning about the flattened hierarchy.
     const nested = await moveIn.preview({ ...source, files: withComponents(rows, [row(90, 'Billing detail', 11)]) });
     assert.equal(nested.status, 200, JSON.stringify(nested.body));
     const warnings = nested.body.diagnostics.filter(item => item.code === 'UNMAPPED');
-    assert.deepEqual(warnings.map(item => [item.kind, item.sourceId]), [['group', '11'], ['component', '40'], ['component', '41']]);
+    assert.deepEqual(warnings.map(item => [item.kind, item.sourceId]), [['group', '11']]);
     assert.match(warnings[0].message, /Nested Sorry component grouping/);
-    for (const warning of warnings.slice(1)) assert.match(warning.message, groupsFirst);
-    assert.equal(nested.body.counts.unmapped, 3);
+    assert.equal(nested.body.counts.unmapped, 1);
     assert.equal(nested.body.report.reconciliation.statement, "17 source component rows -> 14 components + 3 groups (a parent row is shown once, as its children's group)");
-    t.diagnostic('PROBE: nested group still warns; both standalone rows before its last member warn about their order');
+    t.diagnostic('PROBE: the nested group still warns about flattening');
   } finally { await runtime.close(); }
 });

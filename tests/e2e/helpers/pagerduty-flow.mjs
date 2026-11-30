@@ -86,8 +86,8 @@ export async function pagerDutyFlow({ runtime: nativeRuntime, t }) {
     const db = await worker.getD1Database('DB');
     t.diagnostic("PagerDuty: D1 binding ready.");
     const migrations = (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort();
-    const applyMigration = async name => {
-      const statements = unstable_splitSqlQuery(await readFile(join('migrations/core', name), 'utf8'));
+    const applyMigration = async (name, directory = 'migrations/core') => {
+      const statements = unstable_splitSqlQuery(await readFile(join(directory, name), 'utf8'));
       await db.batch(statements.map(statement => db.prepare(statement)));
     };
     for (const name of migrations.slice(0, -1)) await applyMigration(name);
@@ -102,6 +102,7 @@ export async function pagerDutyFlow({ runtime: nativeRuntime, t }) {
     ]);
     const preserved = await Promise.all(['operators', 'page_settings', 'alert_sources', 'alert_receipts'].map(async table => ({ table, rows: (await db.prepare(`SELECT * FROM ${table} ORDER BY id`).all()).results })));
     await applyMigration(migrations.at(-1));
+    for (const name of (await readdir('migrations/ext')).filter(name => name.endsWith('.sql')).sort()) await applyMigration(name, 'migrations/ext');
     for (const { table, rows } of preserved) {
       const columns = Object.keys(rows[0]).map(name => `"${name}"`).join(',');
       assert.deepEqual((await db.prepare(`SELECT ${columns} FROM ${table} ORDER BY id`).all()).results, rows, `responder migration preserves existing ${table}`);

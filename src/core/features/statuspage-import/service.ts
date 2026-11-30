@@ -36,8 +36,9 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, references, orders, templateNames, ...native } = snapshot;
+  const { allocated, destinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
+    ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
 }
 
@@ -129,7 +130,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       db.prepare("SELECT s.destination, CASE WHEN EXISTS (SELECT 1 FROM ik_provenance p WHERE p.destination='lamp' AND p.target_kind='subscriber' AND p.target_id=s.id AND p.reversed=0) THEN s.id END AS imported FROM subscribers s"),
       db.prepare("SELECT t.name, CASE WHEN EXISTS (SELECT 1 FROM ik_provenance p WHERE p.destination='lamp' AND p.target_kind IN ('template','update-template') AND p.target_id=t.id AND p.reversed=0) THEN t.id END AS imported FROM incident_templates t"),
       db.prepare("SELECT id, reference FROM incidents UNION ALL SELECT id, reference FROM maintenance"),
-      db.prepare("SELECT id, display_order FROM components UNION ALL SELECT id, display_order FROM component_groups"),
+      db.prepare("SELECT id, display_order, CASE WHEN group_id IS NULL THEN page_order END AS page_order FROM components UNION ALL SELECT id, display_order, NULL FROM component_groups"),
     ]);
     await assertAuthority(context);
     const last = Object.fromEntries(counters.results.map((row) => [row.namespace, Number(row.last_number)]));
@@ -141,6 +142,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       allocated: new Set(allocated.results.map((row) => String(row.reference))),
       references: new Map(references.results.map((row) => [String(row.id), String(row.reference)])),
       orders: new Map(orders.results.map((row) => [String(row.id), Number(row.display_order)])),
+      pageOrders: new Map(orders.results.flatMap((row) => row.page_order === null ? [] : [[String(row.id), Number(row.page_order)] as const])),
       templateNames: new Map(templates.results.map((row) => [String(row.name), row.imported === null ? null : String(row.imported)])),
       destinations: new Map(destinations.results.map((row) => [String(row.destination), row.imported === null ? null : String(row.imported)])),
     };

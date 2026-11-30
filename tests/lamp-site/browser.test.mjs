@@ -1,3 +1,4 @@
+import { applyOwnerMigrations } from "../../scripts/owner-migrations.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
@@ -48,6 +49,7 @@ before(async () => {
   fixtureConfig = isolatedWranglerConfig((config) => ({ ...config, vars: { ...config.vars, MAIL_PROVIDER: "resend", MAIL_PROVIDER_API_KEY: "test-only-signin-presentation-no-delivery" } }));
   wranglerConfig = fixtureConfig.path;
   execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--config", wranglerConfig, "--persist-to", statePath], { cwd: process.cwd(), maxBuffer: 8 * 1024 * 1024, stdio: "pipe" });
+  await applyOwnerMigrations(wranglerConfig, ["--local", "--persist-to", statePath]);
   worker = spawn("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
     cwd: process.cwd(),
     detached: true,

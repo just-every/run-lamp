@@ -66,6 +66,7 @@ export const components = sqliteTable("components", {
   onlyShowIfDegraded: integer("only_show_if_degraded", { mode: "boolean" }).notNull().default(false),
   uptimeStartDate: text("uptime_start_date"),
   displayOrder: integer("display_order").notNull(),
+  pageOrder: integer("page_order"),
   note: text().notNull().default(""),
   ...timestamps,
 }, (table) => [index("components_group_order_idx").on(table.groupId, table.displayOrder)]);

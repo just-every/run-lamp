@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publicFooterSchema } from "./public-footer";
 
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Theme colours must use #RRGGBB.");
 const link = z.object({ label: z.string(), href: z.string() }).strict();
@@ -23,6 +24,7 @@ export const themeSchema = z.object({
   headerImage: z.boolean().default(false),
   headerLinks: z.array(link).default([]),
   footerLinks: z.array(link).default([]),
+  publicFooter: publicFooterSchema.optional(),
   headerHtml: z.string().default(""),
   footerHtml: z.string().default(""),
   groupsCollapsed: z.boolean().default(false),

@@ -61,9 +61,18 @@ export function readPublicFeeds(vendor: StatusFeedVendor, files: SavedFile[], in
     return false;
   });
 
-  const groups: SourceGroup[] = page.groups.flatMap((group, position) => {
-    const members = kept.filter((choice) => byId.get(choice.id)!.groupId === group.id).map((choice) => choice.id);
-    if (!members.length) return [];
+  const membersByGroup = new Map<string, { position: number; members: string[] }>();
+  kept.forEach(({ id }, position) => {
+    const groupId = byId.get(id)!.groupId;
+    if (groupId === null) return;
+    const group = membersByGroup.get(groupId) ?? { position, members: [] };
+    group.members.push(id);
+    membersByGroup.set(groupId, group);
+  });
+  const groups: SourceGroup[] = page.groups.flatMap((group) => {
+    const placement = membersByGroup.get(group.id);
+    if (!placement) return [];
+    const { position, members } = placement;
     add("group", group.id, group.raw, origin(componentsFile));
     return [{ id: group.id, name: group.name, description: null, components: members, position, created_at: members.flatMap((id) => byId.get(id)!.createdAt ?? []).sort()[0] ?? EPOCH }];
   });
@@ -79,7 +88,7 @@ export function readPublicFeeds(vendor: StatusFeedVendor, files: SavedFile[], in
     if (incident.url && vendor !== "statuspage") publicAddresses[`incident:${incident.id}`] = [incident.url];
     return sourceIncident(incident, keptIds);
   });
-  const data: SourceData = { groups, components, incidents: sourceIncidents, maintenance: [], subscribers: [], publicFeed: true };
+  const data: SourceData = { groups, components, incidents: sourceIncidents, maintenance: [], subscribers: [], publicFeed: true, sharedComponentPositions: true };
   return { namespace: vendor, records, artifacts, data, origins, accounting, publicAddresses, sourceInfo: { label: labels[vendor], pageId: page.pageId ?? page.host, publicUrl: page.url } };
 }
 

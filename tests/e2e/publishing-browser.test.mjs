@@ -1,3 +1,4 @@
+import { applyOwnerMigrations } from "../../scripts/owner-migrations.mjs";
 import { audiencePagesBrowserFlow } from "./helpers/audience-pages-browser.mjs";
 import { completeRoute } from "./helpers/complete-route.mjs";
 import { incidentCorrectionsFlow } from "./helpers/incident-corrections-flow.mjs";
@@ -145,6 +146,7 @@ before(async () => {
   fixtureConfig = isolatedWranglerConfig(configWithAiProvider, { ...process.env, LAMP_TEST_QUEUE_CONSUMERS: "1" });
   configPath = fixtureConfig.path;
   execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--config", defaultConfigPath, "--persist-to", statePath], { cwd: process.cwd(), maxBuffer: 8 * 1024 * 1024, stdio: "pipe" });
+  await applyOwnerMigrations(defaultConfigPath, ["--local", "--persist-to", statePath]);
   const visualSource = resolve('src/editor/visual-edits.json');
   originalVisualSource = readFileSync(visualSource);
   const snapshot = JSON.parse(originalVisualSource);

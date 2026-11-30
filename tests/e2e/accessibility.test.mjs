@@ -1,3 +1,4 @@
+import { applyOwnerMigrations } from "../../scripts/owner-migrations.mjs";
 import { requestHeaders } from "../helpers/request-headers.mjs";
 import { assertAppliedStyles } from "../helpers/applied-styles.mjs";
 import { withDraftVersion } from "./draft-version-helper.mjs";
@@ -165,6 +166,7 @@ before(async () => {
     maxBuffer: 8 * 1024 * 1024,
     stdio: "pipe",
   });
+  await applyOwnerMigrations(configPath, ["--local", "--persist-to", statePath]);
   await startWorker();
 
   const neutralPublicPage = await fetch(`${pageUrl}/`);

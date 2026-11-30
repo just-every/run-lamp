@@ -30,7 +30,7 @@ export function rootFigures(html, template, target, control, expected, daily, wo
   assert.equal(attr(find(tree, node => node.tagName === 'body')[0], 'data-template') ?? 'default', template, 'the regions case must exercise its real layout, not the calm fallback');
   for (const [component, value] of [[target, expected], [control, '100.00%']]) {
     if (template === 'default') {
-      const rows = byClass(tree, 'component').filter(row => find(row, node => node.tagName === 'h4').some(heading => text(heading) === component.name));
+      const rows = byClass(tree, 'component').filter(row => find(row, node => node.tagName === 'h3' || node.tagName === 'h4').some(heading => text(heading) === component.name));
       assert.equal(rows.length, 1);
       assert.equal(text(byClass(rows[0], 'uptime-number')[0]), value);
     } else if (template === 'calm') {

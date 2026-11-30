@@ -17,7 +17,7 @@ import { isPublicComponentShown } from "./component-visibility";
 import { renderImportAliases } from "./import-aliases";
 import { mostSevereState, type ComponentState } from "../../shared/domain";
 import type { LampServerSlots } from "../../api/extensions";
-import { groupComponentsByHeading } from "../../shared/component-order";
+import { groupComponentsByHeading, publicComponentOrder } from "../../shared/component-order";
 
 import type { PublicSnapshotSource } from "./repository";
 import { publicPageScript } from "./assets";
@@ -25,7 +25,8 @@ import { publicStyles } from "./public-styles";
 import { publicIcon } from "./icons";
 import type { StoredThemeAssets } from "../page-settings/theme-assets";
 import { defaultPublicSnapshotPolicies, type PublicSnapshotPolicies } from "./policies";
-import { renderBrandSvg } from "./branding";
+import { openGraphBrand, renderBrandSvg } from "./branding";
+import { footerSignIn, publicAccessibilityReportPath, publicSupportBlock } from "./public-footer";
 import { statusPayload, updateSummary } from "./feed-widget";
 import { renderWidget } from "./widget";
 import { renderFeeds } from "./feeds";
@@ -66,6 +67,7 @@ interface PublicComponent {
   groupName: string | null;
   groupOrder: number | null;
   displayOrder: number;
+  pageOrder?: number | null;
   state: ComponentState;
   uptime: Uptime;
 }
@@ -78,7 +80,7 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   const windowStart = now - theme.historyDays * DAY;
   const uptimeWindow = theme.historyDays === REPORTING_DAYS ? undefined : { startsAt: windowStart, endsAt: now };
   const calendar = includeUptime ? reportingDays(windowStart, uptimeWindow ? now - 1 : now, source.settings.timezone) : undefined;
-  const components: PublicComponent[] = source.components.map((component) => ({
+  const components: PublicComponent[] = publicComponentOrder(source.components).map((component) => ({
     ...component,
     // COMP-006 fixes individual component derivation. The rollup policy is
     // deliberately only for the single overall page status.
@@ -95,8 +97,11 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   const hiddenIds = new Set(components.filter(component => !isPublicComponentShown(component)).map(component => component.id));
   const attachedIncidentIds = new Set(source.incidentComponents.map(component => component.incidentId));
   const attachedMaintenanceIds = new Set(source.maintenanceComponents.map(component => component.maintenanceId));
+  const byPublicOrder = new Map(components.map(({ id }, index) => [id, index]));
+  const inComponentOrder = (left: { componentId: string | null }, right: { componentId: string | null }) =>
+    (byPublicOrder.get(left.componentId ?? "") ?? components.length) - (byPublicOrder.get(right.componentId ?? "") ?? components.length);
   const attachedByIncident = new Map<string, string[]>();
-  for (const component of source.incidentComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId))) attachedByIncident.set(component.incidentId, [...(attachedByIncident.get(component.incidentId) ?? []), component.componentName]);
+  for (const component of source.incidentComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId)).sort(inComponentOrder)) attachedByIncident.set(component.incidentId, [...(attachedByIncident.get(component.incidentId) ?? []), component.componentName]);
   const updatesByIncident = new Map<string, PublicIncident["updates"]>();
   for (const update of source.updates) updatesByIncident.set(update.incidentId, [...(updatesByIncident.get(update.incidentId) ?? []), publicUpdate(source, update)]);
   const reportsByIncident = new Map(source.reports.map((report) => [report.incidentId, report]));
@@ -108,13 +113,13 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
     report: reportsByIncident.get(incident.id) ?? null,
   })).filter((incident) => incident.updates.length > 0 && (source.protectedPage || attachedIncidentIds.has(incident.id)));
   const attachedByMaintenance = new Map<string, string[]>();
-  for (const component of source.maintenanceComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId))) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
+  for (const component of source.maintenanceComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId)).sort(inComponentOrder)) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
   const noticesByMaintenance = new Map<string, PublicMaintenance["notices"]>();
   for (const notice of source.maintenanceNotices) noticesByMaintenance.set(notice.maintenanceId, [...(noticesByMaintenance.get(notice.maintenanceId) ?? []), notice]);
   const maintenance = source.maintenance
     .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], notices: noticesByMaintenance.get(item.id) ?? [], importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id) }))
     .filter((item) => source.protectedPage || attachedMaintenanceIds.has(item.id)) satisfies PublicMaintenance[];
-  return { bounded: source.bounded, archive: source.archive, theme, prelaunch: source.prelaunch === true, subscriptionChannels: source.subscriptionChannels, incidentIncludeReport: source.incidentIncludeReport === true, metrics: source.metrics ?? [], websiteUrl: source.websiteUrl, origin: source.publicOrigin ?? `https://${source.settings.hostname}`, settings: source.settings, components, visibleComponents, reliability, marks, incidents, maintenance, oldestRecordAt: source.oldestRecordAt, generatedAt, policies, overall: policies.pageStatusRollup([...components.map((component) => component.state), ...(source.dependencies ?? []).filter(row => row.mode === "rollup" && row.state !== null).map(row => row.state!)]) };
+  return { bounded: source.bounded, archive: source.archive, protectedPage: source.protectedPage, shareImage: source.shareImage, theme, prelaunch: source.prelaunch === true, subscriptionChannels: source.subscriptionChannels, incidentIncludeReport: source.incidentIncludeReport === true, metrics: source.metrics ?? [], websiteUrl: source.websiteUrl, origin: source.publicOrigin ?? `https://${source.settings.hostname}`, settings: source.settings, components, visibleComponents, reliability, marks, incidents, maintenance, oldestRecordAt: source.oldestRecordAt, generatedAt, policies, overall: policies.pageStatusRollup([...components.map((component) => component.state), ...(source.dependencies ?? []).filter(row => row.mode === "rollup" && row.state !== null).map(row => row.state!)]) };
 }
 
 export type PublicSnapshotModel = ReturnType<typeof toPublicModel>;
@@ -137,27 +142,26 @@ function incidentSlotMarkup(slots: LampServerSlots, incident: PublicIncident, mo
   return markup ?? "";
 }
 
-function footerResources(model: PublicSnapshotModel, signIn?: string) {
-  const vpat = signIn ? new URL("/docs/accessibility/vpat", signIn).href : "/docs/accessibility/vpat";
+function footerResources(model: PublicSnapshotModel) {
+  const vpat = model.protectedPage ? "/docs/accessibility/vpat" : model.theme.publicFooter?.accessibilityUrl || publicAccessibilityReportPath;
   const components = model.visibleComponents.map(component => {
     const resources = publicComponentResources(component);
     return `<li>${escapeHtml(component.name)}: <a href="${resources.atom}">Atom</a> · <a href="${resources.rss}">RSS</a> · <a href="${resources.badge}">Status badge</a> · <a href="${resources.uptime}">Uptime badge</a></li>`;
   }).join("");
-  return `<details class="footer-resources"><summary>Feeds and badges</summary><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a> · <a href="/maintenance.ics">Maintenance calendar</a> · <a data-lamp-vpat href="${escapeHtml(vpat)}">Accessibility (VPAT)</a> · <a href="/badge.svg">Status badge</a></p>${components ? `<ul>${components}</ul>` : ""}</details>`;
+  return `<details class="footer-resources"><summary>Feeds and badges</summary><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a> · <a href="/maintenance.ics">Maintenance calendar</a> · <a href="${escapeHtml(vpat)}">Accessibility (VPAT)</a> · <a href="/badge.svg">Status badge</a></p>${components ? `<ul>${components}</ul>` : ""}</details>`;
 }
 
 function pageShell(title: string, body: string, model: ReturnType<typeof toPublicModel>, slots: LampServerSlots, current: "root" | "history" | "other", signIn?: string) {
   const { settings, overall } = model;
-  const publicOrigin = model.origin;
   const masthead = publicMasthead(publicBrand(settings), current === "root" ? "status" : current === "history" ? "history" : undefined, !model.prelaunch);
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
   const websiteLink = website ? `<a href="${escapeHtml(website.href)}">← ${escapeHtml(website.hostname)}</a>` : "";
   const meta = `<p class="page-meta">${websiteLink}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}" data-zone-name="${escapeHtml(timezoneLabel(settings.timezone))}">Times shown in ${escapeHtml(timezoneLabel(settings.timezone))}</span></p>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}"><meta property="og:title" content="${escapeHtml(`${settings.pageName}: ${componentStateLabel(overall)}`)}"><meta property="og:image" content="${escapeHtml(`${publicOrigin}/assets/og.svg`)}"><meta property="og:image:alt" content="${escapeHtml(`${settings.pageName}: ${componentStateLabel(overall)}`)}"><title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body class="lamp-public"><main class="page${current === "root" ? " root-page" : ""}">${themeChrome(model.theme, "header")}${masthead}${slotMarkup(slots, "status-page.header.after.v1", model)}${body}${meta}<footer>${themeChrome(model.theme, "footer")}${slotMarkup(slots, "status-page.footer.before.v1", model)}${footerResources(model, signIn)}<a data-lamp-signin href="${escapeHtml(signIn ?? "/signin")}">Sign in</a>${settings.footerCreditEnabled ? " · Powered by Lamp" : ""}</footer></main><script src="/assets/status-page.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body class="lamp-public"><main class="page${current === "root" ? " root-page" : ""}">${themeChrome(model.theme, "header")}${masthead}${slotMarkup(slots, "status-page.header.after.v1", model)}${body}${meta}<footer data-lamp-footer>${themeChrome(model.theme, "footer")}${slotMarkup(slots, "status-page.footer.before.v1", model)}${publicSupportBlock(model.theme.publicFooter)}${footerResources(model)}${footerSignIn(model.theme.publicFooter?.showOperatorSignIn, signIn ?? "/signin")}${settings.footerCreditEnabled ? `${model.theme.publicFooter?.showOperatorSignIn !== false ? " · " : ""}Powered by Lamp` : ""}</footer></main><script src="/assets/status-page.js" defer></script></body></html>`;
 }
 
-function componentMarkup(component: PublicComponent & { hideUptime?: boolean }, model: PublicSnapshotModel) {
-  return `<article class="component"><div class="component-name"><h4>${escapeHtml(component.name)}</h4>${statePill(component.state, "component-state", componentStateLabel(component.state))}${component.description ? `<details class="component-description"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}${component.note ? `<p class="component-note">${escapeHtml(component.note)}</p>` : ""}</div><div class="component-status">${uptimeMarkup(component, model.marks, Date.parse(model.generatedAt) - model.theme.historyDays * DAY)}${componentAllTime(model, component)}</div></article>`;
+function componentMarkup(component: PublicComponent, model: PublicSnapshotModel, heading: "h3" | "h4") {
+  return `<article class="component"><div class="component-name"><${heading}>${escapeHtml(component.name)}</${heading}>${statePill(component.state, "component-state", componentStateLabel(component.state))}${component.description ? `<details class="component-description"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}${component.note ? `<p class="component-note">${escapeHtml(component.note)}</p>` : ""}</div><div class="component-status">${uptimeMarkup(component, model.marks, Date.parse(model.generatedAt) - model.theme.historyDays * DAY)}${componentAllTime(model, component)}</div></article>`;
 }
 
 // Each date names what it is: availability counts from the earliest component's first stored state (its
@@ -175,17 +179,12 @@ function availabilitySince(model: ReturnType<typeof toPublicModel>) {
 
 function componentHealthMarkup(model: ReturnType<typeof toPublicModel>) {
   const { visibleComponents: components, settings } = model;
-  // One section per group in the shared component order. Ungrouped components
-  // take the shared heading only beside named groups; a page without groups
-  // lists its components with no invented heading.
-  const named = components.some((component) => component.groupName !== null);
   const charts = groupComponentsByHeading(components).map(([heading, values]) => {
-    const rows = values.map((component) => componentMarkup(component, model)).join("");
+    const rows = values.map((component) => componentMarkup(component, model, heading === null ? "h3" : "h4")).join("");
+    if (heading === null) return `<div class="component-group">${rows}</div>`;
     const groupId = values[0]?.groupId ?? null;
     const group = groupAllTime(model, groupId, heading);
-    return !named
-      ? `<div class="component-group">${rows}</div>`
-      : model.theme.groupsCollapsed ? `<details class="component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>` : `<section class="component-group">${group ? `<div class="group-head"><h3>${escapeHtml(heading)}</h3>${group}</div>` : `<h3>${escapeHtml(heading)}</h3>`}${rows}</section>`;
+    return model.theme.groupsCollapsed ? `<details class="component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>` : `<section class="component-group">${group ? `<div class="group-head"><h3>${escapeHtml(heading)}</h3>${group}</div>` : `<h3>${escapeHtml(heading)}</h3>`}${rows}</section>`;
   }).join("");
   // A page with no visible components has no components section at all.
   if (!charts) return "";
@@ -234,7 +233,7 @@ function renderPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSl
   if (template !== "default") return renderTemplatePage(template, model, {
     slot: (id) => slotMarkup(slots, id, model),
     incidentSlot: (incident) => incidentSlotMarkup(slots, incident, model),
-    footerResources: footerResources(model, signIn),
+    footerResources: footerResources(model),
     signIn: signIn ?? "/signin",
     otherSubscriptions: subscriptionMarkup(model, false),
   });

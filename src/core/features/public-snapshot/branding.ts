@@ -1,7 +1,7 @@
 import { componentStateLabel } from "../../shared/component-state-label";
 import type { ComponentState } from "../../shared/domain";
 
-import { escapeXml } from "./format";
+import { escapeHtml, escapeXml } from "./format";
 
 export interface BrandSnapshot {
   settings: { logoKey: string | null; pageName: string };
@@ -35,6 +35,13 @@ export function renderBrandSvg(model: BrandSnapshot, kind: "favicon" | "og" | "m
   const radius = kind === "favicon" ? 23 : 62;
   const cx = kind === "favicon" ? 101 : 1090;
   const cy = kind === "favicon" ? 27 : 110;
-  const status = kind === "mark" ? "" : `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${stateColor(overall)}" stroke="white" stroke-width="${kind === "favicon" ? 7 : 14}"/>`;
+  const status = kind === "mark" || (kind === "favicon" && icon) ? "" : `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${stateColor(overall)}" stroke="white" stroke-width="${kind === "favicon" ? 7 : 14}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(kind === "mark" ? settings.pageName : `${settings.pageName}: ${componentStateLabel(overall)}`)}">${mark}${status}${label}</svg>`;
+}
+
+export function openGraphBrand(pageName: string, overall: ComponentState, origin: string, shareImage?: { width: number; height: number }) {
+  const title = escapeHtml(`${pageName}: ${componentStateLabel(overall)}`);
+  const image = escapeHtml(`${origin}/assets/og.${shareImage ? "png" : "svg"}`);
+  const dimensions = shareImage ? `<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${shareImage.width}"><meta property="og:image:height" content="${shareImage.height}">` : "";
+  return `<meta property="og:title" content="${title}"><meta property="og:image" content="${image}">${dimensions}<meta property="og:image:alt" content="${shareImage ? escapeHtml(pageName) : title}">`;
 }

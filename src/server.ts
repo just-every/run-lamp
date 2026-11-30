@@ -7,6 +7,7 @@ import { isMoveInApi } from "./core/features/statuspage-import/request-path";
 import { answerHealth } from "./core/features/health/endpoint";
 import { answerPublicArtifact, staticPublicArtifact } from "./core/features/public-snapshot/home";
 import { answerPublishedLogo } from "./core/features/public-snapshot/logo";
+import { publicAccessibilityReportPath } from "./core/features/public-snapshot/public-footer";
 import { isPublicSnapshotRead, publicSnapshotObject, publicSubscribeObject } from "./core/features/public-snapshot/publication-request-path";
 import { answerPublicSubscribeChallenge } from "./core/features/subscribers/public-subscribe-check";
 import { runQueue } from "./core/app/worker-lifecycle";
@@ -48,6 +49,10 @@ export default withDemo({
     const surface = createHostDispatch(bindings).surfaceForUrl(request.method, url, { allowDevelopmentAssets: import.meta.env.DEV });
     if (!surface) return new Response("Not found.", { status: 404 });
     if (surface === "app" && isAppAssetPath(url.pathname, import.meta.env.DEV)) return bindings.ASSETS.fetch(request);
+    if (surface === "page" && url.pathname === publicAccessibilityReportPath && (request.method === "GET" || request.method === "HEAD")) {
+      const { answerPublicAccessibilityReport } = await import("./core/features/public-snapshot/accessibility-report");
+      return answerPublicAccessibilityReport(request, url.origin);
+    }
 
     if (!import.meta.env.DEV && (request.method === "GET" || request.method === "HEAD")) {
       if (url.pathname === "/health") {

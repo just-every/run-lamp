@@ -51,6 +51,7 @@
 .timezone-choices button:hover, .timezone-choices button:focus-visible { background: var(--stage); }
 
 .page-logo-preview { display:block; width:auto; height:36px; max-width:100%; object-fit:contain; object-position:left; }
+.page-share-preview { display: block; height: auto; max-width: 100%; }
 .page-preview-bar img { width:auto; max-width:45%; object-fit:contain; border-radius:0; }
 .found-mark img { width:auto; height:36px; max-width:180px; object-fit:contain; }
 .found-icon { width:36px; height:36px; object-fit:contain; }

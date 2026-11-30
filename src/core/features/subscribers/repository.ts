@@ -78,7 +78,7 @@ export function createSubscriberRepository(binding: D1Database): SubscriberRepos
         .where(eq(subscriberComponents.subscriberId, subscriberId)).all();
     },
     async listVisibleComponents() {
-      const rows = await database.select({ id: components.id, name: components.name, groupName: componentGroups.name, groupOrder: componentGroups.displayOrder, displayOrder: components.displayOrder })
+      const rows = await database.select({ id: components.id, name: components.name, groupId: components.groupId, groupName: componentGroups.name, groupOrder: componentGroups.displayOrder, displayOrder: components.displayOrder, pageOrder: components.pageOrder })
         .from(components)
         .leftJoin(componentGroups, eq(components.groupId, componentGroups.id))
         .where(eq(components.internal, false))

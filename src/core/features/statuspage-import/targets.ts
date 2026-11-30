@@ -16,7 +16,9 @@ function conjunction(parts: readonly string[]): string {
 
 /** Exactly these rows, and no others, under the entity's owning column. */
 function exactRows(table: string, column: string, id: string, rows: Row[]): D1Sql {
-  const columns = fixedNativeColumns[table] ?? [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  const keys = rows.flatMap((row) => Object.keys(row));
+  if (table === "components") keys.push("page_order");
+  const columns = fixedNativeColumns[table] ?? [...new Set(keys)];
   if (columns.some((key) => !/^\w+$/u.test(key))) throw new Error("Invalid native column.");
   return {
     sql: `(SELECT count(*) FROM ${table} WHERE ${column}=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) wanted WHERE NOT EXISTS(SELECT 1 FROM ${table} actual WHERE ${conjunction(columns.map((key) => {
@@ -118,7 +120,10 @@ export const statuspageTargets: D1TargetAdapter = {
     // references (including native records outside the import) do not cascade.
     for (const [table, column] of entries.slice(1).reverse()) statements.push({ sql: `DELETE FROM ${table} WHERE ${column}=?`, params: [row.targetId] });
     for (const [table] of entries) {
-      const records = valueOf(row).tables[table] ?? [];
+      const sealed = valueOf(row).tables[table] ?? [];
+      // Older journal values omit a null page order. Restoring one must also
+      // clear any explicit position from the replacement row.
+      const records = table === "components" ? sealed.map(record => ({ page_order: null, ...record })) : sealed;
       if (!records.length) continue;
       const columns = Object.keys(records[0]);
       if (columns.some((key) => !/^\w+$/u.test(key)) || records.some((record) => Object.keys(record).length !== columns.length || columns.some((key) => !(key in record)))) throw new Error("Invalid native columns.");

@@ -33,7 +33,7 @@ async function tabTo(page, target, label) {
 }
 
 /** Public footer links remain usable at the caller's desktop or phone width. */
-export async function footerAccessibilityResourcesFlow({ page, appUrl, pageUrl, width }) {
+export async function footerAccessibilityResourcesFlow({ page, pageUrl, width }) {
   const resources = page.locator('footer details.footer-resources');
   await resources.locator('summary').click();
   const calendar = resources.getByRole('link', { name: 'Maintenance calendar', exact: true });
@@ -42,14 +42,14 @@ export async function footerAccessibilityResourcesFlow({ page, appUrl, pageUrl, 
   assert.equal(calendarResponse.status(), 200);
   assert.match(calendarResponse.headers()['content-type'], /^text\/calendar/);
   const vpat = resources.getByRole('link', { name: 'Accessibility (VPAT)', exact: true });
-  await expect(vpat).toHaveAttribute('href', `${appUrl}/docs/accessibility/vpat`);
+  await expect(vpat).toHaveAttribute('href', '/accessibility/vpat');
   if (process.env.LAMP_SCREENSHOTS) {
     await mkdir(process.env.LAMP_SCREENSHOTS, { recursive: true });
     await resources.scrollIntoViewIfNeeded();
     await page.locator('footer').screenshot({ path: `${process.env.LAMP_SCREENSHOTS}/${width}-public-footer.png` });
   }
   await vpat.click();
-  await page.waitForURL(`${appUrl}/docs/accessibility/vpat`);
+  await page.waitForURL(`${pageUrl}/accessibility/vpat`);
   await page.getByRole('heading', { level: 1 }).first().waitFor();
   await audit(page, `${width}px VPAT reached from the public footer`);
   await page.goto(`${pageUrl}/`);

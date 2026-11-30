@@ -2,6 +2,7 @@ import type { LiveStatus } from "../../overview/live-status";
 import type { SettingsForm } from "./settings-form";
 import { ClientExtensionSlot } from "../../../app/client/extensions";
 import { PageHero } from "./page-hero";
+import { PublicFooterCard } from "./public-footer-card";
 
 import { zoneOffset } from "../../../shared/timezone-label";
 import { TimezoneField } from "../../../app/client/ui/timezone-field";
@@ -25,6 +26,7 @@ export function PageSettingsTab({ settings, live, markSrc, update }: {
         </details>
       </div>
     </section>
+    <PublicFooterCard value={settings.theme.publicFooter} onChange={(publicFooter, immediate) => update("theme", { ...settings.theme, publicFooter }, immediate)} />
     <ClientExtensionSlot id="settings.sections.v1" context={{}} />
   </>;
 }

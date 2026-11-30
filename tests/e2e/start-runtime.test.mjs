@@ -1,3 +1,4 @@
+import { applyOwnerMigrations } from "../../scripts/owner-migrations.mjs";
 import {secret} from '../auth-adoption/runtime.mjs';
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -305,6 +306,7 @@ before(async () => {
   }));
   envArgs = isolatedWorkerEnvArgs(statePath);
   await run("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--config", artifactPath, "--persist-to", statePath]);
+  await applyOwnerMigrations(artifactPath, ["--local", "--persist-to", statePath]);
   await run("pnpm", ["exec", "wrangler", "d1", "execute", "DB", "--local", "--config", artifactPath, "--persist-to", statePath, "--command", legacyApiFixtureSql()]);
   sessionId = await insertRealOperatorSession({ persistTo: statePath, configPath: artifactPath });
   // Enable the native form; its submitted address is not a fixture operator,

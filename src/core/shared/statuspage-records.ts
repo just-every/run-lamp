@@ -4,6 +4,7 @@ import type { PublicSnapshotModel } from "../features/public-snapshot/renderer";
 import type { PublicSnapshotSource } from "../features/public-snapshot/repository";
 import { updateText } from "../features/public-snapshot/feed-widget";
 import { importedMaintenanceUpdateLabel } from "./imported-maintenance-update";
+import { groupComponentsByHeading } from "./component-order";
 
 type Component = Pick<PublicSnapshotModel["visibleComponents"][number],"id"|"name"|"description"|"state"|"displayOrder">;
 export type StatuspageProjectionModel=Pick<PublicSnapshotModel,"settings"|"origin"|"generatedAt"|"overall"|"incidents"|"maintenance"> & {visibleComponents:Component[]};
@@ -13,16 +14,20 @@ export function projectStatuspageRecords(model:StatuspageProjectionModel,source:
   const id = (native: string) => statuspagePublicId(native,source.publicApiIds);
   const page = { id: id(model.settings.feedId), name: model.settings.pageName, url: model.origin, time_zone: model.settings.timezone, updated_at: model.generatedAt };
   const status = { indicator: statuspageImpacts[model.overall], description: model.overall === "Operational" ? "All Systems Operational" : model.overall };
-  const components = model.visibleComponents.map(component => {
-    const stored = source.components.find(row => row.id === component.id)!;
-    return { id: id(component.id), name: component.name, description: component.description || null, status: statuspageStates[component.state], position: component.displayOrder, group_id: stored.groupId ? id(stored.groupId) : null, group: false, only_show_if_degraded: stored.onlyShowIfDegraded, page_id: page.id, created_at: stored.createdAt, updated_at: stored.updatedAt };
+  const byId = new Map(source.components.map(component => [component.id, component]));
+  const visible = model.visibleComponents.map(component => ({ ...byId.get(component.id)!, ...component }));
+  const renderComponent = (component: typeof visible[number], position: number) => ({
+    id: id(component.id), name: component.name, description: component.description || null, status: statuspageStates[component.state], position,
+    group_id: component.groupId ? id(component.groupId) : null, group: false, only_show_if_degraded: component.onlyShowIfDegraded,
+    page_id: page.id, created_at: component.createdAt, updated_at: component.updatedAt,
   });
-  const groups = [...new Set(source.components.map(component => component.groupId).filter((group): group is string => group !== null))].map(groupId => {
-    const members = model.visibleComponents.filter(component => source.components.find(row => row.id === component.id)?.groupId === groupId);
-    const stored = source.components.find(row => row.groupId === groupId)!;
-    return { id: id(groupId), name: stored.groupName, description: null, status: statuspageStates[mostSevereState(members.map(component => component.state))], position: stored.groupOrder, group_id: null, group: true, components: members.map(component => id(component.id)), only_show_if_degraded: false, page_id: page.id, created_at: stored.groupCreatedAt, updated_at: stored.groupUpdatedAt };
-  }).filter(group => group.components.length > 0);
-  const publicComponents = [...components, ...groups].sort((left, right) => (left.position ?? 0) - (right.position ?? 0));
+  const publicComponents = groupComponentsByHeading(visible).flatMap(([heading, members], position) => {
+    const [first] = members;
+    if (heading === null || !first.groupId) return [renderComponent(first, position)];
+    const group = { id: id(first.groupId), name: heading, description: null, status: statuspageStates[mostSevereState(members.map(component => component.state))], position, group_id: null, group: true, components: members.map(component => id(component.id)), only_show_if_degraded: false, page_id: page.id, created_at: first.groupCreatedAt, updated_at: first.groupUpdatedAt };
+    return [group, ...members.map(component => renderComponent(component, component.displayOrder))];
+  });
+  const components = publicComponents.filter(component => !component.group);
   const componentIds = new Set(model.visibleComponents.map(component => component.id));
   const incidentComponents = (incidentId: string) => source.incidentComponents.filter(row => row.incidentId === incidentId && row.componentId && componentIds.has(row.componentId)).flatMap(row => {
     const component = components.find(component => component.id === id(row.componentId!));

@@ -1,3 +1,4 @@
+import { applyOwnerMigrations } from "../../scripts/owner-migrations.mjs";
 import { localSubscribersFlow } from "./helpers/local-subscribers-flow.mjs";
 import {appHost, appOrigin, pageOrigin} from './helpers/hosts.mjs';
 import { devKey } from '../helpers/dev-key.mjs';
@@ -31,6 +32,7 @@ before(async () => {
   statePath = await mkdtemp(join(tmpdir(), "lamp-maintenance-timezone-d1-"));
   cachePath = await mkdtemp(resolve("node_modules/.lamp-maintenance-timezone-vite-"));
   execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--config", "wrangler.jsonc", "--persist-to", statePath], { maxBuffer: 8 * 1024 * 1024, stdio: "pipe" });
+  await applyOwnerMigrations("wrangler.jsonc", ["--local", "--persist-to", statePath]);
   sessionId = await insertRealOperatorSession({ persistTo: statePath });
   ({ child: worker } = await startViteWorker({
     label: "Maintenance timezone Worker",

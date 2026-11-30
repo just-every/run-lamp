@@ -178,11 +178,11 @@ export function snapshotArtifactRoute(
         // header sign-in link after an upgrade of the same stored artifact.
         const isHtml = object.contentType.includes("text/html");
         const signIn = isHtml ? installedSignInUrl(context) : "";
-        const prepared = object.home?.signIn === signIn;
+        const prepared = object.home?.signIn === signIn && object.home.explicitFooter === true;
         const overrunState = isHtml && (!prepared || object.home?.maintenance)
           ? maintenanceOverrunState(new TextDecoder().decode(object.bytes), servedAt) : "";
         const representation = isHtml
-          ? `installed-signin-footer-v3:${signIn}${overrunState.includes("1") ? `:maintenance-overrun-v1:${overrunState}` : ""}`
+          ? `installed-signin-footer-v4:${signIn}${overrunState.includes("1") ? `:maintenance-overrun-v1:${overrunState}` : ""}`
           : context.env?.LAMP_APP_HOST ?? "";
         const etag = `W/"${encodeURIComponent(object.version)}/${encodeURIComponent(artifact(context))}/${encodeURIComponent(representation)}"`;
         response.headers.set("ETag", etag);
@@ -289,6 +289,7 @@ export function registerPublicSnapshotRoutes(app: Hono<AppEnv>, service: PublicS
   app.get("/assets/favicon.svg", serve(() => "assets/favicon.svg"));
   app.get("/assets/mark.svg", serve(() => "assets/mark.svg"));
   app.get("/assets/og.svg", serve(() => "assets/og.svg"));
+  app.get("/assets/og.png", serve(() => "assets/og.png"));
   app.get("/api/public/dependencies", serve(() => "api/public/dependencies"));
   app.get("/api/public/status", serve(() => "status.json"));
 }

@@ -38,7 +38,15 @@ export async function checkPublishedBranding(context, publicOrigin) {
     assert.ok(Math.abs(ratio.shown - ratio.natural) < 0.02, 'public logo keeps its source ratio');
     await captureSetupScreen(reader, 'public-branding');
     const favicon = await reader.request.get(new URL('/assets/favicon.svg', publicOrigin).href);
-    assert.match(await favicon.text(), /data:image\/png;base64,/, 'the separately chosen icon reaches the public tab');
+    const svg = await favicon.text();
+    const icon = svg.match(/data:image\/png;base64,([^"]+)/)?.[1];
+    assert.ok(icon, 'the separately chosen icon reaches the public tab');
+    const share = await reader.request.get(await reader.locator('meta[property="og:image"]').getAttribute('content'));
+    assert.match(share.headers()['content-type'], /^image\/png/);
+    const raster = await share.body();
+    assert.deepEqual(raster, Buffer.from(icon, 'base64'), 'the square icon is the link preview until a separate image is uploaded');
+    assert.equal(Number(await reader.locator('meta[property="og:image:width"]').getAttribute('content')), raster.readUInt32BE(16));
+    assert.equal(Number(await reader.locator('meta[property="og:image:height"]').getAttribute('content')), raster.readUInt32BE(20));
   } finally { await reader.close(); }
 }
 
@@ -54,6 +62,53 @@ export async function renamePage(page, origin) {
   assert.equal(await page.getByLabel('Page name', { exact: true }).inputValue(), 'Brightwell Support');
   assert.match(await page.getByRole('combobox', { name: 'Time zone', exact: true }).inputValue(), /Toronto/);
   await captureSetupScreen(page, 'settings-page');
+}
+
+export async function setPreviewAndFooter(page, context, publicOrigin) {
+  await page.locator(".settings-page:not([inert])").waitFor();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 630;
+    const art = canvas.getContext('2d');
+    art.fillStyle = '#123456';
+    art.fillRect(0, 0, canvas.width, canvas.height);
+    art.font = 'bold 210px sans-serif';
+    art.fillStyle = '#ffffff';
+    art.fillText('B', 500, 380);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const uploaded = page.waitForResponse(response => response.url().endsWith('/api/app/page-settings/theme-assets/share') && response.request().method() === 'POST');
+  await page.getByLabel('Link preview image', { exact: true }).setInputFiles({ name: 'preview.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  assert.equal((await uploaded).status(), 200);
+  for (const [field, value] of [
+    ['Support email', 'support@brightwell.example'],
+    ['Contact page', 'https://brightwell.example/contact'],
+    ['X / Twitter', 'https://x.example/brightwell'],
+    ['Facebook', 'https://facebook.example/brightwell'],
+  ]) await page.getByLabel(field, { exact: true }).fill(value);
+  const saved = page.waitForResponse(response => response.url().endsWith('/api/app/page-settings') &&
+    response.request().method() === 'PUT' && response.request().postDataJSON().theme?.publicFooter?.showOperatorSignIn === false);
+  await page.getByRole('checkbox', { name: /Show operator sign-in on the public page/ }).uncheck();
+  assert.equal((await saved).status(), 200);
+
+  const reader = await context.newPage();
+  try {
+    await reader.goto(publicOrigin);
+    const preview = new URL(await reader.locator('meta[property="og:image"]').getAttribute('content'));
+    assert.equal(preview.origin, new URL(publicOrigin).origin);
+    const raster = await reader.request.get(preview.href);
+    assert.match(raster.headers()['content-type'], /^image\/png/);
+    assert.deepEqual(await raster.body(), Buffer.from(png, 'base64'));
+    const support = reader.getByRole('region', { name: 'Need support?', exact: true });
+    assert.deepEqual(await support.getByRole('link').evaluateAll(links => links.map(link => link.href)), [
+      'mailto:support@brightwell.example', 'https://brightwell.example/contact', 'https://x.example/brightwell', 'https://facebook.example/brightwell',
+    ]);
+    assert.equal(await reader.locator('footer [data-lamp-signin]').count(), 0);
+    assert.equal((await reader.goto(new URL('/history/', publicOrigin).href)).status(), 200);
+    assert.equal(await reader.locator('footer[data-lamp-footer]').count(), 1);
+    assert.equal(await reader.locator('footer [data-lamp-signin]').count(), 0, 'the archive also respects the footer setting');
+  } finally { await reader.close(); }
 }
 
 export async function scheduleLocalMaintenance(page, origin, context, publicOrigin) {

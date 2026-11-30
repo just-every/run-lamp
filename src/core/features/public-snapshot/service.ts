@@ -1,3 +1,4 @@
+import { pngSize } from "../../shared/png-size";
 import type { ThemeAssets } from "../page-settings/theme-assets";
 import { themeAssetArtifacts } from "./theme-rendering";
 import type { RetainedSnapshotCache } from "../../platform/blobs/retained";
@@ -200,24 +201,35 @@ export function createPublicSnapshotService(
         if (previous && repository.loadMetrics) previous.source = { ...previous.source, metrics: await repository.loadMetrics() };
         const input = previous ?? await loadBuildSource(repository, generatedAt);
         nextStep("render snapshot");
-        const { source, feed, incidents, maintenance } = buildSources(input, generatedAt, protectedSnapshot || await readPrelaunch(blobs));
-        const iconAsset = (JSON.parse(source.settings.themeAssets ?? "{}") as ThemeAssets).icon;
-        const [logo, icon] = await Promise.all([
-          source.settings.logoKey ? blobs.getBytes(source.settings.logoKey) : null,
-          iconAsset ? blobs.getBytes(iconAsset.key) : null,
+        const { settings } = input.source;
+        const assets = JSON.parse(settings.themeAssets ?? "{}") as ThemeAssets;
+        const [logo, icon, share, prelaunch] = await Promise.all([
+          settings.logoKey ? blobs.getBytes(settings.logoKey) : null,
+          assets.icon ? blobs.getBytes(assets.icon.key) : null,
+          assets.share ? blobs.getBytes(assets.share.key) : null,
+          protectedSnapshot || readPrelaunch(blobs),
         ]);
-        if (iconAsset && !icon) throw new Error("Configured icon object is missing from object storage.");
-        if (iconAsset && iconAsset.contentType !== "image/png") throw new Error("Configured icon content type is invalid.");
-        if (source.settings.logoKey && !logo) throw new Error("Configured logo object is missing from object storage.");
-        const logoContentType = logo?.contentType ?? source.settings.logoContentType;
+        if (assets.icon && !icon) throw new Error("Configured icon object is missing from object storage.");
+        if (assets.icon && assets.icon.contentType !== "image/png") throw new Error("Configured icon content type is invalid.");
+        if (assets.share && !share) throw new Error("Configured link preview is missing from object storage.");
+        if (assets.share && assets.share.contentType !== "image/png") throw new Error("Configured link preview content type is invalid.");
+        if (settings.logoKey && !logo) throw new Error("Configured logo object is missing from object storage.");
+        const logoContentType = logo?.contentType ?? settings.logoContentType;
         if (logo && !logoContentType) throw new Error("Configured logo content type is missing.");
+        const shareImage = share ?? icon;
+        const shareSize = shareImage ? pngSize(shareImage.bytes) : null;
+        if (shareImage && !shareSize) throw new Error("Configured link preview has an invalid PNG header.");
+        input.source.shareImage = shareSize ?? undefined;
+        const { source, feed, incidents, maintenance } = buildSources(input, generatedAt, prelaunch);
         const version = createUlid();
         const logoUrl = logo && logoContentType ? logoDataUrl({ ...logo, contentType: logoContentType }) : null;
-        const iconUrl = icon && iconAsset ? logoDataUrl({ ...icon, contentType: iconAsset.contentType }) : null;
+        const iconUrl = icon ? logoDataUrl({ ...icon, contentType: "image/png" }) : null;
+        const shareUrl = share ? logoDataUrl({ ...share, contentType: "image/png" }) : iconUrl;
         const signIn = appOrigin ? new URL("/signin", appOrigin).href : undefined;
         const rendered = renderPublicSnapshot(source, generatedAt, policies, { logoDataUrl: logoUrl, iconDataUrl: iconUrl }, slots, signIn);
         // The masthead reads the original logo, including from a retained snapshot.
         if (logoUrl && logoContentType) rendered.artifacts.push({ key: "assets/logo", body: logoUrl.slice(logoUrl.indexOf(",") + 1), contentType: logoContentType, encoding: "base64" });
+        if (shareUrl) rendered.artifacts.push({ key: "assets/og.png", body: shareUrl.slice(shareUrl.indexOf(",") + 1), contentType: "image/png", encoding: "base64" });
         // Feed event order is independent of incident resolution order. Read
         // its first bounded page directly so later updates to older incidents
         // cannot disappear behind the recent incident window.
@@ -240,7 +252,7 @@ export function createPublicSnapshotService(
         }
         const page = rendered.artifacts.find(artifact => artifact.key === "page.html");
         const home: PreparedHome | undefined = signIn && page
-          ? { signIn, maintenance: page.body.includes('<p class="maintenance-window"') }
+          ? { signIn, maintenance: page.body.includes('<p class="maintenance-window"'), explicitFooter: true }
           : undefined;
         const bundle = encodeRetainedBundle({ version, generatedAt: rendered.generatedAt, generation, artifacts: rendered.artifacts });
         return { version, rendered, bundle, source, input, home };

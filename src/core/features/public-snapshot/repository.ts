@@ -71,6 +71,7 @@ export interface PublicSnapshotSource {
   metrics?: PublicMetric[];
   websiteUrl?: string | null;
   publicOrigin?: string;
+  shareImage?: { width: number; height: number };
   publicApiIds?: Record<string, string>;
   incidentImpacts?: Record<string, typeof componentStandingClaims.$inferSelect.state>;
   importedNamespaces?: string[];
@@ -90,6 +91,7 @@ export interface PublicSnapshotSource {
     groupCreatedAt?: string | null;
     groupUpdatedAt?: string | null;
     displayOrder: number;
+    pageOrder?: number | null;
     createdAt: string;
     updatedAt: string;
   }>;
@@ -209,6 +211,7 @@ export function createSnapshotRepository(
             groupCreatedAt: sql<string | null>`${componentGroups.createdAt}`.as("group_created_at"),
             groupUpdatedAt: sql<string | null>`${componentGroups.updatedAt}`.as("group_updated_at"),
             displayOrder: components.displayOrder,
+            pageOrder: components.pageOrder,
             createdAt: components.createdAt,
             updatedAt: components.updatedAt,
           })

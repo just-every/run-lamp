@@ -8,7 +8,7 @@
 .component + .component { border-top: 1px solid var(--line); }
 .component-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-width: 0; }
 .component-status { min-width: 0; }
-.component h4 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; letter-spacing: -.008em; overflow-wrap: anywhere; }
+.component-name :is(h3, h4) { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; letter-spacing: -.008em; overflow-wrap: anywhere; }
 .component-note { flex: 1 1 100%; margin: 0; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
 
 .uptime { min-width: 0; }

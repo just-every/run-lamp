@@ -22,14 +22,19 @@ export function registerComponentRoutes(app: Hono<AppEnv>, service: ComponentsSe
     return context.json({ components, groups });
   });
 
-  const moveSchema = z.object({ direction: z.enum(["up", "down"]), expectedIds: z.array(ulidSchema).min(2).max(1000), groupId: ulidSchema.nullable().default(null) }).strict();
+  const moveSchema = z.object({
+    direction: z.enum(["up", "down"]),
+    expectedIds: z.array(ulidSchema).min(2).max(2000),
+    groupId: ulidSchema.nullable().default(null),
+    scope: z.literal("page").optional(),
+  }).strict().refine(move => move.scope === "page" ? move.groupId === null : move.expectedIds.length <= 1000);
   for (const [path, kind] of [["components", "components"], ["component-groups", "groups"]] as const) {
     app.post(`/api/app/${path}/:id/move`, async (context) => {
       const id = ulidSchema.safeParse(context.req.param("id"));
       const input = moveSchema.safeParse(await context.req.json().catch(() => null));
       if (!id.success || !input.success) return context.json({ error: "A current list and move direction are required." }, 400);
       try {
-        await service.move(kind, id.data, input.data.direction, input.data.expectedIds, input.data.groupId);
+        await service.move(kind, id.data, input.data.direction, input.data.expectedIds, input.data.groupId, input.data.scope);
         return context.json({ moved: true });
       } catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "The order could not be changed." }, 409); }
     });

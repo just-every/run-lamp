@@ -4,6 +4,7 @@ import { appApi, useAppData } from "../../../app/client/ui/api";
 import { Button } from "../../../app/client/ui/button";
 import { Drawer } from "../../../app/client/ui/drawer";
 import { FormError, LoadingState } from "../../../app/client/ui/states";
+import { CataloguePageOrder } from "./catalogue-page-order";
 import { CatalogueTables } from "./catalogue-tables";
 
 export function CatalogueDrawer({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -55,14 +56,16 @@ function CatalogueWorkspace({ initial, onClose, onSaved }: { initial: CatalogueS
       <label className="form-label">CSV file<input type="file" accept=".csv,text/csv" disabled={busy} onChange={async event => { const file = event.target.files?.[0]; if (!file) return; setPreview(null); setError(null); try { setCsv(await file.text()); } catch (cause) { setError((cause as Error).message); } }} /></label>
       <label className="form-label">CSV contents<textarea rows={8} disabled={busy} value={csv} onChange={event => { setCsv(event.target.value); setPreview(null); setError(null); }} /></label>
       <details className="catalogue-csv-format"><summary>CSV format</summary>
-        <p>Required header: <code>name</code>. Optional headers: <code>id,group,description,display_order,group_order,internal,only_show_if_degraded,uptime_start_date,note,action</code>. Dates use YYYY-MM-DD; visibility values use true or false. Quote fields containing commas, quotes or newlines.</p>
-        <p>Rows without an ID create components. Existing components remain unless a row names their ID and sets action to delete. New group names create groups. Positions start at zero.</p>
+        <p><code>name</code> is required. Optional headers include <code>id,group,description,display_order,group_order,page_order,internal,only_show_if_degraded,uptime_start_date,note,action</code>. Use YYYY-MM-DD for dates and true or false for visibility. Quote fields containing commas, quotes or newlines.</p>
+        <p>To set the public page order, use <code>group_order</code> for groups and <code>page_order</code> for standalone components. Use <code>display_order</code> to order members within a group. Positions start at zero.</p>
+        <p>Rows without an ID create components. Existing components remain unless a row names their ID and sets action to delete. New group names create groups.</p>
       </details>
     </section>}
     {error && <><FormError>{error}</FormError><Button variant="secondary" type="button" disabled={busy} onClick={reload}>Reload</Button></>}
     {preview && <section className="data-card" aria-label="Catalogue review"><h3>Review changes</h3><p role="status">Dry run complete. Nothing has been written.</p><p>Components: {preview.counts.components.created} created, {preview.counts.components.changed} changed, {preview.counts.components.deleted} deleted. Groups: {preview.counts.groups.created} created, {preview.counts.groups.changed} changed, {preview.counts.groups.deleted} deleted.</p>
       {preview.removed.components.length > 0 && <p>Components to delete: {preview.removed.components.join(", ")}</p>}{preview.removed.groups.length > 0 && <p>Groups to delete: {preview.removed.groups.join(", ")}</p>}
-      {mode === "csv" && <details><summary>Inspect the resulting catalogue</summary><CatalogueTables catalogue={preview.catalogue} disabled onChange={() => {}} /></details>}
+      <CataloguePageOrder catalogue={preview.catalogue} />
+      {mode === "csv" && <details><summary>Inspect the resulting catalogue</summary><CatalogueTables catalogue={preview.catalogue} disabled showPageOrder={false} onChange={() => {}} /></details>}
     </section>}
     <div className="drawer-actions"><Button variant="secondary" type="button" disabled={busy} onClick={onClose}>Cancel</Button><Button variant="secondary" type="button" disabled={busy} onClick={review}>{busy ? "Working…" : "Review changes"}</Button><Button type="button" disabled={busy || !preview} onClick={apply}>{busy ? "Working…" : "Apply reviewed changes"}</Button></div>
   </div>;

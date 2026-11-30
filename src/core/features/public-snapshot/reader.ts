@@ -5,10 +5,10 @@ import { readRetainedArtifact } from "../../platform/blobs/retained-bundle";
 import { PRELAUNCH_ROBOTS_KEY } from "../prelaunch/policy";
 import { readGenerationArtifact } from "./generation-cache";
 
-export const PUBLIC_SNAPSHOT_RENDERER_VERSION = "lamp-public-snapshot-v37";
+export const PUBLIC_SNAPSHOT_RENDERER_VERSION = "lamp-public-snapshot-v38";
 export const CURRENT_POINTER_KEY = "snapshots/current.json";
 export const STALE_MARKER_KEY = "snapshots/stale.json";
-export interface PreparedHome { signIn: string; maintenance: boolean }
+export interface PreparedHome { signIn: string; maintenance: boolean; explicitFooter?: true }
 
 export interface SnapshotPointer {
   version: string;

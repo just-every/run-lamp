@@ -19,6 +19,7 @@ import {
 } from "../../shared/schema";
 import type { ComponentState } from "../../shared/domain";
 import type { ComponentGroupUpdateInput, ComponentUpdateInput } from "../../shared/schemas";
+import { reorderComponentPage, reorderComponents, type ComponentOrderKind } from "./component-order.repository";
 
 export type StoredComponent = typeof components.$inferSelect;
 export type CurrentComponentClaim = { componentId: string; state: ComponentState; causeType: "standing-claim" | "incident" | "maintenance" | "vendor" };
@@ -37,7 +38,8 @@ export type ComponentReadPage<T> = { limit: number; before: T | null };
 export interface ComponentRepository {
   listComponents(): Promise<Array<StoredComponent & { groupName: string | null }>>;
   listCurrentClaims(componentIds: string[]): Promise<CurrentComponentClaim[]>;
-  reorder(kind: "components" | "groups", expectedIds: string[], orderedIds: string[], groupId: string | null): Promise<void>;
+  reorder(kind: ComponentOrderKind, expectedIds: string[], orderedIds: string[], groupId: string | null): Promise<void>;
+  reorderPage(kind: ComponentOrderKind, id: string, expectedIds: string[], orderedIds: string[]): Promise<void>;
   listGroups(): Promise<StoredComponentGroup[]>;
   findComponent(componentId: string): Promise<StoredComponent | null>;
   findStandingClaimState(componentId: string): Promise<ComponentState | null>;
@@ -79,6 +81,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
           onlyShowIfDegraded: components.onlyShowIfDegraded,
           uptimeStartDate: components.uptimeStartDate,
           displayOrder: components.displayOrder,
+          pageOrder: components.pageOrder,
           note: components.note,
           createdAt: components.createdAt,
           updatedAt: components.updatedAt,
@@ -114,26 +117,8 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
       `).bind(ids, ids, ids, ids).all<CurrentComponentClaim>();
       return result.results;
     },
-    async reorder(kind, expectedIds, orderedIds, groupId) {
-      const table = kind === "groups" ? "component_groups" : "components";
-      const scope = kind === "groups" ? "1 = 1" : "group_id IS ?";
-      const scopeBindings = kind === "groups" ? [] : [groupId];
-      // D1 batches are transactions. Compare the complete current membership and
-      // order inside that transaction, before touching ordering alone. A stale
-      // move cannot partially apply or move a concurrently regrouped component.
-      const guard = binding.prepare(`SELECT CASE WHEN
-        (SELECT json_group_array(id) FROM (SELECT id FROM ${table} WHERE ${scope} ORDER BY display_order, id)) = ?
-        THEN 1 ELSE json('Ordering changed; refresh and try again.') END`)
-        .bind(...scopeBindings, JSON.stringify(expectedIds));
-      const timestamp = new Date().toISOString();
-      const statements = [guard];
-      // Group positions are unique; first move all into a disjoint negative
-      // range, then assign the complete contiguous order in the same batch.
-      if (kind === "groups") statements.push(binding.prepare("UPDATE component_groups SET display_order = -display_order - 1"));
-      statements.push(...orderedIds.map((id, index) => binding.prepare(`UPDATE ${table} SET display_order = ?, updated_at = ? WHERE id = ?`).bind(index, timestamp, id)));
-      try { await binding.batch(statements); }
-      catch (cause) { if (cause instanceof Error && cause.message.includes("malformed JSON")) throw new Error("Ordering changed in another tab. Refresh and try again."); throw cause; }
-    },
+    reorder: (kind, expectedIds, orderedIds, groupId) => reorderComponents(binding, kind, expectedIds, orderedIds, groupId),
+    reorderPage: (kind, id, expectedIds, orderedIds) => reorderComponentPage(binding, kind, id, expectedIds, orderedIds),
     async listGroups() {
       return database.select().from(componentGroups).orderBy(componentGroups.displayOrder, componentGroups.id).all();
     },
@@ -403,8 +388,8 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     },
     async insertComponent(input, initialState) {
       await binding.batch([
-        binding.prepare(`INSERT INTO components (id,group_id,name,description,region,internal,only_show_if_degraded,uptime_start_date,display_order,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-          .bind(input.id, input.groupId, input.name, input.description, input.region ?? null, input.internal ? 1 : 0, input.onlyShowIfDegraded ? 1 : 0, input.uptimeStartDate ?? null, input.displayOrder, input.note, input.createdAt, input.updatedAt),
+        binding.prepare(`INSERT INTO components (id,group_id,name,description,region,internal,only_show_if_degraded,uptime_start_date,display_order,page_order,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(input.id, input.groupId, input.name, input.description, input.region ?? null, input.internal ? 1 : 0, input.onlyShowIfDegraded ? 1 : 0, input.uptimeStartDate ?? null, input.displayOrder, input.groupId === null ? input.pageOrder ?? null : null, input.note, input.createdAt, input.updatedAt),
         binding.prepare(`INSERT INTO component_claim_events (id,component_id,cause_type,cause_id,state,changed_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)`)
           .bind(initialState.event.id, initialState.event.componentId, initialState.event.causeType, initialState.event.causeId, initialState.event.state, initialState.event.changedAt, initialState.event.createdAt, initialState.event.updatedAt),
         binding.prepare(`INSERT INTO component_state_history (id,component_id,previous_state,new_state,cause_type,cause_id,operator_id,changed_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
@@ -414,7 +399,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     async updateComponent(componentId, input) {
       // Drizzle omits undefined fields: an edit without an explicit order leaves
       // display_order untouched in the UPDATE itself, even across concurrent moves.
-      const result = await database.update(components).set(input).where(eq(components.id, componentId)).returning({ id: components.id });
+      const result = await database.update(components).set({ ...input, pageOrder: input.groupId === null ? input.pageOrder : null }).where(eq(components.id, componentId)).returning({ id: components.id });
       return result.length > 0;
     },
     async deleteComponent(componentId, operatorId) {
