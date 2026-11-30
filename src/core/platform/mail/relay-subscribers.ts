@@ -2,9 +2,17 @@ import { RerMailSender } from "./rer";
 import type { MailSendRepository } from "./repository";
 
 /** off: the relay takes no subscribers for this Business yet (409 business_mail_subscribers_domain_unproved). */
-export type RelayConfirmAnswer = "accepted" | "check_failed" | "limited" | "unavailable" | "off";
+/** busy: the relay is holding this sign-up back (429 subscriber_confirm_busy) and sent nothing; try again after retryAfterSeconds. */
+export type RelayBusy = { answer: "busy"; retryAfterSeconds: number };
+export type RelayConfirmAnswer = "accepted" | "check_failed" | "limited" | "unavailable" | "off" | RelayBusy;
 export type RelaySubscriberState = "none" | "pending" | "confirmed" | "unsubscribed" | "off";
 const states: readonly RelaySubscriberState[] = ["none", "pending", "confirmed", "unsubscribed"];
+
+const DEFAULT_RETRY_AFTER_SECONDS = 3600;
+function retryAfterSeconds(header: string | null) {
+  const seconds = Number(header);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : DEFAULT_RETRY_AFTER_SECONDS;
+}
 
 /** The platform relay's three subscriber calls (platform public/agents/business.md, "Mail to a tool's subscribers"),
  * with the installation's MAIL_API_KEY. The relay sends the confirmation in its own words, hosts the confirm and
@@ -40,10 +48,14 @@ export class RelaySubscriberMail {
   /** The relay verifies the visitor's Turnstile token itself (a token verifies once), so Lamp passes it unverified. */
   async confirm(email: string, turnstileToken: string, remoteIp: string | undefined): Promise<RelayConfirmAnswer> {
     const response = await this.post("/api/managed-mail/subscribers/confirm", { email, turnstileToken, ...(remoteIp ? { remoteIp } : {}) });
+    if (response.status === 429) {
+      const code = (await response.json<{ code?: string }>().catch(() => null))?.code;
+      if (code === "subscriber_confirm_busy") return { answer: "busy", retryAfterSeconds: retryAfterSeconds(response.headers.get("Retry-After")) };
+      return "limited";
+    }
     await response.body?.cancel();
     if (response.status === 202) return "accepted";
     if (response.status === 403) return "check_failed";
-    if (response.status === 429) return "limited";
     if (response.status === 503) return "unavailable";
     if (response.status === 409) return "off";
     throw new Error(`The mail relay answered the subscriber confirmation with HTTP ${response.status}.`);

@@ -11,7 +11,7 @@ import type { PublicWriteRateLimiter } from "../../platform/security/rate-limite
 import { bodyLimit } from "hono/body-limit";
 import { ulidSchema } from "../../shared/ids";
 import { applyPublicIsolationHeaders } from "../public-snapshot/headers";
-import { renderSubscribeResult, renderSubscriberManagementPage, renderSubscriberTokenPage, type SubscribersService } from "./service";
+import { confirmationMessage, confirmationTitle, renderSubscribeResult, renderSubscriberManagementPage, renderSubscriberTokenPage, type SubscribersService } from "./service";
 import { registerSubscriberIntakeRoutes } from "./intake-routes";
 import { webhookFormatSchema } from "./webhook-format";
 import { answerPublicSubscribeChallenge, type createPublicSubscribeCheck } from "./public-subscribe-check";
@@ -91,6 +91,10 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
         if (await options.check?.(context.req.raw, body)) {
           const answer = await service.requestRelaySubscription(parsed.data.email, token, context.req.header("CF-Connecting-IP")?.trim() || undefined, componentIds, formPreferences(body));
           if (answer === "check_failed") return checkFailed();
+          if (typeof answer === "object") {
+            const hours = Math.max(1, Math.ceil(answer.retryAfterSeconds / 3600));
+            return result("Too many sign-ups right now", `Too many sign-ups right now; try again in ${hours} ${hours === 1 ? "hour" : "hours"}.`, 429);
+          }
           if (answer === "limited") return result("Too many requests", "This page is taking a lot of subscriptions right now. Try again in a minute.", 429);
           if (answer === "unavailable") return result("Subscriptions unavailable", "Subscriptions are unavailable right now. Try again later.", 503);
           if (answer === "off") return unavailable();
@@ -102,7 +106,7 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
       // Preserve the same response for active, pending and suppressed requests.
       if (!context.req.header("Accept")?.includes("text/html")) return options.localMail
         ? result("Local subscription", "No email was sent on this computer. The local owner can confirm pending subscribers in Subscribers → Delivery log.", 202)
-        : result("Check your inbox", "Check your email to confirm or manage this subscription.", 202);
+        : result(confirmationTitle, confirmationMessage("this address"), 202);
       return tokenResponse(context.req.raw, renderSubscribeResult({ email: parsed.data.email, components: await service.componentNames(componentIds) }, brand, options.localMail), 202);
     } catch (error) {
       if (error instanceof SubscriberLimitError) return full(context.req.raw, brand);

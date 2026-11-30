@@ -79,13 +79,17 @@ export function renderSubscriberTokenPage(title: string, body: string, brand: Pu
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(title)} · ${escapeHtml(brand.pageName)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body><main class="page subscriber-page">${publicMasthead(brand, subscribeOffered ? "subscribe" : undefined, subscribeOffered)}<section class="subscriber-document" aria-labelledby="subscriber-title">${mark}<h1 id="subscriber-title">${escapeHtml(title)}</h1>${body}</section></main></body></html>`;
 }
 
+/** The 202 answer never claims mail went out: the relay may hold or refuse a confirmation without saying so. */
+export const confirmationTitle = "A confirmation may arrive soon";
+export const confirmationMessage = (address: string) => `If ${address} can get updates, a confirmation arrives within a few minutes.`;
+
 /** What a visitor sees right after the subscribe form. The same for new, pending, active and suppressed addresses. */
 export function renderSubscribeResult(input: { email: string; components: string[] }, brand: PublicBrand, localMail = false) {
   const email = `<strong class="subscriber-email">${escapeHtml(input.email)}</strong>`;
   const scope = `<div class="subscriber-scope"><p class="subscriber-kicker">You'll hear about</p><p class="subscriber-scope-value">${input.components.length ? input.components.map(escapeHtml).join(", ") : "All components"}</p></div>`;
   const again = `<p><a class="subscriber-again" href="/#subscribe">Wrong address? Subscribe again <span aria-hidden="true">→</span></a></p>`;
   if (localMail) return renderSubscriberTokenPage("Local subscription", `<p>No email was sent on this computer for ${email}.</p>${scope}<p>The local owner can confirm pending subscribers in Subscribers → Delivery log.</p>${again}`, brand, "mail");
-  return renderSubscriberTokenPage("Check your inbox", `<p>If ${email} can get ${escapeHtml(brand.pageName)} updates, a link to confirm them is on its way.</p>${scope}<p>Confirmation links work for 3 days. An address that already asked today gets no second link.</p>${again}`, brand, "mail");
+  return renderSubscriberTokenPage(confirmationTitle, `<p>${confirmationMessage(email)}</p>${scope}<p>Confirmation links work for 3 days. An address that already asked today gets no second link.</p>${again}`, brand, "mail");
 }
 
 function escapeHtml(value: string) {

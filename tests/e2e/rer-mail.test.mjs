@@ -476,7 +476,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
     const { provider, ready, recipients } = configuration;
     const state = await mkdtemp(join(tmpdir(), 'synthetic-lamp-sender-'));
     const submissions = [], relayCalls = [], relayStates = new Map();
-    let relayDomainProved = false;
+    let relayDomainProved = false, relayBusy = false;
     const runtime = new Miniflare(convertV4MiniflareOptions({
       name: 'synthetic-lamp-sender', modules: true, script: built.outputFiles[0].text,
       port: 0, inspectorPort: 0, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'],
@@ -499,6 +499,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           assert.equal(request.headers.get('Authorization'), 'Bearer synthetic-lamp-managed-key');
           relayCalls.push({ door: url.pathname.slice('/api/managed-mail/subscribers/'.length), body });
           if (!relayDomainProved) return Response.json({ code: 'business_mail_subscribers_domain_unproved' }, { status: 409 });
+          if (url.pathname.endsWith('/confirm') && relayBusy) return Response.json({ code: 'subscriber_confirm_busy' }, { status: 429, headers: { 'Retry-After': '7200' } });
           if (url.pathname.endsWith('/confirm')) return body.turnstileToken === 'synthetic-turnstile-pass' ? Response.json({ accepted: true }, { status: 202 }) : Response.json({ code: 'subscriber_check_failed' }, { status: 403 });
           if (url.pathname.endsWith('/status')) return Response.json({ list: 'updates', state: relayStates.get(body.email) ?? 'none' });
           return relayStates.get(body.to) === 'confirmed' ? Response.json({ accepted: true, queued: true, messageId: `<synthetic-lamp-update-${relayCalls.length}@relay.example.test>` }, { status: 202 })
@@ -576,6 +577,14 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           [reader, pending].map(email => ({ email, turnstileToken: 'synthetic-turnstile-pass', remoteIp: '192.0.2.7' })), 'the token goes to the relay unverified');
         assert.equal(submissions.length, 0, 'Lamp sends no confirmation of its own');
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'pending']]);
+        // The relay holds a sign-up back (busy): the page says so with 429 and stores nothing, rather than answering as if mail was sent.
+        relayBusy = true;
+        const busy = await subscribe('busy-reader@example.test', 'synthetic-turnstile-pass');
+        assert.equal(busy.status, 429);
+        assert.match(await busy.text(), /\b2\b/, 'the wait shown is the relay\'s Retry-After (7200 seconds) in hours');
+        assert.equal(confirms().at(-1).body.email, 'busy-reader@example.test');
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'pending']]);
+        relayBusy = false;
         // The incident's first update goes out while both addresses are unconfirmed: nobody is sent it.
         const created = await call('/api/app/components', { groupId: null, name: 'Payments', description: '', internal: false, displayOrder: 0, note: '' });
         assert.equal(created.status, 201); const component = (await created.json()).component;
