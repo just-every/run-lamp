@@ -3,6 +3,12 @@ import type { ComponentState } from "../../shared/domain";
 
 import { escapeHtml, escapeXml } from "./format";
 
+import workingShareImage from "./assets/share-working.png?inline";
+import slowShareImage from "./assets/share-slow.png?inline";
+import partialShareImage from "./assets/share-partial.png?inline";
+import downShareImage from "./assets/share-down.png?inline";
+import maintenanceShareImage from "./assets/share-maintenance.png?inline";
+
 export interface BrandSnapshot {
   settings: { logoKey: string | null; pageName: string };
   overall: ComponentState;
@@ -37,6 +43,19 @@ export function renderBrandSvg(model: BrandSnapshot, kind: "favicon" | "og" | "m
   const cy = kind === "favicon" ? 27 : 110;
   const status = kind === "mark" || (kind === "favicon" && icon) ? "" : `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${stateColor(overall)}" stroke="white" stroke-width="${kind === "favicon" ? 7 : 14}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(kind === "mark" ? settings.pageName : `${settings.pageName}: ${componentStateLabel(overall)}`)}">${mark}${status}${label}</svg>`;
+}
+
+const stockShareImages: Record<ComponentState, string> = {
+  Operational: workingShareImage,
+  "Degraded performance": slowShareImage,
+  "Partially unavailable": partialShareImage,
+  "Major outage": downShareImage,
+  "Under maintenance": maintenanceShareImage,
+};
+
+export function sharePngBody(overall: ComponentState, uploaded?: string | null) {
+  const image = uploaded ?? stockShareImages[overall];
+  return image.slice(image.indexOf(",") + 1);
 }
 
 export const defaultShareImageSize = { width: 1200, height: 630 };

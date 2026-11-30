@@ -42,8 +42,9 @@ const editableSettings = settings => Object.fromEntries(['pageName', 'tagline', 
 async function buildMailWorker(input = { entryPoints: ['tests/e2e/rer-mail.worker.ts'] }) {
   return build({ ...input, bundle: true, format: 'esm', platform: 'browser', write: false,
     external: ['cloudflare:workers', 'node:*'], define: { 'import.meta.env.DEV': 'false' },
+    loader: { '.png': 'dataurl', '.woff2': 'dataurl' },
     plugins: [{ name: 'renderer-assets', setup(builder) {
-      builder.onResolve({ filter: /\?(inline|raw)$/ }, args => ({ path: resolve(args.resolveDir, args.path.split('?')[0]), namespace: 'asset' }));
+      builder.onResolve({ filter: /\?raw$/ }, args => ({ path: resolve(args.resolveDir, args.path.split('?')[0]), namespace: 'asset' }));
       builder.onLoad({ filter: /.*/, namespace: 'asset' }, async args => ({ contents: `export default ${JSON.stringify(await readFile(args.path, 'utf8'))}`, loader: 'js' }));
     } }],
   });

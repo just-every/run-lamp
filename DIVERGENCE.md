@@ -2078,7 +2078,7 @@ own instances and existing retry eligibility.
 ## Company status page controls — 30 November 2026
 
 A separate square icon appears in the tab as supplied. The status title still
-describes the current state. The square icon is also served as a PNG for link previews. Companies can upload a separate PNG. Pages with neither upload use the built-in 1200 × 630 PNG.
+describes the current state. The square icon is also served as a PNG for link previews. Companies can upload a separate PNG. Pages with neither upload use a built-in 1200 × 630 PNG for their current overall status.
 Named groups and standalone components share the public page order. Standalone
 components appear under their own names. Older catalogues keep their relative
 order until the operator moves an entry.

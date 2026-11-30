@@ -25,7 +25,7 @@ import { publicStyles } from "./public-styles";
 import { publicIcon } from "./icons";
 import type { StoredThemeAssets } from "../page-settings/theme-assets";
 import { defaultPublicSnapshotPolicies, type PublicSnapshotPolicies } from "./policies";
-import { openGraphBrand, renderBrandSvg } from "./branding";
+import { openGraphBrand, renderBrandSvg, sharePngBody } from "./branding";
 import { footerSignIn, publicAccessibilityReportPath, publicSupportBlock } from "./public-footer";
 import { statusPayload, updateSummary } from "./feed-widget";
 import { renderWidget } from "./widget";
@@ -266,7 +266,7 @@ function renderHistory(model: ReturnType<typeof toPublicModel>, slots: LampServe
   return pageShell(`${month ?? "History"} · ${model.settings.pageName}`, `${renderHistoryContent(model, month)}`, model, slots, "history");
 }
 
-export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt = new Date().toISOString(), policies: PublicSnapshotPolicies = defaultPublicSnapshotPolicies, branding: { logoDataUrl: string | null; iconDataUrl?: string | null } = { logoDataUrl: null }, slots: LampServerSlots = {}, signIn?: string): RenderedSnapshot {
+export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt = new Date().toISOString(), policies: PublicSnapshotPolicies = defaultPublicSnapshotPolicies, branding: { logoDataUrl: string | null; iconDataUrl?: string | null; shareDataUrl?: string | null } = { logoDataUrl: null }, slots: LampServerSlots = {}, signIn?: string): RenderedSnapshot {
   const model = toPublicModel(source, generatedAt, policies);
   const dependencies = source.dependencies ?? [];
   const vendorMarkup = dependencies.length ? `<section class="history" aria-label="Upstream providers"><h2>Upstream providers</h2><p>Vendor reports are separate from buyer incidents.</p>${dependencies.map(row => {
@@ -293,6 +293,7 @@ export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt =
     { key: "assets/status-page.css", body: publicStyles(model.settings.accentColor, model.theme, model.origin, (JSON.parse(model.settings.themeAssets ?? "{}") as StoredThemeAssets).headerText), contentType: "text/css; charset=utf-8" },
     { key: "assets/mark.svg", body: renderBrandSvg({ settings: model.settings, overall: model.overall, logoDataUrl: branding.logoDataUrl, iconDataUrl: branding.iconDataUrl }, "mark"), contentType: "image/svg+xml; charset=utf-8" },
     { key: "assets/favicon.svg", body: renderBrandSvg({ settings: model.settings, overall: model.overall, logoDataUrl: branding.logoDataUrl, iconDataUrl: branding.iconDataUrl }, "favicon"), contentType: "image/svg+xml; charset=utf-8" },
+    { key: "assets/og.png", body: sharePngBody(model.overall, branding.shareDataUrl), contentType: "image/png", encoding: "base64" },
     { key: "assets/og.svg", body: renderBrandSvg({ settings: model.settings, overall: model.overall, logoDataUrl: branding.logoDataUrl, iconDataUrl: branding.iconDataUrl }, "og"), contentType: "image/svg+xml; charset=utf-8" },
     { key: "not-found.html", body: renderNotFoundPage(model, slots), contentType: "text/html; charset=utf-8" },
     ...model.incidents.map((incident) => ({ key: `incidents/${encodeURIComponent(incident.reference)}.html`, body: renderIncidentPage(incident, model, slots), contentType: "text/html; charset=utf-8" })),

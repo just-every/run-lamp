@@ -122,7 +122,7 @@ async function assertPublicBranding(j, { state, pageName, logoBytes, previousVer
     assert.match(response.headers.get('content-type') ?? '', type, url.pathname);
     assert.notEqual(response.headers.get('x-lamp-snapshot-state'), 'stale', url.pathname);
     assert.equal(response.headers.get('x-lamp-snapshot-version'), version, url.pathname);
-    return response.text();
+    return response;
   };
 
   const elements = descendants(parse(html));
@@ -146,7 +146,7 @@ async function assertPublicBranding(j, { state, pageName, logoBytes, previousVer
   const socialUrl = new URL(socialHref);
 
   const readArtwork = async url => {
-    const svg = parseFragment(await readArtifact(url, /^image\/svg\+xml\b/)).childNodes.find(node => node.tagName === 'svg');
+    const svg = parseFragment(await (await readArtifact(url, /^image\/svg\+xml\b/)).text()).childNodes.find(node => node.tagName === 'svg');
     assert.ok(svg, `${url.pathname} serves SVG artwork`);
     const image = svg.childNodes.find(node => node.tagName === 'image');
     const embedded = attribute(image, 'href')?.match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);
@@ -158,15 +158,20 @@ async function assertPublicBranding(j, { state, pageName, logoBytes, previousVer
   const mark = favicon.find(node => node.tagName === 'circle');
   assert.ok(Number(attribute(mark, 'r')) > 0, 'the favicon draws a state mark over the logo');
   const stateMark = attribute(mark, 'fill');
-  const css = await readArtifact(new URL(stylesheetHref, j.publicOrigin), /^text\/css\b/);
+  const css = await (await readArtifact(new URL(stylesheetHref, j.publicOrigin), /^text\/css\b/)).text();
   const stateColor = state === 'Operational' ? '--ok' : '--down';
   const publicColor = css.match(new RegExp(`${stateColor}:\\s*(#[a-fA-F0-9]+)`))?.[1];
   assert.ok(publicColor, `the public stylesheet exposes the ${state} color`);
   assert.equal(stateMark, publicColor, `the favicon mark matches the public ${state} color`);
 
-  const social = await readArtwork(socialUrl);
-  assert.deepEqual(social.filter(node => node.tagName === 'text').map(nodeText), [expectedTitle], 'the served Open Graph image visibly states the public overall status');
-  return { version, stateMark, labelText, faviconPath: faviconUrl.pathname, socialPath: socialUrl.pathname };
+  assert.equal(metadata('og:image:alt'), expectedTitle);
+  const social = Buffer.from(await (await readArtifact(socialUrl, /^image\/png\b/)).arrayBuffer());
+  assert.equal(social.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(Number(metadata('og:image:width')), social.readUInt32BE(16));
+  assert.equal(Number(metadata('og:image:height')), social.readUInt32BE(20));
+  const legacySocial = await readArtwork(new URL('/assets/og.svg', j.publicOrigin));
+  assert.deepEqual(legacySocial.filter(node => node.tagName === 'text').map(nodeText), [expectedTitle], 'the legacy artwork still carries the public overall status');
+  return { version, stateMark, labelText, faviconPath: faviconUrl.pathname, socialPath: socialUrl.pathname, social };
 }
 
 function rssItems(xml) {
@@ -953,8 +958,9 @@ test('SUB-019 PAGE-001 PAGE-002 PAGE-003 PAGE-004 PAGE-007 PAGE-008 PAGE-009 PAG
       ...branding, state: 'Major outage', previousVersion: workingBrand.version,
     });
     assert.notEqual(outageBrand.stateMark, workingBrand.stateMark, 'the standing claim changes the favicon mark while retaining the logo');
+    assert.notDeepEqual(outageBrand.social, workingBrand.social, 'the standing claim selects a different status PNG for link previews');
     await j.json(brandingClaimPath, 'PUT', { state: null });
-    console.info(`PROBE PAGE-012 4: logo upload and native standing claim -> ${workingBrand.labelText} to ${outageBrand.labelText}; ${outageBrand.faviconPath} retained the upload bytes and changed mark; the same-origin ${outageBrand.socialPath} text and Open Graph title matched each public label`);
+    console.info(`PROBE PAGE-012 4: logo upload and native standing claim -> ${workingBrand.labelText} to ${outageBrand.labelText}; ${outageBrand.faviconPath} retained the upload bytes and changed mark; the same-origin ${outageBrand.socialPath} changed artwork while its Open Graph title matched each public label`);
     const iconPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQ7poIAAISAT/YErM2AAAAAElFTkSuQmCC', 'base64');
     const icon = new FormData(); icon.set('file', new Blob([iconPng], { type: 'image/png' }), 'icon.png');
     const iconMultipart = new Request(j.appOrigin + '/api/app/page-settings/theme-assets/icon', { method: 'POST', body: icon });

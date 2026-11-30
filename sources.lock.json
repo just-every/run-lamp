@@ -544,7 +544,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "21eeaa8fad8618b7d721ef3506ad8cc22006f426071533e65f8a93c19d8d5499",
+      "sha256": "c082464dc89c6e7260e5b9d7080db7185f93dbfcf04d537d717ae4a2bed608b9",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -6271,8 +6271,24 @@
       "sha256": "0c13deed649271224eeed37e7f0badf8bd08099585c15cc61bcbe5624a30d32d",
       "executable": false
     },
-    "src/core/features/public-snapshot/assets/default-share.png": {
-      "sha256": "362e2351d9ad2dcfd03e11a4d24f1d258bad55cd77e2c193e359fe75f7300377",
+    "src/core/features/public-snapshot/assets/share-down.png": {
+      "sha256": "c8c66b088f0eca5c884d4fe58962da5b43666465fc428d861d44a67896e4f7b9",
+      "executable": false
+    },
+    "src/core/features/public-snapshot/assets/share-maintenance.png": {
+      "sha256": "ab5e76fc6346cf26a64939d45626f8cdf335b3ea3ab6edbf05d511f17ccbd0ab",
+      "executable": false
+    },
+    "src/core/features/public-snapshot/assets/share-partial.png": {
+      "sha256": "9157d9301bfba808b4106c728a00d627573196ed43316f77220d00405d746c8b",
+      "executable": false
+    },
+    "src/core/features/public-snapshot/assets/share-slow.png": {
+      "sha256": "89a346f36b84490b9dc507789d11f1b90b58dfae7ac2d4018409b5e9004443b5",
+      "executable": false
+    },
+    "src/core/features/public-snapshot/assets/share-working.png": {
+      "sha256": "08dcac90f9a2bc48aee4dc578c90c8b1deecb10d9ea08a21e2621a3783df6a4d",
       "executable": false
     },
     "src/core/features/public-snapshot/badges.ts": {
@@ -6284,7 +6300,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/branding.ts": {
-      "sha256": "62d4ea81ce93675c40f02d85d5a7c92756a66a8f3be3450f36251193658f1164",
+      "sha256": "7bc8eb0626e4c48d8af26da35a712851e271a4bbad5a44b134a2db16f922da90",
       "executable": false
     },
     "src/core/features/public-snapshot/build-source.ts": {
@@ -6452,7 +6468,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/renderer.ts": {
-      "sha256": "86a07d819255a9ff83f898efcb3d37032eed8b194624f637b250d7f5a918287a",
+      "sha256": "5e0081aa9e702d187adc8dd2765c2dce061197fbd684e9d233e53ae48473bb92",
       "executable": false
     },
     "src/core/features/public-snapshot/report-markup.ts": {
@@ -6480,7 +6496,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/service.ts": {
-      "sha256": "08d97dbb293bde84da0d82ecb6057f0699972e8a197999fa354c5196aab14f25",
+      "sha256": "b7776f2f6d19753e8ce6eaadb7d7a93e55dcde9ba43b519a1fcdceca723ce4aa",
       "executable": false
     },
     "src/core/features/public-snapshot/state-colors.json": {
@@ -8676,7 +8692,7 @@
       "executable": false
     },
     "tests/chat-desk/runtime.mjs": {
-      "sha256": "a416693d559ce6f1ee9648c771a4fcaadb5dcb347801e0c731a4fbb1e2354d48",
+      "sha256": "cae87c21d8178fc67a7698d623c70ea2e37c60c9d23024d95ee5562d1b3c46a2",
       "executable": false
     },
     "tests/chat-desk/settings-browser-flow.mjs": {
@@ -9092,7 +9108,7 @@
       "executable": false
     },
     "tests/e2e/helpers/pagerduty-flow.mjs": {
-      "sha256": "c69807ae565da1f4a52a459b7bdd0fd954325f5ce4b95829ded20383c1b7147f",
+      "sha256": "071d8cb0901ffb047ecadabe128ef8ef14e4b99c676e427ec1ab269812a3bd4b",
       "executable": false
     },
     "tests/e2e/helpers/per-update-channels-flow.mjs": {
@@ -9436,7 +9452,7 @@
       "executable": false
     },
     "tests/e2e/public-contract.test.mjs": {
-      "sha256": "8db614b0eddeeb018149d426d8d02e8b5bd7c902c4666ab72fa9ecf426eafd55",
+      "sha256": "24077e7039421f5de1a49a3d5f93c4b6ad1d10f41cbf690c3a52f8550e0e4094",
       "executable": false
     },
     "tests/e2e/publishing-browser.test.mjs": {
@@ -9460,7 +9476,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "a26bd4438109699afb5655a33f65126f247339b0baceb25df3b6ddac5062904a",
+      "sha256": "6b5c465abf0f35be0705aabe60b669e2f0b80d5313a87c7bcc979f0f318b01fa",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {
