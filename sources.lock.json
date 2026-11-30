@@ -9104,7 +9104,7 @@
       "executable": false
     },
     "tests/e2e/helpers/operator-roles-flow.mjs": {
-      "sha256": "cc31bfb7c2fc86c61d9b4a907e284dc97060513508299d13fd6751b47d87ff29",
+      "sha256": "e64b61c86a94b30af95d147c4ea58bfede2dfaa807fd920b6361a007a7c712f3",
       "executable": false
     },
     "tests/e2e/helpers/pagerduty-flow.mjs": {
@@ -9456,7 +9456,7 @@
       "executable": false
     },
     "tests/e2e/publishing-browser.test.mjs": {
-      "sha256": "19eb3cf87e38ad7f308de926908c05e609cabea113f717b55b637da7e9d48143",
+      "sha256": "50806266ee73773ce76556091e8a4dc127f404db0b3ba9cffe15a013eb86a58d",
       "executable": false
     },
     "tests/e2e/publishing-contract.test.mjs": {

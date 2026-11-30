@@ -19,6 +19,7 @@ import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 
 import { insertRealOperatorSession } from "./real-session-helper.mjs";
+import { operatorRoleActors } from "./helpers/operator-role-actors.mjs";
 import { appOrigin, pageOrigin } from "./helpers/hosts.mjs";
 import { reservePort, startViteWorker } from "./worker-startup.mjs";
 import { isolatedWranglerConfig } from "../helpers/wrangler-config.mjs";
@@ -41,6 +42,7 @@ let configPath;
 const defaultConfigPath = resolve("wrangler.jsonc");
 let server;
 let sessionId;
+let roleActors;
 let browser;
 let browserContext;
 let page;
@@ -147,6 +149,9 @@ before(async () => {
   configPath = fixtureConfig.path;
   execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--config", defaultConfigPath, "--persist-to", statePath], { cwd: process.cwd(), maxBuffer: 8 * 1024 * 1024, stdio: "pipe" });
   await applyOwnerMigrations(defaultConfigPath, ["--local", "--persist-to", statePath]);
+  // Finish fixture writes before Vite owns the live SQLite connection.
+  sessionId = await insertRealOperatorSession({ persistTo: statePath });
+  roleActors = await operatorRoleActors({ persistTo: statePath, configPath });
   const visualSource = resolve('src/editor/visual-edits.json');
   originalVisualSource = readFileSync(visualSource);
   const snapshot = JSON.parse(originalVisualSource);
@@ -172,7 +177,6 @@ before(async () => {
       });
     },
   }));
-  sessionId = await insertRealOperatorSession({ persistTo: statePath });
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}), args: ["--no-sandbox", "--use-mock-keychain", "--password-store=basic"] });
   await openAuthenticatedPage({ width: 1440, height: 1000 });
 });
@@ -441,7 +445,7 @@ test('TEAM-007 — audit labels identify people and subjects while filters and C
 });
 
 test('TEAM-001 TEAM-004 TEAM-007 INCIDENT-014 — operator roles, permissions, audit and Settings chat identities', { timeout: 300_000 }, async t => {
-  const {actors}=await (await import('./helpers/operator-roles-flow.mjs')).operatorRolesFlow({appFetch,appUrl,persistTo:statePath,configPath});
+  const {actors}=await (await import('./helpers/operator-roles-flow.mjs')).operatorRolesFlow({appFetch,appUrl,actors:roleActors});
   await (await import('./helpers/operator-roles-browser-flow.mjs')).operatorRolesBrowserFlow({page,appUrl,appFetch,actor:actors.viewer});
   await page.setViewportSize({width:1440,height:1000});
   await (await import('../chat-desk/settings-browser-flow.mjs')).chatLinksSettingsFlow({ browser, t });

@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { sessionCookieName } from '../../helpers/session-cookie.mjs';
-import { operatorRoleActors } from './operator-role-actors.mjs';
 
 /** The team’s draft, publish, administration and denial-audit doors together. */
-export async function operatorRolesFlow({appFetch,appUrl,persistTo,configPath}) {
-  const actors=await operatorRoleActors({persistTo,configPath});
+export async function operatorRolesFlow({appFetch,appUrl,actors}) {
   const call=(role,path,init={})=>appFetch(path,{...init,headers:{...init.headers,Cookie:`${sessionCookieName(appUrl)}=${actors[role].token}`}});
   const json=async response=>{assert.equal(response.status,200,await response.clone().text());return response.json();};
   for(const role of Object.keys(actors))assert.equal((await json(await call(role,'/api/app/session'))).operator.role,role);
@@ -43,6 +41,13 @@ export async function operatorRolesFlow({appFetch,appUrl,persistTo,configPath}) 
   assert.equal(after.updates[0].authorOperatorId,actors.communicator.id);
   assert.equal(after.draft,null,'the same responder draft was consumed by publication');
   assert.equal((await json(await call('viewer',path))).incident.updates[0].customerImpact,draft.customerImpact,'Viewer can read the published incident');
+  const update = after.updates[0];
+  await refuse('communicator', `${path}/updates/${update.id}`, {
+    method: 'PATCH',
+    headers: { 'If-Match': `"${update.updatedAt}"` },
+    body: JSON.stringify({ customerImpact: 'Synthetic Lamp forbidden public edit' }),
+  });
+  assert.deepEqual((await json(await appFetch(path))).incident.updates, after.updates, 'a denied wording edit preserves the published update');
   const maintenance=await call('communicator','/api/app/maintenance',{method:'POST',body:JSON.stringify({title:'Synthetic Lamp role maintenance',affectedAudience:'Synthetic Lamp customers',customerImpact:'Synthetic Lamp brief interruption',startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:new Date(Date.now()+90000000).toISOString(),componentIds:[component.id]})});
   assert.equal(maintenance.status,201,await maintenance.clone().text());
   await refuse('responder','/api/app/maintenance',{method:'POST',body:'{}'});
