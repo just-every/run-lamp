@@ -1,9 +1,8 @@
-# Lamp 1.11.54
+# Lamp 1.11.55
 
-- **Every public page carries the status page's header.** The subscribe answer, the confirm, manage and unsubscribe pages, and the Teams, Slack and SMS answers show the uploaded logo whole, the tagline and the page tabs, as the status, incident and history pages do. Before, they showed a small square mark and no tagline.
-- **The current tab is a pale pill with the brand colour as its writing**, darkened where needed so it reads for any brand colour. The subscribe form's buttons take the header Subscribe's deep brand shade with white writing.
-- **A relay unsubscribe lowers the subscriber count without a send.** Every five minutes Lamp also reads the next active email addresses from the relay and deactivates any the relay says unsubscribed.
+- **The header band is the plain brand colour.** The darker wave shapes drawn over the band's top right on every public page are gone; the band is one flat colour edge to edge, for any brand colour. The logo, tagline, tabs, Subscribe and the status card overlapping the band are unchanged.
+- **The current-status card has no decorative line.** The state-coloured squiggle on the card's right is gone; the state icon, headline and update stay.
 
-### Upgrading from 1.11.53
+### Upgrading from 1.11.54
 
-Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.54`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.53`.
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.55`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.54`.

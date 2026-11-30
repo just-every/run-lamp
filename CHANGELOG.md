@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.55
+
+- **The header band is the plain brand colour.** The darker wave shapes drawn over the band's top right on every public page are gone; the band is one flat colour edge to edge, for any brand colour. The logo, tagline, tabs, Subscribe and the status card overlapping the band are unchanged.
+- **The current-status card has no decorative line.** The state-coloured squiggle on the card's right is gone; the state icon, headline and update stay.
+
+### Upgrading from 1.11.54
+
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.55`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.54`.
+
 ## 1.11.54
 
 - **Every public page carries the status page's header.** The subscribe answer, the confirm, manage and unsubscribe pages, and the Teams, Slack and SMS answers show the uploaded logo whole, the tagline and the page tabs, as the status, incident and history pages do. Before, they showed a small square mark and no tagline.

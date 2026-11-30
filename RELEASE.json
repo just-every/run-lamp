@@ -1,12 +1,12 @@
 {
-  "version": "1.11.54",
-  "previousVersion": "1.11.53",
-  "date": "2026-11-29",
-  "publicReleaseNotes": "- **Every public page carries the status page's header.** The subscribe answer, the confirm, manage and unsubscribe pages, and the Teams, Slack and SMS answers show the uploaded logo whole, the tagline and the page tabs, as the status, incident and history pages do. Before, they showed a small square mark and no tagline.\n- **The current tab is a pale pill with the brand colour as its writing**, darkened where needed so it reads for any brand colour. The subscribe form's buttons take the header Subscribe's deep brand shade with white writing.\n- **A relay unsubscribe lowers the subscriber count without a send.** Every five minutes Lamp also reads the next active email addresses from the relay and deactivates any the relay says unsubscribed.\n\n### Upgrading from 1.11.53\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.54`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.53`.",
+  "version": "1.11.55",
+  "previousVersion": "1.11.54",
+  "date": "2026-11-30",
+  "publicReleaseNotes": "- **The header band is the plain brand colour.** The darker wave shapes drawn over the band's top right on every public page are gone; the band is one flat colour edge to edge, for any brand colour. The logo, tagline, tabs, Subscribe and the status card overlapping the band are unchanged.\n- **The current-status card has no decorative line.** The state-coloured squiggle on the card's right is gone; the state icon, headline and update stay.\n\n### Upgrading from 1.11.54\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.55`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.54`.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.54`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.53`. On a restored copy with an uploaded logo, subscribe from the signed-out public page and check the answer page shows the logo whole, the tagline and the tabs at desktop and phone widths, the same header as the status page."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.55`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.54`. On a restored copy, open the signed-out status, an incident and History pages at desktop and phone widths and check the header band is one flat brand colour with no shapes over it and the current-status card has no line on its right."
 }
