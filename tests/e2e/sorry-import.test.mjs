@@ -429,14 +429,15 @@ test('UPTIME-012 MOVE-001 — a Sorry history moved in counts toward the page\'s
     assert.equal((await moveIn.apply(review.body)).status, 200);
     const html = await runtime.visible('/', 'All time');
     const bar = (page, subject) => page.match(new RegExp(`<div class="reliability-marks" role="list" aria-label="All-time record for ${subject}" data-mark-bar>([\\s\\S]*?)</div><p class="bar-ends">([\\s\\S]*?)</p>`, 'u'));
-    const lost = label => { const match = label.match(/(?:(\d+) h )?(\d+) min lost/u); return match ? Number(match[1] ?? 0) * 60 + Number(match[2]) : 0; };
+    // "12 min lost", "3 h lost" or "3 h 5 min lost", before any notices ("; 1 notice: ...").
+    const lost = label => { const match = label.split('; ')[0].match(/ (?:(\d+) h)? ?(?:(\d+) min)? lost/u); return match ? Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0) : 0; };
     const readDowntime = page => [...bar(page, 'every service')[1].matchAll(/aria-label="([^"]+)"/gu)].reduce((sum, match) => sum + lost(match[1]), 0);
     const [, marks, figure] = bar(html, 'every service') ?? assert.fail('the page shows its all-time record');
     // Degraded performance counts half a downtime minute per minute, from the start of the record to now.
     assert.match(figure, /50\.00%/u, 'the open incident has counted since it began');
     assert.match(figure, /since Apr 2025/u);
     const labels = [...marks.matchAll(/aria-label="([^"]+)"/gu)].map(match => match[1]);
-    assert.match(labels[0], /^Apr 2025: 50\.00% up · [\d h]+min lost/u);
+    assert.match(labels[0], /^Apr 2025: 50\.00% up · (?:\d+ h ?)?(?:\d+ min )?lost/u);
     assert.ok(labels.length > 1 && labels.every(label => lost(label) > 0), 'every month since the incident began carries its lost time');
     assert.ok(labels.every(label => /; 1 notice: /u.test(label)), 'every mark names the open notice that cost it time');
     for (const subject of ['Billing API', 'the Customer services group']) {

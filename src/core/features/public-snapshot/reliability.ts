@@ -125,7 +125,12 @@ export function computeReliability(
     groups.set(component.groupId, group);
   }
   const pageStart = Math.min(...starts);
-  record.page = summarize(periodMarks(mergeReliabilityHistories(components.map(component => history[component.id])), pageStart), pageStart);
+  // Each component's history counts from its own start, as in its own record, before the page joins them.
+  const fromStart = (source: ComponentHistory | undefined, start: number): ComponentHistory | undefined => source && {
+    firstIncidentAt: Math.max(source.firstIncidentAt, start),
+    spans: source.spans.filter(span => span.endsAt === null || span.endsAt > start).map(span => ({ ...span, startsAt: Math.max(span.startsAt, start) })),
+  };
+  record.page = summarize(periodMarks(mergeReliabilityHistories(components.map((component, index) => fromStart(history[component.id], starts[index]!))), pageStart), pageStart);
   for (const [id, group] of groups) record.groups.set(id, summarize(group.marks, group.start));
   return record;
 }

@@ -112,7 +112,7 @@ body { background: var(--paper); }
 
 /* All-history reliability (UPTIME-012): once for the page, and under a component or group only where it differs. */
 .tpl .reliability { display: grid; gap: 4px; min-width: 0; margin: 8px 0 0; }
-.tpl .reliability-number { order: 2; margin: 0; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tpl .reliability-number { margin: 0; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .tpl .reliability-value { color: var(--ink-2); font-weight: 500; }
 .tpl .reliability-marks { display: flex; gap: 1px; height: 8px; min-width: 0; }
 .tpl .reliability-mark { flex: 1 1 0; min-width: 0; background: var(--cell-ok); }

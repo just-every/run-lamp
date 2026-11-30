@@ -6348,7 +6348,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/mark-popover.js": {
-      "sha256": "6cdd7aa4903f8a4b00950aaa96c8ca79097bdb7873aa3df1a31bcbe52af15f2e",
+      "sha256": "3dba349111b38edd4cf7675614c27b1df7982060ad9ae4fce3998722c45c52a7",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-tone.ts": {
@@ -6404,7 +6404,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/reliability.ts": {
-      "sha256": "4506fb5996d90b5db29c77c5d60fe9df5f9aed702a435431a4495fe9b5c389cf",
+      "sha256": "a60c9bc0e37b9af6e27772fce74f10568bd92f2991669f963519fd30b5ef2cdc",
       "executable": false
     },
     "src/core/features/public-snapshot/renderer.ts": {
@@ -6540,7 +6540,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/styles/shared.css": {
-      "sha256": "bdae2fa5d651128241a98081c3a7ac9ef10c6d7940a559d1ec23e1d831d04203",
+      "sha256": "ef682d414891b37680434dc03ac36ae19d98504fa485e806cc550404c2391605",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/text-width.ts": {
@@ -9452,7 +9452,7 @@
       "executable": false
     },
     "tests/e2e/sorry-import.test.mjs": {
-      "sha256": "6cfe87b7006c0f276232fd3be7984045d0db7db4464ad6740b7e3a0c757b595e",
+      "sha256": "996ec2da0ba1cefef7cc5eed849088b0ec703a9a7942995c184b73bb2d34ce5a",
       "executable": false
     },
     "tests/e2e/sorry-reconciliation.test.mjs": {
