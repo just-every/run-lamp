@@ -1,5 +1,6 @@
 import { aliasArtifactKey, isImportAliasPath, isLampPermalink } from "../statuspage-import/public-addresses";
-import { isSorryHistoryMonthPath } from "../statuspage-import/public-paths.mjs";
+import { isSorryHistoryMonthPath, isSorryMovedPath, sorryNoticeAlias } from "../statuspage-import/public-paths.mjs";
+import { SORRY_MOVED_KEY } from "./import-aliases";
 import type { Context, Hono } from "hono";
 
 import { createTrafficStorage } from "../traffic-alerts/storage";
@@ -147,7 +148,7 @@ export function snapshotArtifactRoute(
   protectedPage?: { path: string; prefix: string; accentColor: string },
 ) {
   // While the page is pre-launch every answer from the page host asks search engines to stay away.
-  const answerArtifact = (artifact: (context: Context<AppEnv>) => string, download: boolean, missingArtifact: string | undefined, seen: { prelaunch?: boolean }) => async (context: Context<AppEnv>): Promise<Response> => {
+  const answerArtifact = (artifact: (context: Context<AppEnv>) => string, download: boolean, missingArtifacts: string[], seen: { prelaunch?: boolean }) => async (context: Context<AppEnv>): Promise<Response> => {
     // Only the fixed surface crosses this boundary: never the request, path,
     // query, cookie, address or user agent. Counting cannot delay public bytes.
     const key = artifact(context);
@@ -200,15 +201,15 @@ export function snapshotArtifactRoute(
         }
         return response;
       }
-      if (missingArtifact) {
+      // The first stored stand-in answers. The moved-from-Sorry page is the answer for that address, so it is a 200.
+      for (const missingArtifact of missingArtifacts) {
         const notFound = await service.readArtifact(missingArtifact);
-        if (notFound) {
-          seen.prelaunch = notFound.prelaunch;
-          const response = installedSignIn(publicResponse(notFound.bytes, notFound.contentType, context.req.url, 404), installedSignInUrl(context));
-          response.headers.set("X-Lamp-Snapshot-Generated-At", notFound.generatedAt);
-          if (notFound.retainedReady) response.headers.set("X-Lamp-Snapshot-Retained", "true");
-          return notFound.stale ? labelledStaleResponse(response, missingArtifact) : response;
-        }
+        if (!notFound) continue;
+        seen.prelaunch = notFound.prelaunch;
+        const response = installedSignIn(publicResponse(notFound.bytes, notFound.contentType, context.req.url, missingArtifact === SORRY_MOVED_KEY ? 200 : 404), installedSignInUrl(context));
+        response.headers.set("X-Lamp-Snapshot-Generated-At", notFound.generatedAt);
+        if (notFound.retainedReady) response.headers.set("X-Lamp-Snapshot-Retained", "true");
+        return notFound.stale ? labelledStaleResponse(response, missingArtifact) : response;
       }
       const response = (await service.hasCurrentSnapshot())
         ? publicResponse("The requested public status artifact was not found.", "text/plain; charset=utf-8", context.req.url, 404)
@@ -224,13 +225,14 @@ export function snapshotArtifactRoute(
     }
   };
 
-  return (artifact: (context: Context<AppEnv>) => string, download = false, missingArtifact?: string) => {
+  return (artifact: (context: Context<AppEnv>) => string, download = false, missingArtifact?: string | string[]) => {
+    const missingArtifacts = missingArtifact === undefined ? [] : Array.isArray(missingArtifact) ? missingArtifact : [missingArtifact];
     return async (context: Context<AppEnv>) => {
-      if (protectedPage) return answerProtectedArtifact(service, artifact(context), context.req.url, protectedPage, missingArtifact);
+      if (protectedPage) return answerProtectedArtifact(service, artifact(context), context.req.url, protectedPage, missingArtifacts.at(-1));
       // The artifact read already carries the generation's pre-launch flag, so a served page reads the pointer once;
       // only an answer that never reached a stored artifact asks the service again.
       const seen: { prelaunch?: boolean } = {};
-      const response = await answerArtifact(artifact, download, missingArtifact, seen)(context);
+      const response = await answerArtifact(artifact, download, missingArtifacts, seen)(context);
       if (seen.prelaunch ?? await service.prelaunch()) response.headers.set("X-Robots-Tag", PRELAUNCH_ROBOTS_TAG);
       return preparePublicSubscribeDocument(response, context.req.raw, context.env);
     };
@@ -255,7 +257,9 @@ export function registerPublicSnapshotRoutes(app: Hono<AppEnv>, service: PublicS
     if (!isImportAliasPath(path)) return next();
     // Every valid Sorry month shares the retained collection redirect. Its
     // absence after undo yields 404, even for a month never previously visited.
-    return serve(() => aliasArtifactKey(isSorryHistoryMonthPath(path) ? "/notices" : path), false, "not-found.html")(context);
+    // A Sorry address with no record here (a notice posted on Sorry after the move,
+    // Sorry's subscribe or manage pages) gets the moved page, which a Sorry import stores.
+    return serve(() => aliasArtifactKey(isSorryHistoryMonthPath(path) ? "/notices" : sorryNoticeAlias(path)), false, isSorryMovedPath(path) ? [SORRY_MOVED_KEY, "not-found.html"] : "not-found.html")(context);
   });
   app.get("/maintenance/:reference", serve((context) => `maintenance/${encodeURIComponent(context.req.param("reference") ?? "")}.html`, false, "not-found.html"));
   app.get("/", serve(() => "page.html"));

@@ -516,6 +516,16 @@ These answers and the history document come from the same public snapshot as
 notice redirects. Complete undo removes the Sorry aliases and restores Lamp's
 ordinary `/history` document.
 
+Sorry also links a notice under its month (`/history/2025/november/<id>-<slug>`);
+that address redirects like `/notices/<id>-<slug>`. Sorry addresses with no
+record here answer `200` with a "moved" page that carries the Subscribe form:
+a notice Lamp does not hold (such as the notice posted on Sorry after the move,
+which Sorry emails to its subscribers with a link to the moved hostname), and
+Sorry's subscribe, subscriber and manage-subscription pages (`/subscriber/...`,
+`/subscribers/...`, `/audience/...`). The page says email updates from the
+previous page have ended, because Sorry subscriptions are not carried over
+until confirmed. It is part of the same snapshot and goes with a complete undo.
+
 Eligible email candidates have `notify_by_email: true` and an email address,
 even when other channels are enabled or populated. SMS / phone, Slack, Microsoft
 Teams, Google Chat and legacy Slack channels are listed as not carried in the

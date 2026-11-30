@@ -63,5 +63,7 @@ export const defaultShareImageSize = { width: 1200, height: 630 };
 export function openGraphBrand(pageName: string, overall: ComponentState, origin: string, shareImage = defaultShareImageSize) {
   const title = escapeHtml(`${pageName}: ${componentStateLabel(overall)}`);
   const image = escapeHtml(`${origin}/assets/og.png`);
-  return `<meta property="og:title" content="${title}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${shareImage.width}"><meta property="og:image:height" content="${shareImage.height}"><meta property="og:image:alt" content="${title}">`;
+  // A wide preview (1200 × 630 is the norm) gets the large card; a square icon stays a small one.
+  const card = shareImage.width >= shareImage.height * 1.5 ? "summary_large_image" : "summary";
+  return `<meta property="og:title" content="${title}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${shareImage.width}"><meta property="og:image:height" content="${shareImage.height}"><meta property="og:image:alt" content="${title}"><meta name="twitter:card" content="${card}">`;
 }

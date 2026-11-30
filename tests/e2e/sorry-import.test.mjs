@@ -179,10 +179,19 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
       assert.equal((await fetch(publicOrigin + response.headers.get('location'))).status, 200);
     }
     const history = await fetch(publicOrigin + '/history/2025/april', { redirect: 'manual' }); assert.equal(history.status, 301); assert.equal(history.headers.get('location'), '/history/');
+    const monthNotice = await fetch(publicOrigin + '/history/2025/april/synthetic-delayed-invoice-processing', { redirect: 'manual' });
+    assert.equal(monthNotice.status, 301); assert.equal(monthNotice.headers.get('location'), `/incidents/${publicIncident.reference}`);
+    // Links in Sorry's mail and pages with no record here (a notice posted on Sorry after the move, its subscribe and
+    // manage pages) answer with the moved page and its Subscribe form, not a 404.
+    for (const path of ['/notices/zq0ab12cd34ef56g-we-have-moved', '/history/2026/december/zq0ab12cd34ef56g-we-have-moved', '/subscriber/email/new', '/audience/sign_in']) {
+      const moved = await fetch(publicOrigin + path, { redirect: 'manual' });
+      assert.equal(moved.status, 200, path); assert.match(await moved.text(), /action="\/subscribe"/, path);
+    }
     assert.equal((await apply(publicFiles)).job.id, publicImport.job.id);
     await repeat(publicFiles, publicImport);
     await undo(publicImport); assert.deepEqual(await snapshot(), initial);
     assert.equal((await fetch(publicOrigin + '/notices/100', { redirect: 'manual' })).status, 404);
+    assert.equal((await fetch(publicOrigin + '/subscriber/email/new', { redirect: 'manual' })).status, 404, 'the moved page goes with an undone Sorry import');
     const authenticatedFiles = fixture('sorry', 'authenticated');
     const held = await apply(authenticatedFiles), moved = await snapshot();
     assert.ok(moved.subscribers.length && moved.subscribers.every(row => row.state === 'deactivated'), 'source subscribers stay held until the owner approves cutover');

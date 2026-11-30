@@ -169,6 +169,9 @@ async function assertPublicBranding(j, { state, pageName, logoBytes, previousVer
   assert.equal(social.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(Number(metadata('og:image:width')), social.readUInt32BE(16));
   assert.equal(Number(metadata('og:image:height')), social.readUInt32BE(20));
+  // A wide preview is shared as a large card on X too; it reads og:image, but only twitter:card picks the large card.
+  const card = head.childNodes.find(node => node.tagName === 'meta' && attribute(node, 'name') === 'twitter:card');
+  assert.equal(attribute(card, 'content'), social.readUInt32BE(16) >= social.readUInt32BE(20) * 1.5 ? 'summary_large_image' : 'summary');
   const legacySocial = await readArtwork(new URL('/assets/og.svg', j.publicOrigin));
   assert.deepEqual(legacySocial.filter(node => node.tagName === 'text').map(nodeText), [expectedTitle], 'the legacy artwork still carries the public overall status');
   return { version, stateMark, labelText, faviconPath: faviconUrl.pathname, socialPath: socialUrl.pathname, social };

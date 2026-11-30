@@ -2,9 +2,12 @@ import { aliasArtifactKey, isImportAliasPath, isLampPermalink, resolvePublicAddr
 import type { PublicSnapshotSource } from "./repository";
 import type { SnapshotArtifact } from "./renderer";
 
+/** The page a Sorry address with no record here answers with (routes.ts): a page that moved from Sorry only. */
+export const SORRY_MOVED_KEY = "sorry-moved.html";
+
 /** Only records included in this generation can be alias destinations. An undo
  * removes the native record or keeps it intact; its aliases follow that decision. */
-export function renderImportAliases(source: PublicSnapshotSource, incidents: Array<{ id: string; reference: string }>, maintenance: Array<{ id: string; reference: string }>, history: string): SnapshotArtifact[] {
+export function renderImportAliases(source: PublicSnapshotSource, incidents: Array<{ id: string; reference: string }>, maintenance: Array<{ id: string; reference: string }>, history: string, sorryMoved: () => string): SnapshotArtifact[] {
   const candidates = (source.importedPublicRecords ?? []).flatMap((record) => {
     const native = (record.targetKind === "incident" ? incidents : maintenance).find((item) => item.id === record.targetId);
     if (!native) return [];
@@ -20,6 +23,7 @@ export function renderImportAliases(source: PublicSnapshotSource, incidents: Arr
     { key: "history.html", body: JSON.stringify({ target: "/history/" }), contentType: "application/vnd.lamp.redirect+json" },
     { key: aliasArtifactKey("/history/"), body: history, contentType: "text/html; charset=utf-8" },
     { key: aliasArtifactKey("/notices"), body: JSON.stringify({ target: "/history/" }), contentType: "application/vnd.lamp.redirect+json" },
+    { key: SORRY_MOVED_KEY, body: sorryMoved(), contentType: "text/html; charset=utf-8" },
   ] : [{ key: "history.html", body: history, contentType: "text/html; charset=utf-8" }, { key: aliasArtifactKey("/history/"), body: history, contentType: "text/html; charset=utf-8" }];
   return [
     ...historyArtifacts,
