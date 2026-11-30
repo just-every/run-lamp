@@ -1,3 +1,4 @@
+import defaultShareImage from "./assets/default-share.png?inline";
 import { pngSize } from "../../shared/png-size";
 import type { ThemeAssets } from "../page-settings/theme-assets";
 import { themeAssetArtifacts } from "./theme-rendering";
@@ -224,12 +225,12 @@ export function createPublicSnapshotService(
         const version = createUlid();
         const logoUrl = logo && logoContentType ? logoDataUrl({ ...logo, contentType: logoContentType }) : null;
         const iconUrl = icon ? logoDataUrl({ ...icon, contentType: "image/png" }) : null;
-        const shareUrl = share ? logoDataUrl({ ...share, contentType: "image/png" }) : iconUrl;
+        const shareUrl = share ? logoDataUrl({ ...share, contentType: "image/png" }) : iconUrl ?? defaultShareImage;
         const signIn = appOrigin ? new URL("/signin", appOrigin).href : undefined;
         const rendered = renderPublicSnapshot(source, generatedAt, policies, { logoDataUrl: logoUrl, iconDataUrl: iconUrl }, slots, signIn);
         // The masthead reads the original logo, including from a retained snapshot.
         if (logoUrl && logoContentType) rendered.artifacts.push({ key: "assets/logo", body: logoUrl.slice(logoUrl.indexOf(",") + 1), contentType: logoContentType, encoding: "base64" });
-        if (shareUrl) rendered.artifacts.push({ key: "assets/og.png", body: shareUrl.slice(shareUrl.indexOf(",") + 1), contentType: "image/png", encoding: "base64" });
+        rendered.artifacts.push({ key: "assets/og.png", body: shareUrl.slice(shareUrl.indexOf(",") + 1), contentType: "image/png", encoding: "base64" });
         // Feed event order is independent of incident resolution order. Read
         // its first bounded page directly so later updates to older incidents
         // cannot disappear behind the recent incident window.

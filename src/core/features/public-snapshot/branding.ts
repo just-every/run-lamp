@@ -39,9 +39,10 @@ export function renderBrandSvg(model: BrandSnapshot, kind: "favicon" | "og" | "m
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(kind === "mark" ? settings.pageName : `${settings.pageName}: ${componentStateLabel(overall)}`)}">${mark}${status}${label}</svg>`;
 }
 
-export function openGraphBrand(pageName: string, overall: ComponentState, origin: string, shareImage?: { width: number; height: number }) {
+export const defaultShareImageSize = { width: 1200, height: 630 };
+
+export function openGraphBrand(pageName: string, overall: ComponentState, origin: string, shareImage = defaultShareImageSize) {
   const title = escapeHtml(`${pageName}: ${componentStateLabel(overall)}`);
-  const image = escapeHtml(`${origin}/assets/og.${shareImage ? "png" : "svg"}`);
-  const dimensions = shareImage ? `<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${shareImage.width}"><meta property="og:image:height" content="${shareImage.height}">` : "";
-  return `<meta property="og:title" content="${title}"><meta property="og:image" content="${image}">${dimensions}<meta property="og:image:alt" content="${shareImage ? escapeHtml(pageName) : title}">`;
+  const image = escapeHtml(`${origin}/assets/og.png`);
+  return `<meta property="og:title" content="${title}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${shareImage.width}"><meta property="og:image:height" content="${shareImage.height}"><meta property="og:image:alt" content="${title}">`;
 }

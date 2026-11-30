@@ -544,7 +544,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "c320db05ccd9f6e8d26398730437f714bdeb2871180f825e08496153c1f50d96",
+      "sha256": "21eeaa8fad8618b7d721ef3506ad8cc22006f426071533e65f8a93c19d8d5499",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -6271,6 +6271,10 @@
       "sha256": "0c13deed649271224eeed37e7f0badf8bd08099585c15cc61bcbe5624a30d32d",
       "executable": false
     },
+    "src/core/features/public-snapshot/assets/default-share.png": {
+      "sha256": "362e2351d9ad2dcfd03e11a4d24f1d258bad55cd77e2c193e359fe75f7300377",
+      "executable": false
+    },
     "src/core/features/public-snapshot/badges.ts": {
       "sha256": "625df79fde8dfc925f190fcfdc4971df7d557018457f128c0ad021b67e3a5a06",
       "executable": false
@@ -6280,7 +6284,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/branding.ts": {
-      "sha256": "34f8686073e7c2ebeb4399567f7d2d447381b770b10b9b0654fd01b4156d3ea4",
+      "sha256": "62d4ea81ce93675c40f02d85d5a7c92756a66a8f3be3450f36251193658f1164",
       "executable": false
     },
     "src/core/features/public-snapshot/build-source.ts": {
@@ -6428,7 +6432,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/reader.ts": {
-      "sha256": "29dbd049703ffdec5aa1a3906f233a411aa0828233a91226edb5521968949bfb",
+      "sha256": "925b545427f0748b32df06a429c9595aab2fb47d7a40931b6910c3beafc9e94a",
       "executable": false
     },
     "src/core/features/public-snapshot/record-markup.ts": {
@@ -6476,7 +6480,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/service.ts": {
-      "sha256": "5e7766832af19dd29289c789838d52e8863431053bebf6c3fec36af5889d79ae",
+      "sha256": "08d97dbb293bde84da0d82ecb6057f0699972e8a197999fa354c5196aab14f25",
       "executable": false
     },
     "src/core/features/public-snapshot/state-colors.json": {
@@ -9172,7 +9176,7 @@
       "executable": false
     },
     "tests/e2e/helpers/setup-page-branding.mjs": {
-      "sha256": "0fa42964fa305001255dadcdfb31eb99abb0e509dd4c1f389fce55b9426e1c85",
+      "sha256": "b55f8bd89b980cc12e36b144375b5a848dbe178eb4f8606ebfb0ffd3117ac42c",
       "executable": false
     },
     "tests/e2e/helpers/short-history-flow.mjs": {

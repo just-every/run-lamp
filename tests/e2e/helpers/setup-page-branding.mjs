@@ -27,6 +27,19 @@ export async function chooseSetupBranding(page) {
   await page.getByRole('button', { name: 'Done editing square icon', exact: true }).click();
 }
 
+async function publishedPreview(reader, publicOrigin) {
+  const property = name => reader.locator(`meta[property="og:image${name}"]`).getAttribute('content');
+  const preview = new URL(await property(''));
+  assert.equal(preview.origin, new URL(publicOrigin).origin);
+  const response = await reader.request.get(preview.href);
+  assert.match(response.headers()['content-type'], /^image\/png/);
+  const raster = await response.body();
+  assert.equal(raster.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(Number(await property(':width')), raster.readUInt32BE(16));
+  assert.equal(Number(await property(':height')), raster.readUInt32BE(20));
+  return raster;
+}
+
 export async function checkPublishedBranding(context, publicOrigin) {
   const reader = await context.newPage();
   try {
@@ -41,12 +54,8 @@ export async function checkPublishedBranding(context, publicOrigin) {
     const svg = await favicon.text();
     const icon = svg.match(/data:image\/png;base64,([^"]+)/)?.[1];
     assert.ok(icon, 'the separately chosen icon reaches the public tab');
-    const share = await reader.request.get(await reader.locator('meta[property="og:image"]').getAttribute('content'));
-    assert.match(share.headers()['content-type'], /^image\/png/);
-    const raster = await share.body();
+    const raster = await publishedPreview(reader, publicOrigin);
     assert.deepEqual(raster, Buffer.from(icon, 'base64'), 'the square icon is the link preview until a separate image is uploaded');
-    assert.equal(Number(await reader.locator('meta[property="og:image:width"]').getAttribute('content')), raster.readUInt32BE(16));
-    assert.equal(Number(await reader.locator('meta[property="og:image:height"]').getAttribute('content')), raster.readUInt32BE(20));
   } finally { await reader.close(); }
 }
 
@@ -95,11 +104,8 @@ export async function setPreviewAndFooter(page, context, publicOrigin) {
   const reader = await context.newPage();
   try {
     await reader.goto(publicOrigin);
-    const preview = new URL(await reader.locator('meta[property="og:image"]').getAttribute('content'));
-    assert.equal(preview.origin, new URL(publicOrigin).origin);
-    const raster = await reader.request.get(preview.href);
-    assert.match(raster.headers()['content-type'], /^image\/png/);
-    assert.deepEqual(await raster.body(), Buffer.from(png, 'base64'));
+    const raster = await publishedPreview(reader, publicOrigin);
+    assert.deepEqual(raster, Buffer.from(png, 'base64'));
     const support = reader.getByRole('region', { name: 'Need support?', exact: true });
     assert.deepEqual(await support.getByRole('link').evaluateAll(links => links.map(link => link.href)), [
       'mailto:support@brightwell.example', 'https://brightwell.example/contact', 'https://x.example/brightwell', 'https://facebook.example/brightwell',
@@ -108,6 +114,14 @@ export async function setPreviewAndFooter(page, context, publicOrigin) {
     assert.equal((await reader.goto(new URL('/history/', publicOrigin).href)).status(), 200);
     assert.equal(await reader.locator('footer[data-lamp-footer]').count(), 1);
     assert.equal(await reader.locator('footer [data-lamp-signin]').count(), 0, 'the archive also respects the footer setting');
+    for (const [label, kind] of [['Remove link preview image', 'share'], ['Remove square icon', 'icon']]) {
+      const removed = page.waitForResponse(response => response.url().endsWith(`/api/app/page-settings/theme-assets/${kind}`) && response.request().method() === 'DELETE');
+      await page.getByRole('button', { name: label, exact: true }).click();
+      assert.equal((await removed).status(), 200);
+    }
+    await reader.goto(publicOrigin);
+    const defaultRaster = await publishedPreview(reader, publicOrigin);
+    assert.notDeepEqual(defaultRaster, raster, 'the published PNG still exists after the page has no share image or square icon');
   } finally { await reader.close(); }
 }
 
