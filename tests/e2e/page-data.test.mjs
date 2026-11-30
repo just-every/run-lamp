@@ -106,11 +106,14 @@ const withoutTime = ({ exportedAt: _time, integrity: _integrity, ...file }) => f
 test("Page data restores verified consent and holds unverified addresses until confirmation", async () => {
   const source = await startPage(`${legacyApiFixtureSql()}\n${ownerHistorySql}`);
   let exported;
-  let staffIncident, staffMaintenance;
+  let standalone, staffIncident, staffMaintenance;
   try {
     const form = new FormData();
     form.set("logo", new Blob([logo], { type: "image/png" }), "logo.png");
     assert.equal((await source.request("/api/app/page-settings/logo", { method: "POST", body: form, headers: { Accept: "application/json" } })).status, 200);
+    const component = await source.request("/api/app/components", json({ groupId: null, name: "File transfers", description: "", internal: false, displayOrder: 0, pageOrder: 15 }));
+    assert.equal(component.status, 201, await component.clone().text());
+    standalone = (await component.json()).component;
     const template = await source.request("/api/app/incident-templates", json({ name: "Regional API recovery", lifecycle: "Monitoring", affectedAudience: "Public API customers", customerImpact: "Request errors are recovering.", whatStillWorks: "The dashboard remains available.", details: "We are watching the recovered workers.", nextUpdateOffsetMinutes: 60, components: [{ componentId: "01J00000000000000000000011", state: "Degraded performance", relationship: "Primary" }] }));
     assert.equal(template.status, 201, await template.clone().text());
     const savedTemplate = (await template.json()).template;
@@ -157,6 +160,7 @@ test("Page data restores verified consent and holds unverified addresses until c
     assert.match(download.headers.get("content-disposition") ?? "", /attachment; filename=lamp-page-data-\d{4}-\d{2}-\d{2}\.json/);
     exported = await download.json();
     assert.equal(exported.format, "lamp-page-data");
+    assert.equal(exported.records.components.find(row => row.id === standalone.id).page_order, standalone.pageOrder);
     assert.deepEqual(exported.page.emailBranding, emailBranding);
     assert.deepEqual(exported.page.widgetAppearance, widgetAppearance);
     assert.equal(exported.page.logo.base64, logo.toString("base64"));
@@ -209,6 +213,9 @@ test("Page data restores verified consent and holds unverified addresses until c
 
     const publicPage = await (await fetch(`${destination.page}/`)).text();
     assert.match(publicPage, /Elevated API error rates/);
+    const publicComponents = await (await fetch(`${destination.page}/api/public/v1/components`)).json();
+    const expectedOrder = ["01J00000000000000000000011", standalone.id, "01J00000000000000000000014"];
+    assert.deepEqual(publicComponents.data.map(row => row.id).filter(id => expectedOrder.includes(id)), expectedOrder);
     assert.ok(!publicPage.includes(staffIncident.title));
     assert.ok(!publicPage.includes(staffMaintenance.title));
     for (const [kind, record] of [["incidents", staffIncident], ["maintenance", staffMaintenance]]) {
@@ -229,23 +236,24 @@ test("Page data restores verified consent and holds unverified addresses until c
 
 async function verifyUntrustedPageDataRestore() {
   const source = await startPage(legacyApiFixtureSql());
-  let edited;
+  let legacy;
   try {
-    edited = await (await source.request("/api/app/page-data")).json();
+    legacy = await (await source.request("/api/app/page-data")).json();
   } finally {
     await source.stop();
   }
-  // Version 1 files made before audience pages lack their tables and fields.
-  const legacy = structuredClone(edited);
+  // Earlier version 1 files have neither audience scope nor standalone positions.
   delete legacy.integrity;
   for (const table of ["status_pages", "incident_status_pages", "maintenance_status_pages"]) delete legacy.records[table];
   for (const table of ["incidents", "maintenance"]) for (const row of legacy.records[table]) delete row.public_hidden;
   for (const row of legacy.records.incident_drafts) delete row.page_paths;
+  for (const row of legacy.records.components) delete row.page_order;
   const sortKeys = value => Array.isArray(value) ? value.map(sortKeys)
     : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sortKeys(value[key])])) : value;
   const key = createHmac("sha256", signingSecret.SUBSCRIBER_TOKEN_SECRET).update("lamp-page-data-integrity.v1").digest("base64url");
   legacy.integrity = { algorithm: "HMAC-SHA256", value: createHmac("sha256", key).update(JSON.stringify(sortKeys(legacy))).digest("base64url") };
 
+  const edited = structuredClone(legacy);
   edited.records.subscribers.push({ ...edited.records.subscribers.find((row) => row.destination === "ops-team@atlascloud.example"), id: "01J00000000000000000000098", destination: "bought-list@example.test", confirmed_at: "2026-09-08T00:05:00.000Z" });
 
   // The restored page sends real production mail through a synthetic provider edge.
@@ -259,6 +267,8 @@ async function verifyUntrustedPageDataRestore() {
     const checked = await (await destination.request("/api/app/page-data/check", json(edited))).json();
     assert.deepEqual(checked.check.consent, { kept: false, provenance: "unverified", emailSubscribers: 2 });
     assert.equal((await destination.request("/api/app/page-data/restore", json(edited))).status, 200);
+    const restored = await (await destination.request("/api/app/page-data")).json();
+    assert.ok(restored.records.components.every(row => row.page_order === null), "a legacy file restores without explicit standalone positions");
     const held = "held for page data confirmation";
     assert.deepEqual(await destination.subscribers(), [
       { destination: "bought-list@example.test", state: "deactivated", deactivation_reason: held },

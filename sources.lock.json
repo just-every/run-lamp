@@ -8596,7 +8596,7 @@
       "executable": false
     },
     "tests/auth-adoption/dependencies.test.mjs": {
-      "sha256": "4fd203592e3295a5b9ce7d37f762130974d64e2a6c84cc181a002a52c53f159f",
+      "sha256": "e725c6fef0038174f219af05572d0483109a12c1ca118c1e70cc5c94a2a1e8f3",
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
@@ -8628,7 +8628,7 @@
       "executable": false
     },
     "tests/auth-adoption/setup-migrations.test.mjs": {
-      "sha256": "f8f48a71348e103275b4481ec621cd9ae9dbbb6478481edcc6b8805d2c436165",
+      "sha256": "38e978d07096f870a98a40ff6d9c57e46251f9fff17baaa5fcd72c3a9744779e",
       "executable": false
     },
     "tests/auth-adoption/sign-in-providers.test.mjs": {
@@ -8636,7 +8636,7 @@
       "executable": false
     },
     "tests/auth-adoption/upgrade.test.mjs": {
-      "sha256": "bb4394f6468b0e5d87e0513ee4ea3c7dcb299bb476021cbd095fe9ae35cbe20a",
+      "sha256": "b9903385ed4829e2ddb71f084ff282ee3a25b2bcc06e58584d748f627348cb44",
       "executable": false
     },
     "tests/baseline/e2e-baseline/case.mjs": {
@@ -8756,7 +8756,7 @@
       "executable": false
     },
     "tests/e2e/helpers/audience-archive-fixture.mjs": {
-      "sha256": "afcd0ebd355657ef163dbaed34e7f26ee0065fc2e4b8d7c9bf30727d9d6ae9bc",
+      "sha256": "8c4762daaba9fa70d01db47a3e601826852499dec5da32df9f8a195f578fdb4a",
       "executable": false
     },
     "tests/e2e/helpers/audience-pages-browser.mjs": {
@@ -9416,7 +9416,7 @@
       "executable": false
     },
     "tests/e2e/page-data.test.mjs": {
-      "sha256": "bd498fe504108d3b0853ec75fd7e82c7aee0b6bfae925db8c41313915c63c0ef",
+      "sha256": "00bb8927b63a09386766044a0763ed97eb94b78958fa4c2f82a5099d7ec4db3b",
       "executable": false
     },
     "tests/e2e/prior-backup.test.mjs": {
@@ -9432,7 +9432,7 @@
       "executable": false
     },
     "tests/e2e/publishing-contract.test.mjs": {
-      "sha256": "6e8ac3a5ebe87dc77345e6b930e39f1d14c654f362674dce1b329803e5e4bd92",
+      "sha256": "9ca791753cf2e0b675ee590718d50991cc4ef63e19a7245b41c5c51f105faaa3",
       "executable": false
     },
     "tests/e2e/queue-outage.worker.ts": {
@@ -10756,7 +10756,7 @@
       "executable": false
     },
     "tests/helpers/fake-wrangler.mjs": {
-      "sha256": "621065b7af95d7371722bf936587e49c8f73d8f63e3988903bd884910ff0a860",
+      "sha256": "9cd108322df7dc7c9a3167a91412e68fd42111749fba6833225a4e30f122c033",
       "executable": false
     },
     "tests/helpers/import-notifications.mjs": {
@@ -10824,7 +10824,7 @@
       "executable": false
     },
     "tests/reference-storage/runtime.mjs": {
-      "sha256": "13e3943f8460df750ca4c4a90d7a3bac55ca4fc86667260a15ad3f191eed5f6d",
+      "sha256": "2dd707d505027cc493dfdefdac3716d2c6897ed0d67dcbf24a088e48e770cc58",
       "executable": false
     },
     "tests/release/installation-browser.mjs": {

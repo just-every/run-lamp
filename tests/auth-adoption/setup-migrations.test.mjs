@@ -3,21 +3,21 @@ import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cloudflareEdge } from '../helpers/cloudflare-edge.mjs';
 import { reachBuiltWorkerOptions } from '../e2e/helpers/reach-built-worker.mjs';
 import { assertMigrationObservation, schemaProbeClock } from '../e2e/helpers/health-schema-proof.mjs';
+import { ownerMigrationFiles } from '../../scripts/owner-migrations.mjs';
 import { platformLedgerRows } from '../../scripts/platform-ledger.mjs';
 import { unstable_readConfig } from 'wrangler';
 
 const require = createRequire(import.meta.url);
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare');
 
-// scripts/setup.mjs, run as `pnpm setup:cloudflare` runs it, against the fake Cloudflare edge and a stand-in
-// wrangler (../helpers/fake-wrangler.mjs). Only Cloudflare and wrangler are substituted; the migration list is
-// this checkout's own migrations/core.
+// Native Cloudflare setup runs the checkout's core and owner migrations against
+// real D1 through the stand-in Wrangler and fake Cloudflare edge.
 const root = process.cwd();
 const shipped = (await readdir(join(root, 'migrations/core'))).filter(name => name.endsWith('.sql')).sort();
 
@@ -74,7 +74,11 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
   try {
     await writeFile(join(directory, 'package.json'), JSON.stringify({ private: true, scripts: { 'setup:cloudflare': `${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, 'scripts/setup.mjs'))}` } }));
     await mkdir(join(directory, 'node_modules/wrangler/bin'), { recursive: true });
-    await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), join(directory, 'node_modules/wrangler/bin/wrangler.js'));
+    await mkdir(join(directory, 'node_modules/.bin'), { recursive: true });
+    const fakeWrangler = join(directory, 'node_modules/wrangler/bin/wrangler.js');
+    await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), fakeWrangler);
+    await chmod(fakeWrangler, 0o755);
+    await symlink('../wrangler/bin/wrangler.js', join(directory, 'node_modules/.bin/wrangler'));
     await symlink(join(root, 'migrations'), join(directory, 'migrations'));
     const before = await runtime.dispatchFetch('https://app.example.test/health');
     assert.equal((await before.json()).schemaObservation.reason, 'ledger_missing');
@@ -86,6 +90,11 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.match(complete.output, /setup is continuing with pass/);
     assert.match(complete.output, /Provisioned lamp-setup-migrations; migrations and page settings are initialized\./);
     assert.deepEqual(complete.ledger.applied, shipped);
+    const ownerFiles = await ownerMigrationFiles();
+    if (ownerFiles.length) {
+      const { applied } = await db.prepare('SELECT COUNT(*) AS applied FROM lamp_ext_migrations').first();
+      assert.equal(applied, ownerFiles.length, 'setup records owner migrations in their own ledger');
+    }
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
     const first = await observe();
     const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));

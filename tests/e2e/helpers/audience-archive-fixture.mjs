@@ -81,22 +81,26 @@ export async function openAudienceInstallations() {
     await checkout(root, source);
     await checkout(root, target);
     const core = join(source, 'migrations/core');
+    const owner = join(source, 'migrations/ext');
+    const heldOwner = join(directory, 'owner-migrations');
     const pending = (await readdir(core)).filter(name => name.endsWith('.sql') && name >= migration);
     if (!pending.includes(migration)) throw new Error('The audience migration is unavailable for the upgrade fixture.');
     for (const name of pending) await rename(join(core, name), join(directory, name));
+    // This historical install predates the owner migrations. Apply them after
+    // the core upgrade, in the same ledger order as a fresh native restore.
+    await rename(owner, heldOwner);
+    await runMigration(source);
+    const prior = await proxy(source);
     let before;
     try {
-      await runMigration(source);
-      const prior = await proxy(source);
-      try {
-        await populatePriorSchema(prior.env.DB);
-        before = await priorRows(prior.env.DB);
-      } finally {
-        await prior.dispose();
-      }
+      await populatePriorSchema(prior.env.DB);
+      before = await priorRows(prior.env.DB);
     } finally {
-      for (const name of pending) await rename(join(directory, name), join(core, name));
+      await prior.dispose();
     }
+    for (const name of pending) await rename(join(directory, name), join(core, name));
+    await runMigration(source);
+    await rename(heldOwner, owner);
     await runMigration(source);
     const upgraded = await proxy(source);
     try {

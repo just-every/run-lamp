@@ -1032,9 +1032,9 @@ async function assertMaintenanceAvailabilityDownloads(j, otherComponent) {
 test('MAINT-001 MAINT-002 MAINT-003 MAINT-004 MAINT-005 MAINT-006 MAINT-007 MAINT-009 MAINT-013 — owner schedules, announces, starts, extends and completes maintenance without losing window or calendar history', async () => {
   const j = await openStatusJourney({ workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
   try {
-    const component = await j.component('Scheduled database service');
-    const operatorComponent = await j.component('Database console');
-    const incidentComponent = await j.component('Database replication');
+    const component = await j.component('Scheduled database service', { displayOrder: 0 });
+    const operatorComponent = await j.component('Database console', { displayOrder: 1 });
+    const incidentComponent = await j.component('Database replication', { displayOrder: 2 });
     await j.json(`/api/app/components/${operatorComponent.id}/standing-claim`, 'PUT', { state: 'Degraded performance' });
     const incident = await j.incident('Database replication unavailable', [incidentComponent]);
     await j.save(incident.id);
