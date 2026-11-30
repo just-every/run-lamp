@@ -48,6 +48,16 @@ export function rootFigures(html, template, target, control, expected, daily, wo
     const records = find(tree, node => attr(node, 'role') === 'list' && attr(node, 'aria-label')?.endsWith(`-day uptime record for ${component.name}`));
     assert.equal(records.length, 1, 'each component has its own labeled daily record');
     for (const day of affectedDays) {
+      if (template === 'default') {
+        // The default page's marks name their day and speak the share up, the time lost and the worst state.
+        const period = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${day}T12:00:00Z`));
+        const marks = find(records[0], node => attr(node, 'role') === 'listitem' && (attr(node, 'aria-label') ?? '').replace(/^Today, /u, '').replace(' (so far):', ':').startsWith(`${period}: `));
+        assert.equal(marks.length, 1, `${template}: ${component.name} has one mark for ${day}`);
+        const label = attr(marks[0], 'aria-label');
+        const lost = { 60: '1 h', 30: '30 min' }[daily];
+        assert.ok(component === target ? label.includes(` up · ${lost} lost (weighted) · worst: ${expectedComponentLabels[worst]}`) : label.includes(`${period}${label.startsWith('Today') ? ' (so far)' : ''}: No time lost`), `${template}: ${component.name} ${day}: ${label}`);
+        continue;
+      }
       const label = component === target ? `${day}: Downtime ${daily} minutes (weighted); worst state: ${expectedComponentLabels[worst]}` : `${day}: no downtime`;
       assert.equal(find(records[0], node => attr(node, 'aria-label') === label).length, 1, `${template}: ${component.name} ${day}`);
     }
@@ -182,7 +192,7 @@ export async function uptimeCorrectionJourney() {
               catch (error) { failure = error; }
               await new Promise(resolve => setTimeout(resolve, 50));
             } while (performance.now() < deadline);
-            if (failure) throw new Error(`${template}: ${name} missed the shared sixty-second deadline`, { cause: failure });
+            if (failure) throw new Error(`${template}: ${name} missed the shared sixty-second deadline: ${failure.message}`, { cause: failure });
             assert.ok(performance.now() <= deadline, `${template}: ${name} was observed within the same sixty seconds`);
           }
         };

@@ -1,0 +1,37 @@
+/* Bars of marks on every public layout: colour by time lost, labelled ends, the key, and the pointed-at mark's details. */
+.uptime-mark, .reliability-mark { display: block; min-width: 0; border-radius: 2px; background: var(--ok-mark); cursor: pointer; }
+.uptime-mark.minor, .reliability-mark.minor, .key-swatch.minor { background: var(--degraded); }
+.uptime-mark.major, .reliability-mark.major, .key-swatch.major { background: var(--down); }
+.uptime-mark.no-data, .reliability-mark.no-data, .key-swatch.no-data { background: var(--no-data); }
+.uptime-mark:hover, .reliability-mark:hover { filter: brightness(.82); }
+.uptime-mark:focus-visible, .reliability-mark:focus-visible, .uptime-mark.is-active, .reliability-mark.is-active { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); filter: brightness(.82); }
+
+[data-mark-bar] { touch-action: pan-y; }
+.bar-ends { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 6px 0 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
+.bar-ends > :only-child { margin-left: auto; }
+.bar-end { white-space: nowrap; }
+.bar-figure { color: var(--ink-2); text-align: center; font-variant-numeric: tabular-nums; }
+.bar-figure .uptime-number { font-weight: 600; }
+
+.mark-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 0 14px; color: var(--ink-3); font-size: 13px; }
+.mark-key ul { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.mark-key li { display: inline-flex; align-items: center; gap: 7px; }
+.mark-key p { margin: 0; }
+.key-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--ok-mark); }
+
+.all-time-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-bottom: 10px; }
+.all-time-head h3 { margin: 0; font-size: 15px; line-height: 1.4; }
+.all-time-head p { margin: 0; color: var(--ink-3); font-size: 13px; }
+
+.mark-host { position: relative; }
+.mark-pop { position: absolute; z-index: 30; width: max-content; min-width: 220px; max-width: min(340px, 100%); border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); box-shadow: 0 14px 34px -10px rgb(20 43 58 / .28); padding: 12px 14px; color: var(--ink); font-size: 13.5px; line-height: 1.45; text-align: left; }
+.mark-pop[hidden] { display: none; }
+.mark-pop-period { margin: 0; padding-right: 22px; font-weight: 650; }
+.mark-pop-detail { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mark-pop ul { display: grid; gap: 8px; margin: 10px 0 0; border-top: 1px solid var(--line); padding: 10px 0 0; list-style: none; }
+.mark-pop li a, .mark-pop-more { color: var(--accent-text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+.mark-pop-meta { display: block; color: var(--ink-3); font-size: 12.5px; }
+.mark-pop-none { margin: 10px 0 0; border-top: 1px solid var(--line); padding: 10px 0 0; color: var(--ink-3); }
+.mark-pop-more { display: inline-block; margin-top: 8px; font-size: 13px; }
+.mark-pop-close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.mark-pop-close:hover { background: var(--chip); color: var(--ink); }

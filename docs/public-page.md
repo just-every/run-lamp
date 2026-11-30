@@ -44,17 +44,29 @@ on the page it moved from, or its uptime start date), and, when they begin later
 incident and maintenance records since the oldest public incident or maintenance
 window Lamp stores.
 
-Under the 90-day record, each component and each group also shows its **All time**
-reliability with a compact bar of one mark per month (longer histories fold
-several months into each mark, up to 36 marks). It counts every public incident,
-including history brought in through **Settings › Move in**, from its start to its
-resolution, or up to now while it is still open, on each component it affected. Each
-incident counts at the downtime weight of its impact, and when incidents overlap only
-the most severe one counts. A component's record starts at its uptime start date
-when one is set, otherwise at its creation or its first incident, whichever is
-earlier. A group combines the downtime of its components over their tracked time.
-Scheduled maintenance does not count. Lamp works these figures out when it builds
-the stored page, so a page view reads nothing from the database.
+Every bar names its ends: its oldest mark on the left and **Today** on the right.
+A mark's colour follows how much of its period was lost, in weighted downtime
+minutes: green at 99.9% up or more, amber from 99.0% to under 99.9%, red under
+99.0%, and grey with no data. A notice alone does not colour a mark, so a
+one-minute blip in a quarter stays green. The key sits under the Components
+heading. Point at, focus or tap any mark to see its period, the share up, the
+time lost and the worst state, and each public incident in that period with a
+link to its notice; the arrow keys move along a bar.
+
+Above the groups, one **All time, every service** bar shows the whole stored
+history with one mark per month (longer histories fold several months into each
+mark, up to 36 marks). It counts the time any public component was affected. A
+component or group shows its own all-time bar only where its colours differ, or
+only its figure where just the figure differs. All time counts every public
+incident, including history brought in through **Settings › Move in**, from its
+start to its resolution, or up to now while it is still open, on each component
+it affected. Each incident counts at the downtime weight of its impact, and when
+incidents overlap only the most severe one counts. A component's record starts
+at its uptime start date when one is set, otherwise at its creation or its first
+incident, whichever is earlier. A group combines the downtime of its components
+over their tracked time. Scheduled maintenance does not count. Lamp works these
+figures out when it builds the stored page, so a page view reads nothing from
+the database.
 
 The public page, feed and widget show published information. Internal components
 and incident notes are not included in those public surfaces.

@@ -6,7 +6,7 @@ import { publicComponentOrder } from "../../../shared/component-order";
 import { REPORTING_DAYS, dayKey, escapeHtml } from "../format";
 import { uptimeMarkLabel } from "../uptime";
 import { uptimeMethod } from "../uptime-method";
-import { reliabilityMarkup, reliabilityMethod } from "../reliability-markup";
+import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod } from "../reliability-markup";
 import { lineIcon, stateGlyph } from "./icons";
 import { maintenanceEntry, openIncidentEntry, resolvedEntry } from "./history";
 import { axisMarkup, axisStyles } from "./heatmap-axis";
@@ -170,15 +170,15 @@ function componentList(model: PublicSnapshotModel) {
   if (!components.length) return "";
   const renderedRows = components.map((component) => {
     const tone = toneOf(component.state);
-    return `<details class="up-row"><summary><span class="up-dot tone-${tone}" aria-hidden="true"></span><span class="up-name">${escapeHtml(component.name)}</span><span class="up-state tone-${tone}">${escapeHtml(componentStateLabel(component.state))}</span><span class="up-pct">${escapeHtml(uptimeValue(component.uptime))}</span>${lineIcon("chevron", "up-chevron")}</summary><div class="up-detail"><p class="tpl-meta">${escapeHtml(uptimeCaption(component.uptime))}: ${escapeHtml(uptimeValue(component.uptime))}</p>${dayBar(component, "up-bar", false)}${reliabilityMarkup(model.reliability.components.get(component.id), component.name, model.settings.timezone)}${componentNote(component)}</div></details>`;
+    return `<details class="up-row"><summary><span class="up-dot tone-${tone}" aria-hidden="true"></span><span class="up-name">${escapeHtml(component.name)}</span><span class="up-state tone-${tone}">${escapeHtml(componentStateLabel(component.state))}</span><span class="up-pct">${escapeHtml(uptimeValue(component.uptime))}</span>${lineIcon("chevron", "up-chevron")}</summary><div class="up-detail"><p class="tpl-meta">${escapeHtml(uptimeCaption(component.uptime))}: ${escapeHtml(uptimeValue(component.uptime))}</p>${dayBar(component, "up-bar", false)}${componentAllTime(model, component)}${componentNote(component)}</div></details>`;
   });
   const rows = renderedRows.join("");
   const content = model.theme.groupsCollapsed ? groupComponentsByHeading(components).map(([heading, members]) => {
     const memberIds = new Set(members.map(member => member.id));
-    const group = members[0]?.groupId ? reliabilityMarkup(model.reliability.groups.get(members[0].groupId), `the ${heading} group`, model.settings.timezone, "group-reliability") : "";
+    const group = groupAllTime(model, members[0]?.groupId, heading);
     return `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${group}${components.flatMap((component, index) => memberIds.has(component.id) ? [renderedRows[index]] : []).join("")}</details>`;
   }).join("") : rows;
-  return `<section class="up-components" aria-labelledby="list-title" data-live="list"><h2 id="list-title">Components</h2><div class="up-rows">${content}</div></section>`;
+  return `<section class="up-components" aria-labelledby="list-title" data-live="list"><h2 id="list-title">Components</h2>${allTimeOverview(model.reliability, model.marks)}<div class="up-rows">${content}</div></section>`;
 }
 
 export function historyLedPage(model: PublicSnapshotModel, parts: TemplateParts) {

@@ -194,7 +194,7 @@ export function createPublicSnapshotService(
         const saved = clockSource?.buildId && await repository.hasPublishedBuild?.(clockSource.buildId, clockSource.version)
           ? await readBuildSource(blobs, clockSource.version, generatedAt, repository.sourceConfiguration)
           : null;
-        const previous = saved?.source.reliabilityHistory ? saved : null;
+        const previous = saved?.source.reliabilityHistory && saved.source.reliabilityNotices ? saved : null;
         // Metric points change every minute without a source revision. A timed
         // refresh carries the saved inputs forward with the current series.
         if (previous && repository.loadMetrics) previous.source = { ...previous.source, metrics: await repository.loadMetrics() };
@@ -256,7 +256,7 @@ export function createPublicSnapshotService(
           const { version, rendered, bundle, source, input, home } = prepared;
           nextStep("upload generation");
           await blobs.putText(`snapshots/${version}/generation.json`, JSON.stringify({ version, generation }), "application/json");
-          const { reliabilityHistory: _history, ...presentation } = source;
+          const { reliabilityHistory: _history, reliabilityNotices: _notices, ...presentation } = source;
           const uploads = await Promise.allSettled([
             writeBuildSource(blobs, version, input),
             blobs.putText(`snapshots/${version}/archive-context.json`, JSON.stringify({ ...presentation, history: [], corrections: [], metrics: [] }), "application/json"),

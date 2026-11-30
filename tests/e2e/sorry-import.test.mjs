@@ -408,7 +408,7 @@ test('MAINT-015 — Sorry maintenance labels use authored source states and keep
   } finally { await runtime.close(); }
 });
 
-test('UPTIME-012 MOVE-001 — a Sorry history moved in counts toward each component and group all-history reliability, an open incident up to now', { timeout: 120_000 }, async () => {
+test('UPTIME-012 MOVE-001 — a Sorry history moved in counts toward the page\'s all-time record, shown once, an open incident up to now', { timeout: 120_000 }, async () => {
   const runtime = await openStatusJourney({ workerEntry: 'tests/e2e/helpers/clocked-status-journey.worker.ts' });
   try {
     const api = async (path, body, headers, method = body === undefined ? 'GET' : 'POST') => {
@@ -428,18 +428,19 @@ test('UPTIME-012 MOVE-001 — a Sorry history moved in counts toward each compon
     assert.equal(review.status, 200, JSON.stringify(review.body));
     assert.equal((await moveIn.apply(review.body)).status, 200);
     const html = await runtime.visible('/', 'All time');
-    const bar = (page, subject) => page.match(new RegExp(`<div class="reliability[^"]*"><p class="reliability-number">([\\s\\S]*?)</p><div class="reliability-marks" role="list" aria-label="All-history reliability by month for ${subject}">([\\s\\S]*?)</div>`, 'u'));
-    const subjects = ['Billing API', 'the Customer services group'];
-    const readDowntime = (page, subject) => [...bar(page, subject)[2].matchAll(/aria-label="[^"]*downtime ([\d.]+) minutes/gu)]
-      .reduce((sum, match) => sum + Number(match[1]), 0);
-    for (const subject of subjects) {
-      const [, figure, marks] = bar(html, subject) ?? assert.fail(`${subject} shows its all-history reliability`);
-      // Degraded performance counts half a downtime minute per minute, from the start of the record to now.
-      assert.match(figure, /50\.00%/u, `${subject}: the open incident has counted since it began`);
-      assert.match(figure, /since Apr 2025/u);
-      const labels = [...marks.matchAll(/aria-label="([^"]+)"/gu)].map(match => match[1]);
-      assert.match(labels[0], /^Apr 2025: 50\.00%, downtime [\d.]+ minutes/u);
-      assert.ok(labels.length > 1 && labels.every(label => label.includes('downtime')), `${subject}: every month since the incident began carries its downtime`);
+    const bar = (page, subject) => page.match(new RegExp(`<div class="reliability-marks" role="list" aria-label="All-time record for ${subject}" data-mark-bar>([\\s\\S]*?)</div><p class="bar-ends">([\\s\\S]*?)</p>`, 'u'));
+    const lost = label => { const match = label.match(/(?:(\d+) h )?(\d+) min lost/u); return match ? Number(match[1] ?? 0) * 60 + Number(match[2]) : 0; };
+    const readDowntime = page => [...bar(page, 'every service')[1].matchAll(/aria-label="([^"]+)"/gu)].reduce((sum, match) => sum + lost(match[1]), 0);
+    const [, marks, figure] = bar(html, 'every service') ?? assert.fail('the page shows its all-time record');
+    // Degraded performance counts half a downtime minute per minute, from the start of the record to now.
+    assert.match(figure, /50\.00%/u, 'the open incident has counted since it began');
+    assert.match(figure, /since Apr 2025/u);
+    const labels = [...marks.matchAll(/aria-label="([^"]+)"/gu)].map(match => match[1]);
+    assert.match(labels[0], /^Apr 2025: 50\.00% up · [\d h]+min lost/u);
+    assert.ok(labels.length > 1 && labels.every(label => lost(label) > 0), 'every month since the incident began carries its lost time');
+    assert.ok(labels.every(label => /; 1 notice: /u.test(label)), 'every mark names the open notice that cost it time');
+    for (const subject of ['Billing API', 'the Customer services group']) {
+      assert.equal(bar(html, subject), null, `${subject}: an identical all-time record is not repeated`);
     }
     const initial = await runtime.publicResponse('/');
     const version = initial.headers.get('x-lamp-snapshot-version');
@@ -452,9 +453,7 @@ test('UPTIME-012 MOVE-001 — a Sorry history moved in counts toward each compon
     assert.equal(response.status, 200);
     assert.notEqual(response.headers.get('x-lamp-snapshot-version'), version);
     const refreshed = await response.text();
-    for (const subject of subjects) {
-      assert.match(bar(refreshed, subject)[1], /50\.00%/u);
-      assert.ok(readDowntime(refreshed, subject) > readDowntime(html, subject), `${subject}: the open incident continues accruing downtime after Cron refreshes the stored page`);
-    }
+    assert.match(bar(refreshed, 'every service')[2], /50\.00%/u);
+    assert.ok(readDowntime(refreshed) > readDowntime(html), 'the open incident continues accruing downtime after Cron refreshes the stored page');
   } finally { await runtime.close(); }
 });

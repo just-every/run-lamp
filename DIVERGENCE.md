@@ -1,5 +1,31 @@
 # DIVERGENCE.md
 
+## Status bars readable at a glance — 30 November 2026
+
+The owner, on his live page: "I can't mouse over it or discover what it is, and
+I can't even tell which end is the most recent end. I don't know whether it's
+more green recently or more orange recently." His page painted every quarter a
+notice touched orange, even at 99.99%, and repeated the same all-time bar under
+every component and group.
+
+UPTIME-012 asks each public component and group to show its all-time record
+beside its trailing figure. The replacement: the default page and the Calm,
+Uptime and Regions layouts show one all-time bar for every service at once (the
+time any public component was affected, at its most severe impact), and a
+component or group shows its own all-time bar only where its colours differ
+from that bar, or only its figure where just the figure differs. Each bar names
+its ends: its oldest mark on the left and Today on the right.
+
+A mark's colour follows the share of its period that was lost, in weighted
+downtime minutes: green at 99.9% up or more, amber from 99.0% to under 99.9%,
+red under 99.0%, grey with no data. A notice alone no longer colours a mark. The
+key sits under the Components heading, beside the first bar. Pointing at,
+focusing or tapping any mark opens its details beside the bar: the period, the
+share up, the time lost and the worst state, and each public incident in that
+period with its start, length, impact and a link to its notice. The arrow keys,
+Home and End move along a bar; a finger can slide along it. Without script each
+mark still speaks the same words.
+
 ## Default status page in the owner’s 2A design — 29 November 2026
 
 The branded header starts with contrast-based ink. In Settings › Look › Brand,

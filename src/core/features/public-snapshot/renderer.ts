@@ -38,7 +38,8 @@ import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, formatTime, stat
 import { computeUptime, reportingDays, type Uptime, uptimeMarkup } from "./uptime";
 import { uptimeMethod } from "./uptime-method";
 import { computeReliability } from "./reliability";
-import { reliabilityMarkup, reliabilityMethod } from "./reliability-markup";
+import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod, type MarkContext } from "./reliability-markup";
+import { markKey, markToneMethod } from "./mark-tone";
 
 export interface SnapshotArtifact {
   key: string;
@@ -89,7 +90,8 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   const visibleComponents = components.filter(isPublicComponentShown);
   const reliability = includeUptime
     ? computeReliability(source.reliabilityHistory ?? {}, source.components, now, source.settings.timezone, policies)
-    : { components: new Map(), groups: new Map() };
+    : { components: new Map(), groups: new Map(), page: null };
+  const marks: MarkContext = { timezone: source.settings.timezone, now, notices: source.reliabilityNotices ?? [] };
   const hiddenIds = new Set(components.filter(component => !isPublicComponentShown(component)).map(component => component.id));
   const attachedIncidentIds = new Set(source.incidentComponents.map(component => component.incidentId));
   const attachedMaintenanceIds = new Set(source.maintenanceComponents.map(component => component.maintenanceId));
@@ -112,7 +114,7 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   const maintenance = source.maintenance
     .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], notices: noticesByMaintenance.get(item.id) ?? [], importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id) }))
     .filter((item) => source.protectedPage || attachedMaintenanceIds.has(item.id)) satisfies PublicMaintenance[];
-  return { bounded: source.bounded, archive: source.archive, theme, prelaunch: source.prelaunch === true, subscriptionChannels: source.subscriptionChannels, incidentIncludeReport: source.incidentIncludeReport === true, metrics: source.metrics ?? [], websiteUrl: source.websiteUrl, origin: source.publicOrigin ?? `https://${source.settings.hostname}`, settings: source.settings, components, visibleComponents, reliability, incidents, maintenance, oldestRecordAt: source.oldestRecordAt, generatedAt, policies, overall: policies.pageStatusRollup([...components.map((component) => component.state), ...(source.dependencies ?? []).filter(row => row.mode === "rollup" && row.state !== null).map(row => row.state!)]) };
+  return { bounded: source.bounded, archive: source.archive, theme, prelaunch: source.prelaunch === true, subscriptionChannels: source.subscriptionChannels, incidentIncludeReport: source.incidentIncludeReport === true, metrics: source.metrics ?? [], websiteUrl: source.websiteUrl, origin: source.publicOrigin ?? `https://${source.settings.hostname}`, settings: source.settings, components, visibleComponents, reliability, marks, incidents, maintenance, oldestRecordAt: source.oldestRecordAt, generatedAt, policies, overall: policies.pageStatusRollup([...components.map((component) => component.state), ...(source.dependencies ?? []).filter(row => row.mode === "rollup" && row.state !== null).map(row => row.state!)]) };
 }
 
 export type PublicSnapshotModel = ReturnType<typeof toPublicModel>;
@@ -155,8 +157,7 @@ function pageShell(title: string, body: string, model: ReturnType<typeof toPubli
 }
 
 function componentMarkup(component: PublicComponent & { hideUptime?: boolean }, model: PublicSnapshotModel) {
-  const { timezone } = model.settings;
-  return `<article class="component"><div class="component-name"><h4>${escapeHtml(component.name)}</h4>${statePill(component.state, "component-state", componentStateLabel(component.state))}${component.description ? `<details class="component-description"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}${component.note ? `<p class="component-note">${escapeHtml(component.note)}</p>` : ""}</div><div class="component-status">${uptimeMarkup(component, timezone, model.generatedAt)}${reliabilityMarkup(model.reliability.components.get(component.id), component.name, timezone)}</div></article>`;
+  return `<article class="component"><div class="component-name"><h4>${escapeHtml(component.name)}</h4>${statePill(component.state, "component-state", componentStateLabel(component.state))}${component.description ? `<details class="component-description"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}${component.note ? `<p class="component-note">${escapeHtml(component.note)}</p>` : ""}</div><div class="component-status">${uptimeMarkup(component, model.marks, Date.parse(model.generatedAt) - model.theme.historyDays * DAY)}${componentAllTime(model, component)}</div></article>`;
 }
 
 // Each date names what it is: availability counts from the earliest component's first stored state (its
@@ -181,7 +182,7 @@ function componentHealthMarkup(model: ReturnType<typeof toPublicModel>) {
   const charts = groupComponentsByHeading(components).map(([heading, values]) => {
     const rows = values.map((component) => componentMarkup(component, model)).join("");
     const groupId = values[0]?.groupId ?? null;
-    const group = groupId ? reliabilityMarkup(model.reliability.groups.get(groupId), `the ${heading} group`, settings.timezone, "group-reliability") : "";
+    const group = groupAllTime(model, groupId, heading);
     return !named
       ? `<div class="component-group">${rows}</div>`
       : model.theme.groupsCollapsed ? `<details class="component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>` : `<section class="component-group">${group ? `<div class="group-head"><h3>${escapeHtml(heading)}</h3>${group}</div>` : `<h3>${escapeHtml(heading)}</h3>`}${rows}</section>`;
@@ -189,8 +190,8 @@ function componentHealthMarkup(model: ReturnType<typeof toPublicModel>) {
   // A page with no visible components has no components section at all.
   if (!charts) return "";
   const since = availabilitySince(model);
-  const method = `<p>Availability days use ${escapeHtml(settings.timezone)}. ${escapeHtml(uptimeMethod(model.theme.historyDays, model.policies))} ${escapeHtml(reliabilityMethod)}</p>`;
-  return `<section class="component-health" aria-labelledby="components-title"><header class="section-heading"><h2 id="components-title">Components</h2><p>Uptime over the last ${model.theme.historyDays} days</p></header><div class="availability-charts">${charts}</div>${since}<div class="availability-foot"><aside class="availability-legend" aria-label="Availability legend"><span><i class="legend-good"></i>Available</span><span><i class="legend-degraded"></i>Degraded</span><span><i class="legend-downtime"></i>Downtime</span><span><i class="legend-no-data"></i>No data</span></aside><details class="availability-method"><summary>How availability is calculated</summary>${method}</details></div></section>`;
+  const method = `<p>Availability days use ${escapeHtml(settings.timezone)}. ${escapeHtml(uptimeMethod(model.theme.historyDays, model.policies))} ${escapeHtml(reliabilityMethod)} ${escapeHtml(markToneMethod)}</p>`;
+  return `<section class="component-health" aria-labelledby="components-title"><header class="section-heading"><h2 id="components-title">Components</h2><p>Uptime over the last ${model.theme.historyDays} days</p></header>${markKey()}<div class="availability-charts">${allTimeOverview(model.reliability, model.marks)}${charts}</div>${since}<div class="availability-foot"><details class="availability-method"><summary>How availability is calculated</summary>${method}</details></div></section>`;
 }
 
 function timelineEntry(kind: "incident" | "maintenance" | "resolved", body: string) {

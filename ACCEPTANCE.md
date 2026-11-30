@@ -2043,7 +2043,7 @@ Core · target · **partial**
 5. The figures are computed when the stored page is built, so a page view reads no incident rows.
 
 **Evidence.** `src/core/features/public-snapshot/reliability.ts`, `src/core/features/public-snapshot/reliability-markup.ts`, `tests/e2e/sorry-import.test.mjs`
-**Gap.** A Sorry history moved in with its incident still open shows, on the default page, the component and its group at the exact half-weighted all-history figure, starting at the component's creation, with every month since carrying downtime. Unasserted: overlapping incidents counting the most severe once; the uptime start date; months before a record begins saying No data; the Calm, Uptime and Regions layouts; a page view reading no incident rows.
+**Gap.** A Sorry history moved in with its incident still open shows, on the default page, one all-time bar at the exact half-weighted figure, starting at the component's creation, with every month since carrying lost time and naming the open notice; the identical component and group records are not repeated (owner replacement, DIVERGENCE.md "Status bars readable at a glance"). Unasserted: overlapping incidents counting the most severe once; the uptime start date; months before a record begins saying No data; the Calm, Uptime and Regions layouts; a page view reading no incident rows.
 
 ### Incidents — target
 

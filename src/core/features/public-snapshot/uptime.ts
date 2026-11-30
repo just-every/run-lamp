@@ -2,7 +2,11 @@ import { componentStateLabel } from "../../shared/component-state-label";
 import type { PublicSnapshotSource } from "./repository";
 import type { PublicSnapshotPolicies } from "./policies";
 import { mostSevereState, type ComponentState } from "../../shared/domain";
-import { DAY, REPORTING_DAYS, addCalendarDays, dayKey, escapeHtml, localMidnight } from "./format";
+import { DAY, REPORTING_DAYS, addCalendarDays, dayKey, escapeHtml, localMidnight, zonedFormatter } from "./format";
+import { barEnds, markBar, type MarkView } from "./mark-markup";
+import { noticesWithin } from "./mark-notices";
+import { lossDetail, markTone } from "./mark-tone";
+import type { MarkContext } from "./reliability-markup";
 
 const MINUTE = 60_000;
 
@@ -90,7 +94,21 @@ export function uptimeMarkLabel(mark: Uptime["marks"][number]) {
   return mark.downtimeMinutes === null ? `${mark.day}: no data` : mark.downtimeMinutes > 0 ? `${mark.day}: Downtime ${mark.downtimeMinutes.toFixed(mark.downtimeMinutes % 1 === 0 ? 0 : 1)} minutes (weighted)${mark.worstDowntimeState ? `; worst state: ${componentStateLabel(mark.worstDowntimeState)}` : ""}` : `${mark.day}: no downtime`;
 }
 
-export function uptimeMarkup(component: { name: string; uptime: Uptime; hideUptime?: boolean }, _timezone: string, _generatedAt: string) {
+const dayFormatter = zonedFormatter("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+/** One day of the record as its mark shows it: the share of the day's observed time that was up, and what was reported. */
+function dayView(mark: Uptime["marks"][number], componentId: string, observedFrom: number, context: MarkContext, today: string): MarkView {
+  const startsAt = localMidnight(mark.day, context.timezone);
+  const endsAt = localMidnight(addCalendarDays(mark.day, 1), context.timezone);
+  const coverage = Math.max(0, Math.min(endsAt, context.now) - Math.max(startsAt, observedFrom)) / MINUTE;
+  const date = dayFormatter("UTC").format(new Date(`${mark.day}T12:00:00Z`));
+  const period = mark.day === today ? `Today, ${date} (so far)` : date;
+  const notices = mark.downtimeMinutes === null ? [] : noticesWithin(context.notices, new Set([componentId]), startsAt, endsAt, context.now);
+  if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: "No data", notices };
+  return { tone: markTone(mark.downtimeMinutes, coverage), period, detail: lossDetail(mark.downtimeMinutes, coverage, mark.worstDowntimeState), notices };
+}
+
+export function uptimeMarkup(component: { id: string; name: string; uptime: Uptime; hideUptime?: boolean }, context: MarkContext, windowStart: number) {
   const coverage = component.uptime.percentage === null
     ? "No data"
     : component.uptime.coverageDays === 0
@@ -98,10 +116,12 @@ export function uptimeMarkup(component: { name: string; uptime: Uptime; hideUpti
       : component.uptime.coverageDays < REPORTING_DAYS
         ? `${component.uptime.percentage} over ${component.uptime.coverageDays} whole day${component.uptime.coverageDays === 1 ? "" : "s"}`
         : component.uptime.percentage;
-  const marks = component.uptime.marks.map((mark) => {
-    const label = uptimeMarkLabel(mark);
-    const stateClass = mark.worstDowntimeState === "Major outage" ? " major-outage" : "";
-    return `<span class="uptime-mark ${mark.downtimeMinutes === null ? "no-data" : mark.downtimeMinutes > 0 ? `downtime${stateClass}` : "good"}" role="listitem" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></span>`;
-  }).join("");
-  return `<div class="uptime"><span class="uptime-number">${escapeHtml(coverage)}</span>${component.hideUptime ? "" : `<div class="uptime-marks" role="list" aria-label="${Math.min(REPORTING_DAYS, component.uptime.marks.length)}-day uptime record for ${escapeHtml(component.name)}">${marks}</div>`}</div>`;
+  const figure = `<span class="bar-figure"><span class="uptime-number">${escapeHtml(coverage)}</span>${component.uptime.percentage === null ? "" : " uptime"}</span>`;
+  if (component.hideUptime) return `<div class="uptime"><p class="bar-ends">${figure}</p></div>`;
+  const observedFrom = Math.max(windowStart, component.uptime.trackingSince ? Date.parse(component.uptime.trackingSince) : context.now);
+  const today = dayKey(context.now, context.timezone);
+  const marks = component.uptime.marks.map(mark => dayView(mark, component.id, observedFrom, context, today));
+  const days = component.uptime.marks.length;
+  const label = `${Math.min(REPORTING_DAYS, days)}-day uptime record for ${component.name}`;
+  return `<div class="uptime">${markBar("uptime-marks", "uptime-mark", label, marks, context.timezone, context.now)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
 }

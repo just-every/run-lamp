@@ -1,5 +1,6 @@
 import { componentStateLabels } from "../../shared/component-state-label";
 import subscribeScript from "../subscribers/public-subscribe-form.js?raw";
+import markPopoverScript from "./mark-popover.js?raw";
 
 /** Browser-only behavior and CSS belong to generated snapshot artifacts. */
 export const publicPageScript = String.raw`(() => {
@@ -44,4 +45,4 @@ export const publicPageScript = String.raw`(() => {
       // Keep the most recent status that loaded successfully.
     }
   }, 30000);
-})();${subscribeScript}`;
+})();${subscribeScript}${markPopoverScript}`;

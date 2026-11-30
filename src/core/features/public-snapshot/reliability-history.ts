@@ -14,7 +14,7 @@ interface ImpactSpan {
   state: ComponentState;
 }
 
-interface ComponentHistory {
+export interface ComponentHistory {
   firstIncidentAt: number;
   spans: ImpactSpan[];
 }
@@ -56,4 +56,13 @@ export function prepareReliabilityHistory(rows: readonly ReliabilityRow[]): Reli
     }
     return [id, { firstIncidentAt, spans }];
   }));
+}
+
+/** One history for several components: the time any of them was affected, at the most severe impact at once. */
+export function mergeReliabilityHistories(histories: ReadonlyArray<ComponentHistory | undefined>): ComponentHistory | undefined {
+  const present = histories.filter((history): history is ComponentHistory => history !== undefined);
+  if (!present.length) return undefined;
+  const rows = present.flatMap(history => history.spans.map((span): ReliabilityRow => ({ componentId: "all", openedAt: new Date(span.startsAt).toISOString(), resolvedAt: span.endsAt === null ? null : new Date(span.endsAt).toISOString(), impact: span.state })));
+  const merged = prepareReliabilityHistory(rows).all;
+  return { firstIncidentAt: Math.min(...present.map(history => history.firstIncidentAt)), spans: merged?.spans ?? [] };
 }

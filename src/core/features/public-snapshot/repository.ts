@@ -11,7 +11,8 @@ import type { PublicMetric } from "../metrics/types";
 import { readImportedNamespaces, readImportedPublicRecords } from "../statuspage-import/alias-repository";
 import type { ImportedPublicRecord } from "../statuspage-import/public-addresses";
 import { loadPublicApiIds } from "./api-identity-repository";
-import { prepareReliabilityHistory, type ReliabilityHistory, type ReliabilityRow } from "./reliability-history";
+import { prepareReliabilityHistory, type ReliabilityHistory } from "./reliability-history";
+import { collectMarkNotices, type MarkNotice, type MarkNoticeRow } from "./mark-notices";
 import { createPublicPlanReader, readPublicPlans } from "../statuspage-import/public-plan-reader";
 import { createWebsiteRepository } from "../website/repository";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from "drizzle-orm";
@@ -105,6 +106,8 @@ export interface PublicSnapshotSource {
   maintenanceNotices: Array<{ id: string; maintenanceId: string; kind: string; body: string; publishedAt: string }>;
   /** The union of incident impacts per component over the whole public history. */
   reliabilityHistory?: ReliabilityHistory;
+  /** Every public incident the reliability history counts, so a bar's mark can name what happened in its period. */
+  reliabilityNotices?: MarkNotice[];
   /** When the oldest public incident opened or the oldest public maintenance window starts, over all stored history. */
   oldestRecordAt: string | null;
 }
@@ -247,7 +250,7 @@ export function createSnapshotRepository(
         binding.prepare("SELECT incident_id AS incidentId, summary, timeline, cause, remediation, published_at AS publishedAt FROM incident_reports WHERE incident_id IN (SELECT value FROM json_each(?)) AND published_at IS NOT NULL ORDER BY published_at DESC").bind(incidentIds),
         binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt FROM maintenance_notices WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC`),
         binding.prepare(`SELECT id,maintenance_id AS maintenanceId,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC,id`),
-        binding.prepare(`SELECT a.component_id AS componentId, i.opened_at AS openedAt, i.resolved_at AS resolvedAt, COALESCE(i.peak_impact, a.state) AS impact
+        binding.prepare(`SELECT a.component_id AS componentId, i.opened_at AS openedAt, i.resolved_at AS resolvedAt, COALESCE(i.peak_impact, a.state) AS impact, i.reference AS reference, i.title AS title
           FROM incident_components a JOIN incidents i ON i.id = a.incident_id
           WHERE a.component_id IS NOT NULL AND a.published_at IS NOT NULL AND ${incidentVisibility}
           AND a.component_id IN (${reliabilityComponents})`).bind(...(scope ? [componentIds] : [])),
@@ -259,7 +262,7 @@ export function createSnapshotRepository(
         D1Result<PublicSnapshotSource["reports"][number]>,
         D1Result<PublicSnapshotSource["maintenanceNotices"][number]>,
         D1Result<NonNullable<PublicSnapshotSource["importedMaintenanceUpdates"]>[number]>,
-        D1Result<ReliabilityRow>,
+        D1Result<MarkNoticeRow>,
         D1Result<{ at: string | null }>,
       ]>;
       const [[componentRows, standingClaims, incidentClaims, maintenanceClaims, history, corrections, attachedComponents, updates, maintenanceRows, attachedMaintenanceComponents],
@@ -299,6 +302,7 @@ export function createSnapshotRepository(
         reports: reports.results,
         maintenanceNotices: maintenanceNotices.results, importedMaintenanceUpdates: importedMaintenanceUpdates.results, oldestRecordAt: oldestRecord.results[0]?.at ?? null, metrics,
         reliabilityHistory: prepareReliabilityHistory(reliability.results),
+        reliabilityNotices: collectMarkNotices(reliability.results),
       };
     },
     loadMetrics,
