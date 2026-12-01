@@ -1,8 +1,7 @@
-# Lamp 1.11.60
+# Lamp 1.11.61
 
-- **Short incidents can stay off History.** Settings → Look → History takes "Shortest incident in History (minutes)", 0 to 1440, 0 (show every incident) by default. With it set, resolved incidents shorter than that leave History (each month and every older page), the front page's recently resolved list and the bars' details panels. They still count in every uptime and all-time figure and bar colour, keep their own page, and stay in the feeds, the public API and notifications; an open incident always shows.
-- **Subscribe says "busy" when the mail relay holds a sign-up back.** When the relay has sent its daily confirmations to one email domain, the page answers "Too many sign-ups right now; try again in N hours" instead of the one-minute rate-limit copy, and the accepted answer says a confirmation arrives "if this address can get updates" rather than promising one.
+- **What you type while the page loads is kept.** On the new-incident page and the incident update box, text typed or chosen before the page finished loading (the impact, the audience, what still works, the details, the status and the next update time) now stays in its field and is saved with the draft. Before this, a Resolved update typed on a slow first load could lose its impact and audience when the recovery check answered.
 
-### Upgrading from 1.11.59
+### Upgrading from 1.11.60
 
-Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.60`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The core migration `0093_history_min_incident_minutes.sql` adds `page_settings.history_min_incident_minutes` (INTEGER, default 0, 0 to 1440); apply it before starting the updated Worker. It changes no existing value, and at 0 every page renders as before. The stored public page rebuilds once. This release has no Durable Object class or binding changes. To roll back, redeploy `v1.11.59`; the column is additive with a default, so it stays and the earlier release ignores it.
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.61`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.60`.

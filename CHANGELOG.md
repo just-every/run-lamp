@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.61
+
+- **What you type while the page loads is kept.** On the new-incident page and the incident update box, text typed or chosen before the page finished loading (the impact, the audience, what still works, the details, the status and the next update time) now stays in its field and is saved with the draft. Before this, a Resolved update typed on a slow first load could lose its impact and audience when the recovery check answered.
+
 ## 1.11.60
 
 - **Short incidents can stay off History.** Settings → Look → History takes "Shortest incident in History (minutes)", 0 to 1440, 0 (show every incident) by default. With it set, resolved incidents shorter than that leave History (each month and every older page), the front page's recently resolved list and the bars' details panels. They still count in every uptime and all-time figure and bar colour, keep their own page, and stay in the feeds, the public API and notifications; an open incident always shows.
