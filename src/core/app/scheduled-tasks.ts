@@ -35,18 +35,22 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
       await services.deliveries.dispatchDue(await notificationOrigin(bindings));
     }
   };
+  const build = (work.snapshot || changesMayPublish) ? changes.then(() => services.publicSnapshots.retryPendingBuild()) : undefined;
+  // The build writes every page artifact to R2 at once; a relay read started beside it queues behind those writes and
+  // fails at its 10 s timeout. The reads start when the build ends, published or failed.
+  const afterBuild = <T>(read: () => Promise<T>) => build ? build.then(read, read) : read();
   const settled = await Promise.allSettled([
     deliveries(),
     traffic.then(async queued => {
       if (queued) await Promise.all([services.deliveries.dispatchDue(await notificationOrigin(bindings)), services.channels.dispatchPending()]);
     }),
-    (work.snapshot || changesMayPublish) && changes.then(() => services.publicSnapshots.retryPendingBuild()),
+    build,
     (work.channels || changesMayNotify) && changes.then(() => services.channels.dispatchPending()),
     (work.social || work.incidents || work.maintenance) && changes.then(() => services.social.dispatchPending()),
     (work.sms || work.incidents || work.maintenance) && changes.then(() => services.sms.dispatchPending()),
-    // Relay reads run beside this minute's deliveries, never ahead of them.
-    work.relaySubscribers && services.subscribers.reconcileRelaySubscribers(),
-    work.relayActive && services.subscribers.reconcileActiveRelaySubscribers(),
+    // Relay reads run beside this minute's deliveries, never ahead of them, and behind the page build.
+    work.relaySubscribers && afterBuild(() => services.subscribers.reconcileRelaySubscribers()),
+    work.relayActive && afterBuild(() => services.subscribers.reconcileActiveRelaySubscribers()),
     work.pageCheck && services.overview.live.runChecks(),
     work.sender && services.overview.live.checkSenderIfDue(),
   ]);
