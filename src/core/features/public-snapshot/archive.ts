@@ -11,10 +11,19 @@ export interface ArchivePage {
   componentSlug?: string;
   previousMonth?: string;
   nextMonth?: string;
+  /** False when this answer is not one of the publisher's own pages: it is served but never stored. */
+  stored?: boolean;
 }
 export const ARCHIVE_PAGE_SIZE = 50;
 export function encodeArchiveCursor(value: ArchiveCursor) {
   return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+/** The texts the publisher issues for a page anchor: the first page writes the
+ * record as at,id,kind and an archive page writes the row it read (id,at[,recordId],kind).
+ * Any other text naming the same record is not a page the publisher produced. */
+export function issuedArchiveCursors(row: { id: string; at: string; kind: ArchiveCursor["kind"]; recordId?: string }) {
+  const read = row.recordId === undefined ? { id: row.id, at: row.at, kind: row.kind } : { id: row.id, at: row.at, recordId: row.recordId, kind: row.kind };
+  return [encodeArchiveCursor({ at: row.at, id: row.id, kind: row.kind }), encodeArchiveCursor(read as ArchiveCursor)];
 }
 export function decodeArchiveCursor(value: string): ArchiveCursor | null {
   if (!/^[A-Za-z0-9_-]{1,512}$/.test(value)) return null;

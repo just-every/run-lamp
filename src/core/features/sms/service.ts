@@ -8,6 +8,12 @@ import { createSmsRepository } from "./repository";
 import { validateSmsPhone } from "./phone";
 import { assertSmsWithinTwoSegments, renderSmsMessage } from "./message";
 import { sendTwilio,twilioConfigured,type TwilioConfig } from "./twilio";
+import { createPublicWriteRateLimiter } from "../../platform/security/rate-limiter";
+
+/** A HELP reply is a paid text an inbound message can trigger: a few per number and a ceiling per installation each day. */
+const HELP_REPLIES_PER_NUMBER = 3;
+const HELP_REPLIES_PER_INSTALLATION = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type SmsSubscriberConfiguration = TwilioConfig & { tokenSecret?: string; effectsPaused?: boolean; unavailable?: string | null };
 
@@ -16,7 +22,10 @@ export function smsSubscriberConfigured(options: SmsSubscriberConfiguration) {
 }
 
 export function createSmsService(db:D1Database,options:SmsSubscriberConfiguration & {pageName:()=>Promise<string>;supportContact:()=>Promise<string|undefined>;publicOrigin:()=>Promise<string>}) {
-  const repository=createSmsRepository(db),subscribers=createSubscriberRepository(db);
+  const repository=createSmsRepository(db),subscribers=createSubscriberRepository(db),allowance=createPublicWriteRateLimiter(db);
+  // The number's allowance is reserved first, so one number at its limit never spends the installation's.
+  const helpReplyAllowed=async(number:string)=>await allowance.allow({scope:'sms-help-number',subject:await hashOpaqueToken(number),limit:HELP_REPLIES_PER_NUMBER,windowMs:DAY_MS})
+    && await allowance.allow({scope:'sms-help-installation',subject:'installation',limit:HELP_REPLIES_PER_INSTALLATION,windowMs:DAY_MS});
   const tokens=options.tokenSecret?new SubscriberTokenCodec(options.tokenSecret):null;
   const configured=()=>smsSubscriberConfigured(options);
   function ensureConfigured() { if(!configured())throw new Error("SMS sending is not configured. Ask the owner to configure Twilio."); }
@@ -118,7 +127,7 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
           await send(number,renderSmsMessage(`${name}: You are subscribed. Reply STOP to cancel or HELP for help. Manage preferences:`,new URL(`/manage/${encodeURIComponent(token)}`,origin).href));
         }
       } else if(body==='HELP') {
-        await send(number,helpWording(name,(await settings()).supportContact));
+        if(await helpReplyAllowed(number))await send(number,helpWording(name,(await settings()).supportContact));
       }
     },
     async dispatchPending() {

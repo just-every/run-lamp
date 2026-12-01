@@ -1,6 +1,7 @@
 import { X509Certificate } from 'node:crypto';
 import { z } from 'zod';
 import type { DeliveriesService } from './service';
+import { keepSigningCertificate, signingCertificate } from '../../platform/security/verification-keys';
 
 const notificationSchema=z.object({Type:z.literal('Notification'),MessageId:z.string().min(1).max(1000),TopicArn:z.string().min(1).max(1000),Message:z.string().max(256*1024),Timestamp:z.string().datetime(),Subject:z.string().max(1000).optional(),SignatureVersion:z.literal('2'),Signature:z.string().max(8192),SigningCertURL:z.string().url()});
 const messageSchema=z.object({eventType:z.enum(['Bounce','Complaint','Delivery']).optional(),notificationType:z.enum(['Bounce','Complaint','Delivery']).optional(),mail:z.object({tags:z.object({lamp_message_id:z.array(z.string()).length(1)})}),bounce:z.object({bounceType:z.string()}).optional()}).refine(value=>Boolean(value.eventType||value.notificationType)&&(!value.eventType||!value.notificationType||value.eventType===value.notificationType));
@@ -19,11 +20,11 @@ export async function handleSesEvents(request:Request,topicArn:string|undefined,
   try{
     const url=new URL(event.SigningCertURL);
     if(!region||event.TopicArn!==topicArn||url.protocol!=='https:'||url.hostname!==`sns.${region}.amazonaws.com`||url.port||url.username||url.password||url.search||url.hash||!/^\/SimpleNotificationService-[A-Za-z0-9_-]+\.pem$/.test(url.pathname)||Date.parse(event.Timestamp)>Date.now()+5*60_000)throw new Error();
-    const response=await fetch(url.href,{redirect:'manual',signal:AbortSignal.timeout(8000)});
-    if(!response.ok||Number(response.headers.get('content-length')??0)>32*1024)throw new Error();
-    const pem=await response.text();if(new TextEncoder().encode(pem).length>32*1024)throw new Error();
-    const certificate=new X509Certificate(pem);
+    // A held certificate answers repeated envelopes; an unknown address costs at most a bounded fetch.
+    const fetched=await signingCertificate(url.href);if(!fetched||new TextEncoder().encode(fetched.pem).length>32*1024)throw new Error();
+    const certificate=new X509Certificate(fetched.pem);
     if(Date.now()<Date.parse(certificate.validFrom)||Date.now()>Date.parse(certificate.validTo))throw new Error();
+    if(!fetched.held)await keepSigningCertificate(url.href,fetched.pem);
     const key=await crypto.subtle.importKey('spki',certificate.publicKey.export({format:'der',type:'spki'}),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
     const names=['Message','MessageId',...(event.Subject===undefined?[]:['Subject']),'Timestamp','TopicArn','Type'] as const;
     const canonical=names.map(name=>`${name}\n${event[name as keyof typeof event]}\n`).join('');

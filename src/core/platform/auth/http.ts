@@ -10,6 +10,7 @@ import { ownerClaimConfig } from './claim';
 import { hostedOwnerSignInReturn } from './owner-signin-return';
 import { ownerProfileResponse } from './owner-profile-http';
 import { openDoorAtFirstClaim } from '../../features/statuspage-import/door-claim';
+import { keySetFetch } from '../security/verification-keys';
 import type { AppBindings } from '../../app/types';
 import { ownerOnlyMail, productMailOff } from '../../app/mail';
 import type { AppServices } from '../../app/services';
@@ -42,8 +43,10 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
         ...trust,
       })(request);
     if (!response) {
-      const claim=createIdpOwnerClaimHandler({db:env.DB,authConfig:config,clientIp:()=>config.local?'loopback':request.headers.get('CF-Connecting-IP')??''});
-      const dependency=await createDependencies({db:env.DB,INSTALLATION_KEY:config.INSTALLATION_KEY,INSTALLATION_KEY_PREVIOUS:config.INSTALLATION_KEY_PREVIOUS,origin:config.origin,name:'Lamp',provider:env.IDENTITY_PROVIDER,local:config.local,auth,
+      // The linked Auth provider's key set is held between anonymous claim attempts instead of fetched for each.
+      const keys=keySetFetch();
+      const claim=createIdpOwnerClaimHandler({db:env.DB,authConfig:config,clientIp:()=>config.local?'loopback':request.headers.get('CF-Connecting-IP')??'',fetch:keys});
+      const dependency=await createDependencies({db:env.DB,fetch:keys,INSTALLATION_KEY:config.INSTALLATION_KEY,INSTALLATION_KEY_PREVIOUS:config.INSTALLATION_KEY_PREVIOUS,origin:config.origin,name:'Lamp',provider:env.IDENTITY_PROVIDER,local:config.local,auth,
         claimOwner:token=>claim(new Request(config.origin+'/auth/owner-claim',{method:'POST',headers:{Host:new URL(config.origin).host,Origin:config.origin,'Content-Type':'application/json'},body:JSON.stringify({token})}))}).handle(request);
       response = dependency ?? await claim(request) ?? await createSignInHandler(publicAuth,{
         setup:async()=> env.SETUP_TOKEN&&!await services.operators.initialized()?{instructions:'Use the setup token from your installation to claim the first owner.'}:null,

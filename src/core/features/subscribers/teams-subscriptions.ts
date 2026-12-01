@@ -65,6 +65,8 @@ export function createTeamsSubscriptionsService(db: D1Database, options: {
       const response = await transport.send({ url: url.href, headers: { "content-type": "application/json; charset=utf-8" }, body: teamsVerificationCard(pageName, confirmationUrl) });
       if (response.status < 200 || response.status >= 300) throw new Error("Teams did not accept the verification card. Check the Workflows webhook URL.");
     },
+    /** Whether this installation signed the confirmation link. Reads nothing and writes nothing. */
+    async issued(token: string) { return Boolean(tokens) && await tokens!.validatesShapeAndSignature(token, "confirm"); },
     async canConfirm(token: string) { return Boolean(await confirmation(token)); },
     async confirm(token: string): Promise<{ manageToken: string } | null> {
       const found = await confirmation(token);

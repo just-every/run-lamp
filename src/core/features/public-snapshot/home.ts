@@ -4,7 +4,7 @@ import { createSnapshotBlobStore } from "../../platform/blobs/r2";
 import { createRetainedSnapshotCache } from "../../platform/blobs/retained";
 import { createSnapshotReader, runningReleaseIdentity } from "./reader";
 import { publicSnapshotObject } from "./publication-request-path";
-import { applyPublicHeaders, cacheResponse, snapshotArtifactRoute } from "./routes";
+import { applyPublicHeaders, cacheResponse, noteWithdrawals, snapshotArtifactRoute } from "./routes";
 import { createTrafficStorage } from "../traffic-alerts/storage";
 import { PRELAUNCH_ROBOTS_TAG } from "../prelaunch/policy";
 import { preparePublicSubscribeDocument, wantsNativeSubscribeForm } from "../subscribers/public-subscribe-markup";
@@ -70,7 +70,8 @@ export async function answerPublicArtifact(request: Request, bindings: AppBindin
         execution.waitUntil((async () => {
           const cache = await caches.open("lamp-public-snapshot-fallback").catch(() => null);
           if (cache) {
-            if (await cacheResponse(cache, new Request(url.origin + "/"), cached)) {
+            await noteWithdrawals(cache, url.origin, published.generation, published.withdrawals);
+            if (await cacheResponse(cache, new Request(url.origin + "/"), cached, published.withdrawals)) {
               cachedHomes.set(bucket, { version: published.version, until: Date.now() + 15 * 60_000 });
             }
           } else await cached.body?.cancel();

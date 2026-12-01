@@ -53,7 +53,35 @@ function unavailable(requestUrl: string) {
   return publicResponse("The last known public status snapshot is unavailable. No current state is being inferred.", "text/plain; charset=utf-8", requestUrl, 503);
 }
 
-export async function cacheResponse(cache: Cache | null, request: Request, response: Response) {
+// Outage copies carry the withdrawal digest of the generation they came from (withdrawals.ts). One marker per
+// edge location holds the newest digest any read there has seen; a copy that does not match it is never served.
+const WITHDRAWALS_HEADER = "X-Lamp-Withdrawals";
+const markerRequest = (origin: string) => new Request(`${origin}/.lamp/outage-withdrawals`, { method: "GET" });
+let seenWithdrawals: string | undefined;
+
+/** Record a selected generation's withdrawal digest for this edge location. Never moves back to an older generation. */
+export async function noteWithdrawals(cache: Cache | null, origin: string, generation: number, withdrawals: string | undefined) {
+  if (!cache || !withdrawals) return;
+  const value = `${generation}:${withdrawals}`;
+  if (seenWithdrawals === value) return;
+  try {
+    const current = await cache.match(markerRequest(origin));
+    const recorded = current ? await current.text() : "";
+    if (recorded && Number(recorded.split(":")[0]) >= generation) { seenWithdrawals = recorded === value ? value : seenWithdrawals; return; }
+    // Outlives every outage copy (one hour), so a copy never outlives the marker that retires it.
+    await cache.put(markerRequest(origin), new Response(value, { headers: { "Cache-Control": "public, max-age=7200" } }));
+    seenWithdrawals = value;
+  } catch { /* The marker is best effort only in the sense that a missing one retires nothing new. */ }
+}
+
+async function servableOutageCopy(cache: Cache, origin: string, cached: Response) {
+  const marker = await cache.match(markerRequest(origin)).catch(() => undefined);
+  if (!marker) return true;
+  const digest = (await marker.text()).split(":").slice(1).join(":");
+  return cached.headers.get(WITHDRAWALS_HEADER) === digest;
+}
+
+export async function cacheResponse(cache: Cache | null, request: Request, response: Response, withdrawals?: string) {
   if (!cache) return false;
   try {
     const validator = response.headers.get("ETag");
@@ -69,6 +97,7 @@ export async function cacheResponse(cache: Cache | null, request: Request, respo
     // independently for the promised outage window while keeping the public
     // response's generation-revalidation policy unchanged.
     headers.set("Cache-Control", "public, max-age=3600");
+    if (withdrawals) headers.set(WITHDRAWALS_HEADER, withdrawals);
     await cache.put(request, new Response(response.clone().body, { status: response.status, statusText: response.statusText, headers }));
     return true;
   } catch {
@@ -190,7 +219,8 @@ export function snapshotArtifactRoute(
         if (isHtml && !prepared) response = installedSignIn(response, signIn);
         if (overrunState) response = currentMaintenanceOverruns(response, servedAt);
         if (object.retainedReady) response.headers.set("X-Lamp-Snapshot-Retained", "true");
-        await cacheResponse(cache, cacheRequest, response);
+        if (object.generation !== undefined) await noteWithdrawals(cache, cacheUrl.origin, object.generation, object.withdrawals);
+        await cacheResponse(cache, cacheRequest, response, object.withdrawals);
         if (object.stale) return labelledStaleResponse(response, artifact(context));
         // Only a verified current generation can return 304. An outage must
         // deliver the stale-labelled body even if the visitor has these bytes.
@@ -201,6 +231,9 @@ export function snapshotArtifactRoute(
         }
         return response;
       }
+      // The selected generation no longer holds this address (a withdrawal, a privacy change). Drop the outage
+      // copy so a later storage failure cannot serve the earlier bytes as the last known state.
+      await cache?.delete(cacheRequest).catch(() => false);
       // The first stored stand-in answers. The moved-from-Sorry page is the answer for that address, so it is a 200.
       for (const missingArtifact of missingArtifacts) {
         const notFound = await service.readArtifact(missingArtifact);
@@ -218,7 +251,8 @@ export function snapshotArtifactRoute(
       return response;
     } catch {
       const cached = await cache?.match(cacheRequest).catch(() => undefined);
-      if (cached) {
+      // A copy from before a withdrawal this location has since seen is not the last known state.
+      if (cached && await servableOutageCopy(cache!, cacheUrl.origin, cached)) {
         return labelledStaleResponse(currentMaintenanceOverruns(installedSignIn(cached, installedSignInUrl(context)), Date.now()), artifact(context));
       }
       return unavailable(context.req.url);

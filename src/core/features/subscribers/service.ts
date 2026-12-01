@@ -53,6 +53,8 @@ export interface SubscribersService {
   /** Records whether the relay takes this Business's subscribers; a change rebuilds the public page. */
   checkRelayReadiness(): Promise<void>;
   relayTakesSubscribers(): Promise<boolean>;
+  /** Whether this installation signed the link text for that purpose. Reads nothing and writes nothing. */
+  issuedLink(token: string, scope: SubscriberTokenScope): Promise<boolean>;
   confirm(token: string): Promise<boolean>;
   confirmLocally(subscriberId: string): Promise<boolean>;
   getManagedSubscription(token: string): Promise<{ unsubscribeToken: string; subscriber: SubscriberView; components: Array<{ id: string; name: string }> } | null>;
@@ -190,6 +192,9 @@ export function createSubscribersService(
       if(scope?.id!==incidentId)return false;
       await repository.anonymizeAndDeactivate(subscriberId,operatorId,nowIso(),authority);
       return true;
+    },
+    async issuedLink(token, scope) {
+      return Boolean(tokens) && await tokens!.validatesShapeAndSignature(token, scope);
     },
     async getConfirmationIncident(token) {
       const matched=await fromToken(token,"confirm");

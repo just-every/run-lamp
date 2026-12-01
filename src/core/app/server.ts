@@ -130,7 +130,7 @@ function createAppRouter(
   registerIncidentImpactRoutes(app, services.incidentImpact);
   registerReportRoutes(app, services.reports, path => path === "public" ? services.publicSnapshots : services.scopedSnapshots.forPage(path));
   registerBriefRoutes(app, services.briefs);
-  registerAiRoutes(app, services.ai);
+  registerAiRoutes(app, services.ai, publicWriteLimiter);
   registerMaintenanceRoutes(app, services.maintenance);
   registerSubscriberRoutes(app, services.subscribers, { rateLimiter: publicWriteLimiter, check: createPublicSubscribeCheck(bindings, publicWriteLimiter), prelaunch: linkPagesPrelaunch, localMail, smsConfigured: services.sms.configured, relaySubscribers: services.mailConfiguration.subscribers });
   registerIncidentFollowSettingsRoutes(app,bindings.DB,services.publicSnapshots.rebuild);

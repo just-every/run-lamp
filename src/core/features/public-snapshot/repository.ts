@@ -1,4 +1,6 @@
 import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from "../subscribers/public-subscription-channels";
+import { publicPeakImpactSql } from "./public-impact";
+import { publicWithdrawals } from "./withdrawals";
 import { createRelayReadinessRepository } from "../subscribers/relay-readiness.repository";
 import { loadArchiveSource, publicIncident, publicMaintenance, scopedRecord } from "./archive.repository";
 import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
@@ -42,6 +44,8 @@ export interface SnapshotRepository {
   loadArchive?(context: PublicSnapshotSource, key: string, generatedAt: string, readPlans?: typeof readPublicPlans): Promise<PublicSnapshotSource | null>;
   /** The public metric series alone. Timed refreshes read it fresh; minute points never request a full rebuild. */
   loadMetrics?(): Promise<PublicMetric[]>;
+  /** A digest that changes whenever a record or component leaves public view (see withdrawals.ts). */
+  withdrawals?(): Promise<string>;
   startBuild(input: typeof snapshotBuilds.$inferInsert): Promise<void>;
   finishBuild(input: { id: string; status: "published" | "failed"; version: string | null; error: string | null; attempts: number; finishedAt: string; updatedAt: string }): Promise<void>;
   hasPublishedBuild?(id: string, version: string): Promise<boolean>;
@@ -190,7 +194,7 @@ export function createSnapshotRepository(
       // Select the visible incident window once. Links, updates and reports use
       // the same IDs without repeating the history and visibility seeks.
       const incidentRowsWithImpact = await database.select({ ...getTableColumns(incidents),
-        peakImpact: sql<typeof componentStandingClaims.$inferSelect.state | null>`peak_impact`,
+        peakImpact: sql<typeof componentStandingClaims.$inferSelect.state | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}`,
       }).from(incidents).where(inArray(incidents.id, sql.raw(`(${recentIncidentQuery})`))).orderBy(desc(incidents.openedAt)).all();
       const incidentIds = JSON.stringify(incidentRowsWithImpact.map(row => row.id));
       const recentIncidents = sql`(SELECT value FROM json_each(${incidentIds}))`;
@@ -254,7 +258,7 @@ export function createSnapshotRepository(
         binding.prepare("SELECT incident_id AS incidentId, summary, timeline, cause, remediation, published_at AS publishedAt FROM incident_reports WHERE incident_id IN (SELECT value FROM json_each(?)) AND published_at IS NOT NULL ORDER BY published_at DESC").bind(incidentIds),
         binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt FROM maintenance_notices WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC`),
         binding.prepare(`SELECT id,maintenance_id AS maintenanceId,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC,id`),
-        binding.prepare(`SELECT a.component_id AS componentId, i.opened_at AS openedAt, i.resolved_at AS resolvedAt, COALESCE(i.peak_impact, a.state) AS impact, i.reference AS reference, i.title AS title
+        binding.prepare(`SELECT a.component_id AS componentId, i.opened_at AS openedAt, i.resolved_at AS resolvedAt, COALESCE(${scope ? "i.peak_impact" : publicPeakImpactSql("i")}, a.state) AS impact, i.reference AS reference, i.title AS title
           FROM incident_components a JOIN incidents i ON i.id = a.incident_id
           WHERE a.component_id IS NOT NULL AND a.published_at IS NOT NULL AND ${incidentVisibility}
           AND a.component_id IN (${reliabilityComponents})`).bind(...(scope ? [componentIds] : [])),
@@ -311,6 +315,7 @@ export function createSnapshotRepository(
       };
     },
     loadMetrics,
+    ...(scope ? {} : { withdrawals: () => publicWithdrawals(binding) }),
     loadArchive: (context, key, generatedAt, readPlans) => loadArchiveSource(binding, {
       ...context,
       // A retained generation from an older release did not store channel availability.

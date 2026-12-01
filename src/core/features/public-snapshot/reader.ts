@@ -22,6 +22,8 @@ export interface SnapshotPointer {
   /** This generation was built with pre-launch on. Pointers written before the setting read false. */
   prelaunch: boolean;
   home?: PreparedHome;
+  /** The installation's withdrawal digest when this generation was built; absent on older pointers and scoped pages. */
+  withdrawals?: string;
 }
 
 export interface SnapshotStaleMarker {
@@ -48,12 +50,15 @@ export function parsePointer(object: BlobObject): SnapshotPointer {
     releaseIdentity: typeof parsed.releaseIdentity === "string" && parsed.releaseIdentity.length > 0 ? parsed.releaseIdentity : null,
     prelaunch: parsed.prelaunch === true,
     home: parsed.home && typeof parsed.home.signIn === "string" && typeof parsed.home.maintenance === "boolean" ? parsed.home : undefined,
+    withdrawals: typeof parsed.withdrawals === "string" && parsed.withdrawals.length > 0 ? parsed.withdrawals : undefined,
   };
 }
 
 export type HomeStream = {
   stream: ReadableStream<Uint8Array>;
   contentType: string;
+  generation: number;
+  withdrawals?: string;
   version: string;
   generatedAt: string;
   retainedReady: true;
@@ -110,6 +115,7 @@ export function createSnapshotReader(
         stream: object.body, contentType: "text/html; charset=utf-8", version: pointer.version,
         generatedAt: pointer.generatedAt, retainedReady: true, prelaunch: pointer.prelaunch, home,
         stale: Boolean(marker && marker.marker.revision > pointer.sourceRevision),
+        generation: pointer.generation, withdrawals: pointer.withdrawals,
       };
     },
     async hasCurrentSnapshot() {
@@ -148,6 +154,8 @@ export function createSnapshotReader(
           stale: Boolean(marker && marker.marker.revision > pointer.sourceRevision),
           prelaunch: pointer.prelaunch,
           home: key === "page.html" ? pointer.home : undefined,
+          generation: pointer.generation,
+          withdrawals: pointer.withdrawals,
         } : null;
       } catch (cause) {
         const bundle = await retained?.read();

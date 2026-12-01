@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { AppEnv } from "../../app/types";
 import { requestNetworkSubject, type PublicWriteRateLimiter } from "../../platform/security/rate-limiter";
+import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { ulidSchema } from "../../shared/ids";
 import { applyPublicIsolationHeaders } from "../public-snapshot/headers";
 import { renderSubscriberTokenPage, type SubscribersService } from "./service";
@@ -51,7 +52,8 @@ export function registerTeamsSubscriptionRoutes(app: Hono<AppEnv>, service: Team
   });
   app.get("/subscribe/teams/confirm/:token", async context => {
     const name = await subscribers.getPageBrand(), token = context.req.param("token");
-    if (limiter && !await limiter.allow({ scope: "subscription-confirm", subject: token, limit: 30 })) return page(context.req.raw, name, "Too many requests", "<p>Try this link again in a minute.</p>", 429);
+    if (!await service.issued(token)) return page(context.req.raw, name, "Subscription unavailable", "<p>This confirmation link is invalid or has expired.</p>", 404);
+    if (limiter && !await limiter.allow({ scope: "subscription-confirm", subject: await hashOpaqueToken(token), limit: 30 })) return page(context.req.raw, name, "Too many requests", "<p>Try this link again in a minute.</p>", 429);
     return await service.canConfirm(token)
       ? page(context.req.raw, name, "Confirm Teams subscription", "<form method=\"post\"><input type=\"hidden\" name=\"action\" value=\"confirm\"><button type=\"submit\">Confirm subscription</button></form>")
       : page(context.req.raw, name, "Subscription unavailable", "<p>This confirmation link is invalid or has expired.</p>", 404);
@@ -59,7 +61,8 @@ export function registerTeamsSubscriptionRoutes(app: Hono<AppEnv>, service: Team
   app.post("/subscribe/teams/confirm/:token", async context => {
     const name = await subscribers.getPageBrand(), token = context.req.param("token");
     if (context.req.header("Sec-Fetch-Site") === "cross-site") return page(context.req.raw, name, "Subscription unavailable", "<p>Cross-site confirmation requests are not accepted.</p>", 403);
-    if (limiter && !await limiter.allow({ scope: "subscription-confirm", subject: token, limit: 30 })) return page(context.req.raw, name, "Too many requests", "<p>Try this link again in a minute.</p>", 429);
+    if (!await service.issued(token)) return page(context.req.raw, name, "Subscription unavailable", "<p>This confirmation link is invalid or has expired.</p>", 404);
+    if (limiter && !await limiter.allow({ scope: "subscription-confirm", subject: await hashOpaqueToken(token), limit: 30 })) return page(context.req.raw, name, "Too many requests", "<p>Try this link again in a minute.</p>", 429);
     const body = await context.req.parseBody();
     const confirmed = body.action === "confirm" ? await service.confirm(token) : null;
     return confirmed

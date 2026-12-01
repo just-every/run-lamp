@@ -4,11 +4,12 @@ import { readPublicPlans } from "../statuspage-import/public-plan-reader";
 import { createDatabase } from "../../platform/db/client";
 import { components, incidentComponents, incidents, incidentUpdates, maintenance, maintenanceComponents } from "../../shared/schema";
 import type { PublicSnapshotSource } from "./repository";
-import { ARCHIVE_PAGE_SIZE, decodeArchiveCursor, encodeArchiveCursor, parseArchiveKey, type ArchiveCursor, type ArchivePage } from "./archive";
+import { ARCHIVE_PAGE_SIZE, decodeArchiveCursor, encodeArchiveCursor, issuedArchiveCursors, parseArchiveKey, type ArchiveCursor, type ArchivePage, type ArchiveRequest } from "./archive";
 import { mostSevereState } from "../../shared/domain";
 import { isPublicComponentShown } from "./component-visibility";
 import { DAY, localMidnight } from "./format";
 import { historyMinimumMs, longEnoughSql } from "./history-minimum";
+import { publicPeakImpactSql } from "./public-impact";
 
 type RecordKey = { id: string; at: string; kind: "incident" | "maintenance" };
 type EventKey = { id: string; at: string; recordId: string; kind: "incident-update" | "maintenance-notice" };
@@ -44,6 +45,8 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
   let previousMonth: string | undefined, nextMonth: string | undefined;
   const cursor = request.cursor && !request.kind.startsWith("api-") ? decodeArchiveCursor(request.cursor) : null;
   if (request.cursor && !request.kind.startsWith("api-") && !cursor) return null;
+  // A page is stored only when the publisher could have linked to it: its cursor is the exact text issued for a visible record.
+  const issued = !cursor || await issuedAnchor(binding, request, cursor, incidentVisibility, maintenanceVisibility, context.settings.timezone);
   if (request.kind === "incident") {
     const row = await binding.prepare(`SELECT i.id FROM incidents i WHERE i.reference=? AND ${incidentVisibility} LIMIT 1`).bind(request.reference).first<{ id: string }>();
     if (!row) return null;
@@ -129,7 +132,7 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
   }
   const [[incidentRows, maintenanceRows, attachments, maintenanceAttachments, updates], notices, reports, importedUpdates] = await Promise.all([
     database.batch([
-      database.select({ ...getTableColumns(incidents), retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`peak_impact` }).from(incidents).where(and(inArray(incidents.id, incidentIds), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
+      database.select({ ...getTableColumns(incidents), retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}` }).from(incidents).where(and(inArray(incidents.id, incidentIds), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
       database.select().from(maintenance).where(inArray(maintenance.id, maintenanceIds)).orderBy(asc(maintenance.startsAt), asc(maintenance.id)),
       database.select(getTableColumns(incidentComponents)).from(incidentComponents).leftJoin(components, eq(incidentComponents.componentId, components.id)).where(and(inArray(incidentComponents.incidentId, incidentIds), sql`incident_components.published_at IS NOT NULL`, scope ? inArray(incidentComponents.componentId, selected) : or(and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal=0`), eq(components.internal, false)))),
       database.select(getTableColumns(maintenanceComponents)).from(maintenanceComponents).leftJoin(components, eq(maintenanceComponents.componentId, components.id)).where(and(inArray(maintenanceComponents.maintenanceId, maintenanceIds), scope ? inArray(maintenanceComponents.componentId, selected) : or(and(isNull(maintenanceComponents.componentId), sql`maintenance_components.detached_internal=0`), eq(components.internal, false)))),
@@ -139,8 +142,29 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
     incidentIds.length ? binding.prepare(`SELECT incident_id AS incidentId,summary,timeline,cause,remediation,published_at AS publishedAt FROM incident_reports WHERE published_at IS NOT NULL AND incident_id IN (${incidentIds.map(() => "?").join(",")})`).bind(...incidentIds).all<PublicSnapshotSource["reports"][number]>().then(rows => rows.results) : [],
     maintenanceIds.length && request.kind !== "feed" ? binding.prepare(`SELECT id,maintenance_id AS maintenanceId,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id IN (${maintenanceIds.map(() => "?").join(",")}) ORDER BY published_at DESC,id`).bind(...maintenanceIds).all<NonNullable<PublicSnapshotSource["importedMaintenanceUpdates"]>[number]>().then(rows => rows.results) : [],
   ]);
-  const archive: ArchivePage = { kind: request.kind, cursor: request.cursor, month: request.month, previousMonth, nextMonth, componentSlug: request.componentSlug, nextCursor, nextAt, pageSize: ARCHIVE_PAGE_SIZE };
+  // Any of 120,000 month addresses parses; only a month holding records is a page the publisher's history links to.
+  const stored = issued && !(request.kind === "month" && !request.cursor && !incidentIds.length && !maintenanceIds.length);
+  const archive: ArchivePage = { kind: request.kind, cursor: request.cursor, month: request.month, previousMonth, nextMonth, componentSlug: request.componentSlug, nextCursor, nextAt, pageSize: ARCHIVE_PAGE_SIZE, stored };
   return { ...context, archive, incidents: incidentRows.map(({ retainedImpact, ...row }) => row), maintenance: maintenanceRows, incidentComponents: attachments, maintenanceComponents: maintenanceAttachments, updates: await projectIncidentUpdateWording(binding, updates, readPlans), maintenanceNotices: notices, reports, importedMaintenanceUpdates: importedUpdates, incidentImpacts: Object.fromEntries(incidentRows.flatMap(({ id, retainedImpact }) => retainedImpact === null ? [] : [[id, retainedImpact]])) };
+}
+
+const anchorQueries: Record<ArchiveCursor["kind"], (incident: string, maintenance: string) => string> = {
+  incident: (incident) => `SELECT NULL AS recordId FROM incidents i WHERE i.id=? AND i.resolved_at=? AND ${incident}`,
+  maintenance: (_, maintenance) => `SELECT NULL AS recordId FROM maintenance m WHERE m.id=? AND COALESCE(m.completed_at,m.ends_at)=? AND ${maintenance}`,
+  "incident-update": (incident) => `SELECT u.incident_id AS recordId FROM incident_updates u JOIN incidents i ON i.id=u.incident_id WHERE u.id=? AND u.published_at=? AND ${incident}`,
+  "maintenance-notice": (_, maintenance) => `SELECT n.maintenance_id AS recordId FROM maintenance_notices n JOIN maintenance m ON m.id=n.maintenance_id WHERE n.id=? AND n.published_at=? AND ${maintenance}`,
+};
+
+/** A cursor is a page the publisher produced only when it names a visible record, in a text the
+ * publisher issues for that record, inside the requested month. Other cursors are served, never stored. */
+async function issuedAnchor(binding: D1Database, request: ArchiveRequest, cursor: ArchiveCursor, incidentVisibility: string, maintenanceVisibility: string, zone: string) {
+  const feed = request.kind === "feed";
+  if (feed !== (cursor.kind === "incident-update" || cursor.kind === "maintenance-notice")) return false;
+  const row = await binding.prepare(anchorQueries[cursor.kind](incidentVisibility, maintenanceVisibility)).bind(cursor.id, cursor.at).first<{ recordId: string | null }>();
+  if (!row || !issuedArchiveCursors({ id: cursor.id, at: cursor.at, kind: cursor.kind, ...(feed ? { recordId: row.recordId ?? "" } : {}) }).includes(request.cursor!)) return false;
+  if (!request.month) return true;
+  const [from, until] = monthBounds(request.month, zone);
+  return cursor.at >= from && cursor.at < until;
 }
 
 export function scopedRecord(kind: "incident" | "maintenance", path: string) {

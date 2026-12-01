@@ -48,7 +48,7 @@ export async function answerPublishedLogo(request: Request, bindings: AppBinding
     execution.waitUntil((async () => {
       try {
         const cache = await caches.open("lamp-public-snapshot-fallback").catch(() => null);
-        if (await cacheResponse(cache, new Request(url.origin + "/assets/logo"), copy)) {
+        if (await cacheResponse(cache, new Request(url.origin + "/assets/logo"), copy, pointer.withdrawals)) {
           retained.set(bucket, { version: pointer.version, until: Date.now() + 15 * 60_000 });
         }
       } finally {

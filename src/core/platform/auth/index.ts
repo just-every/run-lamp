@@ -8,11 +8,12 @@ import { authConfig } from './config';
 import { ownerProfile } from './owner-profile';
 import { baseMailSender } from './mail-sender';
 import { ownerSignInLinks } from './owner-signin-mail';
+import { keySetFetch } from '../security/verification-keys';
 
 export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: AuthConfig['providers'], ownerMail?: MailSender) {
   const repository = createOperatorRepository(env.DB);
   const config = authConfig(env, stored);
-  const nativeAuth = (invitationRole?: OperatorRole) => createOperatorAuth({ db: env.DB, config,
+  const nativeAuth = (invitationRole?: OperatorRole) => createOperatorAuth({ db: env.DB, config, fetch: keySetFetch(),
     ...(invitationRole ? { hooks: { audit: event => repository.invitationRoleStatements(event, invitationRole) } } : {}),
     clientIp: request => config.local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '',
     rolePolicy: async input => {

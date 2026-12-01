@@ -57,7 +57,7 @@ export interface PublicSnapshotService {
   observeIncidentPublication(key: string, observation: PublicationObservation): Promise<{ bytes: ArrayBuffer; version: string } | null>;
   hasPublishedReport(reference: string, publishedAt: string): Promise<boolean>;
   hasCurrentSnapshot(): Promise<boolean>;
-  readArtifact(key: string): Promise<{ bytes: ArrayBuffer; contentType: string; version: string; generatedAt: string; stale: boolean; retainedReady?: boolean; prelaunch: boolean; home?: PreparedHome } | null>;
+  readArtifact(key: string): Promise<{ bytes: ArrayBuffer; contentType: string; version: string; generatedAt: string; stale: boolean; retainedReady?: boolean; generation?: number; withdrawals?: string; prelaunch: boolean; home?: PreparedHome } | null>;
   /** Whether the page customers see now is a pre-launch page. Reads only the snapshot store, never D1. */
   prelaunch(): Promise<boolean>;
   latestBuild(): ReturnType<SnapshotRepository["latestBuild"]>;
@@ -199,6 +199,9 @@ export function createPublicSnapshotService(
         // Metric points change every minute without a source revision. A timed
         // refresh carries the saved inputs forward with the current series.
         if (previous && repository.loadMetrics) previous.source = { ...previous.source, metrics: await repository.loadMetrics() };
+        // Read before the source, so a withdrawal racing this build can only make the digest older than the content.
+        // Reused inputs keep the digest they were built with.
+        const withdrawals = previous ? clockSource?.withdrawals : await repository.withdrawals?.();
         const input = previous ?? await loadBuildSource(repository, generatedAt);
         nextStep("render snapshot");
         const { settings } = input.source;
@@ -254,7 +257,7 @@ export function createPublicSnapshotService(
           ? { signIn, maintenance: page.body.includes('<p class="maintenance-window"'), explicitFooter: true }
           : undefined;
         const bundle = encodeRetainedBundle({ version, generatedAt: rendered.generatedAt, generation, artifacts: rendered.artifacts });
-        return { version, rendered, bundle, source, input, home };
+        return { version, rendered, bundle, source, input, home, withdrawals };
       }
       // Source/renderer failures need a later revision or repair. Retrying
       // them immediately reloads the same history three times. Only delivery
@@ -264,7 +267,7 @@ export function createPublicSnapshotService(
         attempts += 1;
         try {
           // Keep the sequence fence ahead of the independent generation writes.
-          const { version, rendered, bundle, source, input, home } = prepared;
+          const { version, rendered, bundle, source, input, home, withdrawals } = prepared;
           nextStep("upload generation");
           await blobs.putText(`snapshots/${version}/generation.json`, JSON.stringify({ version, generation }), "application/json");
           const { reliabilityHistory: _history, reliabilityNotices: _notices, ...presentation } = source;
@@ -285,7 +288,7 @@ export function createPublicSnapshotService(
           const replicaGeneration = retained ? await retained.generation() : generation;
           nextStep("advance pointer");
           const { advanced, previous } = replicaGeneration === generation
-            ? await advancePointer({ version, buildId, generatedAt: rendered.generatedAt, generation, sourceRevision: revision, rendererVersion: PUBLIC_SNAPSHOT_RENDERER_VERSION, releaseIdentity, home, prelaunch: rendered.artifacts.some(artifact => artifact.key === PRELAUNCH_ROBOTS_KEY) })
+            ? await advancePointer({ version, buildId, generatedAt: rendered.generatedAt, generation, sourceRevision: revision, rendererVersion: PUBLIC_SNAPSHOT_RENDERER_VERSION, releaseIdentity, home, prelaunch: rendered.artifacts.some(artifact => artifact.key === PRELAUNCH_ROBOTS_KEY), withdrawals })
             : { advanced: false, previous: null };
           const finishedAt = nowIso();
           nextStep("finish build");
@@ -354,7 +357,7 @@ export function createPublicSnapshotService(
       const source = context ? await repository.loadArchive(JSON.parse(context.text), key, pointer.generatedAt) : null;
       const artifact = source ? renderArchiveArtifact(source, key, pointer.generatedAt, policies, slots) : null;
       if (artifact) {
-        await blobs.putText(`snapshots/${pointer.version}/${key}`, artifact.body, artifact.contentType);
+        if (source?.archive?.stored !== false) await blobs.putText(`snapshots/${pointer.version}/${key}`, artifact.body, artifact.contentType);
         object = { bytes: new TextEncoder().encode(artifact.body).buffer, contentType: artifact.contentType };
       }
     }
