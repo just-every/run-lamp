@@ -14,7 +14,7 @@ development server with `rer dev --stop` or the production preview with
 run this from the `run-lamp` folder to switch to the latest published release.
 
 ```sh
-LAMP_TAG=$(curl -fsSI -o /dev/null -w '%{redirect_url}' https://github.com/just-every/run-lamp/releases/latest | sed -nE 's|.*/releases/tag/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p') && test -n "$LAMP_TAG" && git fetch origin "refs/tags/$LAMP_TAG:refs/tags/$LAMP_TAG" && git switch --detach "refs/tags/$LAMP_TAG"
+LAMP_TAG=$(curl -fsSI -o /dev/null -w '%{redirect_url}' https://github.com/just-every/run-lamp/releases/latest | sed -nE 's|.*/releases/tag/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p') && test -n "$LAMP_TAG" && git fetch origin "refs/tags/${LAMP_TAG}:refs/tags/${LAMP_TAG}" && git switch --detach "refs/tags/$LAMP_TAG"
 ```
 
 For a customised checkout, integrate the release into your branch before

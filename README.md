@@ -68,7 +68,7 @@ to back up your data and stop Lamp. Then run this from your `run-lamp` folder
 to fetch and switch to the latest published tag.
 
 ```sh
-LAMP_TAG=$(curl -fsSI -o /dev/null -w '%{redirect_url}' https://github.com/just-every/run-lamp/releases/latest | sed -nE 's|.*/releases/tag/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p') && test -n "$LAMP_TAG" && git fetch origin "refs/tags/$LAMP_TAG:refs/tags/$LAMP_TAG" && git switch --detach "refs/tags/$LAMP_TAG"
+LAMP_TAG=$(curl -fsSI -o /dev/null -w '%{redirect_url}' https://github.com/just-every/run-lamp/releases/latest | sed -nE 's|.*/releases/tag/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p') && test -n "$LAMP_TAG" && git fetch origin "refs/tags/${LAMP_TAG}:refs/tags/${LAMP_TAG}" && git switch --detach "refs/tags/$LAMP_TAG"
 ```
 
 The local update guide covers setup, verification and restart after switching.
