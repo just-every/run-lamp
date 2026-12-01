@@ -39,6 +39,7 @@ import { OptionalText } from "./optional-text";
 import { OptionPanel, UpdateOptions, type OptionGroup } from "./update-options";
 import { NotifyChannels, PublishTimingField, channelSummary, publishHint, publishTime, type Channel, type PublishTiming } from "./publish-options";
 import { publishBlockReason } from "./publish-readiness";
+import { typedUpdate } from "./typed-update";
 
 type IncidentResponse = { wordingChecks?: { blockedTerms: string[]; friendlyLength: number }; incident: Awaited<ReturnType<IncidentsService["get"]>>; hasChatChannels: boolean; previewError?: string | null; preview?: RenderedIncidentUpdate | null };
 type PreviewResponse = { preview: RenderedIncidentUpdate };
@@ -120,7 +121,9 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
   const pendingDraft = useRef<{ key: string; dueAt: number } | null>(null);
   const failedKey = useRef<string | null>(null);
   const hydratedIncident = useRef<string | null>(null);
-  const hydratingDraft = useRef(false);
+  // The draft the composer opens with, until the screen shows it; autosave waits for it.
+  const openingKey = useRef<string | null>(null);
+  const composerForm = useRef<HTMLFormElement>(null);
   // Whether the server holds a schedule for the acknowledged draft. Every draft write clears it.
   const heldSchedule = useRef(false);
   const wordingFindings = useMemo(() => data?.wordingChecks ? checkUpdateWording({ affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details }, data.wordingChecks) : [], [draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details, data?.wordingChecks]);
@@ -148,6 +151,10 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
   useLayoutEffect(() => {
     if (!data?.incident || !loadedIncidentId || hydratedIncident.current === loadedIncidentId) return;
     const initial = draftFromIncident(data.incident);
+    // What the owner typed while the page loaded is the latest edit: it opens over the stored draft and saves.
+    const { typed, timeError } = typedUpdate(composerForm.current, draft, timezone);
+    const opening = { ...initial, ...typed };
+    if (timeError) setTimeErrors(current => ({ ...current, nextUpdate: timeError }));
     hydratedIncident.current = data.incident.id;
     // A scheduled draft opens as the server holds it: its time and its channels (UPDATE-006, NOTIFY-007).
     const scheduled = data.incident.draft?.scheduledPublishAt ? data.incident.draft : null;
@@ -155,13 +162,13 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
     if (scheduled) { touchedSocialSelection.current = true; setChannels(scheduled.scheduledChannels); setTiming({ mode: "schedule", at: scheduled.scheduledPublishAt }); }
     else if (data.hasChatChannels && !arrival?.publication) setChannels(["email", "chat"]);
     version.current = `${data.incident.draft?.id ?? "-"}:${data.incident.updates.length}`;
-    hydratingDraft.current = true;
+    openingKey.current = JSON.stringify(opening);
     pendingDraft.current = null;
     pristineKey.current = JSON.stringify(initial);
     savedKey.current = data.incident.draft ? pristineKey.current : null;
     untouchedDraft.current = !data.incident.draft;
     setCorrecting(data.incident.draft?.correctsUpdateId ?? null);
-    setDraft(initial);
+    setDraft(opening);
     setDraftRevision((current) => current + 1);
   }, [data, loadedIncidentId]);
 
@@ -175,9 +182,9 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
   useEffect(() => {
     if (!loadedIncidentId) return;
     const isCurrent = captureUpdate();
-    if (hydratingDraft.current) {
-      if (pristineKey.current === draftKey) hydratingDraft.current = false;
-      return;
+    if (openingKey.current !== null) {
+      if (openingKey.current !== draftKey) return;
+      openingKey.current = null;
     }
     if (draftEmpty) { pendingDraft.current = null; return; }
     // Count time behind an earlier write toward this edit's debounce. An
@@ -344,7 +351,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
       savedKey.current = response.incident.draft ? pristineKey.current : null;
       untouchedDraft.current = !response.incident.draft;
       pendingDraft.current = null; failedKey.current = null; heldSchedule.current = false;
-      hydratingDraft.current = true;
+      openingKey.current = pristineKey.current;
       setDraft(next); setSaveState("saved"); setSaveError(null);
       setPreview(null); setPreviewError(null);
       touchedSocialSelection.current = false;
@@ -417,19 +424,19 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
         {saveError && <FormError>{saveError}</FormError>}
         {visibleSaveState === "error" && <Button type="button" variant="secondary" onClick={() => { failedKey.current = null; setSaveError(null); setSaveState("saving"); setDraftRevision((current) => current + 1); }}>Retry save</Button>}
         <AiSuggestionButton key={`suggestion-${updateGeneration.current}`} incidentId={incident.id} onSuggestion={applySuggestion} captureUpdate={captureUpdate} />
-        <form inert={publishState === "publishing"} className="impact-form" onSubmit={(event) => event.preventDefault()}>
+        <form ref={composerForm} inert={publishState === "publishing"} className="impact-form" onSubmit={(event) => event.preventDefault()}>
           <StatusChoice value={draft.lifecycle} onChange={changeLifecycle} />
           {/* A separate label keeps the field's name to its question; a wrapping label would also read the text. */}
-          <div className="impact-field"><label className="field-label" htmlFor={impactId}>What’s happening?</label><textarea id={impactId} required aria-invalid={!draft.customerImpact.trim() || undefined} rows={2} placeholder="What customers will see next" value={draft.customerImpact} maxLength={250} onChange={(event) => updateField("customerImpact", event.target.value)} /></div>
+          <div className="impact-field"><label className="field-label" htmlFor={impactId}>What’s happening?</label><textarea id={impactId} name="customerImpact" required aria-invalid={!draft.customerImpact.trim() || undefined} rows={2} placeholder="What customers will see next" value={draft.customerImpact} maxLength={250} onChange={(event) => updateField("customerImpact", event.target.value)} /></div>
           {findings("customerImpact")}
           <fieldset className="impact-field">
             <legend>Who’s affected?</legend>
             <DraftComponentChips incident={incident} draft={draft} includeInternal={pagePaths.some(path => path !== PUBLIC_PAGE_PATH)} pending={pendingComponents} onPendingChange={setPendingComponents} onChange={changes => updateField("componentChanges", changes)} />
-            <input aria-label="Who is affected" required aria-invalid={!draft.affectedAudience.trim() || undefined} placeholder="Which customers" value={draft.affectedAudience} maxLength={250} onChange={(event) => updateField("affectedAudience", event.target.value)} />
+            <input aria-label="Who is affected" name="affectedAudience" required aria-invalid={!draft.affectedAudience.trim() || undefined} placeholder="Which customers" value={draft.affectedAudience} maxLength={250} onChange={(event) => updateField("affectedAudience", event.target.value)} />
           </fieldset>
           {findings("affectedAudience")}
-          <OptionalText id={stillWorksId} label="What still works" value={draft.whatStillWorks} max={250} shown={shownFields.whatStillWorks} onChange={(value) => updateField("whatStillWorks", value)}>{findings("whatStillWorks")}</OptionalText>
-          <OptionalText id={detailsId} label="Details" value={draft.details} max={500} shown={shownFields.details} onChange={(value) => updateField("details", value)}>{findings("details")}</OptionalText>
+          <OptionalText id={stillWorksId} name="whatStillWorks" label="What still works" value={draft.whatStillWorks} max={250} shown={shownFields.whatStillWorks} onChange={(value) => updateField("whatStillWorks", value)}>{findings("whatStillWorks")}</OptionalText>
+          <OptionalText id={detailsId} name="details" label="Details" value={draft.details} max={500} shown={shownFields.details} onChange={(value) => updateField("details", value)}>{findings("details")}</OptionalText>
           {draft.lifecycle === "Resolved" ? <p className="resolution-note" role="status">Resolving closes the incident. No next update.</p> : <NextUpdateField value={draft.nextUpdateAt} timezone={timezone} onChange={(value) => updateField("nextUpdateAt", value)} onError={(message) => setTimeErrors(current => ({ ...current, nextUpdate: message }))} />}
           <ClientExtensionSlot id="incident.composer.fields.after.v1" context={slotContext} />
         </form>

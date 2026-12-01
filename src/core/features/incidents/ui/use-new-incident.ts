@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { INCIDENT_CLAIM_STATES, type IncidentClaimState } from "../../../shared/incident-component-changes";
 import type { IncidentFirstUpdateInput } from "../../../shared/schemas";
@@ -9,6 +9,8 @@ import type { IncidentsService } from "../service";
 import type { IncidentTemplate } from "../template-repository";
 import { appApi, useAppData } from "../../../app/client/ui/api";
 import { PUBLIC_PAGE_PATH } from "../../page-settings/ui/status-page-selection";
+import { typedInto } from "../../../app/client/ui/typed-before-hydration";
+import { typedUpdate } from "./typed-update";
 import type { Channel, PublishTiming } from "./publish-options";
 
 declare module "@tanstack/react-router" {
@@ -39,7 +41,7 @@ function remember(form: NewIncident | null) {
 }
 
 /** The new-incident screen: one form that creates the incident with its first update and publishes it in one action. */
-export function useNewIncident(emailOff: boolean) {
+export function useNewIncident(emailOff: boolean, composer: RefObject<HTMLFormElement | null>, timezone: string) {
   const navigate = useNavigate();
   const { data: channelData } = useAppData<{ channels: unknown[] }>("/api/app/channels");
   const { data: socialData } = useAppData<{ postByDefault: boolean }>("/api/app/social");
@@ -53,7 +55,20 @@ export function useNewIncident(emailOff: boolean) {
   const [error, setError] = useState<string | null>(null);
   const hasChat = Boolean(channelData?.channels.length);
 
-  useEffect(() => { const saved = restore(); if (saved) { touchedChannels.current = true; setForm(saved); } setRestored(true); }, []);
+  useEffect(() => {
+    const saved = restore();
+    // What was typed while the page loaded is newer than the tab's copy, field by field (typed-update.ts).
+    const { typed, timeError } = typedUpdate(composer.current, blank.update, timezone);
+    const title = typedInto(composer.current?.elements.namedItem("title"), blank.title);
+    if (timeError) setTimeErrors(current => ({ ...current, nextUpdate: timeError }));
+    if (saved) touchedChannels.current = true;
+    if (saved || title !== undefined || Object.keys(typed).length) setForm(current => {
+      const opening = saved ?? current;
+      return { ...opening, title: title ?? opening.title, update: { ...opening.update, ...typed } };
+    });
+    setRestored(true);
+  // Once, as the screen takes over the fields it rendered.
+  }, []);
   useEffect(() => { if (restored && !publishing) remember(form); }, [form, restored, publishing]);
   useEffect(() => () => remember(null), []);
   // Slack and Teams join the default selection once a chat channel exists, as on the incident composer.

@@ -1,5 +1,5 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { INCIDENT_LIFECYCLES, type IncidentLifecycle } from "../../../shared/domain";
 import { Button } from "../../../app/client/ui/button";
@@ -24,7 +24,8 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
   const timezone = usePageTimezone();
   const pages = useStatusPages();
   const { emailOff } = getRouteApi("/app").useLoaderData();
-  const { form, availableChannels, selectedClaims, setForm, setUpdate, setChannels, preview, previewError, timeErrors, setTimeErrors, publishable, publishing, error, publish, savable, saveDraft, applyTemplate } = useNewIncident(emailOff);
+  const composer = useRef<HTMLFormElement>(null);
+  const { form, availableChannels, selectedClaims, setForm, setUpdate, setChannels, preview, previewError, timeErrors, setTimeErrors, publishable, publishing, error, publish, savable, saveDraft, applyTemplate } = useNewIncident(emailOff, composer, timezone);
   const { data: componentData } = useAppData<{ components: Awaited<ReturnType<ComponentsService["list"]>> }>("/api/app/components");
   const [openedAtError, setOpenedAtError] = useState<string | null>(null);
   const [shownFields, setShownFields] = useState({ whatStillWorks: false, details: false, openedAt: false });
@@ -66,19 +67,19 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
     </header>
     <div className="incident-compose">
       <section className="composer-panel" aria-label="New incident" inert={publishing}>
-        <form className="impact-form" onSubmit={(event) => event.preventDefault()}>
+        <form ref={composer} className="impact-form" onSubmit={(event) => event.preventDefault()}>
           <fieldset className="impact-field">
             <legend>What’s happening?</legend>
-            <input aria-label="Incident title" required maxLength={250} placeholder="Title customers will see" value={form.title} onChange={(event) => setForm(current => ({ ...current, title: event.target.value }))} />
-            <textarea aria-label="Customer impact" required rows={2} maxLength={250} placeholder="What customers will see next" value={update.customerImpact} onChange={(event) => setUpdate("customerImpact", event.target.value)} />
+            <input aria-label="Incident title" name="title" required maxLength={250} placeholder="Title customers will see" value={form.title} onChange={(event) => setForm(current => ({ ...current, title: event.target.value }))} />
+            <textarea aria-label="Customer impact" name="customerImpact" required rows={2} maxLength={250} placeholder="What customers will see next" value={update.customerImpact} onChange={(event) => setUpdate("customerImpact", event.target.value)} />
           </fieldset>
           <fieldset className="impact-field">
             <legend>Who’s affected?</legend>
             <NewIncidentComponents claims={form.claims} includeInternal={form.pagePaths.some(path => path !== PUBLIC_PAGE_PATH)} onChange={(claims) => setForm(current => ({ ...current, claims }))} />
-            <input aria-label="Who is affected" required maxLength={250} placeholder="Which customers" value={update.affectedAudience} onChange={(event) => setUpdate("affectedAudience", event.target.value)} />
+            <input aria-label="Who is affected" name="affectedAudience" required maxLength={250} placeholder="Which customers" value={update.affectedAudience} onChange={(event) => setUpdate("affectedAudience", event.target.value)} />
           </fieldset>
-          <OptionalText id={stillWorksId} label="What still works" value={update.whatStillWorks} max={250} shown={shownFields.whatStillWorks} onChange={(value) => setUpdate("whatStillWorks", value)} />
-          <OptionalText id={detailsId} label="Details" value={update.details} max={500} shown={shownFields.details} onChange={(value) => setUpdate("details", value)} />
+          <OptionalText id={stillWorksId} name="whatStillWorks" label="What still works" value={update.whatStillWorks} max={250} shown={shownFields.whatStillWorks} onChange={(value) => setUpdate("whatStillWorks", value)} />
+          <OptionalText id={detailsId} name="details" label="Details" value={update.details} max={500} shown={shownFields.details} onChange={(value) => setUpdate("details", value)} />
           <div className="form-label option-text" hidden={!shownFields.openedAt && !form.openedAt && !openedAtError}><label htmlFor={openedAtId}>Opened at</label><input id={openedAtId} type="datetime-local" value={toPageDateTime(form.openedAt, timezone)} onChange={(event) => { try { setForm(current => ({ ...current, openedAt: fromPageDateTime(event.target.value, timezone) })); setOpenedAtError(null); } catch (cause) { setOpenedAtError((cause as Error).message); } }} /><small>When it started, if earlier. <TimezoneHint timezone={timezone} />.</small>{openedAtError ? <FormError>{openedAtError}</FormError> : null}</div>
           {update.lifecycle === "Resolved" ? <p className="resolution-note" role="status">Resolved: no next update.</p> : <NextUpdateField value={update.nextUpdateAt} timezone={timezone} onChange={(value) => setUpdate("nextUpdateAt", value)} onError={(message) => setTimeErrors(current => ({ ...current, nextUpdate: message }))} />}
           {error ? <FormError>{error}</FormError> : null}

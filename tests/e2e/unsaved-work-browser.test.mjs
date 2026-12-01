@@ -97,6 +97,47 @@ test("A refused Impact save keeps the chosen value for Retry, and an unsaved SMS
   await page.waitForFunction(() => location.hash === "#writing");
 });
 
+test("A resolution typed while the incident page loads stays in the composer through the recovery check and saves", { timeout: 240_000 }, async () => {
+  const loadContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    await loadContext.addCookies([{ name: sessionCookieName(origin), value: sessionId, url: origin }]);
+    const call = async (path, method = "GET", body, headers = {}) => {
+      const response = await loadContext.request.fetch(`${origin}${path}`, { method, headers: { Origin: origin, ...headers }, ...(body ? { data: body } : {}) });
+      assert.ok(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`);
+      return response.json();
+    };
+    const write = async (path, body) => {
+      const { incident } = await call(path.replace(/\/(draft|publish)$/, ""));
+      await call(path, path.endsWith("/draft") ? "PUT" : "POST", body, { "If-Match": `${incident.draft?.id ?? "-"}:${incident.updates.length}` });
+    };
+    const { component } = await call("/api/app/components", "POST", { groupId: null, name: "Label checkout", description: "", internal: false, displayOrder: 1, note: "" });
+    const { incident } = await call("/api/app/incidents", "POST", { title: "Label checkout timing out", components: [{ componentId: component.id, state: "Major outage", relationship: "Primary" }] });
+    const update = (lifecycle, customerImpact) => ({ lifecycle, affectedAudience: "Merchants buying a new label.", customerImpact, whatStillWorks: "", details: "", nextUpdateAt: new Date(Date.now() + 3_600_000).toISOString(), componentChanges: [] });
+    for (const [lifecycle, impact] of [["Investigating", "Label purchases time out."], ["Monitoring", "Label purchases succeed again."]]) {
+      await write(`/api/app/incidents/${incident.id}/draft`, update(lifecycle, impact));
+      await write(`/api/app/incidents/${incident.id}/publish`, { channels: [] });
+    }
+    const loadPage = await loadContext.newPage();
+    // The owner types before the client scripts arrive, as on a slow first load.
+    let release; const held = new Promise(resolve => { release = resolve; });
+    await loadPage.route(url => new URL(url).origin === origin && /\.(m?[jt]sx?)(\?|$)|\/@(vite|id|fs|react-refresh)/.test(new URL(url).pathname + new URL(url).search), async route => { await held; await route.continue().catch(() => {}); });
+    await loadPage.goto(`${origin}/app/incidents/${incident.id}`, { waitUntil: "domcontentloaded" });
+    const impact = loadPage.getByRole("textbox", { name: "What’s happening?" });
+    const audience = loadPage.getByRole("textbox", { name: "Who is affected" });
+    await impact.fill("Label checkout works again for every merchant.");
+    await audience.fill("Every merchant who bought a label this afternoon.");
+    release();
+    await operatorHydrated(loadPage);
+    await loadPage.getByRole("heading", { name: "Recovery check" }).waitFor();
+    await loadPage.getByRole("button", { name: "Check recovery again" }).click();
+    await loadPage.getByText("Draft saved", { exact: true }).waitFor({ timeout: 30_000 });
+    assert.equal(await impact.inputValue(), "Label checkout works again for every merchant.");
+    assert.equal(await audience.inputValue(), "Every merchant who bought a label this afternoon.");
+    const { incident: saved } = await call(`/api/app/incidents/${incident.id}`);
+    assert.deepEqual([saved.draft.lifecycle, saved.draft.customerImpact, saved.draft.affectedAudience], ["Resolved", "Label checkout works again for every merchant.", "Every merchant who bought a label this afternoon."]);
+  } finally { await loadContext.close(); }
+});
+
 test("An invalid accent colour preserves the saved colour and recovers through typing or the picker", { timeout: 120_000 }, async () => {
   const colourContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   try {
