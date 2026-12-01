@@ -700,7 +700,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "46ea3ce203dcac176d90976d309428affa19544537c6bd03878d5721359f62ad",
+      "sha256": "e864198dc613656d547e578f709729b9051580c936dd4c97beb91a6eb4beeed9",
       "executable": false
     },
     "docs/verify.md": {
@@ -2716,7 +2716,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "22a295ea73be1d4c3b073bb451ec383c1516c9037b3e2d37cf283066f855224c",
+      "sha256": "868b97bb77d3867ed23c15d3f49332b6767a51288061694041ebcc8872f4b18d",
       "executable": false
     },
     "release-history/1.0.0.CONTRACT.md": {
