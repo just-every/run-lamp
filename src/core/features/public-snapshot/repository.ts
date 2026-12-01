@@ -13,6 +13,7 @@ import type { ImportedPublicRecord } from "../statuspage-import/public-addresses
 import { loadPublicApiIds } from "./api-identity-repository";
 import { prepareReliabilityHistory, type ReliabilityHistory } from "./reliability-history";
 import { collectMarkNotices, type MarkNotice, type MarkNoticeRow } from "./mark-notices";
+import { historyMinimumMs, isShortResolved } from "./history-minimum";
 import { createPublicPlanReader, readPublicPlans } from "../statuspage-import/public-plan-reader";
 import { createWebsiteRepository } from "../website/repository";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from "drizzle-orm";
@@ -304,8 +305,9 @@ export function createSnapshotRepository(
         maintenanceComponents: attachedMaintenanceComponents,
         reports: reports.results,
         maintenanceNotices: maintenanceNotices.results, importedMaintenanceUpdates: importedMaintenanceUpdates.results, oldestRecordAt: oldestRecord.results[0]?.at ?? null, metrics,
+        // Every incident counts in the figures; the page's History minimum only shortens the bars' details.
         reliabilityHistory: prepareReliabilityHistory(reliability.results),
-        reliabilityNotices: collectMarkNotices(reliability.results),
+        reliabilityNotices: collectMarkNotices(reliability.results).filter(notice => !isShortResolved(notice, historyMinimumMs(settings))),
       };
     },
     loadMetrics,

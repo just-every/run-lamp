@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { openStatusJourney, eventually } from './status-journey.mjs';
+import { historyLinks } from './history-assertions.mjs';
+
+// Settings › Look "Shortest incident in History": a 3-minute resolved incident leaves History and the bars' details
+// (and the front page's recent history) at 5 minutes, a 7-minute one stays, an open one always shows, and every figure, permalink and feed is unchanged.
+export async function historyMinimumFlow() {
+  const j = await openStatusJourney({ pageHost: 'localhost', workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
+  const clock = async instant => {
+    const response = await j.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: Date.parse(instant) }) });
+    assert.equal(response.status, 204, await response.text());
+  };
+  try {
+    await clock('2031-06-09T08:00:00.000Z');
+    await j.signIn(undefined, { fresh: true });
+    const component = await j.component('Synthetic Lamp minimum checkout');
+    await clock('2031-06-10T12:00:00.000Z');
+    await j.signIn(undefined, { fresh: true });
+    const resolved = async (title, openedAt, minutes) => {
+      const incident = await j.incident(title, [component], { openedAt });
+      const resolvedAt = new Date(Date.parse(openedAt) + minutes * 60_000).toISOString();
+      for (const [lifecycle, publishedAt] of [['Investigating', openedAt], ['Resolved', resolvedAt]]) {
+        await j.save(incident.id, { lifecycle, details: `${title}: ${lifecycle}.`, nextUpdateAt: lifecycle === 'Resolved' ? null : '2031-06-10T13:00:00.000Z' });
+        await j.publish(incident.id, { publishedAt });
+      }
+      return { title, reference: incident.reference, href: `/incidents/${incident.reference}` };
+    };
+    const short = await resolved('Synthetic Lamp three-minute blip', '2031-06-09T09:00:00.000Z', 3);
+    const long = await resolved('Synthetic Lamp seven-minute outage', '2031-06-09T10:00:00.000Z', 7);
+    const open = await j.incident('Synthetic Lamp open control', [component]);
+    await j.save(open.id, { details: 'Synthetic Lamp open control.', nextUpdateAt: '2031-06-10T13:00:00.000Z' });
+    await j.publish(open.id);
+
+    const notices = html => [...html.matchAll(/data-notices="([^"]*)"/g)].flatMap(match => JSON.parse(match[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&')).map(row => row[1]));
+    const figures = html => ({
+      uptime: [...html.matchAll(/<span class="uptime-number">([^<]*)<\/span>/g)].map(match => match[1]),
+      allTime: [...html.matchAll(/<span class="reliability-value">([^<]*)<\/span>/g)].map(match => match[1]),
+      marks: [...html.matchAll(/<span class="([^"]*)" role="listitem"/g)].map(match => match[1]),
+    });
+    const read = async () => ({
+      history: await j.publicText('/history'), month: await j.publicText('/history/2031-06'), page: await j.publicText('/'),
+      api: JSON.parse(await j.publicText('/api/public/v1/components')).data.map(row => [row.id, row.uptime.percentage]),
+      incidents: JSON.parse(await j.publicText('/api/public/v1/incidents')).data.map(row => row.reference),
+      feed: await j.publicText('/feed.atom'), permalink: await j.publicText(short.href),
+    });
+
+    // Off (0, the default): every resolved incident is listed and named in the bars' details.
+    assert.equal((await j.json('/api/app/page-settings')).settings.historyMinIncidentMinutes, 0);
+    await j.visible('/history', long.title);
+    const off = await eventually(read, state => historyLinks(state.history).includes(short.href) && notices(state.page).includes(open.title), 'the default page lists every incident');
+    for (const html of [off.history, off.month]) assert.deepEqual([short.href, long.href].filter(href => historyLinks(html).includes(href)), [short.href, long.href]);
+    assert.deepEqual([short.title, long.title, open.title].filter(title => notices(off.page).includes(title)), [short.title, long.title, open.title]);
+    assert.ok(figures(off.page).allTime.length && figures(off.page).uptime.length && figures(off.page).marks.length, 'the page shows its figures');
+
+    const settings = (await j.json('/api/app/page-settings')).settings;
+    const saved = (await j.json('/api/app/page-settings', 'PUT', {
+      ...Object.fromEntries(['pageName', 'tagline', 'accentColor', 'timezone', 'hostname', 'mailFromAddress', 'template', 'footerCreditEnabled', 'widgetAllowedOrigins'].map(key => [key, settings[key]])),
+      historyMinIncidentMinutes: 5,
+    })).settings;
+    assert.equal(saved.historyMinIncidentMinutes, 5);
+
+    // At 5 minutes: the 3-minute incident leaves History (index and month page) and the details; nothing else moves.
+    const on = await eventually(read, state => !historyLinks(state.history).includes(short.href) && !historyLinks(state.month).includes(short.href) && !notices(state.page).includes(short.title), 'the short incident leaves History');
+    for (const html of [on.history, on.month]) assert.ok(historyLinks(html).includes(long.href), 'the 7-minute incident stays in History');
+    assert.deepEqual([long.title, open.title].filter(title => notices(on.page).includes(title)), [long.title, open.title], 'longer and open incidents stay in the details');
+    assert.ok(off.page.includes(short.title) && !on.page.includes(short.title) && on.page.includes(long.title), 'the front page\'s recent history follows the same minimum');
+    assert.deepEqual(figures(on.page), figures(off.page), '90-day and all-time figures and bar colours are unchanged');
+    assert.deepEqual(on.api, off.api, 'published component uptime is unchanged');
+    assert.deepEqual(on.incidents.sort(), off.incidents.sort(), 'the incidents API still carries every incident');
+    assert.ok(on.incidents.includes(short.reference));
+    assert.ok(on.permalink.includes(short.title), 'the short incident keeps its permalink');
+    assert.ok(on.feed.includes(short.title), 'the feed still carries the short incident');
+  } finally { await j.close(); }
+}

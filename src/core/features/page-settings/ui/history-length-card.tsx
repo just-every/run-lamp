@@ -1,0 +1,4 @@
+/** Settings › Look: leave short resolved incidents out of History and the bars' details. They still count everywhere else. */
+export function HistoryLengthCard({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
+  return <section className="data-card" aria-labelledby="history-length-title"><h2 id="history-length-title">History</h2><div className="settings-grid"><label className="form-label">Shortest incident in History (minutes)<input type="number" min="0" max="1440" step="1" required value={minutes} onChange={event => onChange(Number(event.target.value))} /><small>Resolved incidents shorter than this stay off History, the page's recent incidents and the bars' details. They still count in uptime and keep their own pages, feeds and notifications. 0 shows every incident.</small></label></div></section>;
+}

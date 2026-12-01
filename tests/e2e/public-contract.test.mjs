@@ -16,6 +16,7 @@ import { publicCapacityJourney } from './helpers/public-capacity-journey.mjs';
 import { shortHistoryFlow } from './helpers/short-history-flow.mjs';
 import { browsableHistoryFlow } from './helpers/browsable-history-flow.mjs';
 import { publicHistoryFlow } from './helpers/public-history-flow.mjs';
+import { historyMinimumFlow } from './helpers/history-minimum-flow.mjs';
 import { publicIsolationFlow } from './helpers/public-isolation-flow.mjs';
 import { conditionalComponentFlow } from './helpers/conditional-component-flow.mjs';
 import { snapshotReleaseRebuildFlow } from './helpers/snapshot-release-rebuild-flow.mjs';
@@ -28,6 +29,7 @@ test('PAGE-005 — a new release rebuilds the stored public page once, retries p
 
 test('UPTIME-003 — newly observed services report only their recorded coverage', shortHistoryFlow);
 test('HIST-001 — completed native records retain their month, window, components and complete publication inventory', publicHistoryFlow);
+test('HIST-001 — History leaves out resolved incidents under the page minimum while every figure, permalink and feed keeps them', historyMinimumFlow);
 
 test('COMP-009 — reviewed CSV edits, reorders and deletes existing components', async () => {
   const j = await openStatusJourney();

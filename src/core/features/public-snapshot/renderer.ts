@@ -13,6 +13,7 @@ import { publicUpdate } from "./public-update";
 import { incidentImpact } from "../../shared/incident-impact";
 import { reportMarkup } from "./report-markup";
 import { historyMonths, renderHistoryContent } from "./history";
+import { historyMinimumMs, isShortResolved } from "./history-minimum";
 import { isPublicComponentShown } from "./component-visibility";
 import { renderImportAliases } from "./import-aliases";
 import { mostSevereState, type ComponentState } from "../../shared/domain";
@@ -177,7 +178,7 @@ function timelineMarkup(model: ReturnType<typeof toPublicModel>, slots: LampServ
   const activeMaintenance = maintenance.filter((item) => item.state === "In progress").sort((left, right) => left.startsAt.localeCompare(right.startsAt));
   const upcomingMaintenance = maintenance.filter((item) => item.state === "Scheduled" && new Date(item.startsAt).getTime() <= new Date(generatedAt).getTime() + 14 * DAY).sort((left, right) => left.startsAt.localeCompare(right.startsAt));
   const unresolved = incidents.filter((incident) => incident.lifecycle !== "Resolved").sort((left, right) => newestFirst(left.updates[0]?.publishedAt ?? left.openedAt, right.updates[0]?.publishedAt ?? right.openedAt));
-  const recentResolved = incidents.filter((incident) => incident.lifecycle === "Resolved" && incident.resolvedAt && Date.parse(incident.resolvedAt) >= Date.parse(generatedAt) - model.theme.historyDays * DAY).sort((left, right) => newestFirst(left.resolvedAt ?? "", right.resolvedAt ?? "")).slice(0, 6);
+  const recentResolved = incidents.filter((incident) => incident.lifecycle === "Resolved" && incident.resolvedAt && Date.parse(incident.resolvedAt) >= Date.parse(generatedAt) - model.theme.historyDays * DAY && !isShortResolved(incident, historyMinimumMs(settings))).sort((left, right) => newestFirst(left.resolvedAt ?? "", right.resolvedAt ?? "")).slice(0, 6);
   const now = [
     ...unresolved.map((incident) => timelineEntry("incident", `${incidentMarkup(incident, settings.timezone, 5, "Current incident", "h4")}${incidentSlotMarkup(slots, incident, model)}`)),
     ...activeMaintenance.map((item) => timelineEntry("maintenance", maintenanceMarkup(item, settings.timezone, generatedAt))),

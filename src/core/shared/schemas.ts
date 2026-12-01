@@ -37,6 +37,7 @@ export const pageSettingsSchema = z.object({
   aiToneInstructions: optionalText(2_000).default(""),
   wordingBlockedTerms: z.array(nonEmptyText(100)).max(100).optional(),
   wordingFriendlyLength: z.number().int().min(1).max(500).optional(),
+  historyMinIncidentMinutes: z.number().int().min(0).max(1440).optional(),
 }).strict();
 
 export const componentSchema = z.object({

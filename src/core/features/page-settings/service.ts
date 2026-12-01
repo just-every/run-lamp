@@ -99,6 +99,7 @@ export function createPageSettingsService(
         aiToneInstructions: settings.aiToneInstructions ?? "",
         wordingBlockedTerms: JSON.stringify(settings.wordingBlockedTerms ?? []),
         wordingFriendlyLength: settings.wordingFriendlyLength ?? 160,
+        historyMinIncidentMinutes: settings.historyMinIncidentMinutes ?? 0,
         feedId: createUlid(),
         createdAt: timestamp,
         updatedAt: timestamp,
@@ -139,6 +140,7 @@ export function createPageSettingsService(
         aiToneInstructions: settings.aiToneInstructions ?? existing.aiToneInstructions,
         wordingBlockedTerms: settings.wordingBlockedTerms ? JSON.stringify(settings.wordingBlockedTerms) : existing.wordingBlockedTerms,
         wordingFriendlyLength: settings.wordingFriendlyLength ?? existing.wordingFriendlyLength,
+        historyMinIncidentMinutes: settings.historyMinIncidentMinutes ?? existing.historyMinIncidentMinutes,
         updatedAt: nowIso(),
       }, operatorId);
       const view = await rebuildAndRead();

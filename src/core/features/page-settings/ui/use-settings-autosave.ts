@@ -14,6 +14,7 @@ const fieldNames: Record<string, string> = {
   mailFromAddress: "From email", widgetAllowedOrigins: "Allowed websites", widgetAppearance: "Embed appearance",
   emailBranding: "Notification email", aiToneInstructions: "Writing instructions",
   wordingBlockedTerms: "Terms to flag", wordingFriendlyLength: "Preferred field length",
+  historyMinIncidentMinutes: "Shortest incident in History",
   theme: "Theme",
 };
 // Browsers finish keepalive requests after the page has gone, for up to 64 KiB of bodies at once.

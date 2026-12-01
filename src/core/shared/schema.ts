@@ -45,6 +45,7 @@ export const pageSettings = sqliteTable("page_settings", {
   aiToneInstructions: text("ai_tone_instructions").notNull().default(""),
   wordingBlockedTerms: text("wording_blocked_terms").notNull().default("[]"),
   wordingFriendlyLength: integer("wording_friendly_length").notNull().default(160),
+  historyMinIncidentMinutes: integer("history_min_incident_minutes").notNull().default(0),
   feedId: text("feed_id").notNull().default(""),
   ...timestamps,
 });

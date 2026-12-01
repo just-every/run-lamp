@@ -8,6 +8,7 @@ import { ARCHIVE_PAGE_SIZE, decodeArchiveCursor, encodeArchiveCursor, parseArchi
 import { mostSevereState } from "../../shared/domain";
 import { isPublicComponentShown } from "./component-visibility";
 import { DAY, localMidnight } from "./format";
+import { historyMinimumMs, longEnoughSql } from "./history-minimum";
 
 type RecordKey = { id: string; at: string; kind: "incident" | "maintenance" };
 type EventKey = { id: string; at: string; recordId: string; kind: "incident-update" | "maintenance-notice" };
@@ -92,6 +93,8 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
     const incidentSeek = seek("i.resolved_at", "i.id", "incident", cursor, left);
     const maintenanceSeek = seek("COALESCE(m.completed_at,m.ends_at)", "m.id", "maintenance", cursor, right);
     let incidentMonth = "", maintenanceMonth = "";
+    // History alone leaves out resolved incidents under the page's minimum; permalinks, feeds and the API keep them.
+    const listed = `${incidentVisibility}${longEnoughSql(historyMinimumMs(context.settings))}`;
     if (request.month) {
       const [from, until] = monthBounds(request.month, context.settings.timezone);
       incidentMonth = " AND i.resolved_at>=? AND i.resolved_at<?";
@@ -100,8 +103,8 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
       // Adjacent populated months are separate indexed seeks. A page holding
       // only one month's records must still navigate through the full archive.
       const [incidentBefore, incidentAfter, maintenanceBefore, maintenanceAfter] = await Promise.all([
-        binding.prepare(`SELECT i.resolved_at AS at FROM incidents i INDEXED BY incidents_resolved_public_window WHERE i.lifecycle='Resolved' AND i.resolved_at<? AND ${incidentVisibility} ORDER BY i.resolved_at DESC,i.id DESC LIMIT 1`).bind(from).first<{at: string}>(),
-        binding.prepare(`SELECT i.resolved_at AS at FROM incidents i INDEXED BY incidents_resolved_public_window WHERE i.lifecycle='Resolved' AND i.resolved_at>=? AND ${incidentVisibility} ORDER BY i.resolved_at,i.id LIMIT 1`).bind(until).first<{at: string}>(),
+        binding.prepare(`SELECT i.resolved_at AS at FROM incidents i INDEXED BY incidents_resolved_public_window WHERE i.lifecycle='Resolved' AND i.resolved_at<? AND ${listed} ORDER BY i.resolved_at DESC,i.id DESC LIMIT 1`).bind(from).first<{at: string}>(),
+        binding.prepare(`SELECT i.resolved_at AS at FROM incidents i INDEXED BY incidents_resolved_public_window WHERE i.lifecycle='Resolved' AND i.resolved_at>=? AND ${listed} ORDER BY i.resolved_at,i.id LIMIT 1`).bind(until).first<{at: string}>(),
         binding.prepare(`SELECT COALESCE(m.completed_at,m.ends_at) AS at FROM maintenance m INDEXED BY maintenance_completed_public_window WHERE m.state IN ('Completed','Cancelled') AND COALESCE(m.completed_at,m.ends_at)<? AND ${maintenanceVisibility} ORDER BY COALESCE(m.completed_at,m.ends_at) DESC,m.id DESC LIMIT 1`).bind(from).first<{at: string}>(),
         binding.prepare(`SELECT COALESCE(m.completed_at,m.ends_at) AS at FROM maintenance m INDEXED BY maintenance_completed_public_window WHERE m.state IN ('Completed','Cancelled') AND COALESCE(m.completed_at,m.ends_at)>=? AND ${maintenanceVisibility} ORDER BY COALESCE(m.completed_at,m.ends_at),m.id LIMIT 1`).bind(until).first<{at: string}>(),
       ]);
@@ -115,7 +118,7 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
     }
     left.push(ARCHIVE_PAGE_SIZE + 1); right.push(ARCHIVE_PAGE_SIZE + 1);
     const [resolved, completed] = await Promise.all([
-      binding.prepare(`SELECT i.id,i.resolved_at AS at,'incident' AS kind FROM incidents i INDEXED BY incidents_resolved_public_window WHERE i.lifecycle='Resolved' AND i.resolved_at IS NOT NULL AND ${incidentVisibility}${incidentSeek}${incidentMonth} ORDER BY i.resolved_at DESC,i.id DESC LIMIT ?`).bind(...left).all<RecordKey>(),
+      binding.prepare(`SELECT i.id,i.resolved_at AS at,'incident' AS kind FROM incidents i INDEXED BY incidents_resolved_public_window WHERE i.lifecycle='Resolved' AND i.resolved_at IS NOT NULL AND ${listed}${incidentSeek}${incidentMonth} ORDER BY i.resolved_at DESC,i.id DESC LIMIT ?`).bind(...left).all<RecordKey>(),
       binding.prepare(`SELECT m.id,COALESCE(m.completed_at,m.ends_at) AS at,'maintenance' AS kind FROM maintenance m INDEXED BY maintenance_completed_public_window WHERE m.state IN ('Completed','Cancelled') AND ${maintenanceVisibility}${maintenanceSeek}${maintenanceMonth} ORDER BY COALESCE(m.completed_at,m.ends_at) DESC,m.id DESC LIMIT ?`).bind(...right).all<RecordKey>(),
     ]);
     const rows = [...resolved.results, ...completed.results].sort(compare);

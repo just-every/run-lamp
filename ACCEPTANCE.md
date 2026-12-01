@@ -1340,6 +1340,7 @@ Core · published · **done**
 **Acceptance.**
 1. Both kinds of completed record appear in their month and older records stay outside the twelve-month index.
 2. Each record shows its start, end, duration, affected components and every published update.
+3. With a shortest incident length set in Settings → Look, resolved incidents shorter than it stay out of public history, the front page's recently resolved incidents and the bars' details, while uptime figures, bar colours, permalinks, feeds and the public API still carry every incident, and open incidents always show.
 
 **Evidence.** `tests/e2e/public-contract.test.mjs` (completed native records retain their month, window, components and complete publication inventory), through native incident and maintenance routes and the script-disabled public history: both completed kinds grouped by configured-zone month, older and unfinished records excluded, exact opening and ending instants, elapsed durations, affected names and complete independently retained publication identities and wording. `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion): original historical update times and complete monthly-history record.
 **Gap.** None.

@@ -14,6 +14,7 @@ import { renderUpdateHtml } from "../../../shared/update-links";
 import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, pageZoneName, publicTime, timestampDetails } from "../format";
 import { uptimeMarkLabel, type Uptime } from "../uptime";
 import { lampMark, lineIcon } from "./icons";
+import { historyMinimumMs, isShortResolved } from "../history-minimum";
 
 export type TemplateName = "calm" | "uptime" | "regions";
 export type Component = PublicSnapshotModel["visibleComponents"][number];
@@ -152,13 +153,14 @@ export function componentNote(component: Component) {
   return `${component.note ? `<p class="tpl-note">${escapeHtml(component.note)}</p>` : ""}${component.description ? `<details class="tpl-about"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}`;
 }
 
-/** What the history of a template lists: everything PAGE-001 requires, then the latest resolved incidents. */
+/** What the history of a template lists: everything PAGE-001 requires, then the latest resolved incidents at or over the page's History minimum. */
 export function records(model: PublicSnapshotModel) {
   const now = Date.parse(model.generatedAt);
+  const minimum = historyMinimumMs(model.settings);
   const open = model.incidents.filter((incident) => incident.lifecycle !== "Resolved").sort((left, right) => (right.updates[0]?.publishedAt ?? right.openedAt).localeCompare(left.updates[0]?.publishedAt ?? left.openedAt));
   const active = model.maintenance.filter((item) => item.state === "In progress").sort((left, right) => left.startsAt.localeCompare(right.startsAt));
   const upcoming = model.maintenance.filter((item) => item.state === "Scheduled" && Date.parse(item.startsAt) <= now + 14 * DAY).sort((left, right) => left.startsAt.localeCompare(right.startsAt));
-  const resolved = model.incidents.filter((incident) => incident.lifecycle === "Resolved" && incident.resolvedAt && Date.parse(incident.resolvedAt) >= now - model.theme.historyDays * DAY).sort((left, right) => (right.resolvedAt ?? "").localeCompare(left.resolvedAt ?? ""));
+  const resolved = model.incidents.filter((incident) => incident.lifecycle === "Resolved" && incident.resolvedAt && Date.parse(incident.resolvedAt) >= now - model.theme.historyDays * DAY && !isShortResolved(incident, minimum)).sort((left, right) => (right.resolvedAt ?? "").localeCompare(left.resolvedAt ?? ""));
   return { bounded: model.bounded, historyDays: model.theme.historyDays, open, maintenance: [...active, ...upcoming], resolved: resolved.slice(0, 3), more: Math.max(0, resolved.length - 3) };
 }
 
