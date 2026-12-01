@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.60
+
+- **Short incidents can stay off History.** Settings → Look → History takes "Shortest incident in History (minutes)", 0 to 1440, 0 (show every incident) by default. With it set, resolved incidents shorter than that leave History (each month and every older page), the front page's recently resolved list and the bars' details panels. They still count in every uptime and all-time figure and bar colour, keep their own page, and stay in the feeds, the public API and notifications; an open incident always shows.
+- **Subscribe says "busy" when the mail relay holds a sign-up back.** When the relay has sent its daily confirmations to one email domain, the page answers "Too many sign-ups right now; try again in N hours" instead of the one-minute rate-limit copy, and the accepted answer says a confirmation arrives "if this address can get updates" rather than promising one.
+
 ## 1.11.59
 
 - **The day-mark details panel stays in view.** It always opens below the bar's end labels, so it never covers the key or the bar's name, and a tapped panel scrolls into view whole.

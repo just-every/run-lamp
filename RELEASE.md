@@ -1,10 +1,8 @@
-# Lamp 1.11.59
+# Lamp 1.11.60
 
-- **The day-mark details panel stays in view.** It always opens below the bar's end labels, so it never covers the key or the bar's name, and a tapped panel scrolls into view whole.
-- **A resolved notice offers updates about future incidents.** Its Get updates box says "Subscribe to <page> to hear about future incidents" instead of promising this incident's later updates; an open notice keeps its earlier copy.
-- **Marks read with scripts off.** Each mark carries a title with its date and state, so hovering one tells what it is without script; the script drops the title once its own details open.
-- **Deploy takes the relay's answer as given.** With the platform mail relay (`MAIL_PROVIDER=rer`) and owner-only mail, deploy no longer refuses `MAIL_SUBSCRIBE_SITE_KEY`: it leaves the key unbound, prints one line saying so, and goes on. `MAIL_RECIPIENTS=subscribers` still requires and uses it.
+- **Short incidents can stay off History.** Settings → Look → History takes "Shortest incident in History (minutes)", 0 to 1440, 0 (show every incident) by default. With it set, resolved incidents shorter than that leave History (each month and every older page), the front page's recently resolved list and the bars' details panels. They still count in every uptime and all-time figure and bar colour, keep their own page, and stay in the feeds, the public API and notifications; an open incident always shows.
+- **Subscribe says "busy" when the mail relay holds a sign-up back.** When the relay has sent its daily confirmations to one email domain, the page answers "Too many sign-ups right now; try again in N hours" instead of the one-minute rate-limit copy, and the accepted answer says a confirmation arrives "if this address can get updates" rather than promising one.
 
-### Upgrading from 1.11.58
+### Upgrading from 1.11.59
 
-Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.59`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations or Durable Object class changes. To roll back, redeploy `v1.11.58`.
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.60`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The core migration `0093_history_min_incident_minutes.sql` adds `page_settings.history_min_incident_minutes` (INTEGER, default 0, 0 to 1440); apply it before starting the updated Worker. It changes no existing value, and at 0 every page renders as before. The stored public page rebuilds once. This release has no Durable Object class or binding changes. To roll back, redeploy `v1.11.59`; the column is additive with a default, so it stays and the earlier release ignores it.
