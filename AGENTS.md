@@ -46,6 +46,8 @@ build jobs must never receive production environment secrets.
 
 Live check: `GET <url>/health` returns 200. Public surfaces are at `deploy.publicPaths` in `seed.json`.
 
+To prove the hosted tool's mail once, run `rer signin --mail` from the checkout that deployed it: it asks the tool, through its own sign-in door, for the owner's sign-in mail and prints the tool's answer.
+
 First-run card: choose **Skip, I'll fill it in** (or **Read website**), then **Open Lamp**
 (**Looks right, open Lamp** after a website was read).
 
