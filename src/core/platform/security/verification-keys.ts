@@ -12,7 +12,9 @@ const MAX_HELD = 32;
 /** Certificate addresses vary per message; a miss costs an outbound fetch, so each isolate allows a few per minute. */
 const COLD_CERTIFICATES_PER_MINUTE = 20;
 
+const REFRESH_MS = 10_000;
 const held = new Map<string, { expires: number; material: Material }>();
+const refreshed = new Map<string, number>();
 const loading = new Map<string, Promise<Material | null>>();
 const cold = { windowStart: 0, count: 0 };
 const defaultFetch: Fetcher = (input, init) => fetch(input, init);
@@ -62,16 +64,33 @@ async function keySet(response: Response): Promise<Material | null> {
   } catch { return null; }
 }
 
-/** A fetch for the auth handlers. A plain GET that answers with a JWK set is kept for a minute and served
- * from there; every other request (token exchange, discovery, anything with credentials) passes through. */
-export function keySetFetch(fetcher: Fetcher = defaultFetch) {
+/** The `kid` a compact JWS names in its protected header, unverified; null when it names none. */
+export function tokenKeyId(token: unknown): string | null {
+  if (typeof token !== "string" || token.length > 16_384) return null;
+  try {
+    const header = JSON.parse(atob(token.split(".")[0]!.replaceAll("-", "+").replaceAll("_", "/"))) as { kid?: unknown };
+    return typeof header?.kid === "string" && header.kid.length <= 256 ? header.kid : null;
+  } catch { return null; }
+}
+
+function holds(material: Material, kid: string) {
+  try { return (JSON.parse(material.body) as { keys: Array<{ kid?: unknown }> }).keys.some(key => key?.kid === kid); } catch { return false; }
+}
+
+/** A fetch for an anonymous verification (backchannel logout, first-owner claim). A plain GET that answers with a
+ * JWK set is kept for a minute and served from there while it holds `kid`, the key the caller's token names; a
+ * rotated-in key refreshes it at most once per REFRESH_MS per address. Every other request (token exchange,
+ * discovery, anything with credentials) passes through. */
+export function keySetFetch(fetcher: Fetcher = defaultFetch, kid: string | null = null) {
   return async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     if (input instanceof Request || (init?.method ?? "GET").toUpperCase() !== "GET" || init?.body != null || new Headers(init?.headers).has("Authorization")) {
       return input instanceof Request ? fetch(input, init) : fetcher(String(input), init);
     }
     const url = String(input);
     const ready = await readHeld(url);
-    if (ready) return new Response(ready.body, { status: 200, headers: { "Content-Type": ready.contentType } });
+    const stale = ready && kid !== null && !holds(ready, kid) && Date.now() - (refreshed.get(url) ?? 0) >= REFRESH_MS;
+    if (ready && !stale) return new Response(ready.body, { status: 200, headers: { "Content-Type": ready.contentType } });
+    if (stale) refreshed.set(url, Date.now());
     const pending = loading.get(url);
     if (pending) {
       const shared = await pending;
@@ -125,4 +144,16 @@ export async function signingCertificate(url: string, fetcher: Fetcher = default
  * authority is that HTTPS address, not any one message, so forged envelopes reuse it instead of refetching. */
 export async function keepSigningCertificate(url: string, pem: string) {
   await hold(url, { body: pem, contentType: "application/x-pem-file" }, CERTIFICATE_TTL_MS);
+}
+
+/** The key id named by the token a verification request carries in `field` (form or JSON body), read from a clone. */
+export async function requestTokenKeyId(request: Request, field: string): Promise<string | null> {
+  if (request.method !== "POST") return null;
+  try {
+    const type = (request.headers.get("Content-Type") ?? "").split(";")[0]!.trim().toLowerCase();
+    const body = request.clone();
+    if (type === "application/json") return tokenKeyId(((await body.json()) as Record<string, unknown>)?.[field]);
+    if (type === "application/x-www-form-urlencoded" || type === "multipart/form-data") return tokenKeyId((await body.formData()).get(field));
+  } catch { /* An unreadable body names no key; the handler refuses it. */ }
+  return null;
 }

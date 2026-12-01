@@ -4832,7 +4832,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "f8ba637be3b022d96363323dc7b168d2246fe0eefcd22b32ba1e66ff2fd51a25",
+      "sha256": "bdd94c0cf52b9ec6e9997a1fca099e256b6b25fd51b838055f59cd4390adbcd1",
       "executable": false
     },
     "src/core/app/snapshot-services.ts": {
@@ -7500,7 +7500,7 @@
       "executable": false
     },
     "src/core/platform/auth/http.ts": {
-      "sha256": "c5f3e52b542591f3cd6a150a1718321323e873bb5fb05b73bef20c9dcec1e534",
+      "sha256": "120ee5ce69b34ef6bc56b3bca947d3de0617be596a7a088a0de812ba6d9e6bae",
       "executable": false
     },
     "src/core/platform/auth/identity-provider-guides.ts": {
@@ -7512,7 +7512,7 @@
       "executable": false
     },
     "src/core/platform/auth/index.ts": {
-      "sha256": "9f390c41e6c451034980f7a2553f33f6b381d220619231d21be90d8c9fe9619c",
+      "sha256": "e6eefbdc4b9ce0b02830fe974c0b5187ed691d5d878ce7f2cc6f65ae84bd4d71",
       "executable": false
     },
     "src/core/platform/auth/installation-presentation.ts": {
@@ -7728,7 +7728,7 @@
       "executable": false
     },
     "src/core/platform/security/verification-keys.ts": {
-      "sha256": "7f43ed9196a3421823d67be534991aa9b120926b127051706703b56e902cc456",
+      "sha256": "8b756d588d6c9bd42096fc8b26e4ebdb80fb07b6c3e2e80015e6caee706c01a5",
       "executable": false
     },
     "src/core/platform/site-reader/address.ts": {

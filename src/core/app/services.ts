@@ -1,4 +1,5 @@
 import { createRequestPublication } from "../features/public-snapshot/request-publication";
+import { keySetFetch, requestTokenKeyId } from "../platform/security/verification-keys";
 import { createRuleGuardRepository } from "../features/intake/rule-guard.repository";
 import { createDependenciesService } from "../features/dependencies/service";
 import { createRuleWorkRepository } from "../features/intake/rule-work.repository";
@@ -58,6 +59,8 @@ import { createDemoAiProvider } from "../platform/ai/demo";
 import { createServerExtensionMount } from "./extensions/server";
 import { createSnapshotServices } from "./snapshot-services";
 
+const BACKCHANNEL_LOGOUT_PATH = "/auth/oidc/auth/logout";
+
 export function createAppServices(bindings: AppBindings, blobs: BlobStore, execution?: MailExecution, queuePublication = false) {
   const extensions = createServerExtensionMount();
   const {
@@ -106,7 +109,10 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const composedAuth = new WeakMap<Request, Promise<ReturnType<typeof createLampAuth>>>();
   const signInAuth = (request: Request) => {
     let composed = composedAuth.get(request);
-    if (!composed) composedAuth.set(request, composed = signIn.composed().then(stored => createLampAuth(bindings, mail, stored, ownerSignInMail)));
+    // An anonymous backchannel logout reads the linked provider's key set before it can verify the caller: hold it.
+    const logout = new URL(request.url).pathname === BACKCHANNEL_LOGOUT_PATH;
+    if (!composed) composedAuth.set(request, composed = Promise.all([signIn.composed(), logout ? requestTokenKeyId(request, "logout_token") : null])
+      .then(([stored, kid]) => createLampAuth(bindings, mail, stored, ownerSignInMail, logout ? keySetFetch(undefined, kid) : undefined)));
     return composed;
   };
   const signIn = createSignInService(bindings.DB, {
