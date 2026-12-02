@@ -1,0 +1,175 @@
+{
+  "testedCandidate": "de16415e998e7fe2428bb8944296c4439f7f336a",
+  "date": "2026-12-02",
+  "node": "22.20.0",
+  "pnpm": "10.12.4",
+  "offlineSiteRelease": "v1.11.62",
+  "scope": "Local synthetic fixtures only. Results cover the consolidation sequence. The last application change is 89ff5cef. The public, portability and mail suites also ran during integration.",
+  "attemptChecks": {
+    "a1f5286f": {
+      "passed": [
+        "pnpm typecheck",
+        "pnpm source:check",
+        "pnpm build:app",
+        "node --test --test-concurrency=1 tests/auth-adoption/setup-migrations.test.mjs",
+        "git diff --check origin/main...HEAD"
+      ],
+      "imports": "pnpm test:imports passed 12/13 before a production build. After building, the Sorry lifecycle passed 4/4 on its second focused run.",
+      "rerun": "node --test --test-name-pattern='Sorry move-in, Business approval' tests/e2e/sorry-import.test.mjs"
+    },
+    "d0570ea8": {
+      "passed": [
+        "pnpm typecheck",
+        "pnpm source:check",
+        "pnpm run build:app",
+        "pnpm run check:contract-docs",
+        "pnpm run verify:plan",
+        "pnpm run test:budget",
+        "git diff --check origin/main...HEAD",
+        "pnpm run test:imports (19/19)",
+        "node --test --test-concurrency=1 tests/auth-adoption/setup-migrations.test.mjs tests/auth-adoption/portability.test.mjs (2/2)"
+      ]
+    }
+  },
+  "passingSuites": [
+    {
+      "command": "pnpm run test:imports",
+      "exitCode": 0,
+      "seconds": 1178,
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:publishing",
+      "exitCode": 0,
+      "seconds": 571,
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:channels",
+      "exitCode": 0,
+      "seconds": 1167,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:site",
+      "exitCode": 0,
+      "seconds": 343,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:owner-backup",
+      "exitCode": 0,
+      "seconds": 263,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:public",
+      "exitCode": 0,
+      "seconds": 751,
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:portability",
+      "exitCode": 0,
+      "seconds": 462,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "command": "pnpm run test:mail",
+      "exitCode": 0,
+      "seconds": 179,
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0
+    }
+  ],
+  "verifier": {
+    "timeLimited": {
+      "command": "timeout --kill-after=30s 20m pnpm exec rer verify",
+      "exitCode": 124,
+      "seconds": 1200,
+      "progress": "Completed all ten build checks and test:owner-claim. test:ownership passed 28/29. The timeout occurred during test:owner-backup."
+    },
+    "finalBuild": {
+      "command": "LAMP_VERIFY_SHARD=build pnpm exec rer verify",
+      "exitCode": 0,
+      "steps": [
+        "check:contract-docs",
+        "source:copies",
+        "source:check",
+        "typecheck",
+        "check:syntax",
+        "validate:release",
+        "test:budget",
+        "verify:visual:source",
+        "build:app",
+        "build:site"
+      ]
+    },
+    "alsoPassed": [
+      "node src/base/contract-docs.mjs check",
+      "node scripts/edition-authoring/cli.mjs lock",
+      "pnpm run source:check",
+      "git diff --check origin/main...HEAD"
+    ]
+  },
+  "focusedReruns": [
+    {
+      "suite": "pnpm run test:ownership",
+      "original": "28/29. Local dev did not reach owner readiness within the test deadline.",
+      "command": "node --test --test-concurrency=1 tests/e2e/auth-adoption-journey.test.mjs",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "suite": "pnpm run test:composer",
+      "original": "17/18. The browser autosave deadline expired under concurrent load.",
+      "command": "node --test --test-concurrency=1 --test-name-pattern='waiting|INCIDENT-001 INCIDENT-004' tests/e2e/publishing-browser.test.mjs",
+      "exitCode": 0,
+      "seconds": 405,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "suite": "pnpm run test:delivery",
+      "original": "8/9. The subscriber journey reached its ten-minute test deadline.",
+      "command": "node --test --test-concurrency=1 --test-name-pattern='^SUB-019 SUB-001' tests/e2e/delivery-contract.test.mjs",
+      "exitCode": 0,
+      "seconds": 563,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0
+    },
+    {
+      "suite": "pnpm run test:publishing",
+      "original": "15/18 during integration. Previously core-only test installations returned 503. After the schema fix the audience archive journey hit its five-minute deadline. The whole suite passed with the historical D1 fixture and its original assertions and deadline."
+    }
+  ]
+}
