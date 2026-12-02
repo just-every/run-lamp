@@ -87,6 +87,10 @@ When `rer setup` asks, use the Owner's current sign-in email in the archive.
 After an import, run setup before restarting Lamp so its local private settings
 match that restored owner.
 
+The recovery owner can sign in after import. Other restored operators need a
+fresh invitation using their existing email and role. Their past work stays
+linked to their account.
+
 Local passkeys must be enrolled again after restoring an archive. Start Lamp
 with `rer dev --host localhost`, open the private `RER_OPEN` link as the owner,
 and choose **Settings → Sign-in → Set up a local passkey**.

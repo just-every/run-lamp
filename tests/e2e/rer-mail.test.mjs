@@ -1,7 +1,7 @@
 import { submitPublicSubscription, submitPublicSubscriptionAt } from './helpers/public-subscribe-request.mjs';
 import { completeRoute } from './helpers/complete-route.mjs';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign, createHmac, createHash, randomBytes } from 'node:crypto';
+import { generateKeyPairSync, sign, createHmac, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -766,14 +766,19 @@ test('Mail-off keeps email unavailable, operator alerts pending and status work 
       assert.equal(response.status, 503); emailResults.push(await response.json());
     }
     assert.deepEqual(emailResults[0], emailResults[1]); assert.equal(emailResults[0].error, 'mail_unavailable');
-    const invitations = [];
-    // The first request names a new address; the second names the now-known
-    // pending operator. Neither returns a token or claims that mail was sent.
-    for (const email of ['invited@example.test', 'invited@example.test']) {
-      const invitation = await call('/api/app/operators/invite', { email, displayName: 'Invited operator' });
-      assert.equal(invitation.status, 503); invitations.push(await invitation.json());
+    await db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,'Pending operator','member','invited',?)")
+      .bind(randomUUID(), 'pending-invite@example.test', now).run();
+    const installedOperators = (await db.prepare('SELECT COUNT(*) AS count FROM oa_operators').first()).count;
+    const outstandingLinks = (await db.prepare("SELECT COUNT(*) AS count FROM oa_tokens WHERE kind='invite'").first()).count;
+    for (const path of ['/api/app/operators/invite', '/auth/invite']) {
+      for (const email of ['invited@example.test', 'pending-invite@example.test']) {
+        const invitation = await call(path, { email, displayName: 'Invited operator' });
+        assert.equal(invitation.status, 503);
+        assert.deepEqual(await invitation.json(), { error: 'mail_unavailable' });
+      }
     }
-    assert.deepEqual(invitations[0], invitations[1]); assert.equal(invitations[0].error, 'mail_unavailable');
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM oa_operators').first()).count, installedOperators);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM oa_tokens WHERE kind='invite'").first()).count, outstandingLinks);
     assert.equal((await raw('/api/app/incidents')).status, 401);
     for (const path of ['/__dev/owner','/__dev/sign-in','/__dev/outbox','/auth/local-entry']) {
       const refused = await raw(path, { headers: { 'x-rer-dev-key': 'synthetic-lamp-dev-key' } });

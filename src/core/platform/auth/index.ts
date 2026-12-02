@@ -1,5 +1,6 @@
 import { AuthError, createOperatorAuth, normalizeEmail, type AuthConfig } from '@runeditrun/rer/modules/operator-auth';
 import type { AppBindings } from '../../app/types';
+import { productMailOff } from '../../app/mail';
 import type { MailSender } from '../mail';
 import { createOperatorRepository } from '../../features/operators/repository';
 import { createOperatorRolesRepository } from '../../features/operators/roles.repository';
@@ -14,8 +15,12 @@ import { ownerSignInLinks } from './owner-signin-mail';
 export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: AuthConfig['providers'], ownerMail?: MailSender, keyFetch?: typeof fetch) {
   const repository = createOperatorRepository(env.DB);
   const config = authConfig(env, stored);
+  const invitationsOff = productMailOff(env);
   const nativeAuth = (invitationRole?: OperatorRole) => createOperatorAuth({ db: env.DB, config, ...(keyFetch ? { fetch: keyFetch } : {}),
-    ...(invitationRole ? { hooks: { audit: event => repository.invitationRoleStatements(event, invitationRole) } } : {}),
+    ...(invitationRole || invitationsOff ? { hooks: { audit: event => {
+      if (invitationsOff && event.action === 'operators.invite') throw new AuthError('mail_unavailable', 503);
+      return invitationRole ? repository.invitationRoleStatements(event, invitationRole) : [];
+    } } } : {}),
     clientIp: request => config.local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '',
     rolePolicy: async input => {
       if (input.actor.status !== 'active') return false;
@@ -31,6 +36,11 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
     ...(mail?.configured ? { mailSender: baseMailSender(mail, 'operator-auth') } : {}),
   });
   const auth = nativeAuth();
+  async function emailedInvitation(invitation: ReturnType<typeof auth.invite>) {
+    const result = await invitation;
+    if ('inviteUrl' in result) throw new AuthError('mail_unavailable', 503);
+    return result;
+  }
   // MAIL_RECIPIENTS=owner: product mail is off, and the sign-in page's email link goes to the owner alone.
   const ownerLink = ownerMail?.configured && env.MAIL_FROM_ADDRESS
     ? ownerSignInLinks(env.DB, config, env.MAIL_FROM_ADDRESS, ownerMail, request => config.local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '')
@@ -64,7 +74,7 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
       const role = input.role === 'owner' || input.role === 'admin' ? input.role : 'member';
       // The product role joins the native invitation transaction before any mail
       // is sent, so accepting the link immediately keeps the chosen authority.
-      return nativeAuth(input.role).invite(request, { ...input, role });
+      return emailedInvitation(nativeAuth(input.role).invite(request, { ...input, role }));
     },
     async setRole(request: Request, id: string, role: Parameters<typeof auth.setRole>[2]) {
       return setProductRole(request,id,role === 'member' ? 'viewer' : role);
@@ -73,7 +83,7 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
       // The retained anonymous address is an attribution marker. Neither Base's
       // invitation door nor Lamp's Settings door may reopen it as an identity.
       if (normalizeEmail(input.email).endsWith('@operator.invalid')) throw new AuthError('email_not_allowed', 403);
-      return auth.invite(request, input);
+      return emailedInvitation(auth.invite(request, input));
     },
   });
 }

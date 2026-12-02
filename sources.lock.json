@@ -3324,11 +3324,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7d66e6d5d02a0dd395c559c7c874d899ea1621c716e33f0f7b349c3a00e5a2df",
+      "sha256": "f3b0cb5d9f22caff36b86ac0137ce236aa567bc09e4b06ca1b209b36e4cba1a2",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "6c69ab2e1ab69e9f869f86efc269e824c6905f0db94f8bacca02a916b98b1671",
+      "sha256": "915e08ec61aa289de2760bcf73f65bd78da64dcb51cbb3c9eea0b0c8beb68279",
       "executable": false
     },
     "rer-packaging.json": {
@@ -3348,7 +3348,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "4e0c4e671878567f456181dfc604736847f4bfdfb7fe7c324387ca8070ed8360",
+      "sha256": "38b289cbf7318d678b2af64e6ca5c3aec6ce8cbf44a5c6c4c66b1b2b46411640",
       "executable": false
     },
     "schema/business-field-inputs.mjs": {
@@ -7532,7 +7532,7 @@
       "executable": false
     },
     "src/core/platform/auth/index.ts": {
-      "sha256": "e6eefbdc4b9ce0b02830fe974c0b5187ed691d5d878ce7f2cc6f65ae84bd4d71",
+      "sha256": "d12368572acee738aff051e795441ae624843d45ef3ea134ef3d60da6bf21080",
       "executable": false
     },
     "src/core/platform/auth/installation-presentation.ts": {
@@ -7564,7 +7564,7 @@
       "executable": false
     },
     "src/core/platform/auth/mail-sender.ts": {
-      "sha256": "390f4fb2ba11cf3cb164c8fea175fa463e2a2b446e2573bca767e2a94b258b98",
+      "sha256": "4bf90a460588a455930f5e5164c1e97b5067128e3831d3a5b0c13327684579bd",
       "executable": false
     },
     "src/core/platform/auth/owner-email-change.repository.ts": {
@@ -8744,11 +8744,11 @@
       "executable": false
     },
     "tests/auth-adoption/portability.test.mjs": {
-      "sha256": "9c43cbe9bd9fd5addea948b3a010e7e65ae4dade55eb841da775e4e1ce6efd58",
+      "sha256": "595b6f92ccb5611ba0e77ca9c640f34c9644414721d91d04b22d88012ecc5dfc",
       "executable": false
     },
     "tests/auth-adoption/role-portability.mjs": {
-      "sha256": "0656634693dd833fdb038f77b4d4fab0c40c1a49add1f4fd810e468a39db31c7",
+      "sha256": "92c809375fde32be187e49c65428656718f16dc1b5598d4dd830736b42e03b4e",
       "executable": false
     },
     "tests/auth-adoption/runtime.mjs": {
@@ -8808,7 +8808,7 @@
       "executable": false
     },
     "tests/demo/journey.test.mjs": {
-      "sha256": "92853ceb380222cdb8891b2702cb3522b01bcec9e23f7824613c7691db4603d0",
+      "sha256": "b534d7c06b5a91f645dd3db725ed96bfeecea132b71e5a4b69fa0ad482dd2f9d",
       "executable": false
     },
     "tests/demo/owner-claim-status.test.mjs": {
@@ -9576,7 +9576,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "ad79139727a5a0ef3786fb16a33ec6be3d0ef13771fc3fb44da07b870399829d",
+      "sha256": "7418f7826d594c0ad0a6c6f9174a8069682594cc842fa7e0b668b2b25c6b2016",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {

@@ -2,7 +2,7 @@ import { workingCheckout } from '../helpers/native-transfer.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, rm, appendFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, appendFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -44,9 +44,12 @@ test('disposable demo opens signed in, mocks effects and leaves owner state inta
       let output = '';
       child = spawn(process.execPath, ['node_modules/@runeditrun/rer/bin/rer.mjs', 'demo'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
       child.stdout.on('data', chunk => output += chunk); child.stderr.on('data', chunk => output += chunk);
-      for (const deadline = Date.now() + 180000; !output.includes('RER_READY ') && child.exitCode === null && Date.now() < deadline;) await new Promise(done => setTimeout(done, 250));
+      const ready = () => output.includes('RER_READY ') && output.includes('RER_DEMO_ENDS_ON_STOP ');
+      for (const deadline = Date.now() + 180000; !ready() && child.exitCode === null && Date.now() < deadline;) await new Promise(done => setTimeout(done, 250));
       if (!output.includes('RER_READY ')) { const redaction = createRedaction(); redaction.addSecrets((await readFile(join(root, '.dev.vars'), 'utf8')).split('\n').map(line => line.slice(line.indexOf('=') + 1)).filter(Boolean)); t.diagnostic(redaction.redact(output).replace(/(?:RER_OPEN|RER_DEV_KEY|RER_LOCAL_CLI).*$/gm, '[private entry]')); }
       assert.ok(output.includes('RER_READY '), 'rer demo reached readiness; private output is never printed');
+      const demoState = /^RER_DEMO_ENDS_ON_STOP (.+)$/m.exec(output)?.[1];
+      assert.ok(demoState && (await stat(demoState)).isDirectory(), 'the running demo has its own state directory');
       const key = await readDevKey(root);
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       await context.route(url => url.pathname.startsWith('/@fs/'), route => route.continue({ headers: { ...route.request().headers(), 'x-rer-dev-key': key } }));
@@ -78,7 +81,7 @@ test('disposable demo opens signed in, mocks effects and leaves owner state inta
         assert.equal(rows.incidents.find(row => row.id === firstResult.incidentId).lifecycle, firstResult.initialLifecycle, 'previous demo edit was deleted');
       }
       await context.close(); await stop();
-      assert.deepEqual(await readdir(join(root, '.rer/demo')), [], 'stopped demo data removed');
+      await assert.rejects(stat(demoState), { code: 'ENOENT' }, 'stopped demo data removed');
       assert.equal(await digestTree(join(root, '.wrangler/state')), before, 'owner state bytes unchanged');
     }
   } finally { await browser?.close(); await stop(); await rm(root, { recursive: true, force: true }); await rm(servers, { recursive: true, force: true }); await rm(cache, { recursive: true, force: true }); }

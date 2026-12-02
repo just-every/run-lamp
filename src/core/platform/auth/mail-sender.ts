@@ -4,7 +4,7 @@ import type { MailSender } from '../mail';
 /**
  * Base operator-auth's mail sender over Lamp's transport; the idempotency key is stable per Base delivery.
  * An uncertain send (the relay timed out or answered 5xx; the mail may still arrive) is returned as `uncertain`, so
- * Base keeps the link live and answers as for a sent link. Any other failure is rethrown and revokes the link.
+ * Base keeps the link live and answers as for a sent link. Other failures go to Base's link policy.
  */
 export function baseMailSender(mail: MailSender, scope: 'operator-auth' | 'owner-signin'): BaseMailSender {
   return { async send(message) {

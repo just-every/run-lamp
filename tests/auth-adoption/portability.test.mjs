@@ -1,6 +1,6 @@
 import { preparePortableAlertRules, assertPortableAlertRules } from '../e2e/helpers/automation-portability-flow.mjs';
 import { preparePortableIncidentSubscribers, assertPortableIncidentSubscribers } from "../e2e/helpers/incident-subscriber-portability-flow.mjs";
-import { portableRole, restoredRole } from './role-portability.mjs';
+import { assertRestoredStaffArchive, portableRole, restoredRole } from './role-portability.mjs';
 import { preparePortableMetrics, assertPortableMetrics } from "../e2e/helpers/metrics-portability-flow.mjs";
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -40,6 +40,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     await db.prepare("INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at) VALUES('portable-audit','operator',?,'portable history',?,'{}','2026-10-01','2026-10-01')").bind(actor.operator.id, actor.operator.id).run();
     const pending = await native.auth.invite(native.request('/auth/invite', { method: 'POST', cookie: oldCookie }), { email: 'pending@example.test', displayName: 'Pending', role: 'owner' });
     assert.ok(pending);
+    const pendingRecord = await db.prepare("SELECT id FROM oa_operators WHERE email='pending@example.test'").first();
     await db.prepare("INSERT INTO rer_dependency_pending(interface,issuer,approved_by,expires_at,approved_session,approved_version,callbacks,attempt_id) VALUES('oidc-provider@1','https://identity.example.test',?,9999999999999,?,1,'[]','pending-attempt')").bind(actor.operator.id, actor.id).run();
     await db.prepare("INSERT INTO rer_dependency_link(interface,issuer,client_id,metadata,needs_relink,linked_at) VALUES('oidc-provider@1','https://identity.example.test','portable-client','{}',0,1)").run();
     const { createSubscriberRepository, createSubscribersService, registerSubscriberRoutes } = await load('tests/auth-adoption/adapter.ts');
@@ -125,7 +126,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     await assert.rejects(command(target, 'import', '--input', damagedPath, '--yes'), /failed/i, 'a damaged backup is refused before a valid restore');
     await command(target, 'import', '--input', join(directory, 'installation.rer'), '--yes');
     await command(target, 'export', '--output', join(directory, 'restored.rer'));
-    assert.deepEqual(await archivedProduct(join(directory, 'restored.rer')), firstExport, 'clean restore and re-export preserve every archived entity and original object byte');
+    assertRestoredStaffArchive(firstExport, await archivedProduct(join(directory, 'restored.rer')), [roleRecord.id, pendingRecord.id]);
     current = await proxy(target);
     const restored = current.env.DB, fresh = authFixture(restored);
     assert.equal((await fresh.handle(fresh.request('/auth/bootstrap', { method: 'POST', body: { token: setupToken, displayName: 'Replacement' } }))).status, 409);
@@ -185,11 +186,11 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     registerSubscriberRoutes(restoredApp, createSubscribersService(createSubscriberRepository(restored), { tokenSecret: 'portable-subscriber-secret' }));
     assert.equal((await restoredApp.fetch(new Request(fresh.origin + '/manage/' + manage))).status, 200);
     await assertPortableIncidentSubscribers({db:restored,subscriberApp:restoredApp,origin:fresh.origin,expected:portableIncidentSubscribers});
-    assert.equal((await restored.prepare("SELECT status FROM oa_operators WHERE email='pending@example.test'").first()).status, 'invited');
+    assert.equal((await restored.prepare('SELECT status FROM oa_operators WHERE id=?').bind(pendingRecord.id).first()).status, 'inactive');
     const original = await current.env.SNAPSHOTS.get('branding/original.png');
     assert.ok(original);
     assert.equal(original.httpMetadata.contentType,'image/png');
-    await restoredRole(restored,roleRecord);
+    await restoredRole(restored, roleRecord, cookie);
   } finally { await current?.dispose(); await rm(directory, { recursive: true, force: true }); }
 });
 
