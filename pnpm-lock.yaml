@@ -10,9 +10,6 @@ overrides:
   source-map-js@<1.2.2: 1.2.2
 
 patchedDependencies:
-  '@runeditrun/rer@0.2.139':
-    hash: 54e1e27ffd2e6eb53d08a3fe6db5fe513bebbde2099da12e2af54549a501a53d
-    path: patches/@runeditrun__rer@0.2.139.patch
   picomatch@4.0.7:
     hash: 35fffafb79237d89b70c8e8cff0df4f4b156c76868f839e89accecdecc4da33b
     path: patches/picomatch@4.0.7.patch
@@ -74,8 +71,8 @@ importers:
         specifier: 1.63.0
         version: 1.63.0
       '@runeditrun/rer':
-        specifier: 0.2.139
-        version: 0.2.139(patch_hash=54e1e27ffd2e6eb53d08a3fe6db5fe513bebbde2099da12e2af54549a501a53d)
+        specifier: 0.2.176
+        version: 0.2.176
       '@simplewebauthn/server':
         specifier: 14.0.3
         version: 14.0.3
@@ -783,8 +780,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@runeditrun/rer@0.2.139':
-    resolution: {integrity: sha512-Rz354+T73qF/aBcbaCZQ8JrKF7Y5+nDCaJpTkGKWwLXcpZ00aamt3WwVtx4D4z4Bc78kOrhI/NUNoU3xQXixYg==}
+  '@runeditrun/rer@0.2.176':
+    resolution: {integrity: sha512-SZxQC9PobcgiJ55AmLXUFGA9yV/0plpExpuiB7DzJWQ1Q52QCjX5596BqhIl0RQjX8B6Idvl7u7/VdR0InEclg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2364,7 +2361,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@runeditrun/rer@0.2.139(patch_hash=54e1e27ffd2e6eb53d08a3fe6db5fe513bebbde2099da12e2af54549a501a53d)': {}
+  '@runeditrun/rer@0.2.176': {}
 
   '@simplewebauthn/server@14.0.3':
     dependencies:

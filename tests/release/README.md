@@ -29,9 +29,10 @@ reserved when the helper was imported. Other native journeys keep each opened
 fixture’s transport bindings when pausing and resuming around another fixture.
 Initial deployed page settings and an uncertain provider receipt are explicit
 test fixtures; ordinary product records and credentials use application doors.
-For v1.4.0 and later, import apply/resume is checked to send no mail, and the
-fixture explicitly sends its imported subscriber invitations before upgrading.
-Earlier releases retain their shipped apply/resume behavior.
+From v1.11.63, the fixture checks that imported email subscribers arrive active
+and the import sends no mail. From v1.4.0 through v1.11.62, it checks that import
+apply/resume sends no mail, then explicitly sends the invitations before
+upgrading. Earlier releases retain their shipped apply/resume behavior.
 
 With `--evidence`, success retains before/after inventories, full before/after
 archives, the restored archive, build logs and the source receipt. These contain

@@ -1,31 +1,12 @@
 {
-  "version": "1.11.63",
-  "previousVersion": "1.11.62",
+  "version": "1.11.64",
+  "previousVersion": "1.11.63",
   "date": "2026-12-02",
-  "publicReleaseNotes": "- **A company's subscribers come across subscribed when it moves in.** Move in (and a Business import) from Statuspage, Better Stack, Instatus or Sorry now brings the old page's email subscribers across as they were: subscribed, with the components they chose. Nobody gets a confirmation email or is asked to subscribe again, and the move sends them nothing; every update they get from Lamp has an unsubscribe link. Send invitations, the Sorry and Business hold until cutover, and the 30-day release deadline are gone; new sign-ups and CSV lists still confirm.\n- **Channels Lamp can't carry are counted, not dropped.** The dry run and the import show Subscribers by channel: for Email, SMS / phone, Slack, Microsoft Teams, Google Chat and any other channel the old page had, how many were read, how many came across subscribed and how many were not carried. Business's dry run answers the same counts as `subscriberChannels`. Cutover shows how many subscribers came across.\n- **Sorry's old links tell subscribers they still get updates.** The page that Sorry's old subscribe, manage and notice links open now says the email subscribers were brought over and still get updates here, with an unsubscribe link in every email, and offers the Subscribe form to anyone no update has reached. It no longer says updates ended. A move that carried no subscribers, or a page on Managed mail, only offers the form.\n\n### Upgrading from 1.11.62\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.63`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations, binding or Durable Object class changes. Send invitations is gone. An import made by an earlier Lamp keeps its subscribers as that version left them: held for cutover (deleted 30 days after its review, as before) or pending (deleted at the 72-hour deadline). To bring them across subscribed, undo that import and import the same saved responses again; that works only when the undo removed everything the import made, otherwise the dry run is refused and held subscribers are deleted at their 30-day mark. On Managed hosting the mail relay sends only to addresses it has confirmed, so until it accepts a carried list an update to a carried subscriber it has not confirmed is recorded as suppressed; the subscription stays. To roll back, redeploy `v1.11.62`; subscribers carried as subscribed stay subscribed.",
-  "contractChanges": {
-    "MOVE-002": {
-      "change": "changed",
-      "summary": "Acceptance 4: imported email subscribers arrive subscribed under MOVE-013 instead of waiting pending for an invitation.",
-      "was": "Imported email subscribers remain pending for the separate invitation action.",
-      "now": "Imported email subscribers arrive subscribed under MOVE-013; import sends them nothing."
-    },
-    "MOVE-013": {
-      "change": "changed",
-      "summary": "Owner, 1 December 2026: a company's email subscribers come across subscribed, with no confirmation and nobody told their updates ended; other channels are counted by channel.",
-      "was": "The owner explicitly invites eligible imported email subscribers, without replaying past incidents or extending their original confirmation deadline.",
-      "now": "When a company moves in from another tool, its email subscribers come across subscribed, with their component choices, without being asked to confirm again or told their updates ended. Channels Lamp cannot carry are counted, never dropped silently."
-    },
-    "MOVE-006": {
-      "change": "changed",
-      "summary": "The Cutover preview counts subscribers who come across subscribed; the guide drops invitations and the confirmation window.",
-      "was": "The preview lists eligible invitations with their original expiry deadline, and the guide covers explicit invitations and retaining the source through the confirmation window.",
-      "now": "The preview lists how many email subscribers come across subscribed, and the guide covers turning off the old page's email updates once the hostname has moved."
-    }
-  },
+  "publicReleaseNotes": "- Updated the bundled rer CLI to 0.2.176. Local start and setup use the current launcher and avoid unnecessary process inspection prompts.\n\n### Upgrading from 1.11.63\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.64` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.63`.",
+  "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.63`, run `pnpm install --frozen-lockfile` and use the same environment and input file for an existing deployment. The stored public page rebuilds once. This release has no migrations, binding or Durable Object class changes. Send invitations is gone. An import made by an earlier Lamp keeps its subscribers as that version left them: held for cutover (deleted 30 days after its review, as before) or pending (deleted at the 72-hour deadline). To bring them across subscribed, undo that import and import the same saved responses again; that works only when the undo removed everything the import made, otherwise the dry run is refused and held subscribers are deleted at their 30-day mark. On Managed hosting the mail relay sends only to addresses it has confirmed, so until it accepts a carried list an update to a carried subscriber it has not confirmed is recorded as suppressed; the subscription stays. To roll back, redeploy `v1.11.62`; subscribers carried as subscribed stay subscribed. On a restored copy, run a Move in dry run from saved Sorry or Statuspage responses with email and other-channel subscribers: check Subscribers by channel counts every channel, import it, and check the email subscribers show as active in Subscribers with no confirmation email sent. Publish an incident update to email and check a carried subscriber's email has a working unsubscribe link. For Sorry, open `/subscriber/email/new` on the public host and check it says carried subscribers still get updates."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.64` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.63`."
 }

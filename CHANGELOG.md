@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.64
+
+- Updated the bundled rer CLI to 0.2.176. Local start and setup use the current launcher and avoid unnecessary process inspection prompts.
+
 ## 1.11.63
 
 - **A company's subscribers come across subscribed when it moves in.** Move in (and a Business import) from Statuspage, Better Stack, Instatus or Sorry now brings the old page's email subscribers across as they were: subscribed, with the components they chose. Nobody gets a confirmation email or is asked to subscribe again, and the move sends them nothing; every update they get from Lamp has an unsubscribe link. Send invitations, the Sorry and Business hold until cutover, and the 30-day release deadline are gone; new sign-ups and CSV lists still confirm.

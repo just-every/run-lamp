@@ -230,6 +230,9 @@ export async function populate(mf, source, mail) {
     ),
   );
   const explicitInvitations = major > 1 || (major === 1 && minor >= 4);
+  const carriesSubscribers =
+    major > 1 ||
+    (major === 1 && (minor > 11 || (minor === 11 && patch >= 63)));
   // From 1.8.0 Move in runs only through the import door.
   const throughDoor = major > 1 || (major === 1 && minor >= 8);
   const beforeImport = mail.length;
@@ -263,7 +266,7 @@ export async function populate(mf, source, mail) {
     let n = 0;
     n < 80 &&
     (imported.job.state === "applying" ||
-      (!explicitInvitations && imported.invites.remaining > 0));
+      (!carriesSubscribers && !explicitInvitations && imported.invites.remaining > 0));
     n++
   )
     imported = await c.api(
@@ -271,17 +274,28 @@ export async function populate(mf, source, mail) {
       {},
     );
   assert.equal(imported.job.state, "completed");
-  if (explicitInvitations) {
-    assert.equal(mail.length, beforeImport, "import apply/resume sends no invitations");
-    assert.ok(imported.invites.remaining > 0, "import leaves invitations for an explicit owner action");
-    for (let n = 0; n < 80 && imported.invites.remaining > 0; n++)
-      imported = await c.api(
-        `/api/app/statuspage-import/jobs/${imported.job.id}/send-invitations`,
-        {},
-      );
-    assert.ok(mail.length > beforeImport, "the explicit action sends imported subscriber invitations");
+  if (carriesSubscribers) {
+    const sourceSubscribers = JSON.parse(files.find(({ name }) => name === "subscribers.json").text);
+    const { subscribers } = await c.api("/api/app/subscribers?limit=100");
+    for (const { email } of sourceSubscribers) {
+      assert.equal(subscribers.find(({ destination }) => destination === email)?.state, "active",
+        `carried subscriber ${email} is active`);
+    }
+    await settle(mf);
+    assert.equal(mail.length, beforeImport, "carrying subscribers sends no mail");
+  } else {
+    if (explicitInvitations) {
+      assert.equal(mail.length, beforeImport, "import apply/resume sends no invitations");
+      assert.ok(imported.invites.remaining > 0, "import leaves invitations for an explicit owner action");
+      for (let n = 0; n < 80 && imported.invites.remaining > 0; n++)
+        imported = await c.api(
+          `/api/app/statuspage-import/jobs/${imported.job.id}/send-invitations`,
+          {},
+        );
+      assert.ok(mail.length > beforeImport, "the explicit action sends imported subscriber invitations");
+    }
+    assert.equal(imported.invites.remaining, 0);
   }
-  assert.equal(imported.invites.remaining, 0);
   // A provider's ambiguous accepted send cannot be manufactured through a happy
   // path. Seed this legitimate persisted edge state to guard against replay.
   await sql(

@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5cbb02d04c2f7e4105a2a5110433da37e9e4592e5aa9c7c8cab13e5f6a5a6696",
+      "sha256": "f5c13a146adb83bbd81409d67a3c57394db8cca61f425a9d65cd5c16d9595237",
       "executable": false
     },
     "AGENTS.md": {
@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f58d8e22b175ac34c181864d6cdebc6e69e5ff17026a8a87ce0772f85e832cf3",
+      "sha256": "065ff541134aff6f129a5b5c9a2bd5d48f3ef441cae8c9f83dd86b65f4de16e5",
       "executable": false
     },
     "CLAUDE.md": {
@@ -524,7 +524,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a12054ebf8a517a7822642e1ae13a2f96b7369c638a723a31522d5e6d09e1b48",
+      "sha256": "0bd4b74e4008be6f396899f86133ac5256a9fb374a118ce93cd1b86fbfc5f3f6",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "a5c2a03b707d1e9ef734cd7747ea34327d583c74223b5fd675bb48ac3ac10830",
+      "sha256": "8ea9cd6540bcb2ba861dccab5713f392f110c2a6dbe22688665c2dee99258f9c",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -2680,11 +2680,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "70c79b62a47b6a4da63788d4003b16e00b61be4df9d403676e639638aa3da466",
-      "executable": false
-    },
-    "patches/@runeditrun__rer@0.2.139.patch": {
-      "sha256": "54e1e27ffd2e6eb53d08a3fe6db5fe513bebbde2099da12e2af54549a501a53d",
+      "sha256": "c3b04d094ca49e71c11b3d2df148740b136712f89f0452ef497871ae3ebeb2f3",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -2692,7 +2688,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "6a3239b9ac1f83e8f6fc0e4bef5a34d1cac80936c1a87b15d9146053f7ab41bb",
+      "sha256": "9a44214f868fef892a55bdbdbe653d24e2eb41ed1751bbbb8105ddd5f015e8ac",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -3199,6 +3195,14 @@
       "sha256": "fd0d2526d825a17d1c2e344c6a4a255abdd2abbe127ee88aa54e12962dfa5b59",
       "executable": false
     },
+    "release-history/1.11.63.CONTRACT.md": {
+      "sha256": "a12054ebf8a517a7822642e1ae13a2f96b7369c638a723a31522d5e6d09e1b48",
+      "executable": false
+    },
+    "release-history/1.11.63.json": {
+      "sha256": "aa30b682575e697b451050bd2af686be982bddbd67cd4d72b06433155b009947",
+      "executable": false
+    },
     "release-history/1.11.7.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -3320,11 +3324,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "aa30b682575e697b451050bd2af686be982bddbd67cd4d72b06433155b009947",
+      "sha256": "7d66e6d5d02a0dd395c559c7c874d899ea1621c716e33f0f7b349c3a00e5a2df",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "608ef9083d5058f943b6a3b2c1796b4b51759ea1f93481acb7b445f9dba6244c",
+      "sha256": "6c69ab2e1ab69e9f869f86efc269e824c6905f0db94f8bacca02a916b98b1671",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4476,7 +4480,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "077f5e1e74b6a3a566bfa47580e1cbf4d3f891660dc64f98f04c53b05162e1ea",
+      "sha256": "01c2cb9b7fb731b6fea80cae2b73cbaa23a7584fb75c892422de90bb01a412b0",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -10968,7 +10972,7 @@
       "executable": false
     },
     "tests/release/populate.mjs": {
-      "sha256": "e6101108eacd65f4d10d865bf27a2796ed0ab363dbd06a2b323afa90dfd9d755",
+      "sha256": "1567b757e3183549a52f50d620db71db194e4aed7b02be9197aaf5cd3c56df60",
       "executable": false
     },
     "tests/release/readme-guide.mjs": {
@@ -10976,7 +10980,7 @@
       "executable": false
     },
     "tests/release/README.md": {
-      "sha256": "5df922df7598bf25e07b4466bc99b37a69eea3449003852a464e1404ba9781eb",
+      "sha256": "00ec65a85b721489b86d9a7d749d63ab171f1cf1fbd415cd97f3481de6b22d31",
       "executable": false
     },
     "tests/release/runtime.mjs": {
