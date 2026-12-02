@@ -1,5 +1,6 @@
 import type { SorryRead } from "./sorry/read";
 import type { SorryField } from "./sorry/schema";
+import { noteSourceOnlyFields } from "./statuspage-field-notes";
 import { cutoverFromPlan, type CutoverPreview } from "./cutover";
 import { resolvePublicAddresses, sourcePublicAddresses } from "./public-addresses";
 import { canonicalJson, sha256, type ImportPlan, type SourceRecord, type TargetEffect } from "../../../../modules/import-kit/src/d1/index.ts";
@@ -54,6 +55,12 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
       const unhandled = { kind: item.kind as EntityKind, sourceId: item.sourceId, accounting: [item] };
       mapped.push(unhandled);
       byKey.set(key, unhandled);
+    }
+  }
+  if (read.data.page) {
+    for (const record of read.records) {
+      const item = byKey.get(`${record.kind}:${record.sourceId}`)?.accounting.find(row => row.kind === record.kind);
+      if (item) noteSourceOnlyFields(item, record);
     }
   }
   for (const [key, overlap] of read.overlaps ?? []) {
