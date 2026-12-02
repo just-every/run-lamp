@@ -687,6 +687,10 @@
       "sha256": "dba46bdb7dcc49c33dea482e52c0755cf74fdfd2f31cf14ae3456708ee672223",
       "executable": false
     },
+    "docs/receipts/statuspage-nacre-synthetic/receipt.json": {
+      "sha256": "988d454a47081895b2467c55e38c049acd757f6909db1170df1ee1d42d52bdc0",
+      "executable": false
+    },
     "docs/site.json": {
       "sha256": "94977bbccf558843b103c06dacf032b0c16afbd15279798124fc832e629868a6",
       "executable": false
@@ -4356,7 +4360,7 @@
       "executable": false
     },
     "scripts/move-in-statuspage.mjs": {
-      "sha256": "7c0bb709846fc9da7e78cb7437e10ea24cbcf6f574e647ec0d7aaccf0c6e73e3",
+      "sha256": "1ebe333af7704937d1ae3862c2bb4fd2e90ff86052ce7a589cc118039692954b",
       "executable": false
     },
     "scripts/native-public-worker.mjs": {
@@ -9548,7 +9552,7 @@
       "executable": false
     },
     "tests/e2e/helpers/walk-statuspage-company.mjs": {
-      "sha256": "11d42e28557501f9ab34d310ca11580e1cf4a75829b08fdf64d75bf6c042a07b",
+      "sha256": "84577acd08b99e3b6634c3faa6c2613fffa33358d334f1884af0ced98b4cc565",
       "executable": false
     },
     "tests/e2e/helpers/webhook-at-most-once-flow.mjs": {

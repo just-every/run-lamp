@@ -41,7 +41,11 @@ try {
     states.push(...await region.locator('.state-pill').allTextContents());
     const pagination = page.getByRole('navigation', { name: 'Subscriber pagination' });
     const next = pagination.getByRole('button', { name: 'Next' });
-    if (await next.isDisabled()) break;
+    if (states.length === native.subscribers.length) {
+      assert.ok(await next.isDisabled(), 'last page ends at the native count');
+      break;
+    }
+    assert.ok(states.length < native.subscribers.length, 'visible directory does not exceed its source census');
     const first = await region.getByRole('row').nth(1).innerText();
     await next.click();
     await region.getByRole('row').filter({ hasText: first }).waitFor({ state: 'detached' });

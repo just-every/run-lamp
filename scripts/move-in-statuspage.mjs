@@ -44,7 +44,7 @@ export async function moveStatuspage({ page, origin }, directory, approved) {
   console.error(`Reviewing ${filenames.length} saved Statuspage responses.`);
   const start = performance.now();
   await page.goto(new URL('/app/move-in', origin).href);
-  await page.getByLabel('Source', { exact: true }).selectOption('statuspage');
+  await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('statuspage');
   await page.getByLabel('Saved responses', { exact: true }).setInputFiles(filenames.map(name => resolve(directory, name)));
 
   // Stepped preparation may emit many intermediate responses. Take only the
