@@ -8912,7 +8912,7 @@
       "executable": false
     },
     "tests/e2e/helpers/audience-archive-fixture.mjs": {
-      "sha256": "afcd0ebd355657ef163dbaed34e7f26ee0065fc2e4b8d7c9bf30727d9d6ae9bc",
+      "sha256": "c304ad8f1a06fe69b6832bc2f23932bbd071f8af82d05dec3b390bb48a783df9",
       "executable": false
     },
     "tests/e2e/helpers/audience-pages-browser.mjs": {

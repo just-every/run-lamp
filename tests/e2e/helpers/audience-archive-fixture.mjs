@@ -83,12 +83,19 @@ export async function openAudienceInstallations() {
     const core = join(source, 'migrations/core');
     const pending = (await readdir(core)).filter(name => name.endsWith('.sql') && name >= migration);
     if (!pending.includes(migration)) throw new Error('The audience migration is unavailable for the upgrade fixture.');
+    // This historical installation predates both the audience migration and
+    // this edition's owner migrations. Upgrade them in their shipped order.
+    const ownerMigrations = join(source, 'migrations/ext');
+    const laterOwnerMigrations = join(directory, 'later-owner-migrations');
+    await rename(ownerMigrations, laterOwnerMigrations);
     for (const name of pending) await rename(join(core, name), join(directory, name));
     let before;
     try {
       await runMigration(source);
       const prior = await proxy(source);
       try {
+        const ownerLedger = await prior.env.DB.prepare("SELECT name FROM sqlite_master WHERE name='lamp_ext_migrations'").first();
+        assert.equal(ownerLedger, null, 'the historical database has no owner migration ledger');
         await populatePriorSchema(prior.env.DB);
         before = await priorRows(prior.env.DB);
       } finally {
@@ -96,6 +103,7 @@ export async function openAudienceInstallations() {
       }
     } finally {
       for (const name of pending) await rename(join(directory, name), join(core, name));
+      await rename(laterOwnerMigrations, ownerMigrations);
     }
     await runMigration(source);
     const upgraded = await proxy(source);
