@@ -41,6 +41,7 @@ export async function moveStatuspage({ page, origin }, directory, approved) {
   const filenames = (await readdir(directory, { withFileTypes: true }))
     .filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => entry.name).sort();
   if (!filenames.length) throw new Error('The response directory contains no JSON files.');
+  console.error(`Reviewing ${filenames.length} saved Statuspage responses.`);
   const start = performance.now();
   await page.goto(new URL('/app/move-in', origin).href);
   await page.getByLabel('Source', { exact: true }).selectOption('statuspage');
@@ -63,7 +64,7 @@ export async function moveStatuspage({ page, origin }, directory, approved) {
   if (!reviewed?.report) throw new Error('The owner page did not return a reviewed plan.');
   const { fingerprint, report } = reviewed;
   const receipt = {
-    state: report.state, fingerprint, counts: report.counts, subscriberChannels: report.subscriberChannels,
+    state: report.state, fingerprint, counts: report.counts, childCounts: report.childCounts, subscriberChannels: report.subscriberChannels,
     exceptions: report.items.filter(item => item.outcome !== 'imported' || (item.subscriberState && item.subscriberState !== 'active'))
       .map(({ kind, sourceId, outcome, subscriberState, reason }) => ({ kind, sourceId, outcome, subscriberState, reason })),
     limits: report.limits, unavailableAddresses: report.unavailableAddresses, reviewSeconds: secondsSince(start),
@@ -73,6 +74,7 @@ export async function moveStatuspage({ page, origin }, directory, approved) {
   if (report.state === 'already imported') return { ...receipt, jobId: reviewed.jobId };
   if (report.limits.length) throw new Error('The dry run reports a capacity limit. No import was applied.');
 
+  console.error('Applying the reviewed import and waiting for the public page.');
   const applyStart = performance.now();
   await page.getByLabel('I reviewed what changes, is skipped or is refused.').check();
   await page.getByRole('button', { name: 'Import', exact: true }).click();

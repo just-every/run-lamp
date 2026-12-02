@@ -54,11 +54,11 @@ export function mapStatuspageSubscriber(
     destination = `incident:${incident.id}:${mode}:${hash}`;
     // The incident-specific list has no state filter. The quarantine
     // timestamp explicitly disqualifies this person from an active follow.
-    if (source.quarantined_at) return skip("Quarantined incident follower at the source.");
+    if (source.quarantined_at || source.purge_at) return skip("Quarantined incident follower at the source.");
   }
 
   const cohort = source.sourceCohort === "unsubscribed" ? "unsubscribed"
-    : source.quarantined_at || source.sourceCohort === "quarantined" ? "quarantined" : source.sourceCohort ?? "active";
+    : source.quarantined_at || source.purge_at || source.sourceCohort === "quarantined" ? "quarantined" : source.sourceCohort ?? "active";
   const state = cohort === "active" ? "active" : cohort === "unconfirmed" ? "pending" : "deactivated";
   const choices = JSON.stringify([mode, cohort, [...selected].sort(), mode === "webhook" ? email : null]);
   const previous = seen.get(destination);

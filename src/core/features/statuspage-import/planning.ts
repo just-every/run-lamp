@@ -5,7 +5,7 @@ import { resolvePublicAddresses, sourcePublicAddresses } from "./public-addresse
 import { canonicalJson, sha256, type ImportPlan, type SourceRecord, type TargetEffect } from "../../../../modules/import-kit/src/d1/index.ts";
 import { sourceIdentity } from "../../../../modules/import-kit/src/provenance/identity.ts";
 import type { ImportMapping, Json, PlanEntry, SourceBundle } from "../../../../modules/import-kit/src/types.ts";
-import { mapSource, type Accounting, type EntityKind, type Snapshot } from "./rows";
+import { mapSource, type Accounting, type EntityKind, type NativeValue, type Snapshot } from "./rows";
 import { entityTables } from "./rows";
 import { moveInPlan } from './door-plan';
 import { namespace, type ReadSource } from "./source";
@@ -168,7 +168,32 @@ export function subscriberChannelCounts(items: Accounting[]): SubscriberChannelC
   return [...counts.values()].sort((a, b) => Number(b.channel === "Email") - Number(a.channel === "Email") || a.channel.localeCompare(b.channel));
 }
 
-export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
+/** Count children independently on each side of the reviewed mapping. An
+ * overlapping parent appearing in both Statuspage collections counts once.
+ * A rejected parent's updates were read but have no corresponding native effect. */
+function statuspageChildCounts(plan: ImportPlan) {
+  const counts = { uptimeRanges: { read: 0, carried: 0 }, incidentUpdates: { read: 0, carried: 0 }, maintenanceUpdates: { read: 0, carried: 0 } };
+  for (const entry of plan.entries) {
+    if (entry.erased) continue;
+    const kind = entry.source.kind;
+    if (kind !== "component" && kind !== "incident" && kind !== "maintenance") continue;
+    const payload = entry.source.payload as { raw?: { incident_updates?: unknown[] }; statuspageUptime?: unknown[] };
+    if (kind === "component") counts.uptimeRanges.read += payload.statuspageUptime?.length ?? 0;
+    else counts[kind === "incident" ? "incidentUpdates" : "maintenanceUpdates"].read += payload.raw?.incident_updates?.length ?? 0;
+    for (const effect of entry.effects) {
+      const { tables } = effect.value as unknown as NativeValue;
+      if (effect.targetKind === "component") {
+        for (const component of tables.components) {
+          if (typeof component.statuspage_uptime_json === "string") counts.uptimeRanges.carried += JSON.parse(component.statuspage_uptime_json).length;
+        }
+      } else if (effect.targetKind === "incident") counts.incidentUpdates.carried += tables.incident_updates.length;
+      else if (effect.targetKind === "maintenance") counts.maintenanceUpdates.carried += tables.import_maintenance_updates?.length ?? 0;
+    }
+  }
+  return counts;
+}
+
+export interface MoveInReport { childCounts?: ReturnType<typeof statuspageChildCounts>; subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
 
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
@@ -202,5 +227,5 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
       return { ...dictionary.rules[field[2]], file: dictionary.files[field[0]], path: field[1],
         kind: field[3] ?? entry.source.kind, sourceId: field[4] ?? entry.source.sourceId };
     })) : undefined;
-  return { ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
+  return { ...(plan.namespace === "statuspage" ? { childCounts: statuspageChildCounts(plan) } : {}), ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
 }

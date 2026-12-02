@@ -1,6 +1,6 @@
 {
   "$schema": "./schema/importers.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "importers": [
     {
       "incumbent": "Sorry",
@@ -15,7 +15,37 @@
           "sha256": "dba46bdb7dcc49c33dea482e52c0755cf74fdfd2f31cf14ae3456708ee672223",
           "size": 20969
         }
+      },
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file",
+        "key",
+        "address"
+      ],
+      "export": "Supply the saved Sorry JSON responses, a public page address, or the page ID and API key. Authenticated exports can also be captured locally with scripts/sorry-capture.mjs."
+    },
+    {
+      "incumbent": "Atlassian Statuspage",
+      "product": "Lamp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file",
+        "key"
+      ],
+      "export": "Save the page and access groups, component groups and components, incidents and scheduled incidents with updates, and separate active, unconfirmed, quarantined and unsubscribed subscriber responses from the Statuspage management API. Include per-component uptime objects for the date ranges to keep. Select Statuspage on Move in or run node scripts/move-in-statuspage.mjs --responses DIRECTORY.",
+      "status": "documented format",
+      "evidence": {
+        "link": "evidence:tools/statuspage-move-in.md",
+        "sha256": "0a89ae06effe5cf7182f7dc22ec3df6113a1f64d2216d27b310f1cac5ad839d2",
+        "size": 13384,
+        "sourceRepository": "https://github.com/just-every/run-lamp.git",
+        "sourceRevision": "86e0869c5e37d9a8fce34b150668602ed5c167bf",
+        "sourcePath": "tools/statuspage-move-in.md",
+        "sourceSha256": "0a89ae06effe5cf7182f7dc22ec3df6113a1f64d2216d27b310f1cac5ad839d2",
+        "validation": "synthetic-only",
+        "realExport": "not-supplied"
       }
     }
-  ]
+  ],
+  "format": "docs/moving-in.md"
 }

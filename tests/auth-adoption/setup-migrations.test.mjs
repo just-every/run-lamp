@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cloudflareEdge } from '../helpers/cloudflare-edge.mjs';
@@ -74,7 +74,11 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
   try {
     await writeFile(join(directory, 'package.json'), JSON.stringify({ private: true, scripts: { 'setup:cloudflare': `${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, 'scripts/setup.mjs'))}` } }));
     await mkdir(join(directory, 'node_modules/wrangler/bin'), { recursive: true });
-    await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), join(directory, 'node_modules/wrangler/bin/wrangler.js'));
+    const wrangler = join(directory, 'node_modules/wrangler/bin/wrangler.js');
+    await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), wrangler);
+    await chmod(wrangler, 0o755);
+    await mkdir(join(directory, 'node_modules/.bin'), { recursive: true });
+    await symlink('../wrangler/bin/wrangler.js', join(directory, 'node_modules/.bin/wrangler'));
     await symlink(join(root, 'migrations'), join(directory, 'migrations'));
     const before = await runtime.dispatchFetch('https://app.example.test/health');
     assert.equal((await before.json()).schemaObservation.reason, 'ledger_missing');
@@ -86,6 +90,11 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.match(complete.output, /setup is continuing with pass/);
     assert.match(complete.output, /Provisioned lamp-setup-migrations; migrations and page settings are initialized\./);
     assert.deepEqual(complete.ledger.applied, shipped);
+    const ownerFiles = (await readdir(join(root, 'migrations/ext'))).filter(name => name.endsWith('.sql')).sort();
+    const ownerLedger = await db.prepare('SELECT name FROM lamp_ext_migrations ORDER BY name').all();
+    assert.deepEqual(ownerLedger.results.map(row => row.name), ownerFiles, 'the owner migrations committed in their own ledger');
+    const componentColumns = await db.prepare('PRAGMA table_info(components)').all();
+    assert.ok(componentColumns.results.some(row => row.name === 'statuspage_uptime_json'));
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
     const first = await observe();
     const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));
