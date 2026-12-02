@@ -679,6 +679,10 @@
       "sha256": "e8140d3656f3a31a8ad2077d83752fb0d08d184dfb6ea8890a78820f6acea57d",
       "executable": false
     },
+    "docs/receipts/betterstack-northstar-20261202/receipt.ndjson": {
+      "sha256": "c1f99fab593a1ca42f1d5fc69e4d6c9fca8ad1a9dbb5f7ab8531c4f960f338b5",
+      "executable": false
+    },
     "docs/receipts/sorry-chargedesk-public-20261030/receipt.json": {
       "sha256": "b0e09ebc123298f620db5305728a49f61346b86f37f6fa7f06aeb299031b1c26",
       "executable": false
