@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -84,6 +85,12 @@ export async function openAudienceInstallations() {
     const pending = (await readdir(core)).filter(name => name.endsWith('.sql') && name >= migration);
     if (!pending.includes(migration)) throw new Error('The audience migration is unavailable for the upgrade fixture.');
     for (const name of pending) await rename(join(core, name), join(directory, name));
+    // The prior release predates this edition's owner migrations. Apply them
+    // after the core upgrade so the backup records the shipped migration order.
+    const ownerMigrations = join(source, 'migrations/ext');
+    const pendingOwnerMigrations = join(directory, 'owner-migrations');
+    const hasOwnerMigrations = existsSync(ownerMigrations);
+    if (hasOwnerMigrations) await rename(ownerMigrations, pendingOwnerMigrations);
     let before;
     try {
       await runMigration(source);
@@ -96,6 +103,7 @@ export async function openAudienceInstallations() {
       }
     } finally {
       for (const name of pending) await rename(join(directory, name), join(core, name));
+      if (hasOwnerMigrations) await rename(pendingOwnerMigrations, ownerMigrations);
     }
     await runMigration(source);
     const upgraded = await proxy(source);
