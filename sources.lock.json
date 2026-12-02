@@ -691,6 +691,10 @@
       "sha256": "a91d24215f2aa31effe5a89d95e98e403d67be93145031441f3eced8da6db260",
       "executable": false
     },
+    "docs/receipts/statuspage-nacre-synthetic/verification.json": {
+      "sha256": "6e7d8ab74477d57afdda16582ad1242c8bf462beaa38dc909385b11b74f355c7",
+      "executable": false
+    },
     "docs/site.json": {
       "sha256": "94977bbccf558843b103c06dacf032b0c16afbd15279798124fc832e629868a6",
       "executable": false
