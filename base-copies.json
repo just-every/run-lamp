@@ -2170,7 +2170,8 @@
         "modules/import-kit/src/door/authority.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/jobs.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/planning.ts": "3637852064bf6ddadd15418518964d99d615cc46",
-        "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+        "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/types.ts": "3637852064bf6ddadd15418518964d99d615cc46"
       },
       "acknowledged": {
         "modules/import-kit/src/door/authority.ts": {
@@ -2182,11 +2183,15 @@
           "mode": "100644"
         },
         "modules/import-kit/src/door/planning.ts": {
-          "sha256": "7a7e2bae56b972d4244d568464b096674f950006612d4c3c06d564cfe5c47e50",
+          "sha256": "2877b1703c48b621a72dc5f5b9fda1b90325f1cb88efe7e88cb3caa8cbaf407b",
           "mode": "100644"
         },
         "modules/import-kit/src/door/store.ts": {
           "sha256": "8fe43de6ee74f6cc893168b10411faf0cfa61359e93e10cfde3cc2730ba2d539",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/types.ts": {
+          "sha256": "27405ee4b335e3bdd857a3d919eaaffb23e39e7ab7d428b751b655d4baca00c6",
           "mode": "100644"
         }
       }

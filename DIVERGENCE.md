@@ -22,6 +22,14 @@ capture. Readers should see the same published words and links after restoring
 Lamp on another computer. Private import files and approval history stay on
 the installation that performed the move.
 
+The owner authorized one approval for the whole Statuspage move, including
+catch-ups. For that source, Lamp replaces the Business import door’s size rule
+in SEED-COMMAND-CONTRACT.md (changes strictly below 5% of the baseline) with
+the signed grant’s quotas. Correcting incident history also changes the affected
+component and the import metadata. All of those changes count in the dry run
+and can proceed under the original approval. The grant still binds the source,
+owner and action, and each apply binds its plan fingerprint.
+
 ## What a customer would notice on the status page — 30 November 2026
 
 Before the owner is asked again to switch his status page, a reviewer with no

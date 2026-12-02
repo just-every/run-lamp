@@ -177,7 +177,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       })();
     };
     const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,ownerPrincipalId:owner,destination:'lamp',
-      format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',
+      format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',fullSizeCatchupNamespaces:['statuspage'],
       // Resolved once the grant is verified and before it is recorded: a Business
       // plan or apply of a dry run past its review window is refused and writes nothing.
       source:async namespace=> {

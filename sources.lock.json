@@ -488,7 +488,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "854d53ecdf1627034c7cd76aa2dedcf1826e513d0028c435b1cabc93bee5b9e4",
+      "sha256": "2ef9837d2d722fda50903be8423356ca3b08bd542194ba28145c0e31d4b2cf2e",
       "executable": false
     },
     "BASELINE.md": {
@@ -544,7 +544,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "fbbf4c88b9eca4c8adb41de8ca3a6af039a48d7e91a32fd90ac9c625946c290d",
+      "sha256": "f03c92759a1d3f60697bef9196c1e2172cdc8ab724172605e5071aafc43b1586",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -660,7 +660,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "b14ef994f29c7c0f45360b60e86f1cc8a62781c7edb2bc6fc88607de6d27d729",
+      "sha256": "3c50a7691752aa393240b27bd0635e321c0b95ea17e94c19c99d59314c42277e",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -1904,7 +1904,7 @@
       "executable": false
     },
     "modules/import-kit/src/door/planning.ts": {
-      "sha256": "7a7e2bae56b972d4244d568464b096674f950006612d4c3c06d564cfe5c47e50",
+      "sha256": "2877b1703c48b621a72dc5f5b9fda1b90325f1cb88efe7e88cb3caa8cbaf407b",
       "executable": false
     },
     "modules/import-kit/src/door/protocol.ts": {
@@ -1932,7 +1932,7 @@
       "executable": false
     },
     "modules/import-kit/src/door/types.ts": {
-      "sha256": "7413afb4be8765c89f83a839fea570e336c002be66bc86f957a43bd03c1d2ed1",
+      "sha256": "27405ee4b335e3bdd857a3d919eaaffb23e39e7ab7d428b751b655d4baca00c6",
       "executable": false
     },
     "modules/import-kit/src/door/uploads.ts": {
@@ -7032,7 +7032,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/door.ts": {
-      "sha256": "e3ea693c3771f2a6dc1ceac46675db944ba57e8076e08d71749f9e8d5e1f8dc5",
+      "sha256": "7fa3a32639bf98ebfa8f831daf10f5732bbb8df9f92a34e3c010051bf6239745",
       "executable": false
     },
     "src/core/features/statuspage-import/expiry-audit.ts": {
@@ -7224,7 +7224,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/targets.ts": {
-      "sha256": "1b5dd73b82627cd74ef026fe13b5d7d7fbab0f53a489c9ff01706ce613296018",
+      "sha256": "77a069fc5bbe365c33a475b70f99749942ef79b6b9026e82d4cd804345a192c2",
       "executable": false
     },
     "src/core/features/statuspage-import/templates.ts": {
@@ -9696,7 +9696,7 @@
       "executable": false
     },
     "tests/e2e/sorry-import.test.mjs": {
-      "sha256": "d455bab37898556a477b13d1d2240195fe4f075dee6bbfacbf7987ee574a9a0c",
+      "sha256": "16e8437cce40fffe4a577849600bfab459296ba2c165a4c9662172ff15b1b368",
       "executable": false
     },
     "tests/e2e/sorry-reconciliation.test.mjs": {
