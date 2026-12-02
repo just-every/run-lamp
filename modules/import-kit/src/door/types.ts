@@ -41,6 +41,12 @@ export interface ImportDoorRuntimeOptions extends ImportDoorSource {
    * `preparePreservedUndo` selects 'preserve-conflicts'; other adapters select
    * 'strict'. Existing jobs always keep the policy they were created with. */
   reversalPolicy?: D1ReversalPolicy;
+  /** Native prerequisites of reviewed effects, checked before and after each
+   * create/apply batch. Reconciliation and job replay remain read-only. */
+  reviewedWriteGuard?(plan: ImportPlan): D1Sql | undefined;
+  /** Seed-owned erasure tombstones for people referenced inside a record
+   * whose own source and native identity can still be imported. */
+  sourceErasureGuard?(plan: ImportPlan, namespace: string): D1Sql | undefined;
 }
 export type ImportDoorRawRuntimeOptions = Omit<ImportDoorRuntimeOptions, 'format' | 'parse' | 'intake'> & ImportDoorRawSource;
 export type ImportDoorRuntime = ImportDoorRuntimeOptions | ImportDoorRawRuntimeOptions;
@@ -68,7 +74,7 @@ export type ImportDoorOptions = ImportDoorMountOptions & (
     /** The seed's server-owned allow-list, shared with its owner-session mount.
      * Called with the verified grant's namespace before any grant row is written;
      * null refuses the grant with 403 `unknown_import_source`. */
-    source(namespace: string): ImportDoorResolvedSource | null | Promise<ImportDoorResolvedSource | null>;
+    source(namespace: string, grant: Readonly<DoorGrant>): ImportDoorResolvedSource | null | Promise<ImportDoorResolvedSource | null>;
     parse?: undefined; mapping?: undefined; readRaw?: undefined;
   });
 export type DoorAccess = Pick<DoorGrant, 'action' | 'installationId' | 'email' | 'namespace'

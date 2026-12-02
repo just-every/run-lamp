@@ -1,6 +1,6 @@
 import type { ImportDoorOptions, ImportDoorRuntime, DoorRequest } from './types.ts';
 import { runtimeOptions } from './handler.ts';
-import { DoorError, verifyImportGrant, type DoorAction } from './grants.ts';
+import { DoorError, verifyImportGrant, type DoorAction, type DoorGrant } from './grants.ts';
 import { doorFence, erasures, sql, transact } from './store.ts';
 import { importDoorSchemaCheck } from './schema.ts';
 
@@ -17,9 +17,9 @@ export async function enabled(options: ImportDoorOptions): Promise<boolean> {
 }
 /** This grant's parser and mapping: the mount's own, or the seed's allow-list entry
  * for the verified namespace. Unlisted namespaces are refused before any write. */
-async function source(options: ImportDoorOptions, namespace: string): Promise<ImportDoorRuntime> {
+async function source(options: ImportDoorOptions, grant: Readonly<DoorGrant>): Promise<ImportDoorRuntime> {
   if (!options.source) return runtimeOptions(options);
-  const listed = await options.source(namespace);
+  const listed = await options.source(grant.namespace, grant);
   if (!listed) throw new DoorError('unknown_import_source');
   return runtimeOptions({...options, parse: listed.parse, mapping: listed.mapping, intake: listed.intake,
     format: listed.format ?? options.format, readRaw: 'readRaw' in listed ? listed.readRaw : undefined,
@@ -30,8 +30,20 @@ export async function admit(options: ImportDoorOptions, request: Request, action
   if (!authorization?.startsWith('Bearer ')) throw new DoorError('grant_required', 401);
   const {grant, kid} = await verifyImportGrant(authorization.slice(7), options.claim);
   if (grant.action !== action || new URL(request.url).origin !== options.claim.appOrigin) throw new DoorError('grant_binding_mismatch');
-  const runtime = await source(options, grant.namespace);
-  const key = doorKey(options), epoch = await erasures(options.database, options.destination);
+  // A source resolver may inspect this installation's private plan to decide
+  // which approvals it needs. Refuse revoked and consumed grants before that
+  // read, then fence and consume the nonce atomically after source admission.
+  const key = doorKey(options);
+  const admission = await options.database.prepare(`SELECT
+    (SELECT count(*) FROM ik_d1_erasure_journal WHERE destination=?2) AS epoch,
+    EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=?1 AND enabled=1)
+      AND NOT EXISTS(SELECT 1 FROM ik_door_revoked_keys WHERE installation_id=?1 AND kid=?3)
+      AND NOT EXISTS(SELECT 1 FROM ik_door_grants WHERE installation_id=?1 AND jti=?4)
+      AND unixepoch() < ?5 AS allowed`)
+    .bind(key, options.destination, kid, grant.jti, grant.exp).first<{epoch:number;allowed:number}>();
+  if (!admission?.allowed) throw new DoorError('grant_replayed_revoked_or_expired');
+  const { epoch } = admission;
+  const runtime = await source(options, grant);
   const fence = doorFence(key, grant.namespace, options.destination, epoch);
   const basic = sql(`(${fence.sql}) AND EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1)
     AND NOT EXISTS(SELECT 1 FROM ik_door_revoked_keys WHERE installation_id=? AND kid=?)

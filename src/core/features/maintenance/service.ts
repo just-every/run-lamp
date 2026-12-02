@@ -73,6 +73,12 @@ function groupByMaintenance<T extends { maintenanceId: string }>(records: T[]): 
   return groups;
 }
 
+// Imported history has no native notices. An alert already due when the
+// window arrived is history too. Later deadlines and native changes alert normally.
+function shouldAlert(record: StoredMaintenance, dueAt: number, hasNativeNotice: boolean) {
+  return hasNativeNotice || dueAt > Date.parse(record.createdAt);
+}
+
 function maintenancePagePaths(publicHidden: boolean, additionalPaths: string[]) {
   return publicHidden ? additionalPaths : ["public", ...additionalPaths];
 }
@@ -153,7 +159,7 @@ export function createMaintenanceService(
         importedUpdates: (importedUpdates.get(record.id) ?? []).map(({ maintenanceId, ...update }) => update),
         overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now(),
       }));
-      await Promise.all(result.filter((record) => record.overrunning).map((record) => onOverrun({ maintenanceId: record.id, endsAt: record.endsAt })));
+      await Promise.all(result.filter(record => record.overrunning && shouldAlert(record, Date.parse(record.endsAt) + 15 * 60_000, record.notices.length > 0)).map((record) => onOverrun({ maintenanceId: record.id, endsAt: record.endsAt })));
       return result;
     },
     async create(input, operatorId) {
@@ -245,11 +251,12 @@ export function createMaintenanceService(
       for (const record of due) {
         const automation = await repository.automation.get(record.id);
         if (record.state === "Scheduled" && !automation.autoStart) {
-          await onStartDue?.({ maintenanceId: record.id, startsAt: record.startsAt });
+          if (shouldAlert(record, Date.parse(record.startsAt), Boolean(record.hasNotice))) await onStartDue?.({ maintenanceId: record.id, startsAt: record.startsAt });
           continue;
         }
         if (record.state === "In progress" && !automation.autoComplete) {
-          if (Date.parse(now) >= Date.parse(record.endsAt) + 15 * 60_000) await onOverrun({ maintenanceId: record.id, endsAt: record.endsAt });
+          const dueAt = Date.parse(record.endsAt) + 15 * 60_000;
+          if (Date.parse(now) >= dueAt && shouldAlert(record, dueAt, Boolean(record.hasNotice))) await onOverrun({ maintenanceId: record.id, endsAt: record.endsAt });
           continue;
         }
         const components = await repository.listComponents(record.id);

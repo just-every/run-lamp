@@ -72,7 +72,9 @@ export async function readInstatusFiles(files: SavedFile[], pageId: string) {
         if (Array.isArray(row.updates) && new Set(row.updates.map((update: { id: string }) => update.id)).size !== row.updates.length) throw new Error("duplicate update");
         const key = `${resource}:${row.id}`;
         if (identities.has(key)) throw new Error("duplicate record");
-        identities.add(key); total += 1 + (Array.isArray(row.updates) ? row.updates.length : 0);
+        identities.add(key);
+        // Every maintenance requires its detail, which accounts for its history.
+        total += 1 + (resource === "incidents" && Array.isArray(row.updates) ? row.updates.length : 0);
         if (total > instatusLimits.maxRecords) throw new Error("record limit");
         rows.push(row);
         const kind = ({ pages: "page", components: "component", incidents: "incident", maintenances: "maintenance", subscribers: "subscriber", "audience-groups": "audience-group", teammates: "teammate" } as const)[resource];

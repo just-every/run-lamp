@@ -2130,5 +2130,13 @@ Separate accounting covers incident and maintenance updates and identifies
 archived records, unsupported delivery channels and HTML-only links by source
 ID. The complete incident wording reaches the owner and customer histories.
 Teammates with an owner-reviewed active membership and equivalent permission
-arrive active through the same import, with no invitation. Business reconciliation and the local rehearsal check counts, publication
-and silent replay.
+arrive active through the same import, with no invitation. The review and
+reconciliation check an existing member’s current access. Catch-up reports
+local conflicts against the affected source records and leaves sign-in identity
+changes for the owner. Undo keeps accounts used by Lamp records. Erasing a
+teammate also removes their personal details from retained creator metadata.
+
+Published incident wording must survive a native backup. The source resolution
+time ends the component outage independently of when the update was posted.
+Manual maintenance transitions retain their source state, and alerts that were
+already due on arrival stay silent.

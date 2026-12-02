@@ -97,6 +97,9 @@ export interface D1RelatedErasure {
 export interface D1FieldRedaction {
   path: readonly (string | number)[];
   value: string;
+  /** Remove the object at this path when its named email field identifies the
+   * person. Compare case-insensitively, as for native sign-in addresses. */
+  emailProperty?: string;
   /** An optional reference (an alternate identifier the person may not have):
    * its path may match nothing. A path with a required selector must match. */
   optional?: boolean;

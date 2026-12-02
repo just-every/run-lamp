@@ -21,6 +21,11 @@ export async function readTeammateAccounts(db: D1Database): Promise<Map<string, 
 }
 
 export function mapTeammates(teammates: SourceTeammate[], accounts: Map<string, TeammateAccount>, ownerId: string, asOf: string, identify: (key: string, time: string) => string): Mapped[] {
+  // An erased attribution row stays in oa_operators. Its stable target must
+  // reach the kit so its tombstone refuses the upload and withdraws its bytes.
+  const accountIds = new Set(Array.from(accounts.values())
+    .filter(account => !(account.status === "inactive" && account.email === `deleted-${account.id.toLowerCase()}@operator.invalid`))
+    .map(account => account.id));
   return teammates.map(teammate => {
     const sourceId = teammate.id, kind = "teammate" as const;
     const name = `Instatus teammate ${sourceId}`;
@@ -28,6 +33,10 @@ export function mapTeammates(teammates: SourceTeammate[], accounts: Map<string, 
     const skipped = (reason: string): Mapped => ({ kind, sourceId, accounting: [{ kind, sourceId, name, outcome: "skipped", reason }] });
     const existing = accounts.get(teammate.email);
     const id = identify(`teammate:${sourceId}`, "1970-01-01T00:00:00.000Z");
+    if (accountIds.has(id) && existing?.id !== id) {
+      return { kind, sourceId, accounting: [{ kind, sourceId, name, outcome: "rejected",
+        reason: "This imported teammate now has a different sign-in address at Instatus or in Lamp. Review the existing account in Operators." }] };
+    }
     const role = teammate.lampRole;
     if (role === "owner") {
       if (existing?.id !== ownerId || existing.status !== "active" || existing.role !== role) {
@@ -43,8 +52,8 @@ export function mapTeammates(teammates: SourceTeammate[], accounts: Map<string, 
       changes.push("This teammate already has active access under the reviewed Lamp role. Their existing account is kept.");
       return { kind, sourceId, accounting: [{ kind, sourceId, name, outcome: "changed", reason: changes.join(" ") }] };
     }
-    const displayName = teammate.displayName ?? "Instatus teammate";
-    if (teammate.displayName == null) changes.push("Instatus supplied no name. The operator is shown as Instatus teammate.");
+    const displayName = teammate.displayName?.trim() ? teammate.displayName : "Instatus teammate";
+    if (displayName !== teammate.displayName) changes.push("Instatus supplied no name. The operator is shown as Instatus teammate.");
     if (Array.from(displayName).length > 120) changes.push("The operator name is shortened to 120 Unicode characters.");
     const operator: Row = {
       id, email: teammate.email, display_name: Array.from(displayName).slice(0, 120).join(""),
@@ -69,7 +78,13 @@ export function teammateInUse(id: string): D1Sql {
     ["oa_owner_email_changes", "operator_id"], ["oa_invitation_cancellations", "operator_id"],
     ["oa_domain_rules", "created_by"], ["sign_in_people", "operator_id"],
     ["audit_entries", "operator_id"], ["vendor_dependencies", "created_by_operator_id"],
-    ["component_state_history", "operator_id"],
+    ["component_state_history", "operator_id"], ["component_standing_claims", "operator_id"], ["component_state_corrections", "operator_id"],
+    ["incident_impact_changes", "operator_id"], ["incident_attachments", "uploaded_by_operator_id"],
+    ["channel_destinations", "created_by_operator_id"], ["alert_sources", "created_by_operator_id"],
+    ["chat_links", "operator_id"], ["chat_link_codes", "operator_id"], ["chat_previews", "operator_id"],
+    ["incident_communication_owners", "operator_id"], ["report_waivers", "operator_id"], ["follow_up_dismissals", "operator_id"],
+    ["social_accounts", "created_by_operator_id"], ["subscriber_intake", "operator_id"], ["sorry_import_releases", "operator_id"],
+    ["oa_auth_audit", "actor_id"],
     ["incidents", "created_by_operator_id"], ["incident_updates", "author_operator_id"],
     ["incident_drafts", "author_operator_id"], ["incident_drafts", "reviewed_by_operator_id"],
     ["incident_reports", "author_operator_id"], ["incident_internal_notes", "author_operator_id"],
@@ -78,7 +93,7 @@ export function teammateInUse(id: string): D1Sql {
     ["alert_rule_runs", "undone_by_operator_id"], ["subscribers", "created_by_operator_id"],
   ];
   return {
-    sql: `EXISTS(SELECT 1 FROM (SELECT ? AS id) wanted WHERE ${references.map(([table, column]) => `EXISTS(SELECT 1 FROM ${table} WHERE ${table}.${column}=wanted.id)`).join(" OR ")})`,
+    sql: `EXISTS(SELECT 1 FROM (SELECT ? AS id) wanted WHERE CASE ${references.map(([table, column]) => `WHEN EXISTS(SELECT 1 FROM ${table} WHERE ${table}.${column}=wanted.id) THEN 1`).join(" ")} ELSE 0 END)`,
     params: [id],
   };
 }

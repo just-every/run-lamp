@@ -1,3 +1,4 @@
+import { prepareInstatusHistory } from './instatus-portability.mjs';
 import { preparePortableAlertRules, assertPortableAlertRules } from '../e2e/helpers/automation-portability-flow.mjs';
 import { preparePortableIncidentSubscribers, assertPortableIncidentSubscribers } from "../e2e/helpers/incident-subscriber-portability-flow.mjs";
 import { portableRole, restoredRole } from './role-portability.mjs';
@@ -77,6 +78,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     const portableIncidentSubscribers=await preparePortableIncidentSubscribers({db,codec,now});
     const portableMetrics=await preparePortableMetrics({env:current.env,native,cookie:oldCookie});
     const portableRules = await preparePortableAlertRules({ env: current.env, native, cookie: oldCookie });
+    const importedHistory = await prepareInstatusHistory(db, actor);
     const sourceHistory = await captureArchiveHistory(current.env);
     await db.prepare("UPDATE oa_auth_settings SET idp_sign_in=1,required_provider='google' WHERE singleton=1").run();
     await current.dispose(); current = null;
@@ -149,6 +151,10 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
       SESSION_SECRET: secret, SETUP_OPERATOR_EMAIL: session.operator.email, SLACK_SIGNING_SECRET: signingSecret,
       SUBSCRIBER_TOKEN_SECRET: 'portable-subscriber-secret', MAIL_FROM_ADDRESS: 'lamp@example.test' };
     const transferredApp = createApp(transferredBindings);
+    const { createIncidentRepository } = await load('src/core/features/incidents/repository.ts');
+    const restoredUpdates = await createIncidentRepository(restored).listUpdates(importedHistory.incidentId);
+    assert.deepEqual(restoredUpdates.map(update => update.customerImpact).sort(), [...importedHistory.messages].sort(),
+      'every original Instatus message remains readable after the native archive is restored');
     t.mock.timers.enable({ apis: ['Date'], now: afterTransfer });
     try {
       const raw = new URLSearchParams({ command: '/lamp', team_id: 'portable-native-team', user_id: 'portable-native-unlinked', text: `link ${pendingChat.code}` }).toString();

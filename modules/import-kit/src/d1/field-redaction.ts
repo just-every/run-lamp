@@ -7,12 +7,13 @@ import { withdrawArtifacts } from './erased-artifacts.ts';
 /** Snapshot the caller's selectors before any awaited reads. Never retain the
  * selected private values in the plan or journal. */
 export function fieldRedactions(fields: readonly D1FieldRedaction[] = []): D1FieldRedaction[] {
-  return fields.map(({ path, value, optional }) => {
+  return fields.map(({ path, value, optional, emailProperty }) => {
     requireText(value, 'redaction value');
     if (!Array.isArray(path) || !path.length || path.length > 256 || path.some(segment =>
       typeof segment !== 'string' && !(Number.isSafeInteger(segment) && segment >= 0))) throw new Error('IMPORT_INVALID_REDACTION_PATH');
     if (optional !== undefined && typeof optional !== 'boolean') throw new Error('IMPORT_INVALID_REDACTION_PATH');
-    return { path: [...path], value, ...optional ? { optional } : {} };
+    if (emailProperty !== undefined) requireText(emailProperty, 'email property');
+    return { path: [...path], value, ...optional ? { optional } : {}, ...emailProperty === undefined ? {} : { emailProperty } };
   });
 }
 
@@ -30,7 +31,13 @@ const removed = Symbol('removed JSON field');
  * properties; exact leaves prevent substring replacement in unrelated text. */
 export function redactFields(value: Json, fields: readonly D1FieldRedaction[], counts?: D1FieldMatch[]): Json {
   const visit = (input: Json, selected: readonly D1FieldRedaction[], at: number): Json | typeof removed => {
-    const matched = selected.filter(field => field.path.length === at && input === field.value);
+    const matched = selected.filter(field => {
+      if (field.path.length !== at) return false;
+      if (field.emailProperty === undefined) return input === field.value;
+      if (!input || typeof input !== 'object' || Array.isArray(input) || !Object.hasOwn(input, field.emailProperty)) return false;
+      const email = input[field.emailProperty];
+      return typeof email === 'string' && email.toLowerCase() === field.value.toLowerCase();
+    });
     if (matched.length) {
       for (const count of counts ?? []) if (matched.some(field => canonicalJson(field.path) === canonicalJson(count.path))) count.matches++;
       return removed;

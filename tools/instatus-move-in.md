@@ -44,10 +44,11 @@ public publication took 12.0 seconds, and the repeat review took 2.0 seconds.
 The Business test completed upload, dry run, apply, reconciliation, owner and
 customer checks, and replay in 10.3 seconds.
 
-The Business test samples one group, component, incident, maintenance window,
-subscriber and teammate. It compares native data against the original fixture
-fields, checks public content and the original incident link signed out, and
-reconciles native row hashes. The seven subscriber exceptions cover missing consent, an opted-out or deleted
+The Business test samples a group, component, incident and maintenance window.
+It also checks the component preferences of all 205 carried subscribers and
+the names and roles of all eight new active members against the source and
+owner review. It checks public content and the original incident link signed
+out and reconciles native row hashes. The seven subscriber exceptions cover missing consent, an opted-out or deleted
 address, unsupported channels and a duplicate. The three teammate exceptions
 cover pending, unreviewed and unsupported memberships. Each has a source ID. The repeated upload returns the same job and keeps
 native data, public aliases and captured notification work identical. [Business rehearsal test](../tests/e2e/instatus-documented-export.test.mjs)

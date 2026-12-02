@@ -1,12 +1,13 @@
 import { componentSchema, type InstatusComponent } from "./schema";
 
 /** A visual parent is a Component with isParent, never an audience group. */
-export function resolveInstatusGroups(rows: InstatusComponent[]) {
+export function resolveInstatusGroups(rows: InstatusComponent[], wrongPage: (row: InstatusComponent) => boolean) {
   const groups = new Map<string, InstatusComponent>();
   const children = new Map<string, InstatusComponent>();
   const parentOf = new Map<string, string>();
   const signature = (row: InstatusComponent) => JSON.stringify([row.name, row.description ?? "", row.order ?? 0, row.groupId ?? null, row.createdAt ?? null, row.updatedAt ?? null, row.archivedAt ?? null, row.deletedAt ?? null, row.siteId ?? null]);
   function visit(row: InstatusComponent, ancestors: Set<string>) {
+    if (wrongPage(row)) throw new Error("An Instatus component or visual group belongs to a different page.");
     if (ancestors.has(row.id) || ancestors.size > 32) throw new Error("Instatus component grouping contains a cycle or exceeds 32 levels.");
     if (row.private === true || row.useAllowList === true || row.secureLink || (Array.isArray(row.allowList) && row.allowList.length) || (Array.isArray(row.audienceGroups) && row.audienceGroups.length) || row.shouldPublish === false || row.published === false || row.isPublished === false || row.draft === true) throw new Error("Unpublished or restricted Instatus components and visual groups cannot be made public.");
     const next = new Set([...ancestors, row.id]);

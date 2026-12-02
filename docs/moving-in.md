@@ -637,6 +637,8 @@ collections and input over 8 MiB, 5,000 records, 512 KiB per record, 200 files
 or 50 pages per list; it never silently truncates a collection. See
 [Instatus API help](https://instatus.com/help/api).
 
+This route reads management API JSON. A dashboard subscriber CSV lacks the full page history and teammate review that this move uses.
+
 For saved responses, request `per_page=100` and save each consecutive page until
 the final short or empty page. Use these unchanged JSON filenames:
 
@@ -672,6 +674,7 @@ import time.
 Incident update chronology uses `started`. The owner and public incident
 history show the complete original `message`. Creation metadata, original
 incident creators, translations and rich HTML stay in the retained source.
+The published message travels with native backups. If the incident's resolution announcement was delayed, the affected component's outage still ends at the source resolution time.
 Inline links and embedded media found only in that HTML are named in the
 report by update ID. Lamp never fetches them. Archived components and history
 are accounted for and left off the public page.
@@ -680,8 +683,9 @@ Maintenance uses its explicit end or the documented duration in minutes,
 including manually started or ended windows. Missing or contradictory ends
 are refused. The source's `autoStart` and `autoEnd` switches carry over when
 supplied. Each maintenance update is counted once from its detail response.
-Past windows and their historical updates create no lifecycle notices or
-replayed notifications.
+A window waiting for a manual start stays scheduled. A window waiting for
+manual completion stays in progress. An alert already due when a window arrives
+stays silent. Later deadlines follow Lamp’s normal alert rules.
 
 The saved job and dry run count incident and maintenance updates separately.
 Each update left out with its parent has its own source ID and reason. The
@@ -707,7 +711,8 @@ against the source team's settings. `FULL` can only match the existing Lamp
 Owner and takes no `lampRole`. Lamp reports unresolved, pending, inactive,
 and unsupported roles without granting access. Approved members arrive active
 and can use the installation's normal sign-in. The import sends no invitations.
-The dry run names the selected Lamp roles. Business requires an explicit review
+If a source sign-in address changes on catch-up, Lamp flags the account for
+review in Operators. The dry run names the selected Lamp roles. Business requires an explicit review
 for imports with teammate files, including catch-up. A later source change to
 an imported member's access is reviewed in Lamp's Operators settings. Undo
 leaves used or edited accounts with their existing access.

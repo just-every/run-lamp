@@ -781,7 +781,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/field-redaction.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/import-kit/src/d1/field-redaction.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "modules/import-kit/src/d1/field-redaction.ts": {
+          "sha256": "6c8bd5a7570377a7c4f97ad9169a95545d55fe3526356359e29a7cb599a7007c",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/import-kit/src/d1/guards.ts",
@@ -1485,7 +1494,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/retirement-steps.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/import-kit/src/d1/retirement-steps.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "modules/import-kit/src/d1/retirement-steps.ts": {
+          "sha256": "e3b497651c9aba88b5e56f59285c404881a63a6d408f0d6aefc2d8251805280a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/import-kit/src/d1/retirement-tally.ts",
@@ -2003,7 +2021,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/types.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/import-kit/src/d1/types.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "modules/import-kit/src/d1/types.ts": {
+          "sha256": "3cc9d5a9c6d279b6f09c62d6da1474c54be789993dfdab885751d01feb3999c6",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/import-kit/src/d1/undo-observations.ts",
@@ -2170,11 +2197,13 @@
         "modules/import-kit/src/door/authority.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/jobs.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/planning.ts": "3637852064bf6ddadd15418518964d99d615cc46",
-        "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+        "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/admission.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/types.ts": "3637852064bf6ddadd15418518964d99d615cc46"
       },
       "acknowledged": {
         "modules/import-kit/src/door/authority.ts": {
-          "sha256": "56f9e934f183183c7315ddddb501a832905b299b4c123e3abda1a7ecb23eb5b6",
+          "sha256": "462dcf7355287e252dedf77e0a509e0c66fab1060616f609a5847b34e8322ae8",
           "mode": "100644"
         },
         "modules/import-kit/src/door/jobs.ts": {
@@ -2182,11 +2211,19 @@
           "mode": "100644"
         },
         "modules/import-kit/src/door/planning.ts": {
-          "sha256": "7a7e2bae56b972d4244d568464b096674f950006612d4c3c06d564cfe5c47e50",
+          "sha256": "adec28ee631ae78df8921f3c98a2600354603ec1ff8dafd767325bf7bc902c60",
           "mode": "100644"
         },
         "modules/import-kit/src/door/store.ts": {
           "sha256": "8fe43de6ee74f6cc893168b10411faf0cfa61359e93e10cfde3cc2730ba2d539",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/admission.ts": {
+          "sha256": "e200f16cf772b7eaafd66c7cc4c7cc0ce0c3111a28cbff16f5f3765fd81de34e",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/types.ts": {
+          "sha256": "0cf4c5f70acfb5145a3e6d5372d74d81135a3196afba6cd39e66ae7da1980dbc",
           "mode": "100644"
         }
       }

@@ -166,7 +166,13 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
   const items = plan.entries.flatMap(entry => {
     if (entry.erased) return [];
     const rows = (entry.source.payload as { accounting?: Accounting[] }).accounting ?? [];
-    return plan.namespace === "instatus" ? [...rows, ...instatusUpdateItems(entry, rows)] : rows;
+    if (plan.namespace !== "instatus") return rows;
+    // The kit can refuse a source replacement after normalization when the
+    // destination was edited. The receipt describes the final reviewed entry.
+    const reviewed = entry.rejection
+      ? rows.map(row => row.kind === entry.source.kind ? { ...row, outcome: "rejected" as const, reason: entry.rejection! } : row)
+      : rows;
+    return [...reviewed, ...instatusUpdateItems(entry, reviewed)];
   });
   const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template", "teammate"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
   if (plan.namespace === "statuspage" || items.some(item => item.kind === "postmortem")) kinds.push("postmortem");

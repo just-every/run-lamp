@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Hono } from 'hono';
 import type { OperatorAuth } from '@runeditrun/rer/modules/operator-auth';
-import { createImportDoorHandler, DoorError, verifyImportGrant, type ImportDoorSource } from '../../../../modules/import-kit/src/door';
+import { createImportDoorHandler, DoorError, type ImportDoorSource } from '../../../../modules/import-kit/src/door';
 import { createImportOperatorHandler } from '../../../../modules/import-kit/src/door/operator';
 import { canonicalJson, sha256, type D1Sql } from '../../../../modules/import-kit/src/d1/index';
 import type { Json } from '../../../../modules/import-kit/src/types';
@@ -12,12 +12,13 @@ import { sessionAuthority } from '../../platform/auth/authority';
 import type { AppBindings, AppEnv } from '../../app/types';
 import type { StatuspageImportService } from './service';
 import { attributedStatuspageTargets } from './targets';
-import { createImportDoorRepository } from './door.repository';
+import { createImportDoorRepository, reviewedTeammateGuard } from './door.repository';
 import { openDoorAtFirstClaim } from './door-claim';
 import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
 import { moveInPlan, reviewedPage } from './door-plan';
+import { instatusUserErasureGuard } from './custody';
 import { reportFromPlan } from './planning';
 import { withCredentialNames } from '../../../../modules/import-kit/src/provenance/credential-names';
 import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/authority';
@@ -178,17 +179,19 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         return prepareBytes(bytes,namespace,owner,owner,authority,true);
       })();
     };
+    let instatus = false;
     const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,ownerPrincipalId:owner,destination:'lamp',
-      format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',
+      format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts', reviewedWriteGuard: plan => reviewedTeammateGuard(plan, owner),
+      sourceErasureGuard: instatusUserErasureGuard,
       // Resolved once the grant is verified and before it is recorded: a Business
       // plan or apply of a dry run past its review window is refused and writes nothing.
-      source:async namespace=> {
-        if (namespace === 'instatus' && (action === 'plan' || action === 'apply')) {
-          // The kit has already authenticated this grant before resolving its source.
-          const authorization = c.req.header('Authorization')!;
-          const { grant } = await verifyImportGrant(authorization.slice('Bearer '.length), claim);
+      source:async (namespace, grant)=> {
+        instatus = namespace === 'instatus';
+        if (instatus && (action === 'plan' || action === 'apply')) {
+          const saved = action === 'apply' && typeof input?.planId === 'string' ? await repository.planSnapshot(key, input.planId, namespace) : null;
+          const guard = saved && !saved.jobId ? reviewedTeammateGuard(saved.plan, owner) : undefined;
+          if (guard && !await repository.allowed(guard)) throw new DoorError(CHANGED, 409);
           if (grant.catchup === 'bounded') {
-            const saved = typeof input?.planId === 'string' ? await repository.planSnapshot(key, input.planId) : null;
             const prepared = action === 'plan' ? await preparing(namespace) : null;
             if (saved && hasTeammates(saved.plan) || prepared?.records.some(record => record.kind === 'teammate')) {
               throw new DoorError('teammate_access_requires_review',409);
@@ -203,6 +206,24 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     });
     const response = await handle(read?.request ?? c.req.raw);
     if (!response) return c.notFound();
+    if (instatus && action === 'reconcile' && response.ok) {
+      const receipt = await response.json() as {
+        planId: string; ok: boolean; counts: { present: number; explained: number };
+        sourceIds: Array<{ kind: string; sourceId: string; status: 'present' | 'explained' | 'mismatched'; reason?: string; conflicts?: string[] }>;
+      };
+      const saved = await repository.planSnapshot(key, receipt.planId, 'instatus');
+      if (!saved) return c.json({error:'snapshot_withdrawn'}, 410);
+      const mismatched = await repository.mismatchedTeammates(saved.plan, owner);
+      for (const row of receipt.sourceIds) {
+        if (row.kind !== 'teammate' || !mismatched.has(row.sourceId) || row.status === 'mismatched') continue;
+        receipt.ok = false;
+        receipt.counts[row.status]--;
+        row.status = 'mismatched';
+        row.conflicts = ['reviewed_teammate_access_changed'];
+        delete row.reason;
+      }
+      return c.json(receipt, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    }
     if (action !== 'plan' || !response.ok) return settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
     // Business reads what the move does to the company's subscribers from the dry run itself: by channel, how many
     // come across subscribed and how many cannot. Counts only, never an address.
@@ -238,8 +259,9 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (read === null) return c.json({error:'request_too_large'},413);
     const input = read?.input ?? null, request = read?.request ?? c.req.raw;
     if (name === 'instatus' && session.operator.role !== 'owner' && ['apply', 'undo'].includes(action) && typeof input?.planId === 'string') {
-      const saved = await repository.planSnapshot(key, input.planId);
-      if (saved && hasTeammates(saved.plan)) return c.json({error:'Only a Lamp Owner can apply or undo a teammate import.'},403);
+      const saved = await repository.planSnapshot(key, input.planId, name);
+      const plan = saved?.plan ?? await repository.jobPlan(key, name, input.planId);
+      if (plan && hasTeammates(plan)) return c.json({error:'Only a Lamp Owner can apply or undo a teammate import.'},403);
     }
     const approvalEmail = action === 'apply' && typeof input?.planId === 'string'
       ? await repository.approvalEmail(key, name, input.planId, principal, session.operator)
@@ -247,6 +269,8 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const handler = async (prepared: Promise<Prepared> | null) => createImportOperatorHandler({database:bindings.DB,targets:attributedStatuspageTargets(session.operator.id),installationId:key,appOrigin:authOrigin(bindings),
       ownerEmail:approvalEmail,ownerPrincipalId:principal,namespace:name,destination:'lamp',format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',
       ...(await importSource(name,prepared))!,
+      reviewedWriteGuard: plan => reviewedTeammateGuard(plan, session.operator.id),
+      sourceErasureGuard: instatusUserErasureGuard,
       authorize:async()=>authority,
     });
     const cancel = async (planId: string) => {

@@ -1,5 +1,7 @@
 import { Buffer } from 'node:buffer';
-import { retireD1ImportCustody, type D1ImportContext, type D1Sql } from '../../../../modules/import-kit/src/d1/index.ts';
+import { retireD1ImportCustody, sha256, type D1ImportContext, type D1Sql } from '../../../../modules/import-kit/src/d1/index.ts';
+import { loadPlans } from '../../../../modules/import-kit/src/d1/plans';
+import type { ImportPlan, SourceRecord } from '../../../../modules/import-kit/src/types';
 import { statuspageTargets } from './targets';
 
 /** A person leaving Lamp, with the exact addresses they were known by. */
@@ -26,6 +28,48 @@ async function doorTexts(db: D1Database): Promise<string[]> {
   ];
 }
 
+function sourceUserEmail(record: SourceRecord) {
+  const email = (record.payload as { raw?: { user?: { email?: unknown } } } | null)?.raw?.user?.email;
+  return typeof email === 'string' ? email.toLowerCase() : undefined;
+}
+
+const instatusUserHash = (email: string) => sha256('instatus-user:' + email.toLowerCase());
+
+export function instatusUserErasureGuard(plan: ImportPlan, namespace: string): D1Sql | undefined {
+  if (namespace !== 'instatus') return;
+  const identities = new Set<string>();
+  for (const { source } of plan.entries) {
+    if (source.kind !== 'teammate' && source.kind !== 'incident') continue;
+    const email = sourceUserEmail(source);
+    if (email) identities.add(instatusUserHash(email));
+  }
+  if (identities.size) return {
+    sql: 'NOT EXISTS(SELECT 1 FROM instatus_erased_users WHERE identity_hash IN (SELECT value FROM json_each(?)))',
+    params: [JSON.stringify([...identities])],
+  };
+}
+
+/** A previous erasure may have withdrawn the door's bundles while a peer's
+ * incident or unowned membership still holds this operator in a committed job. */
+async function retainedOperatorEmails(db: D1Database, wanted: Set<string>) {
+  const found = new Set<string>();
+  let cursor = '';
+  while (found.size < wanted.size) {
+    const job = await db.prepare(`SELECT j.id,j.plan_json FROM ik_jobs j WHERE j.destination='lamp' AND j.id>?
+      AND (j.namespace='instatus' OR EXISTS(SELECT 1 FROM ik_door_plans p WHERE p.namespace='instatus'
+        AND (p.job_id=j.id OR j.operation_key='door:'||p.id))) ORDER BY j.id LIMIT 1`).bind(cursor).first<{id:string;plan_json:string}>();
+    if (!job) break;
+    cursor = job.id;
+    const plan = (await loadPlans([job], db as never)).get(job.id)!;
+    for (const entry of plan.entries) {
+      if (entry.erased || !['incident', 'teammate'].includes(entry.source.kind)) continue;
+      const email = sourceUserEmail(entry.source);
+      if (email && wanted.has(email)) found.add(email);
+    }
+  }
+  return found;
+}
+
 /** Which subjects import custody holds: a subscriber an import created, or an
  * address inside a retained door bundle or plan snapshot. Those are erased
  * through the kit; anyone else is an ordinary native deletion. */
@@ -37,7 +81,13 @@ export async function subjectsInCustody(db: D1Database, subjects: CustodySubject
   // Addresses compare case-insensitively: a source may spell one in any case.
   const texts = (await doorTexts(db)).map((text) => text.toLowerCase());
   const held = (value: string) => [value, JSON.stringify(value).slice(1, -1)].map((form) => form.toLowerCase()).some((form) => texts.some((text) => text.includes(form)));
-  return subjects.filter((subject) => imported.has(subject.id) || subject.values.some((value) => value && held(value)));
+  for (const subject of subjects) if (subject.values.some(value => value && held(value))) imported.add(subject.id);
+  if (kind === 'teammate' && imported.size < subjects.length) {
+    const pending = subjects.filter(subject => !imported.has(subject.id));
+    const retained = await retainedOperatorEmails(db, new Set(pending.flatMap(subject => subject.values.map(value => value.toLowerCase()))));
+    for (const subject of pending) if (subject.values.some(value => retained.has(value.toLowerCase()))) imported.add(subject.id);
+  }
+  return subjects.filter(subject => imported.has(subject.id));
 }
 
 /** Erase a subscriber from Lamp's import custody in one D1 batch with their
@@ -65,8 +115,18 @@ export async function retirePersonCustody(db: D1Database, kind: 'subscriber' | '
     authorization: { principalId: authorization.principalId, predicate: () => authorization.authority },
   };
   const values = subject.values.filter(Boolean);
-  return retireD1ImportCustody({ target: { kind, id: subject.id }, values, ...(kind === 'teammate' ? { related: { source(record) {
-    const email = (record.payload as { raw?: { user?: { email?: unknown } } } | null)?.raw?.user?.email;
-    return record.kind === kind && typeof email === 'string' && values.some(value => value.toLowerCase() === email.toLowerCase());
-  } } } : {}) }, native, context, checkpoint);
+  const retirement = kind === 'teammate' ? [...checkpoint, {
+    sql: 'INSERT OR IGNORE INTO instatus_erased_users(identity_hash) SELECT value FROM json_each(?)',
+    params: [JSON.stringify(values.map(instatusUserHash))],
+  }] : checkpoint;
+  const related = kind === 'teammate' ? {
+    // An incident retains its original creator separately from its native
+    // timeline. Erase that person's entire identity without severing the incident.
+    fields: values.map(value => ({ path: ['raw', 'user'], emailProperty: 'email', value, optional: true })),
+    source(record: SourceRecord) {
+      const email = sourceUserEmail(record);
+      return record.kind === kind && values.some(value => value.toLowerCase() === email);
+    },
+  } : undefined;
+  return retireD1ImportCustody({ target: { kind, id: subject.id }, values, related }, native, context, retirement);
 }

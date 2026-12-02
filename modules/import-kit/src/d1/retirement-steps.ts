@@ -23,7 +23,8 @@ export interface RedactionPage { job: string; from: number; count: number; revis
 export interface RedactionProgress { nonce: string; digest: string; clean: Map<string, number>; matched: D1FieldMatch[]; span: number; page?: RedactionPage; lineage?: string }
 
 const digestOf = (nonce: string, destination: string, fields: readonly D1FieldRedaction[]) =>
-  sha256(canonicalJson([nonce, destination, fields.map(({ path, value, optional }) => [path, value, optional === true])]));
+  sha256(canonicalJson([nonce, destination, fields.map(({ path, value, optional, emailProperty }) =>
+    [path, value, optional === true, ...emailProperty === undefined ? [] : [emailProperty]])]));
 
 /** The door lineage a step severs, by its source records (door namespace, kind
  * and source id), salted by the redaction's nonce. A job marked clean stays

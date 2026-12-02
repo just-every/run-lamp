@@ -19,17 +19,18 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   const saved = await readInstatusFiles(files, options.pageId ?? "");
   if (scoped(saved.page) || saved.collections["audience-groups"].length) throw new Error("Instatus private, allow-listed or audience-scoped pages cannot be moved to Lamp's public page.");
   if (!options.publicAccessAcknowledged) throw new Error("Confirm that this Instatus page and all supplied history are published and unrestricted; the saved pages response cannot establish that access.");
+  if (archived(saved.page)) throw new Error("The Instatus source page was archived or deleted.");
   if (unpublished(saved.page)) throw new Error("The Instatus source page is unpublished.");
   const wrongPage = (row: Record<string, unknown>) => {
     const site = row.site && typeof row.site === "object" ? row.site as Record<string, unknown> : undefined;
-    return (row.siteId != null && row.siteId !== saved.page.id) || (site?.id != null && site.id !== saved.page.id);
+    return [row.pageId, row.siteId, site?.id].some(id => id != null && id !== saved.page.id);
   };
   const wrongPageHistory = (row: Record<string, unknown>) => wrongPage(row) || [row.components, row.updates].some((children) => Array.isArray(children) && children.some((child) => child && typeof child === "object" && wrongPage(child)));
   for (const resource of ["components", "incidents", "maintenances", "subscribers", "teammates"] as const) for (const row of saved.collections[resource]) {
     if (wrongPageHistory(row)) throw new Error("An Instatus response contains a record belonging to a different page.");
   }
   for (const row of saved.details.values()) if (wrongPageHistory(row)) throw new Error("An Instatus maintenance detail belongs to a different page.");
-  const resolved = resolveInstatusGroups(saved.collections.components.map((row) => componentSchema.parse(row)));
+  const resolved = resolveInstatusGroups(saved.collections.components.map((row) => componentSchema.parse(row)), wrongPage);
   const data: SourceData = { groups: [], components: [], incidents: [], maintenance: [], subscribers: [], sharedComponentPositions: true };
   const records: SourceRecord[] = [], accounting: Accounting[] = [];
   const publicAddresses: Record<string, string[]> = {};
@@ -56,7 +57,6 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   refusal("page", { id: saved.page.id, name: "Instatus page settings" },
     "Source page settings are retained for review. Lamp keeps the destination page's branding, URL, locale and time zone.", "skipped");
   for (const group of resolved.groups) {
-    if (wrongPage(group)) throw new Error("An Instatus visual group belongs to a different page.");
     const owner = resolved.components.find((row) => resolved.parentOf.get(row.id) === group.id);
     add("group", group, origins.has(`component:${group.id}`) ? `component:${group.id}` : `component:${owner?.id}`);
     if (archivedGroups.has(group.id)) { refusal("group", group, "Archived or deleted in Instatus.", "skipped"); continue; }
@@ -65,7 +65,6 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   }
   for (const row of resolved.components) {
     add("component", row);
-    if (row.siteId && row.siteId !== saved.page.id) throw new Error("An Instatus component belongs to a different page.");
     if (archived(row)) { refusal("component", row, "Archived or deleted in Instatus.", "skipped"); continue; }
     if (archivedGroups.has(resolved.parentOf.get(row.id) ?? "")) { refusal("component", row, "Its visual group was archived or deleted in Instatus.", "skipped"); continue; }
     if (!row.status) throw new Error("An Instatus component is missing its documented status.");
@@ -79,8 +78,9 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   }
   for (const raw of saved.collections.incidents) {
     const row = incidentSchema.parse(raw); add("incident", row);
-    if (archived(row) || row.updates.some(archived)) { refusal("incident", row, "Archived or deleted Instatus incident or update; it was not republished.", "skipped"); continue; }
-    if (unpublished(row) || scoped(row) || row.updates.some((update) => unpublished(update) || scoped(update))) { refusal("incident", row, "Unpublished or audience-scoped incident history cannot be made public."); continue; }
+    const history = [row, ...row.updates, ...row.components];
+    if (history.some(archived)) { refusal("incident", row, "The Instatus incident, an update or an affected component was archived or deleted.", "skipped"); continue; }
+    if (history.some(source => unpublished(source) || scoped(source))) { refusal("incident", row, "Unpublished or audience-scoped incident history cannot be made public."); continue; }
     if (row.components.some((component) => !componentIds.has(component.id) || !component.status)) { refusal("incident", row, "An affected component is absent or archived, or its source status was not supplied."); continue; }
     if (new Set(row.updates.map((update) => update.id)).size !== row.updates.length) throw new Error("Instatus incident contains duplicate update identities.");
     const changes = [];
@@ -96,8 +96,9 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     const row = maintenanceSchema.parse({ ...list, ...detail, end: detail.end ?? list.end, duration: detail.duration ?? list.duration });
     add("maintenance", { id: detail.id, detail, list: raw });
     // An omitted detail flag cannot erase a known restriction in the list.
-    if ([list, detail, ...list.updates, ...detail.updates].some(archived)) { refusal("maintenance", row, "Archived or deleted Instatus maintenance or update; it was not republished.", "skipped"); continue; }
-    if ([list, detail, ...list.updates, ...detail.updates].some((source) => unpublished(source) || scoped(source))) { refusal("maintenance", row, "Unpublished or audience-scoped maintenance history cannot be made public."); continue; }
+    const history = [list, detail, ...list.updates, ...detail.updates, ...(list.components ?? []), ...detail.components!];
+    if (history.some(archived)) { refusal("maintenance", row, "The Instatus maintenance, an update or an affected component was archived or deleted.", "skipped"); continue; }
+    if (history.some((source) => unpublished(source) || scoped(source))) { refusal("maintenance", row, "Unpublished or audience-scoped maintenance history cannot be made public."); continue; }
     if (row.components!.some((component) => !componentIds.has(component.id))) { refusal("maintenance", row, "A maintenance component is absent or archived in the saved Instatus components."); continue; }
     const derivedInstant = row.duration != null ? new Date(Date.parse(row.start) + row.duration * 60_000) : undefined;
     if (derivedInstant && !Number.isFinite(derivedInstant.getTime())) { refusal("maintenance", row, "Maintenance duration exceeds the supported date range."); continue; }
@@ -121,6 +122,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (channels.length || !row.email) reason = `Unsupported Instatus ${channels.join(" / ") || "non-email"} subscription; only email subscriptions can move.`;
     else if (row.unsubscribed === true || row.unsubscribedAt || row.deletedAt) reason = "Unsubscribed or deleted at Instatus; consent was not carried.";
     else if (!row.confirmed) reason = "Unconfirmed at Instatus; it was not carried.";
+    else if (row.approved === undefined) reason = "The saved Instatus subscriber has no approval evidence.";
     else if (!row.approved) reason = "Unapproved at Instatus; it was not carried.";
     else if ((!row.all && !row.components.length) || row.components.some((id) => !componentIds.has(id))) reason = "Instatus component preferences are empty or unresolved; importing would broaden the subscription.";
     else if (row.all && row.components.length) reason = "Instatus all-components flag conflicts with explicit component preferences.";
@@ -143,6 +145,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
         if (publicAddresses[key]) throw new Error("Instatus public summary repeats a record URL identity.");
         const address = new URL(link.url);
         if (!["http:", "https:"].includes(address.protocol) || address.username || address.password || address.search || address.hash || address.href !== link.url) throw new Error("An Instatus public URL is unsafe or includes access credentials; no address was retained.");
+        if (!hosts.includes(address.hostname.toLowerCase()) || address.port !== pageUrl.port) throw new Error("An Instatus public record URL does not match the selected page’s saved domain.");
         publicAddresses[key] = [link.url];
       }
     }

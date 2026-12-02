@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { loadPlans } from '../../modules/import-kit/src/d1/plans.ts';
+import { businessDoor, upload } from './helpers/instatus-business.mjs';
 import { incidentSnapshot } from '../helpers/incident-snapshot.mjs';
 import { importedRecordInventory, moveInDoor, notificationInventory, publicAliasInventory } from '../helpers/import-notifications.mjs';
 import { eventually, openStatusJourney, visibleText } from './helpers/status-journey.mjs';
 
 const fixture = new URL('../fixtures/instatus/bracken-payments/', import.meta.url);
 const responses = new URL('responses/', fixture);
-const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const iso = value => new Date(value).toISOString();
 
 async function loadExport() {
@@ -40,42 +40,6 @@ async function loadExport() {
     teammates: list('teammates'),
     summary: source.get('instatus-summary.json'),
   };
-}
-
-function businessDoor(runtime, { issuer, kid, installationId, operator, privateKey }) {
-  return async function request(action, body, approval = {}, expectedStatus = 200) {
-    const now = Math.floor(Date.now() / 1000);
-    const claims = {
-      v: 1, iss: issuer, aud: runtime.appOrigin, installationId, email: operator.email, jti: randomUUID(),
-      iat: now, exp: now + 300, action, namespace: 'instatus', maxBytes: 8 * 1024 * 1024, maxChunks: 128, maxRecords: 5000, ...approval,
-    };
-    const input = encode({ alg: 'ES256', typ: 'rer-import-grant+jwt', kid }) + '.' + encode(claims);
-    const signature = sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
-    const response = await runtime.raw('/api/rer/import/' + action, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + input + '.' + signature, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const result = await response.json();
-    assert.equal(response.status, expectedStatus, action + ': ' + JSON.stringify(result));
-    return result;
-  };
-}
-
-async function upload(door, file) {
-  const bytes = Buffer.from(JSON.stringify(file));
-  const bundleSha256 = hash(bytes);
-  const chunkSize = 65536;
-  const totalChunks = Math.ceil(bytes.length / chunkSize);
-  let uploadId;
-  for (let index = 0; index < totalChunks; index++) {
-    const chunk = bytes.subarray(index * chunkSize, (index + 1) * chunkSize);
-    ({ uploadId } = await door('uploads', {
-      ...(uploadId ? { uploadId } : {}), name: 'bracken-instatus.json', bundleSha256, totalBytes: bytes.length,
-      totalChunks, index, chunkSha256: hash(chunk), base64: chunk.toString('base64'),
-    }));
-  }
-  return uploadId;
 }
 
 async function finish(step, inProgress) {
@@ -161,6 +125,9 @@ test('MOVE-001 MOVE-002 MOVE-003 — documented Instatus files reconcile through
     for (const incident of [archivedIncident, privateIncident]) for (const update of incident.updates) why('incident-update', incident.id + ':' + update.id, /incident/i);
     for (const [index, pattern] of [/unconfirmed/iu, /unapproved/iu, /deleted/iu, /unsubscribed/iu, /phone|SMS/iu, /webhook/iu, /already has a subscription/iu].entries()) {
       why('subscriber', source.subscribers[205 + index].id, pattern);
+    }
+    for (const [index, pattern] of [/custom/iu, /pending/iu, /review/iu].entries()) {
+      why('teammate', source.teammates[9 + index].id, pattern);
     }
     const richIncident = source.incidents[8];
     why('incident-update', richIncident.id + ':' + richIncident.updates[0].id, /rich|HTML|attachment|link/i);
@@ -258,12 +225,21 @@ test('MOVE-001 MOVE-002 MOVE-003 — documented Instatus files reconcile through
     const maintenanceHtml = visibleText(await runtime.publicText('/maintenance/' + nativeWindow.reference));
     assert.ok(maintenanceHtml.includes(maintenance.name) && maintenanceHtml.includes(maintenance.updates[0].message));
 
-    const nativeSubscriber = owner.subscribers.find(row => row.destination === subscriber.email);
-    assert.equal(nativeSubscriber.state, 'active');
-    assert.equal(nativeSubscriber.selectionMode, 'selected');
-    assert.deepEqual(nativeSubscriber.componentSelections.map(row => row.name), subscriber.components.map(id => source.components.find(row => row.id === id).name));
-    const nativeTeammate = owner.teammates.find(row => row.email === teammate.user.email);
-    assert.deepEqual([nativeTeammate.displayName, nativeTeammate.role, Boolean(nativeTeammate.isSetupOperator)], [teammate.user.name, source.access[1].lampRole, false]);
+    const subscriptions = new Map(owner.subscribers.map(row => [row.destination, row]));
+    const componentNames = new Map(source.components.map(row => [row.id, row.name]));
+    for (const expected of source.subscribers.slice(0, 205)) {
+      const carried = subscriptions.get(expected.email);
+      assert.ok(carried, expected.id);
+      assert.equal(carried.selectionMode, expected.all ? 'all' : 'selected', expected.id);
+      assert.deepEqual(carried.componentSelections.map(row => row.name).sort(), expected.components.map(id => componentNames.get(id)).sort(), expected.id);
+    }
+    const operators = new Map(owner.teammates.map(row => [row.email, row]));
+    const access = new Map(source.access.map(row => [row.id, row]));
+    for (const expected of source.teammates.slice(1, 9)) {
+      const carried = operators.get(expected.user.email);
+      assert.ok(carried, expected.id);
+      assert.deepEqual([carried.displayName, carried.role, Boolean(carried.isSetupOperator)], [expected.user.name, access.get(expected.id).lampRole, false], expected.id);
+    }
     assert.ok(!incidentHtml.includes(subscriber.email) && !incidentHtml.includes(teammate.user.email), 'imported private identities stay private');
     assert.deepEqual(await notificationInventory(runtime), quiet, 'the reviewed import sends and queues nothing');
 
@@ -319,8 +295,15 @@ test('Instatus teammate access requires review, keeps used accounts on undo and 
     const existing = await listOperators();
     const quiet = await notificationInventory(runtime);
     const file = (name, value) => ({ name, text: JSON.stringify(value) });
-    const responses = ['components', 'incidents', 'maintenances', 'subscribers', 'audience-groups'].map(kind => file('instatus-' + kind + '.json', []));
-    responses.push(file('instatus-pages.json', [source.page]), file('instatus-teammates.json', people));
+    const responses = ['maintenances', 'subscribers', 'audience-groups'].map(kind => file('instatus-' + kind + '.json', []));
+    const component = { ...source.components[0], groupId: null, group: null };
+    const histories = source.incidents.slice(0, 2).map((row, index) => ({
+      ...row, components: [{ id: component.id, status: 'PARTIALOUTAGE' }],
+      user: { ...people[index].user, name: usedPerson.user.name,
+        email: index === 0 ? usedPerson.user.email.toUpperCase() : 'IMPORT-ADMIN@BRACKEN.EXAMPLE.COM' },
+    }));
+    responses.push(file('instatus-pages.json', [source.page]), file('instatus-teammates.json', people),
+      file('instatus-components.json', [component]), file('instatus-incidents.json', histories));
 
     const input = { source: 'instatus', pageId: source.page.id, publicAccessAcknowledged: true, files: responses };
     const unreviewed = await moveIn.preview(input);
@@ -370,13 +353,98 @@ test('Instatus teammate access requires review, keeps used accounts on undo and 
     const stored = await runtime.db.prepare('SELECT email, display_name, status FROM oa_operators WHERE id=?').bind(signedIn.id).first();
     assert.deepEqual(stored, { email: 'deleted-' + signedIn.id.toLowerCase() + '@operator.invalid', display_name: 'Erased operator', status: 'inactive' });
     assert.equal((await runtime.db.prepare('SELECT count(*) AS copies FROM ik_door_plan_chunks WHERE plan_id=?').bind(reviewed.body.planId).first()).copies, 0);
+    async function retainedHistories() {
+      const job = await runtime.db.prepare('SELECT id,plan_json FROM ik_jobs WHERE id=?').bind(applied.body.job.id).first();
+      const { entries } = (await loadPlans([job], runtime.db)).get(job.id);
+      return histories.map(row => entries.find(entry => entry.source.kind === 'incident' && entry.source.sourceId === row.id).source.payload.raw);
+    }
+    const retained = await retainedHistories();
+    assert.equal(retained[0].user, undefined, 'erasure removes the creator identity from retained incident history');
+    assert.deepEqual(retained[0].updates, histories[0].updates, 'the original incident wording and timeline stay intact');
+    assert.deepEqual(retained[1].user, histories[1].user, 'another creator with the same display name keeps their identity');
+    const admin = existing.find(row => row.email === 'import-admin@bracken.example.com');
+    const secondErasure = await runtime.request('/api/app/operators/' + admin.id, { method: 'DELETE' });
+    assert.equal(secondErasure.status, 204, await secondErasure.clone().text());
+    assert.equal((await retainedHistories())[1].user, undefined, 'a native operator can erase their creator identity after the original upload was withdrawn');
     const repeat = await moveIn.preview({ ...reviewedInput, files: reviewedInput.files.map(response => response.name === 'instatus-teammates.json'
       ? file(response.name, people.map(person => person === usedPerson ? { ...person, user: { ...person.user, name: 'Still erased' } } : person))
       : response) });
     assert.equal(repeat.status, 409, 'an updated export cannot re-create the erased membership');
     assert.equal(repeat.body.error, 'source_erased');
     assert.equal(await operatorByEmail(usedPerson.user.email), undefined);
+    const skippedRepeat = await moveIn.preview({ ...input, files: [
+      ...responses, file('instatus-teammate-access.json', {
+        pageId: source.page.id, teammates: [{ id: usedPerson.id, status: 'inactive', permission: 'EDITOR' }],
+      }),
+    ] });
+    assert.equal(skippedRepeat.status, 409, 'withholding access still refuses to retain an erased teammate');
+    assert.equal(skippedRepeat.body.error, 'source_erased');
+    const historyOnly = await moveIn.preview({ ...input, files: responses.filter(response => response.name !== 'instatus-teammates.json') });
+    assert.equal(historyOnly.status, 409, 'a saved history cannot restore a creator identity that Lamp erased');
+    assert.equal(historyOnly.body.error, 'source_erased');
+    assert.equal((await runtime.db.prepare('SELECT count(*) AS copies FROM ik_door_chunks').first()).copies, 0,
+      'refused uploads retain no original bytes');
+    const cleaned = responses.filter(response => response.name !== 'instatus-teammates.json').map(response =>
+      response.name === 'instatus-incidents.json' ? file(response.name, histories.map(({ user, ...incident }) => incident)) : response);
+    const safeHistory = await moveIn.preview({ ...input, files: cleaned });
+    assert.equal(safeHistory.status, 200);
+    const safeCounts = safeHistory.body.report.counts.incident;
+    assert.equal(safeCounts.imported + safeCounts.changed, histories.length);
   } finally {
     await runtime.close();
   }
+});
+
+test('Instatus public Atom history keeps the original update continuation', async () => {
+  const { load } = await import('../operator-readiness/runtime.mjs');
+  const { readPublicFeeds } = await load('src/core/features/statuspage-import/public-feeds.ts');
+  const { mapSource } = await load('src/core/features/statuspage-import/rows.ts');
+  const folder = new URL('../fixtures/status-feeds/instatus-zed/', import.meta.url);
+  const files = await Promise.all((await readdir(folder)).map(async name => ({ name, text: await readFile(new URL(name, folder), 'utf8') })));
+  const { data } = readPublicFeeds('instatus', files, { publicUrl: 'https://status.zed.dev' });
+  const snapshot = { maxGroupOrder: 0, maxComponentOrder: 0, lastReference: { INC: 0, SCH: 0 },
+    allocated: new Set(), references: new Map(), orders: new Map(), pageOrders: new Map(), destinations: new Map(), subscriberCounts: {} };
+  const mapped = mapSource(data, snapshot, 'owner', new Date().toISOString(), 'instatus');
+  const source = data.incidents.find(incident => incident.id === 'cmns5lqw005uv1u1zn8sg1ujm');
+  const update = source.incident_updates.find(row => row.status === 'identified');
+  const native = mapped.find(row => row.sourceId === source.id).value.tables.incident_updates.find(row => row.lifecycle === 'Identified');
+  assert.ok(update.body.length > 250);
+  assert.equal(native.customer_impact.slice(0, 249) + native.details, update.body);
+});
+
+test('A native backup of an older Instatus import keeps the original wording and respects later edits', async t => {
+  const archive = await import('../../scripts/installer/archive-policy.mjs');
+  const { load } = await import('../operator-readiness/runtime.mjs');
+  const { createIncidentRepository } = await load('src/core/features/incidents/repository.ts');
+  const source = await loadExport();
+  const incident = source.incidents[0];
+  const files = source.files.filter(file => /instatus-(pages|components)\.json$/.test(file.name));
+  for (const [kind, rows] of Object.entries({ incidents: [incident], maintenances: [], subscribers: [], 'audience-groups': [] })) {
+    files.push({ name: 'instatus-' + kind + '.json', text: JSON.stringify(rows) });
+  }
+  const runtime = await openStatusJourney();
+  t.after(() => runtime.close());
+  const move = moveInDoor((path, body, headers) => runtime.api(path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : {}));
+  const review = await move.preview({ source: 'instatus', files, pageId: source.page.id, publicAccessAcknowledged: true });
+  assert.equal(review.status, 200);
+  const applied = await move.apply(review.body);
+  assert.equal(applied.status, 200);
+  // The previous release stored the full text in its private import journal.
+  await runtime.db.prepare('UPDATE incident_updates SET imported_message=NULL').run();
+  const row = await runtime.db.prepare('SELECT * FROM incident_updates ORDER BY published_at LIMIT 1').first();
+  const buildPolicy = async () => archive.createPolicy ? archive.createPolicy({ db: runtime.db }) : archive.default;
+  const policy = await buildPolicy();
+  assert.equal(policy.exportRow('incident_updates', row).imported_message, incident.updates[0].message,
+    'the portable row receives the text that its old journal currently publishes');
+  const repository = createIncidentRepository(runtime.db);
+  const edit = await repository.rewordUpdate(row.incident_id, row.id, row.updated_at, { customerImpact: 'Revised customer impact' }, row.author_operator_id);
+  assert.equal(edit.status, 'saved');
+  const revised = await runtime.db.prepare('SELECT * FROM incident_updates WHERE id=?').bind(row.id).first();
+  assert.equal((await buildPolicy()).exportRow('incident_updates', revised).imported_message, null);
+  // Pre-extension fixtures have the same native representation as an older
+  // installation. A new reader must still read their journal-backed updates.
+  await runtime.db.prepare('ALTER TABLE incident_updates DROP COLUMN imported_message').run();
+  const updates = await repository.listUpdates(row.incident_id);
+  assert.equal(updates.find(update => update.id === row.id).customerImpact, 'Revised customer impact');
+  assert.ok(updates.some(update => update.customerImpact === incident.updates[1].message));
 });

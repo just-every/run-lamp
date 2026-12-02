@@ -1,10 +1,42 @@
 import { Buffer } from 'node:buffer';
+import { loadPlans } from '../../../../modules/import-kit/src/d1/plans';
 import { writeImportDoorSettings } from '../../../../modules/import-kit/src/door';
 import { sha256, type D1Sql, type ImportPlan } from '../../../../modules/import-kit/src/d1/index';
 import { AuthError, type Session } from '@runeditrun/rer/modules/operator-auth';
 import type { OwnerClaimConfig } from '../../../../modules/owner-claim/index.mjs';
 import { sessionAuthority } from '../../platform/auth/authority';
 import type { AppBindings } from '../../app/types';
+
+// Already-active teammates have no import-owned target. Check their sign-in
+// address, role and access state without taking ownership of the account.
+function mismatchedTeammateQuery(plan: ImportPlan, ownerId: string): D1Sql | undefined {
+  const matches = plan.entries.flatMap(entry => {
+    if (entry.erased || entry.source.kind !== 'teammate' || entry.rejection || entry.effects.length) return [];
+    const { raw, accounting } = entry.source.payload as {
+      raw?: { user?: { email?: string }; accessReview?: { permission?: string; lampRole?: string } };
+      accounting?: Array<{ kind: string; outcome: string }>;
+    };
+    if (!accounting?.some(row => row.kind === 'teammate' && row.outcome === 'changed')) return [];
+    const role = raw?.accessReview?.permission === 'FULL' ? 'owner' : raw?.accessReview?.lampRole;
+    return [{ sourceId: entry.source.sourceId, email: raw?.user?.email?.toLowerCase(), role }];
+  });
+  if (!matches.length) return undefined;
+  return {
+    sql: `SELECT json_extract(m.value,'$.sourceId') AS id FROM json_each(?) m WHERE NOT EXISTS(
+      SELECT 1 FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id=o.id
+      WHERE o.email=json_extract(m.value,'$.email') AND o.status='active'
+        AND CASE WHEN o.role IN ('owner','admin') THEN o.role ELSE COALESCE(r.role,'viewer') END=json_extract(m.value,'$.role')
+        AND (o.role<>'owner' OR o.id=?))`,
+    params: [JSON.stringify(matches), ownerId],
+  };
+}
+
+/** Same-transaction guard for every batch, including the last native write.
+ * Reading a previously committed job never requires its destination to be unchanged. */
+export function reviewedTeammateGuard(plan: ImportPlan, ownerId: string): D1Sql | undefined {
+  const changed = mismatchedTeammateQuery(plan, ownerId);
+  return changed && { sql: `NOT EXISTS(${changed.sql})`, params: changed.params };
+}
 
 export function createImportDoorRepository(db: D1Database) {
   async function allowed(authority: D1Sql) {
@@ -16,6 +48,12 @@ export function createImportDoorRepository(db: D1Database) {
   }
   return {
     allowed,
+    async mismatchedTeammates(plan: ImportPlan, ownerId: string): Promise<Set<string>> {
+      const query = mismatchedTeammateQuery(plan, ownerId);
+      if (!query) return new Set();
+      const { results } = await db.prepare(query.sql).bind(...query.params ?? []).all<{id:string}>();
+      return new Set(results.map(row => row.id));
+    },
     /** The permanent door key for settings, lineage and history: the key the
      * installation first stored, before that RER's owner-claim installation id
      * when one is configured, otherwise Lamp's own fixed key. */
@@ -114,11 +152,21 @@ export function createImportDoorRepository(db: D1Database) {
         WHERE n.installation_id=? AND n.namespace=? AND p.job_id IS NULL AND NOT EXISTS(SELECT 1 FROM ik_jobs j WHERE j.operation_key='door:'||p.id)`).bind(installationId,namespace).first<{id:string;bundle_sha256:string}>();
     },
     /** A saved door plan as the owner reviews it, and its import job when one started. */
-    async planSnapshot(installationId: string, planId: string) {
-      const row = await db.prepare('SELECT job_id FROM ik_door_plans WHERE id=? AND installation_id=? AND complete=1').bind(planId,installationId).first<{job_id:string|null}>();
+    async planSnapshot(installationId: string, planId: string, namespace?: string) {
+      const row = await db.prepare('SELECT job_id FROM ik_door_plans WHERE id=? AND installation_id=? AND complete=1 AND (? IS NULL OR namespace=?)').bind(planId,installationId,namespace ?? null,namespace ?? null).first<{job_id:string|null}>();
+      if (!row) return null;
       const chunks = (await db.prepare('SELECT body FROM ik_door_plan_chunks WHERE plan_id=? ORDER BY ordinal').bind(planId).all<{body:string}>()).results;
-      if (!row || !chunks.length) return null;
+      if (!chunks.length) return null;
       return {plan:(JSON.parse(chunks.map(chunk=>chunk.body).join('')) as {plan:ImportPlan}).plan,jobId:row.job_id};
+    },
+    /** Erasure withdraws the private door snapshot, but the kit can still
+     * reverse the surviving effects of its job under the original role gate. */
+    async jobPlan(installationId: string, namespace: string, planId: string) {
+      const job = await db.prepare(`SELECT j.id,j.plan_json FROM ik_door_plans p
+        JOIN ik_jobs j ON j.operation_key='door:'||p.id AND (p.job_id IS NULL OR p.job_id=j.id)
+        WHERE p.installation_id=? AND p.namespace=? AND p.id=? AND j.destination='lamp'`)
+        .bind(installationId,namespace,planId).first<{id:string;plan_json:string}>();
+      return job ? (await loadPlans([job], db as never)).get(job.id) : undefined;
     },
     /** A namespace's snapshots undo newest first. */
     async assertNewest(planId: string) {

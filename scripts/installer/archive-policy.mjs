@@ -21,7 +21,7 @@ const operatorContinuity=['oa_operators','oa_bootstrap','oa_external_identities'
 // sms_reporting_daily exports anonymous daily joined/left totals.
 // None stores provider credentials. Subscriber erasure removes consent/reply
 // data and provider identity before these records can enter a later archive.
-export default {
+const policy = {
   // The archive format's product identity, not the repository identifier: keep it
   // stable so exports made before the repository rename still restore.
   product: 'just-every/lamp',
@@ -44,3 +44,20 @@ export default {
     return row;
   },
 };
+
+export default policy;
+
+export async function createPolicy({ db }) {
+  const { legacyInstatusArchiveWording } = await import('../../src/core/features/statuspage-import/imported-update.repository.ts');
+  const wording = await legacyInstatusArchiveWording(db);
+  return {
+    ...policy,
+    exportRow(table, row) {
+      if (table === 'incident_updates' && row.imported_message === null) {
+        const message = wording.get(row.id);
+        if (message?.revision === row.updated_at) return { ...row, imported_message: message.body };
+      }
+      return policy.exportRow(table, row);
+    },
+  };
+}

@@ -1,4 +1,4 @@
-import { loadPlans } from "../../../../modules/import-kit/src/d1/plans";
+import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
 
 export function readPublicPlans(db: D1Database, rows: Array<{ id: string; plan_json: string }>) {
   return loadPlans(rows, db as never);

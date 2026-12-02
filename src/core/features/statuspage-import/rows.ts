@@ -7,6 +7,9 @@ import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
 import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
 import { mapTeammates, type TeammateAccount } from "./teammate-targets.repository";
 
+import { stableId } from "./stable-id";
+export { stableId };
+
 export type Row = Record<string, string | number | null>;
 export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template" | "teammate";
 export interface NativeValue { tables: Record<string, Row[]> }
@@ -47,19 +50,6 @@ export const entityTables: Record<EntityKind, Record<string, string>> = {
   subscriber: { subscribers: "id", subscriber_components: "subscriber_id", incident_subscriptions: "subscriber_id" },
   teammate: { oa_operators: "id", operator_roles: "operator_id" },
 };
-
-const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-/** A canonical ULID whose time part is the source record's own time and whose
- * random part is derived from its source identity, so a re-plan names the
- * same native records. */
-export function stableId(key: string, at: string, namespace = "statuspage") {
-  let time = Math.max(0, Date.parse(at) || 0), prefix = "";
-  for (let index = 0; index < 10; index += 1) { prefix = CROCKFORD[time % 32] + prefix; time = Math.floor(time / 32); }
-  const digest = sha256(`${namespace}:${key}`);
-  let suffix = "";
-  for (let index = 0; index < 16; index += 1) suffix += CROCKFORD[parseInt(digest.slice(index * 2, index * 2 + 2), 16) % 32];
-  return prefix + suffix;
-}
 
 const componentStates: Record<string, ComponentState> = { "": "Operational", operational: "Operational", degraded_performance: "Degraded performance", partial_outage: "Partially unavailable", major_outage: "Major outage", under_maintenance: "Under maintenance" };
 const impactStates: Record<string, ComponentState> = { none: "Operational", minor: "Degraded performance", major: "Partially unavailable", critical: "Major outage", maintenance: "Under maintenance" };
@@ -129,13 +119,15 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   };
   const nextIncident = references("INC"), nextMaintenance = references("SCH");
 
+  const wording = namespace === "instatus" && !data.publicFeed ? "native"
+    : ["statuspage", "sorry"].includes(namespace) ? "journal" : "bounded";
   for (const incident of [...data.incidents].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
-    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || data.publicFeed === true, data.publicFeed === true, ["statuspage", "sorry", "instatus"].includes(namespace));
+    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry", "instatus"].includes(namespace) ? incident.resolved_at : undefined, (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || data.publicFeed === true, data.publicFeed === true, wording);
     attachPostmortem(mapped, incident, operatorId, asOf, identify);
     results.push(mapped);
   }
   for (const window of [...data.maintenance].sort((a, b) => (a.scheduled_for ?? a.created_at).localeCompare(b.scheduled_for ?? b.created_at) || a.id.localeCompare(b.id))) {
-    results.push(mapMaintenance(window, components, claims, operatorId, asOf, nextMaintenance, identify));
+    results.push(mapMaintenance(window, components, claims, operatorId, asOf, nextMaintenance, identify, namespace === "instatus"));
   }
 
   // Components carry their whole derived history, so they are planned after
@@ -179,7 +171,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   return [...results, ...componentResults, ...templates, ...subscriberResults, ...teammates].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
-function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt?: string | null, allowUnattached = false, independentImpact = false, namesListed = false, wholeSourceText = false): Mapped {
+function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt?: string | null, allowUnattached = false, independentImpact = false, namesListed = false, wording: "bounded" | "journal" | "native" = "bounded"): Mapped {
   const name = incident.name;
   const updates = [...incident.incident_updates].sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
   if (!updates.length) return { kind: "incident", sourceId: incident.id, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: "rejected", reason: "No published updates to carry." }] };
@@ -217,8 +209,9 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     }
     if (lifecycle === "Resolved") resolvedAt = publishedAt;
     const body = (update.body ?? "").trim() || name, points = Array.from(body);
-    // Native wording stays bounded, while the journal retains the whole source
-    // message for the read projection. Overflow is never Additional details.
+    // The edit field stays bounded. Whole source wording is projected as a
+    // single message, including after a native backup of an Instatus move.
+    const wholeSourceText = wording !== "bounded";
     const prefix = points.slice(0, 250).join("");
     const boundary = body.length > prefix.length && !/\s/u.test(body[prefix.length] ?? "") ? prefix.search(/\s+\S*$/u) : prefix.length;
     const impact = wholeSourceText ? boundary > 0 ? prefix.slice(0, boundary).trimEnd() : "Imported update" : clip(body, 250);
@@ -227,7 +220,7 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     if (!wholeSourceText && points.length > 749) notes.add("long update text was shortened to Lamp's update fields");
     const stated = [...current.keys()].map((code) => components.get(code)!.name);
     const names = stated.length ? stated : listedNames;
-    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1, created_at: asOf, updated_at: asOf });
+    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, ...(wording === "native" ? { imported_message: update.body ?? "" } : {}), what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1, created_at: asOf, updated_at: asOf });
   }
   if (reopenedByLateUpdate) { lifecycle = "Resolved"; resolvedAt = sourceResolvedAt; }
   if (claimEndsAt) for (const code of current.keys()) claims.push({ componentId: components.get(code)!.id, causeType: "incident", causeId: id, state: null, changedAt: claimEndsAt });
@@ -244,16 +237,21 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
   } }, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: notes.size ? "changed" : "imported", reason: `${updates.length} update${updates.length === 1 ? "" : "s"} at their original times, notifying no one${notes.size ? `; ${[...notes].join("; ")}` : ""}.` }] };
 }
 
-function mapMaintenance(window: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId): Mapped {
+function mapMaintenance(window: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, instatus: boolean): Mapped {
   const name = window.name;
   const startsAt = window.scheduled_for ? iso(window.scheduled_for) : null, endsAt = window.scheduled_until ? iso(window.scheduled_until) : null;
   if (!startsAt || !endsAt || endsAt <= startsAt) return { kind: "maintenance", sourceId: window.id, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: "rejected", reason: "It has no valid scheduled window." }] };
   const id = identify(`maintenance:${window.id}`, startsAt);
   const attached = [...new Set([...(window.components ?? []).map((component) => component.id), ...window.incident_updates.flatMap((update) => (update.affected_components ?? []).map((affected) => affected.code))])].filter((code) => components.has(code));
   if (!attached.length) return { kind: "maintenance", sourceId: window.id, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: "rejected", reason: "It names no component in the saved responses." }] };
-  // A window already over is history, whatever its source status: importing it
-  // as Scheduled would make Lamp announce its start and end now.
-  const state = window.status === "cancelled" ? "Cancelled" : endsAt <= asOf || window.status === "completed" ? "Completed" : startsAt <= asOf ? "In progress" : "Scheduled";
+  // A manual Instatus window may still be awaiting its next transition even
+  // after the planned time. Its native automation switch keeps that state.
+  let state: "Scheduled" | "In progress" | "Completed" | "Cancelled";
+  if (window.status === "cancelled") state = "Cancelled";
+  else if (instatus && window.status === "scheduled" && window.scheduled_auto_in_progress === false) state = "Scheduled";
+  else if (instatus && window.status === "in_progress" && window.scheduled_auto_completed === false) state = "In progress";
+  else if (endsAt <= asOf || window.status === "completed") state = "Completed";
+  else state = startsAt <= asOf ? "In progress" : "Scheduled";
   const completedAt = state === "Completed" ? (window.resolved_at ? iso(window.resolved_at) : endsAt) : null;
   for (const code of attached) {
     if (state === "Scheduled" || state === "Cancelled") continue;

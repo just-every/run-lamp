@@ -1,6 +1,6 @@
 import { readRawSource } from './raw.ts';
 import { randomUUID } from 'node:crypto';
-import { canonicalJson, sha256 } from '../provenance/identity.ts';
+import { canonicalJson, sha256, sourceIdentity } from '../provenance/identity.ts';
 import { readFileSource } from '../readers/file.ts';
 import { admitD1Import, draftD1Import, planD1Import } from '../d1/jobs.ts';
 import { erasedSourcePredicates } from '../d1/erasure-claims.ts';
@@ -229,9 +229,33 @@ async function retainedSource(request: DoorRequest, upload: UploadRow): Promise<
  * holding one can never be planned, so it goes too. The epoch fences a later erasure. */
 export async function refuseErased(request: DoorRequest, upload: UploadRow, plan: ImportPlan): Promise<void> {
   const db = request.options.database;
-  for (const clear of erasedSourcePredicates(plan)) if ((await statement(db, sql(`SELECT ${clear.sql} AS clear`, ...clear.params ?? [])).first())?.clear !== 1) {
+  const checks = erasedSourcePredicates(plan);
+  const retainedFields = request.options.sourceErasureGuard?.(plan, request.access.namespace);
+  if (retainedFields) checks.push(retainedFields);
+  for (const clear of checks) if ((await statement(db, sql(`SELECT ${clear.sql} AS clear`, ...clear.params ?? [])).first())?.clear !== 1) {
     await forget(request, upload);
     throw new DoorError('source_erased', 409);
+  }
+  // A new upload gets a new kit namespace. Compare against the source IDs
+  // erased from earlier jobs of this same door, even when the new review skips
+  // the person and there is no native target ID to compare.
+  const { results } = await db.prepare(`SELECT DISTINCT j.namespace,e.identity FROM ik_d1_erased_sources e
+    JOIN ik_d1_plan_index i ON i.source_identity=e.identity
+    JOIN ik_jobs j ON j.id=i.job_id AND j.destination=e.destination
+    JOIN ik_door_plans p ON p.job_id=j.id OR (p.job_id IS NULL AND j.operation_key='door:'||p.id)
+    WHERE e.destination=? AND p.installation_id=? AND p.namespace=?`)
+    .bind(plan.destination, request.access.installationId, request.access.namespace).all<{ namespace: string; identity: string }>();
+  const erased = new Map<string, Set<string>>();
+  for (const row of results) {
+    const ids = erased.get(row.namespace) ?? new Set<string>();
+    ids.add(row.identity);
+    erased.set(row.namespace, ids);
+  }
+  for (const [namespace, ids] of erased) {
+    if (plan.entries.some(({ source }) => ids.has(sourceIdentity(plan.destination, namespace, source.kind, source.sourceId)))) {
+      await forget(request, upload);
+      throw new DoorError('source_erased', 409);
+    }
   }
 }
 const forget = (request: DoorRequest, upload: UploadRow) => transact(request.options.database, request.authority,

@@ -34,7 +34,7 @@ export const maintenanceSchema = z.object({
 }).passthrough();
 export const subscriberSchema = z.object({
   id: instatusId, email: z.string().max(320).nullable().optional(), phone: nullableText,
-  webhook: nullableText, webhookEmail: nullableText, confirmed: z.boolean(), approved: z.boolean(),
+  webhook: nullableText, webhookEmail: nullableText, confirmed: z.boolean(), approved: z.boolean().optional(),
   all: z.boolean(), components: z.array(instatusId),
 }).passthrough();
 export const pageSchema = z.object({

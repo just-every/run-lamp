@@ -40,7 +40,7 @@ export interface MaintenanceRepository {
   transitionWithNotice(maintenanceId: string, from: "Scheduled" | "In progress", to: "In progress" | "Completed", completedAt: string | null, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expectedWindow?: Pick<StoredMaintenance, "startsAt" | "endsAt"> & Partial<MaintenanceAutomation>): Promise<boolean>;
   cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   reinstateWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
-  listDue(now: string): Promise<StoredMaintenance[]>;
+  listDue(now: string): Promise<Array<StoredMaintenance & { hasNotice: number }>>;
   listReminderDue(now: string): Promise<StoredMaintenance[]>;
   listReminderSubscriberChannels(): Promise<MaintenanceReminderChannel[]>;
   writeNotice(input: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
@@ -158,7 +158,9 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       );
     },
     async listDue(now) {
-      const result = await binding.prepare(`SELECT id, reference, title, affected_audience AS affectedAudience, customer_impact AS customerImpact, state, starts_at AS startsAt, ends_at AS endsAt, completed_at AS completedAt, created_by_operator_id AS createdByOperatorId, created_at AS createdAt, updated_at AS updatedAt, public_hidden AS publicHidden FROM maintenance WHERE (state = 'Scheduled' AND starts_at <= ?) OR (state = 'In progress' AND ends_at <= ?)`).bind(now, now).all<StoredMaintenance>();
+      const result = await binding.prepare(`SELECT id, reference, title, affected_audience AS affectedAudience, customer_impact AS customerImpact, state, starts_at AS startsAt, ends_at AS endsAt, completed_at AS completedAt, created_by_operator_id AS createdByOperatorId, created_at AS createdAt, updated_at AS updatedAt, public_hidden AS publicHidden,
+        EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.maintenance_id=maintenance.id) AS hasNotice
+        FROM maintenance WHERE (state = 'Scheduled' AND starts_at <= ?) OR (state = 'In progress' AND ends_at <= ?)`).bind(now, now).all<StoredMaintenance & { hasNotice: number }>();
       return result.results;
     },
     async listReminderDue(now) {

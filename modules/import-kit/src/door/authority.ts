@@ -19,6 +19,7 @@ const DOOR_RETURN_STATEMENTS = 16;
 export const DOOR_BATCH_RECORDS = 20;
 export function kitContext(request: DoorRequest, snapshot: Pick<DoorSnapshot, 'kitNamespace'|'plan'|'id'>) {
   const {options, access: grant} = request;
+  const prerequisite = grant.action === 'apply' && snapshot.plan.entries ? options.reviewedWriteGuard?.(snapshot.plan) : undefined;
   return reserveReturn({
     destination: options.destination, namespace: snapshot.kitNamespace,
     mappingVersion: snapshot.plan.mappingVersion,
@@ -37,7 +38,10 @@ export function kitContext(request: DoorRequest, snapshot: Pick<DoorSnapshot, 'k
           AND NOT EXISTS(SELECT 1 FROM ik_door_apply_failures f WHERE f.plan_id=p.id))`, snapshot.id, grant.fingerprint, grant.approvalRecordId, grant.email, grant.approvedAt);
         // Writing from the reviewed snapshot needs it still held; reading the job does not.
         const held = snapshotHeld(snapshot.id), fingerprint = action === 'read' ? approved : sql(`(${approved.sql}) AND (${held.sql})`, ...approved.params ?? [], ...held.params ?? []);
-        return sql(`(${request.authority.sql}) AND (${fingerprint.sql})`, ...request.authority.params ?? [], ...fingerprint.params ?? []);
+        const authority = sql(`(${request.authority.sql}) AND (${fingerprint.sql})`, ...request.authority.params ?? [], ...fingerprint.params ?? []);
+        return action !== 'read' && prerequisite
+          ? sql(`(${authority.sql}) AND (${prerequisite.sql})`, ...authority.params ?? [], ...prerequisite.params ?? [])
+          : authority;
       },
     },
   }, DOOR_RETURN_STATEMENTS);
