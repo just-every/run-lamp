@@ -1,8 +1,8 @@
-import { canonicalJson, readD1ImportJob, readD1PersistedImport, sha256, type D1ImportContext, type TargetRow } from '../../../../modules/import-kit/src/d1/index';
+import { canonicalJson, readD1ImportJob, readD1PersistedImport, sha256, type D1ImportContext, type ImportPlan, type TargetRow } from '../../../../modules/import-kit/src/d1/index';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs';
 import { attachmentHash } from '../../../../modules/import-kit/src/provenance/identity';
 import type { ProvenanceRow } from '../../../../modules/import-kit/src/types';
-import type { NativeValue } from './rows';
+import { entityTables, type NativeValue } from './rows';
 import { sorryRowReconciliation } from './reconciliation';
 import { reportFromPlan } from './planning';
 import { moveInPlan } from './door-plan';
@@ -40,13 +40,45 @@ function entityCounts(rows: Array<Pick<TargetRow, 'targetKind' | 'value'>>, name
   const counts = { group: 0, component: 0, incident: 0, maintenance: 0, updates: 0 };
   const statuspage = { page: 0, subscriber: 0 };
   for (const row of rows) {
-    if (row.targetKind === 'page' || row.targetKind === 'subscriber') statuspage[row.targetKind]++;
-    if (row.targetKind === 'group' || row.targetKind === 'component' || row.targetKind === 'incident' || row.targetKind === 'maintenance') counts[row.targetKind]++;
+    const kind = row.targetKind;
     const tables = (row.value as unknown as NativeValue).tables;
+    if (kind === 'page' || kind === 'subscriber') statuspage[kind] += tables[Object.keys(entityTables[kind])[0]]?.length ?? 0;
+    if (kind === 'group' || kind === 'component' || kind === 'incident' || kind === 'maintenance') counts[kind] += tables[Object.keys(entityTables[kind])[0]]?.length ?? 0;
     if (row.targetKind === 'incident') counts.updates += tables.incident_updates?.length ?? 0;
     if (row.targetKind === 'maintenance') counts.updates += tables.import_maintenance_updates?.length ?? 0;
   }
   return namespace === 'statuspage' ? { ...counts, ...statuspage } : counts;
+}
+
+/** The capture includes rows the door could not carry. Count those source
+ * identities and their messages independently of the planned native effects. */
+function statuspageSourceCounts(plan: ImportPlan) {
+  const counts = { group: 0, component: 0, incident: 0, maintenance: 0, page: 0, subscriber: 0, updates: 0 };
+  for (const { source } of plan.entries) {
+    const { kind } = source;
+    if (kind === 'group' || kind === 'component' || kind === 'incident' || kind === 'maintenance' || kind === 'subscriber' || kind === 'page') counts[kind]++;
+    if (kind === 'incident' || kind === 'maintenance') {
+      const { raw } = source.payload as { raw?: { incident_updates?: Array<{ id: string }> } };
+      counts.updates += new Set(raw?.incident_updates?.map(update => update.id)).size;
+    }
+  }
+  return counts;
+}
+
+/** Unchanged records in a catch-up still belong to an earlier import in the
+ * same installation and source lineage. Count their surviving native targets
+ * without adding those earlier writes to this job's cryptographic manifests. */
+async function statuspageNativeCounts(id: string, plan: ImportPlan, context: D1ImportContext, persisted: Awaited<ReturnType<typeof readD1PersistedImport>>) {
+  const { results } = await context.storage.database.prepare(`WITH RECURSIVE lineage AS (
+    SELECT job_id,previous_id,installation_id,namespace FROM ik_door_plans WHERE job_id=? AND namespace=?
+    UNION SELECT p.job_id,p.previous_id,p.installation_id,p.namespace FROM ik_door_plans p
+      JOIN lineage l ON p.id=l.previous_id AND p.installation_id=l.installation_id AND p.namespace=l.namespace
+  ) SELECT job_id FROM lineage`).bind(id, plan.namespace).all<{ job_id: string }>();
+  const jobs = new Set([id, ...results.map(row => row.job_id)]);
+  const source = new Set(plan.entries.map(entry => key(entry.source.kind, entry.source.sourceId)));
+  const targets = new Set(persisted.provenance.filter(row => !row.reversed && jobs.has(row.jobId)
+    && source.has(key(row.sourceKind, row.sourceId))).map(row => key(row.targetKind, row.targetId)));
+  return entityCounts(persisted.rows.filter(row => targets.has(key(row.targetKind, row.targetId))), plan.namespace);
 }
 
 /** Read-only receipt evidence. Stored plan, provenance and actual native values
@@ -108,7 +140,8 @@ export async function readImportVerification(id: string, context: D1ImportContex
     ...(plan.entries.some(entry => (entry.source.payload as { fieldLedger?: unknown }).fieldLedger) ? { fieldLedger: reportFromPlan(plan).fieldLedger } : {}),
     rowReconciliation: sorryRowReconciliation(sourcePlan) ?? null,
     unmapped: { count: items.length, itemManifestSha256: digest(items), items },
-    sourceCounts: entityCounts(expectedRows, sourcePlan.namespace), nativeCounts: entityCounts(actualRows, sourcePlan.namespace), manifests, differences, notifications,
+    sourceCounts: sourcePlan.namespace === 'statuspage' ? statuspageSourceCounts(sourcePlan) : entityCounts(expectedRows, sourcePlan.namespace),
+    nativeCounts: sourcePlan.namespace === 'statuspage' ? await statuspageNativeCounts(id, sourcePlan, context, persisted) : entityCounts(actualRows, sourcePlan.namespace), manifests, differences, notifications,
     unexplainedDifferences: Object.values(differences).reduce((total, count) => total + count, 0),
   };
 }

@@ -49,5 +49,6 @@ export async function rewordPublishedUpdate(
   const [result] = await db.batch([change, audit]);
   if (result.results.length !== 1) return { status: "stale" };
   // The new revision supersedes the source wording and its historical edit clock.
-  return { status: "saved", update: { ...row.update, ...next, updatedAt }, changed: true };
+  const [saved] = await projectIncidentUpdateWording(db, [{ ...row.update, ...next, updatedAt }]);
+  return { status: "saved", update: saved, changed: true };
 }

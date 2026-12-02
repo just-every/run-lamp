@@ -11,16 +11,19 @@ const paletteFields = {
   css_greens: "operational", css_yellows: "degraded", css_oranges: "partial", css_reds: "major", css_blues: "maintenance",
 } as const;
 
-/** The source Page is one reviewed target. Missing fields keep their current
- * native values. Unsupported properties are named without printing values. */
+/** The source Page is one reviewed target. Missing fields keep the native values
+ * that preceded the import. Unsupported properties are named without printing values. */
 export function mapPageSettings(page: Record<string, unknown>, current?: ImportedPageSettings): Mapped {
   if (!current) throw new Error("Set up the primary Lamp page before moving in its Statuspage settings.");
-  const { before_json, ...presentation } = current;
-  const value = { ...presentation, before_json: before_json ?? JSON.stringify(presentation) };
+  const { before_json, ...live } = current;
+  // A catch-up replaces the preceding source presentation. Its baseline
+  // retains the owner's settings and links from before the first import.
+  const presentation: typeof live = before_json ? JSON.parse(before_json) : live;
+  const value = { ...presentation, before_json: before_json ?? JSON.stringify(live) };
   const sourceId = String(page.id);
   const used = new Set(["id", "viewers_must_be_team_members", "ip_restrictions", "created_at", "updated_at"]);
   const notes: string[] = [];
-  const theme = themeSchema.parse(JSON.parse(current.theme));
+  const theme = themeSchema.parse(JSON.parse(presentation.theme));
   const collect = (key: string) => { used.add(key); return page[key]; };
   function copyText(key: string, column: "page_name" | "tagline", limit: number) {
     const raw = collect(key);
@@ -63,10 +66,10 @@ export function mapPageSettings(page: Record<string, unknown>, current?: Importe
     if (key === "support_url") theme.publicFooter = { ...(theme.publicFooter ?? defaultPublicFooter), contactUrl: safe.data };
     else if (!theme.headerLinks.some(existing => existing.href === safe.data)) theme.headerLinks.push({ label: "Website", href: safe.data });
   }
-  if (JSON.stringify(theme) !== JSON.stringify(themeSchema.parse(JSON.parse(current.theme)))) value.theme = JSON.stringify(theme);
+  if (JSON.stringify(theme) !== JSON.stringify(themeSchema.parse(JSON.parse(presentation.theme)))) value.theme = JSON.stringify(theme);
   const footer = collect("notifications_email_footer");
   if (typeof footer === "string") {
-    const branding = emailBrandingSchema.safeParse({ ...JSON.parse(current.email_branding), footer });
+    const branding = emailBrandingSchema.safeParse({ ...JSON.parse(presentation.email_branding), footer });
     if (branding.success) value.email_branding = JSON.stringify(branding.data);
     else notes.push("notifications_email_footer exceeds Lamp's plain-text footer constraints");
   }

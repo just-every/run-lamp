@@ -1,3 +1,5 @@
+import { mergeComponentUptime, type StatuspageUptime } from "./component-uptime";
+import type { OwnedPageSubscriber } from "./ownership.repository";
 import { mapStatuspageSubscriber } from "./statuspage-subscribers";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { mapPageSettings, type ImportedPageSettings } from "./page-settings";
@@ -7,6 +9,7 @@ import { attachPostmortem } from "./postmortems";
 import { mapTemplates } from "./templates";
 import { mostSevereState, type ComponentState, type IncidentLifecycle } from "../../shared/domain";
 import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
+import type { NativeStatuspageUpdate } from "./imported-update.repository";
 import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
 
 export type Row = Record<string, string | number | null>;
@@ -19,6 +22,9 @@ export interface Accounting { kind: string; sourceId: string; name: string; outc
 export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS / phone", webhook: "Webhook", slack: "Slack", teams: "Microsoft Teams" } as Record<string, string>)[mode] ?? mode;
 export interface Snapshot {
   page?: ImportedPageSettings;
+  ownedPageSubscribers?: Map<string, OwnedPageSubscriber>;
+  savedUptime?: Record<string, StatuspageUptime[]>;
+  savedClaims?: Record<string, Claim[]>;
   smsCountries?: string[];
   subscriberCounts: SubscriberCounts;
   incidentIncludeReport?: boolean;
@@ -38,7 +44,7 @@ export interface Snapshot {
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
 }
-export interface Mapped { kind: EntityKind; sourceId: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
+export interface Mapped { historyHash?: string; kind: EntityKind; sourceId: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
 
 /** Each native table group an imported entity owns, keyed by its owning column. */
 export const entityTables: Record<EntityKind, Record<string, string>> = {
@@ -76,7 +82,7 @@ const iso = (value: string) => new Date(value).toISOString();
 const bySourcePosition = (a: { id: string; position: number }, b: { id: string; position: number }) =>
   a.position - b.position || a.id.localeCompare(b.id);
 
-interface Claim { componentId: string; causeType: "standing-claim" | "incident" | "maintenance"; causeId: string | null; state: ComponentState | null; changedAt: string }
+export interface Claim { componentId: string; causeType: "standing-claim" | "incident" | "maintenance"; causeId: string | null; state: ComponentState | null; changedAt: string }
 
 /** Plans every native record of one move-in. Retroactive: published times are
  * the source's times, state history is derived from those claims, and nothing
@@ -149,12 +155,22 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   // Components carry their whole derived history, so they are planned after
   // every claim is known; the plan still applies them before what cites them.
   const componentResults: Mapped[] = [];
+  // Source reports present in this capture replace their old claims. All
+  // other reports still exist in Lamp and continue contributing to uptime.
+  const suppliedCauses = new Set(results.flatMap(row =>
+    row.value && (row.kind === "incident" || row.kind === "maintenance")
+      ? [row.value.tables[row.kind === "incident" ? "incidents" : "maintenance"][0].id] : []));
   orderedComponents.forEach((component, index) => {
     const native = components.get(component.id)!;
+    const ranges = mergeComponentUptime(snapshot.savedUptime?.[native.id] ?? [], data.statuspageUptime?.[component.id] ?? []);
     const groupId = nativeGroupId(component.group_id);
     const placement = groupId === null ? (snapshot.orders.has(native.id)
       ? snapshot.pageOrders.get(native.id) : pageOrder.get(`component:${component.id}`)) : undefined;
-    const own = claims.filter((claim) => claim.componentId === native.id).sort((a, b) => a.changedAt.localeCompare(b.changedAt));
+    const retained = (snapshot.savedClaims?.[native.id] ?? []).filter(claim => !suppliedCauses.has(claim.causeId));
+    const own = [...retained, ...claims.filter(claim => claim.componentId === native.id)];
+    own.sort((a, b) => a.changedAt.localeCompare(b.changedAt) || (statuspage
+      ? a.causeType.localeCompare(b.causeType) || (a.causeId ?? "").localeCompare(b.causeId ?? "") : 0));
+    const historyHash = statuspage && own.length ? sha256(JSON.stringify(own.map(claim => [claim.causeType, claim.causeId, claim.changedAt, claim.state]))) : undefined;
     const currentClaims = new Map<string, ComponentState>();
     for (const claim of own) {
       if (claim.changedAt > asOf) break;
@@ -175,10 +191,10 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     }
     const created = [native.created, ...own.map((claim) => claim.changedAt)].sort()[0];
     const history = deriveHistory(native.id, created, own, operatorId, asOf, identify);
-    componentResults.push({ kind: "component", sourceId: component.id, accounting: componentAccounting.get(component.id)!, value: { tables: {
+    componentResults.push({ kind: "component", historyHash, sourceId: component.id, accounting: componentAccounting.get(component.id)!, value: { tables: {
       components: [{ id: native.id, group_id: groupId, name: native.name, description: clip(component.description ?? "", 500), internal: 0, ...(component.only_show_if_degraded ? { only_show_if_degraded: 1 } : {}), display_order: snapshot.orders.get(native.id) ?? snapshot.maxComponentOrder + index + 1, ...(placement === undefined ? {} : { page_order: placement }), note: "",
         ...(statuspage && component.showcase !== undefined ? { statuspage_showcase: Number(component.showcase) } : {}),
-        ...(data.statuspageUptime?.[component.id] ? { statuspage_uptime_json: JSON.stringify(data.statuspageUptime[component.id]) } : {}),
+        ...(ranges.length ? { statuspage_uptime_json: JSON.stringify(ranges) } : {}),
         ...(statuspage && component.start_date ? { uptime_start_date: component.start_date } : {}), created_at: statuspage ? native.created : created, updated_at: statuspage ? iso(component.updated_at ?? component.created_at) : asOf }],
       ...(standing ? { component_standing_claims: [{ id: identify(`standing:${component.id}`, statuspage ? native.created : asOf), component_id: native.id, state: componentStates[component.status], operator_id: operatorId, created_at: asOf, updated_at: asOf }] } : {}),
       component_claim_events: history.events,
@@ -281,8 +297,8 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     }
     if (lifecycle === "Resolved") resolvedAt = publishedAt;
     const body = (update.body ?? "").trim() || name, points = Array.from(body);
-    // Native wording stays bounded, while the journal retains the whole source
-    // message for the read projection. Overflow is never Additional details.
+    // Keep the bounded native wording at a word boundary. The full published
+    // Statuspage message travels with the native update in a product backup.
     const prefix = points.slice(0, 250).join("");
     const boundary = body.length > prefix.length && !/\s/u.test(body[prefix.length] ?? "") ? prefix.search(/\s+\S*$/u) : prefix.length;
     const impact = wholeSourceText ? boundary > 0 ? prefix.slice(0, boundary).trimEnd() : "Imported update" : clip(body, 250);
@@ -291,9 +307,25 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     if (!wholeSourceText && points.length > 749) notes.add("long update text was shortened to Lamp's update fields");
     const stated = [...current.keys()].map((code) => components.get(code)!.name);
     const names = stated.length ? stated : listedNames;
-    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1,
+    const affectedAudience = clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250);
+    const createdAt = statuspage ? iso(update.created_at) : asOf;
+    const updatedAt = statuspage ? iso(update.updated_at ?? update.created_at) : asOf;
+    let presentation: NativeStatuspageUpdate | undefined;
+    if (statuspage && !publicFeed) {
+      const wording = update.body?.trim() ? update.body : name;
+      const audienceCodes = stated.length ? [...current.keys()] : (incident.components ?? []).map(row => row.id);
+      presentation = {
+        status: update.status, incidentCreatedAt: iso(incident.created_at), createdAt,
+        updatedAt: update.updated_at === null ? null : updatedAt, displayAt: update.display_at ? publishedAt : null,
+        ...(wording !== impact ? { fullBody: wording } : {}),
+        ...(!update.body?.trim() ? { blankBody: update.body } : {}),
+        affectedAudience, audienceComponentIds: [...new Set(audienceCodes.map(code => components.get(code)!.id))],
+      };
+    }
+    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), ...(statuspage ? { statuspage_id: update.id } : {}), incident_id: id, lifecycle, affected_audience: affectedAudience, customer_impact: impact, what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1,
       ...(changes.length ? { component_changes_json: JSON.stringify(changes) } : {}),
-      created_at: statuspage ? iso(update.created_at) : asOf, updated_at: statuspage ? iso(update.updated_at ?? update.created_at) : asOf });
+      ...(presentation ? { statuspage_update_json: JSON.stringify(presentation) } : {}),
+      created_at: createdAt, updated_at: updatedAt });
   }
   if (reopenedByLateUpdate) { lifecycle = "Resolved"; resolvedAt = sourceResolvedAt; }
   if (claimEndsAt) for (const code of current.keys()) claims.push({ componentId: components.get(code)!.id, causeType: "incident", causeId: id, state: null, changedAt: claimEndsAt });
@@ -307,6 +339,7 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
   const attached = [...current.entries()].map(([code, state]) => ({ id: identify(`incident-component:${incident.id}:${code}`, firstPublished), incident_id: id, component_id: components.get(code)!.id, component_name: components.get(code)!.name, state, relationship: "Primary", created_at: asOf, updated_at: asOf, published_at: firstPublished }));
   if (!attached.length && !allowUnattached) return { kind: "incident", sourceId: incident.id, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: "rejected", reason: independentImpact ? "No affected component with an explicit source state resolves in the saved responses; incident impact is not component-state evidence." : "It names no component in the saved responses; Lamp incidents attach at least one." }] };
   if (statuspage && lifecycles[incident.status]) lifecycle = lifecycles[incident.status];
+  if (pageWide && lifecycle !== "Resolved") notes.add("Attach a component before publishing the next update in Lamp; its imported history remains page-wide");
   const title = clip(name, 250);
   if (title !== name) notes.add("the title was shortened to 250 characters");
   return { kind: "incident", sourceId: incident.id, value: { tables: {
@@ -367,7 +400,7 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
       ...(update.body === null ? { bodyWasNull: true } : {}),
     } : {};
     return {
-      id: identify(`maintenance-update:${update.id}`, at(update)), maintenance_id: id,
+      id: identify(`maintenance-update:${update.id}`, at(update)), ...(statuspage ? { statuspage_id: update.id } : {}), maintenance_id: id,
       body: update.body ?? "", published_at: at(update),
       source_states: JSON.stringify({ status: update.authored_status === null ? null : update.status, components: changes, ...metadata }),
     };

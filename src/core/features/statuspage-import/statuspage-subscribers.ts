@@ -41,25 +41,41 @@ export function mapStatuspageSubscriber(
   const label = labels[mode as keyof typeof labels] ?? mode;
   const name = `${incidentScope ? "Incident " : ""}${label} subscriber`;
   const item = { kind: "subscriber" as const, sourceId, name, channels: [label] };
+  const prior = incidentScope ? undefined : snapshot.ownedPageSubscribers?.get(sourceId);
   const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId, accounting: [{ ...item, outcome: "skipped", reason }] });
+  function suspendOrSkip(reason: string): Mapped {
+    if (!prior) return skip(reason);
+    // A catch-up skip retains its previous target. Explicitly suspend the
+    // import-owned address when the new response can no longer authorize it.
+    // The door checks the previous native revision before applying this change.
+    const { sms_kind, webhook_format, ...recipient } = prior;
+    const deactivation = source.sourceCohort === "unsubscribed" ? "Unsubscribed at Statuspage"
+      : source.sourceCohort === "quarantined" || source.quarantined_at || source.purge_at ? "Quarantined at Statuspage"
+      : "Source subscription cannot be carried";
+    return { kind: "subscriber", sourceId, accounting: [{ ...item, outcome: "changed", subscriberState: "deactivated",
+      reason: `${reason} The previously imported page subscription is deactivated.` }], value: { tables: {
+      subscribers: [{ ...recipient, ...(sms_kind ? { sms_kind } : {}), ...(webhook_format !== "lamp" ? { webhook_format } : {}),
+        state: "deactivated", selection_mode: "selected", deactivation_reason: deactivation,
+        deactivated_at: source.quarantined_at ? new Date(source.quarantined_at).toISOString() : asOf, updated_at: asOf }],
+      subscriber_components: [],
+      ...(sms_kind ? { sms_subscriptions: [{ subscriber_id: prior.id, page_name: "", opt_in_wording: "", pending_since: "" }] } : {}),
+    } } };
+  }
   if (incidentScope && (!incident || incident.lifecycle === "Resolved")) return skip("Only an unresolved incident imported into Lamp can retain incident subscribers.");
-  if (source.page_access_user_id) return skip("Audience-specific access cannot be preserved on this public page.");
-  if (mode !== "email" && mode !== "webhook" && mode !== "sms") return skip(`Statuspage does not export a usable ${mode} destination for Lamp.`);
+  if (source.page_access_user_id) return suspendOrSkip("Audience-specific access cannot be preserved on this public page.");
+  if (mode !== "email" && mode !== "webhook" && mode !== "sms") return suspendOrSkip(`Statuspage does not export a usable ${mode} destination for Lamp.`);
   const email = validEmail(source.email);
   const contact = mode === "email" ? email : mode === "sms" ? smsNumber(source) : source.endpoint;
-  if (!contact) return skip(mode === "email" ? "No valid email address." : mode === "sms" ? "No unambiguous international phone number matches a supported source country." : "Missing webhook endpoint.");
-  if (mode === "webhook" && (!hasSafeWebhookDestination(contact) || !email)) return skip("A Statuspage webhook needs a public HTTPS endpoint and a valid contact email.");
+  if (!contact) return suspendOrSkip(mode === "email" ? "No valid email address." : mode === "sms" ? "No unambiguous international phone number matches a supported source country." : "Missing webhook endpoint.");
+  if (mode === "webhook" && (!hasSafeWebhookDestination(contact) || !email)) return suspendOrSkip("A Statuspage webhook needs a public HTTPS endpoint and a valid contact email.");
   const since = source.created_at ?? "1970-01-01T00:00:00.000Z";
-  const id = identify(`subscriber:${sourceId}`, since);
+  const id = !source.created_at && prior ? prior.id : identify(`subscriber:${sourceId}`, since);
   const address = mode === "webhook" ? new URL(contact).href : contact;
   let destination = address;
   if (incident) {
     const digest = sha256(address);
     const hash = btoa(String.fromCharCode(...digest.match(/../gu)!.map(pair => parseInt(pair, 16)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
     destination = `incident:${incident.id}:${mode}:${hash}`;
-    // The incident-specific list has no state filter. The quarantine
-    // timestamp explicitly disqualifies this person from an active follow.
-    if (source.quarantined_at || source.purge_at) return skip("Quarantined incident follower at the source.");
   }
 
   const cohort = source.sourceCohort === "unsubscribed" ? "unsubscribed"
@@ -73,18 +89,27 @@ export function mapStatuspageSubscriber(
   const previous = seen.get(destination);
   if (previous && previous.choices !== choices) throw new Error(`Subscriber records ${previous.sourceId} and ${sourceId} have the same destination but disagree on state, scope or contact. Reconcile the source records and review again.`);
   seen.set(destination, { sourceId, choices });
-  if (state !== "deactivated" && unknownScope) return skip("Missing component choices; whole-page consent cannot be inferred.");
-  if (state !== "deactivated" && missingComponents) return skip("A selected component is missing; preferences cannot be broadened.");
+  // A first-time quarantined follower is skipped. Catch-up must deactivate
+  // the follow this source previously imported. Check contradictory copies
+  // first, even if the quarantined row would otherwise be skipped.
+  if (incident && (source.quarantined_at || source.purge_at) && snapshot.destinations.get(destination) !== id) {
+    return skip("Quarantined incident follower at the source.");
+  }
+  if (state !== "deactivated" && unknownScope) return suspendOrSkip("Missing component choices; whole-page consent cannot be inferred.");
+  if (state !== "deactivated" && missingComponents) return suspendOrSkip("A selected component is missing; preferences cannot be broadened.");
   if (mode === "sms" && state !== "deactivated") {
     try { validateSmsPhone(address, snapshot.smsCountries); }
-    catch { return skip("This SMS country is disabled in Lamp. Enable the country in SMS settings and review the saved responses again."); }
+    catch { return suspendOrSkip("This SMS country is disabled in Lamp. Enable the country in SMS settings and review the saved responses again."); }
   }
-  if (previous && snapshot.destinations.get(destination) !== id) return skip(`Duplicate of subscriber ${previous.sourceId} with the same destination, state and choices.`);
-  if (snapshot.destinations.has(destination) && snapshot.destinations.get(destination) !== id) return skip("This destination already has a subscription in the same scope.");
+  if ((previous || snapshot.destinations.has(destination)) && snapshot.destinations.get(destination) !== id) {
+    const reason = previous ? `Duplicate of subscriber ${previous.sourceId} with the same destination, state and choices.`
+      : "This destination already has a subscription in the same scope.";
+    return state === "deactivated" || prior && prior.destination !== destination ? suspendOrSkip(reason) : skip(reason);
+  }
   snapshot.destinations.set(destination, id);
 
   const reason = cohort === "quarantined" ? "Quarantined at Statuspage" : cohort === "unsubscribed" ? "Unsubscribed at Statuspage" : null;
-  const sourceCreated = source.created_at ? new Date(source.created_at).toISOString() : asOf;
+  const sourceCreated = source.created_at ? new Date(source.created_at).toISOString() : prior?.created_at ?? asOf;
   // The native pending clock controls confirmations and erasure. A fresh
   // window preserves the pending record through the move without mailing it.
   const created = state === "pending" ? asOf : sourceCreated;
