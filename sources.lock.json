@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8007773089e6fbefd81717a10582da50200d1d42c8389f96272c0a20d3567e4a",
+      "sha256": "f58d8e22b175ac34c181864d6cdebc6e69e5ff17026a8a87ce0772f85e832cf3",
       "executable": false
     },
     "CLAUDE.md": {
@@ -660,7 +660,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "fd8525627c49a87c33880b2598d67e2aeccb367a464f215ffc384d2b313d152c",
+      "sha256": "8b458f44db427e5651fd0adc51cd30035f8230d4b9724baf5f8d495f23369dc4",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -3320,11 +3320,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "68334753a2742cfed7a7a75b3439f08f8608f541b8c6ac7e9206a58fed3e430f",
+      "sha256": "9f24ab0641d076fc29e5a2951b4e17daf350ef2cc950f6752663303c65b2b587",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "667e4d708ec7e0bec07ba67f09850a199cf30c959a83566cacf2afa5d31411f4",
+      "sha256": "aac1345d13374dafb2897a5465cd4fc3086393f475a0f6bdae34c08eefbb7704",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4836,11 +4836,11 @@
       "executable": false
     },
     "src/core/app/scheduled-tasks.ts": {
-      "sha256": "1367883f1017fcf15c6c480d9ff75f204edf721f3da08aae9a9edc9267d21571",
+      "sha256": "1fd6189c945b592a5931012481dfe6319d5861dc2c8b32be079acf7a2453e8ca",
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "6645dd764ccb94558e40e220c15a63dcc8e1581215ac7833df0cf0b8e2633e13",
+      "sha256": "c3f065b3526a64be520d755b151017dec92135eb45dd8f78ac29fdaf31774b67",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -6991,8 +6991,12 @@
       "sha256": "9838741374ce82718e68920040c74cb23530ffe2f0424a4c97e3b7fc364efe6c",
       "executable": false
     },
-    "src/core/features/statuspage-import/held-carry.repository.ts": {
-      "sha256": "ae96cf5e93dd50c9b44d274b6c446273afdbe0d4f1153d1d6904e7d69a7d7b14",
+    "src/core/features/statuspage-import/held-expiry.repository.ts": {
+      "sha256": "cfdacd7e000114168b517a6fb9385449caea370b2696114922fefd07084118dc",
+      "executable": false
+    },
+    "src/core/features/statuspage-import/held-sorry.ts": {
+      "sha256": "ea188ed9dd2e8f75bf78a4f3a3bcb8bf34994da515ba5b7fe3520d9665c01975",
       "executable": false
     },
     "src/core/features/statuspage-import/html-entities.json": {
@@ -7152,7 +7156,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/targets.ts": {
-      "sha256": "4bb27d51985a676e3182fb2faf1ae8326d4197807e4f59c5fe852dc43578c21b",
+      "sha256": "b2c3e25ebbb2799cc6dca975c2ab5d68d4f9f232189b2ad978e71af734937131",
       "executable": false
     },
     "src/core/features/statuspage-import/templates.ts": {

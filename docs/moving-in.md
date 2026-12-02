@@ -143,6 +143,12 @@ update to a carried subscriber the relay has not confirmed is recorded as
 suppressed and goes nowhere; Lamp keeps the subscription and sends it as soon as
 the relay accepts the address.
 
+An import made by a Lamp before 1.11.63 keeps its subscribers as that version
+left them: held for cutover (deleted 30 days after that import's review time, as
+before) or pending the invitation it offered (deleted at its 72-hour deadline).
+To bring them across subscribed, undo that import under **Your imports** and
+import the same saved responses again.
+
 Lamp serves its native public JSON at `/api/public/status`. It does not provide a
 provider-shaped JSON compatibility API by default. Cutover lists the selected
 source's unsupported API and feed paths. Replace old feed subscriptions with
@@ -511,9 +517,10 @@ a notice Lamp does not hold (such as the notice posted on Sorry after the move,
 which Sorry emails to its subscribers with a link to the moved hostname), and
 Sorry's subscribe, subscriber and manage-subscription pages (`/subscriber/...`,
 `/subscribers/...`, `/audience/...`). When the import carried Sorry's email
-subscribers, the page tells them they are still subscribed here, with the same
-choices and an unsubscribe link in every email; it offers the Subscribe form to
-everyone else. It is part of the same snapshot and goes with a complete undo.
+subscribers and Lamp mails them itself (email is on, and the page is not on
+Managed mail, whose relay does not yet take a carried list), the page says they
+were brought over and still get updates here, with an unsubscribe link in every
+email; anyone no update has reached is offered the Subscribe form. It is part of the same snapshot and goes with a complete undo.
 
 Eligible email candidates have `notify_by_email: true` and an email address,
 even when other channels are enabled or populated. SMS / phone, Slack, Microsoft

@@ -1,5 +1,4 @@
 import type { D1Database, D1Sql, D1TargetAdapter, D1UndoDependency, D1UndoEffect, TargetRow } from "../../../../modules/import-kit/src/d1/index.ts";
-import { HELD_REASONS } from "./held-carry.repository";
 import { insertJsonRows } from "../../../../modules/import-kit/src/d1/sets.ts";
 import { entityTables, type EntityKind, type NativeValue, type Row } from "./rows";
 import { allMarkers, fixedNativeColumns, markerTable, markerWhere, optionalNativeTables, sealedDefaults, tablesOf } from "./native-tables";
@@ -94,9 +93,6 @@ async function readCiting(db: D1Database, effects: D1UndoEffect[]) {
   return (table: string, id: string) => cited.get(`${table}:${id}`) ?? [];
 }
 
-const heldOrPending = (row: Row) => row.state === "pending" || (row.state === "deactivated" && HELD_REASONS.includes(String(row.deactivation_reason)));
-const carriedForm = (row: Row): Row => heldOrPending(row) ? { ...row, state: "active", deactivation_reason: null, deactivated_at: null } : row;
-
 /** Native writes for a Statuspage move-in. Every effect is one whole entity
  * (an incident with its updates, a component with its derived history), so
  * apply and undo commit or refuse it atomically with the kit's journal. */
@@ -114,15 +110,7 @@ export const statuspageTargets: D1TargetAdapter = {
       sql: row ? `EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql} AND revision=?)` : `NOT EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql})`,
       params: row ? [...where.params, id, row.revision] : [...where.params, id],
     }];
-    for (const [table, column] of Object.entries(tablesOf(kind))) {
-      const expected = row ? valueOf(row).tables[table] ?? [] : [];
-      if (!row && kind === "subscriber" && table === "subscribers") parts.push(anonymisedOnly(id));
-      else if (kind === "subscriber" && table === "subscribers" && expected.some(heldOrPending)) {
-        // A row an earlier Lamp imported held or pending is unchanged once carryHeldSubscribers makes it active.
-        const exact = exactRows(table, column, id, expected), carried = exactRows(table, column, id, expected.map(carriedForm));
-        parts.push({ sql: `((${exact.sql}) OR (${carried.sql}))`, params: [...exact.params ?? [], ...carried.params ?? []] });
-      } else parts.push(exactRows(table, column, id, expected));
-    }
+    for (const [table, column] of Object.entries(tablesOf(kind))) parts.push(!row && kind === "subscriber" && table === "subscribers" ? anonymisedOnly(id) : exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
     return parts;
   },
   write(row) {
