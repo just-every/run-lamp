@@ -8,6 +8,7 @@ import { startMiniflare } from '../e2e/worker-startup.mjs';
 import { randomBytes } from 'node:crypto';
 import { unstable_splitSqlQuery } from 'wrangler';
 import { authFixture, secret as sessionSecret } from '../auth-adoption/runtime.mjs';
+import { migrateOwner } from '../reference-storage/runtime.mjs';
 const require = createRequire(import.meta.url), wrangler = createRequire(require.resolve('wrangler'));
 const { Miniflare, convertV4MiniflareOptions } = wrangler('miniflare'), { build } = wrangler('esbuild');
 export const origin = 'https://app.example.test', page = 'https://status.example.test';
@@ -92,6 +93,7 @@ export async function runtime(t, keys, { configured = true, browser = false, req
     ]);
     const before = await db.prepare('SELECT * FROM operators').all();
     await apply(names.find(name => name.endsWith('_chat_desk_links.sql')));
+    await migrateOwner(db);
     assert.deepEqual((await db.prepare('SELECT * FROM operators').all()).results, before.results, 'populated prior-schema upgrade preserves operator attribution');
     const cookie = await authFixture(db, { origin: runtimeOrigin, owner: 'operator@example.test' }).signIn();
     const call = async (path, body, method = body === undefined ? 'GET' : 'POST', credential = cookie) => {
