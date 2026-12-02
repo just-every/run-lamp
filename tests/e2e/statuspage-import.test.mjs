@@ -1031,3 +1031,50 @@ test('MOVE-002 — compatible history preserves source-only update statuses, emp
     }
   }
 });
+
+test('MOVE-012 — saved uptime and historical maintenance changes respect public component visibility', async () => {
+  const journey = await openStatusJourney();
+  try {
+    const directory = 'tests/fixtures/statuspage/nacre/';
+    const source = name => JSON.parse(readFileSync(directory + name, 'utf8'));
+    const file = (name, value) => ({ name, text: JSON.stringify(value) });
+    const maintenance = source('incidents-scheduled.json').find(row => row.id === 'nm0000000003');
+    const [shown, hidden] = maintenance.components.map(ref => source('components.json').find(row => row.id === ref.id));
+    const hiddenChange = maintenance.incident_updates[0].affected_components.find(change => change.code === hidden.id);
+    hiddenChange.name = shown.name; // A name may coincide across visibility boundaries.
+    const range = source('uptime-' + shown.id + '.json');
+    range.uptime_percentage = 98.67891;
+    const files = [
+      file('page.json', source('page.json')), file('page-access-groups.json', []),
+      file('components.json', [
+        { ...shown, group_id: null, showcase: false },
+        { ...hidden, group_id: null, status: 'operational', only_show_if_degraded: true },
+      ]),
+      file('incidents-scheduled.json', [maintenance]), file('uptime-' + shown.id + '.json', range),
+    ];
+    const move = moveInDoor((path, body, headers) => journey.api(path, {
+      method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+    }));
+    const reviewed = await move.preview({ files });
+    assert.equal(reviewed.status, 200, reviewed.body.error);
+    const moved = await move.apply(reviewed.body);
+    assert.equal(moved.status, 200, moved.body.error);
+    await move.waitForPublication();
+    const readPublic = async path => (await journey.publicResponse(path)).json();
+    const native = (await journey.json('/api/app/components')).components.find(row => row.name === shown.name);
+    const ownerUptime = await journey.json('/api/app/components/' + native.id + '/history');
+    assert.deepEqual(ownerUptime.statuspageUptime.map(row => row.uptime_percentage), [range.uptime_percentage]);
+    const publicComponents = (await readPublic('/api/public/v1/components')).data;
+    assert.deepEqual(publicComponents.map(row => row.name), [shown.name]);
+    assert.ok(!Object.hasOwn(publicComponents[0], 'statuspageUptime'));
+    assert.ok(!(await journey.publicText('/')).includes(String(range.uptime_percentage)));
+    const ownerWindow = (await journey.json('/api/app/maintenance')).maintenance[0];
+    assert.ok(ownerWindow.importedUpdates.some(update => JSON.parse(update.sourceStates).components.some(c => c.code === hidden.id)));
+    const [publicWindow] = (await readPublic('/api/public/v1/maintenance')).data;
+    assert.equal(publicWindow.title, maintenance.name);
+    const publicChanges = publicWindow.importedUpdates.flatMap(update => JSON.parse(update.sourceStates).components);
+    assert.deepEqual([...new Set(publicChanges.map(change => change.code))], [shown.id]);
+    const [compatible] = (await readPublic('/api/v2/scheduled-maintenances.json')).scheduled_maintenances;
+    assert.deepEqual([...new Set(compatible.incident_updates.flatMap(update => update.affected_components.map(change => change.code)))], [shown.id]);
+  } finally { await journey.close(); }
+});

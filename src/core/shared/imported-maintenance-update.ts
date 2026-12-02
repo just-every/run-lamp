@@ -29,9 +29,9 @@ export function importedMaintenanceUpdateFacts(update: { sourceStates?: string; 
   };
 }
 
-export function importedMaintenanceChangeLines(update: { sourceStates?: string; publishedAt: string }, visibleNames?: readonly string[]): string[] {
+export function importedMaintenanceChangeLines(update: { sourceStates?: string; publishedAt: string }): string[] {
   return importedMaintenanceUpdateFacts(update).components.flatMap(change => {
-    if (!change.name || (visibleNames && !visibleNames.includes(change.name))) return [];
+    if (!change.name) return [];
     const before = change.old_status ? change.old_status.replaceAll("_", " ") + " → " : "";
     return [`${change.name}: ${before}${change.new_status.replaceAll("_", " ")}`];
   });

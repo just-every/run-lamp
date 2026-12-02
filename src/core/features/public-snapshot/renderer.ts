@@ -10,7 +10,7 @@ import { PRELAUNCH_ROBOTS_KEY, PRELAUNCH_ROBOTS_TXT } from "../prelaunch/policy"
 import { incidentFollowMarkup } from "../subscribers/incident-follow-markup";
 import { publicBrand, publicMasthead } from "./page-chrome";
 import { effectiveTemplate, renderTemplatePage, templateArtifacts } from "./templates/index";
-import { publicUpdate } from "./public-update";
+import { publicMaintenanceUpdate, publicUpdate } from "./public-update";
 import { incidentImpact } from "../../shared/incident-impact";
 import { reportMarkup } from "./report-markup";
 import { historyMonths, renderHistoryContent } from "./history";
@@ -84,14 +84,18 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   const windowStart = now - theme.historyDays * DAY;
   const uptimeWindow = theme.historyDays === REPORTING_DAYS ? undefined : { startsAt: windowStart, endsAt: now };
   const calendar = includeUptime ? reportingDays(windowStart, uptimeWindow ? now - 1 : now, source.settings.timezone) : undefined;
-  const components: PublicComponent[] = publicComponentOrder(source.components).map((component) => ({
-    ...component,
-    // COMP-006 fixes individual component derivation. The rollup policy is
-    // deliberately only for the single overall page status.
-    state: mostSevereState(claims.get(component.id) ?? []),
-    hideUptime: component.showcase === false || theme.hiddenUptimeComponentIds.includes(component.id),
-    uptime: includeUptime ? computeUptime(source, component.id, now, source.settings.timezone, policies, component.uptimeStartDate, uptimeWindow, calendar) : { percentage: null, trackingSince: null, coverageDays: 0, coverageMinutes: 0, marks: [] },
-  }));
+  const components: PublicComponent[] = publicComponentOrder(source.components).map(component => {
+    const hideUptime = component.showcase === false || theme.hiddenUptimeComponentIds.includes(component.id);
+    return {
+      ...component,
+      // COMP-006 fixes individual component derivation. The rollup policy is
+      // deliberately only for the single overall page status.
+      state: mostSevereState(claims.get(component.id) ?? []),
+      hideUptime,
+      statuspageUptime: hideUptime ? undefined : component.statuspageUptime,
+      uptime: includeUptime ? computeUptime(source, component.id, now, source.settings.timezone, policies, component.uptimeStartDate, uptimeWindow, calendar) : { percentage: null, trackingSince: null, coverageDays: 0, coverageMinutes: 0, marks: [] },
+    };
+  });
   if (theme.historyDays !== REPORTING_DAYS) for (const component of components) component.uptime.marks = component.uptime.marks.slice(-theme.historyDays);
   const visibleComponents = components.filter(isPublicComponentShown);
   // The page holds a record from its own set-up, or from its oldest incident or maintenance record when history moved
@@ -123,8 +127,10 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   for (const component of source.maintenanceComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId)).sort(inComponentOrder)) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
   const noticesByMaintenance = new Map<string, PublicMaintenance["notices"]>();
   for (const notice of source.maintenanceNotices) noticesByMaintenance.set(notice.maintenanceId, [...(noticesByMaintenance.get(notice.maintenanceId) ?? []), notice]);
+  const visibleNativeIds = new Set(visibleComponents.map(component => component.id));
+  const visibleSourceIds = new Set(visibleComponents.map(component => source.publicApiIds?.[component.id] ?? component.id));
   const maintenance = source.maintenance
-    .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], notices: noticesByMaintenance.get(item.id) ?? [], importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id) }))
+    .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], notices: noticesByMaintenance.get(item.id) ?? [], importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id).map(update => publicMaintenanceUpdate(update, visibleNativeIds, visibleSourceIds)) }))
     .filter((item) => source.protectedPage || attachedMaintenanceIds.has(item.id)) satisfies PublicMaintenance[];
   return { bounded: source.bounded, archive: source.archive, protectedPage: source.protectedPage, shareImage: source.shareImage, theme, prelaunch: source.prelaunch === true, subscriptionChannels: source.subscriptionChannels, incidentIncludeReport: source.incidentIncludeReport === true, metrics: source.metrics ?? [], websiteUrl: source.websiteUrl, origin: source.publicOrigin ?? `https://${source.settings.hostname}`, settings: source.settings, components, visibleComponents, reliability, marks, incidents, maintenance, oldestRecordAt: source.oldestRecordAt, generatedAt, policies, overall: policies.pageStatusRollup([...components.map((component) => component.state), ...(source.dependencies ?? []).filter(row => row.mode === "rollup" && row.state !== null).map(row => row.state!)]) };
 }
