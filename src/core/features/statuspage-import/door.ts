@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Hono } from 'hono';
 import type { OperatorAuth } from '@runeditrun/rer/modules/operator-auth';
-import { createImportDoorHandler, DoorError, type ImportDoorSource } from '../../../../modules/import-kit/src/door';
+import { createImportDoorHandler, DoorError, verifyImportGrant, type ImportDoorSource } from '../../../../modules/import-kit/src/door';
 import { createImportOperatorHandler } from '../../../../modules/import-kit/src/door/operator';
 import { canonicalJson, sha256, type D1Sql } from '../../../../modules/import-kit/src/d1/index';
 import type { Json } from '../../../../modules/import-kit/src/types';
@@ -17,10 +17,11 @@ import { openDoorAtFirstClaim } from './door-claim';
 import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
-import { reviewedPage } from './door-plan';
-import { reportFromPlan, subscriberChannelCounts } from './planning';
+import { moveInPlan, reviewedPage } from './door-plan';
+import { reportFromPlan } from './planning';
 import { withCredentialNames } from '../../../../modules/import-kit/src/provenance/credential-names';
 import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/authority';
+import type { ImportPlan } from '../../../../modules/import-kit/src/types';
 
 /** The whole upload is one JSON value, so one record may be the whole bundle.
  * It carries each saved response as JSON text, so it may take twice the 8 MiB
@@ -37,6 +38,7 @@ function expired(asOf: string | undefined) {
 const EXPIRED = 'This dry run has expired. Run the dry run again.';
 const CHANGED = 'The source or this page changed since the dry run. Review a fresh dry run.';
 type Prepared = Awaited<ReturnType<StatuspageImportService['prepareDoor']>> & { valueHash: string };
+const hasTeammates = (plan: ImportPlan) => plan.entries.some(entry => entry.source.kind === 'teammate');
 
 /** Lamp's one allow-list (adapters.ts `importSources`): every source Move in
  * offers, each one door namespace, for the owner's Move in and Business grants
@@ -181,6 +183,18 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       // Resolved once the grant is verified and before it is recorded: a Business
       // plan or apply of a dry run past its review window is refused and writes nothing.
       source:async namespace=> {
+        if (namespace === 'instatus' && (action === 'plan' || action === 'apply')) {
+          // The kit has already authenticated this grant before resolving its source.
+          const authorization = c.req.header('Authorization')!;
+          const { grant } = await verifyImportGrant(authorization.slice('Bearer '.length), claim);
+          if (grant.catchup === 'bounded') {
+            const saved = typeof input?.planId === 'string' ? await repository.planSnapshot(key, input.planId) : null;
+            const prepared = action === 'plan' ? await preparing(namespace) : null;
+            if (saved && hasTeammates(saved.plan) || prepared?.records.some(record => record.kind === 'teammate')) {
+              throw new DoorError('teammate_access_requires_review',409);
+            }
+          }
+        }
         const retained = isImportSource(namespace) && await refuseExpired(action, namespace, input);
         // The kit returns this complete, unapplied snapshot without parsing or
         // mapping. Changed bytes still prepare; expiry and grant checks still run.
@@ -194,7 +208,13 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     // come across subscribed and how many cannot. Counts only, never an address.
     const planned = await response.json() as { planId?: string };
     const saved = typeof planned.planId === 'string' ? await repository.planSnapshot(key, planned.planId) : null;
-    return c.json(saved ? { ...planned, subscriberChannels: subscriberChannelCounts(reportFromPlan(saved.plan).items) } : planned, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    if (!saved) return c.json(planned, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    const report = reportFromPlan(saved.plan);
+    const instatusReceipt = moveInPlan(saved.plan).namespace === 'instatus' ? {
+      entityCounts: report.counts,
+      exceptions: report.items.filter(item => item.outcome !== 'imported').map(({ kind, sourceId, outcome, reason }) => ({ kind, sourceId, outcome, reason })),
+    } : {};
+    return c.json({ ...planned, subscriberChannels: report.subscriberChannels, ...instatusReceipt }, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 
   // The owner's own Move in: the current owner session, same-origin requests,
@@ -217,6 +237,10 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const read = c.req.method === 'POST' && ['plan', 'apply', 'undo'].includes(action) ? await readFirst(c.req.raw) : undefined;
     if (read === null) return c.json({error:'request_too_large'},413);
     const input = read?.input ?? null, request = read?.request ?? c.req.raw;
+    if (name === 'instatus' && session.operator.role !== 'owner' && ['apply', 'undo'].includes(action) && typeof input?.planId === 'string') {
+      const saved = await repository.planSnapshot(key, input.planId);
+      if (saved && hasTeammates(saved.plan)) return c.json({error:'Only a Lamp Owner can apply or undo a teammate import.'},403);
+    }
     const approvalEmail = action === 'apply' && typeof input?.planId === 'string'
       ? await repository.approvalEmail(key, name, input.planId, principal, session.operator)
       : session.operator.email;

@@ -5,10 +5,12 @@ import type { SavedFile, SourceData, SourceIncident } from "../source";
 import { componentSchema, incidentSchema, maintenanceSchema, subscriberSchema } from "./schema";
 import { resolveInstatusGroups } from "./groups";
 import { readInstatusFiles, retainedInstatus } from "./saved";
+import { normalizeTeammates } from "./teammates";
 
 const statuses: Record<string, string> = { OPERATIONAL: "operational", UNDERMAINTENANCE: "under_maintenance", DEGRADEDPERFORMANCE: "degraded_performance", PARTIALOUTAGE: "partial_outage", MAJOROUTAGE: "major_outage" };
 const lifecycles = { INVESTIGATING: "investigating", IDENTIFIED: "identified", MONITORING: "monitoring", RESOLVED: "resolved", NOTSTARTEDYET: "scheduled", INPROGRESS: "in_progress", COMPLETED: "completed" } as const;
 const unpublished = (raw: Record<string, unknown>) => raw.shouldPublish === false || raw.published === false || raw.isPublished === false || raw.draft === true;
+const archived = (raw: Record<string, unknown>) => Boolean(raw.archivedAt || raw.deletedAt);
 const scoped = (raw: Record<string, unknown>) => raw.private === true || raw.useAllowList === true || (Array.isArray(raw.allowList) && raw.allowList.length > 0) || Boolean(raw.secureLink) || (Array.isArray(raw.audienceGroups) && raw.audienceGroups.length > 0);
 
 /** Normalizes documented Instatus REST reads into the common import mapping.
@@ -23,7 +25,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     return (row.siteId != null && row.siteId !== saved.page.id) || (site?.id != null && site.id !== saved.page.id);
   };
   const wrongPageHistory = (row: Record<string, unknown>) => wrongPage(row) || [row.components, row.updates].some((children) => Array.isArray(children) && children.some((child) => child && typeof child === "object" && wrongPage(child)));
-  for (const resource of ["components", "incidents", "maintenances", "subscribers"] as const) for (const row of saved.collections[resource]) {
+  for (const resource of ["components", "incidents", "maintenances", "subscribers", "teammates"] as const) for (const row of saved.collections[resource]) {
     if (wrongPageHistory(row)) throw new Error("An Instatus response contains a record belonging to a different page.");
   }
   for (const row of saved.details.values()) if (wrongPageHistory(row)) throw new Error("An Instatus maintenance detail belongs to a different page.");
@@ -32,7 +34,8 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   const records: SourceRecord[] = [], accounting: Accounting[] = [];
   const publicAddresses: Record<string, string[]> = {};
   const origins = new Map(saved.origins);
-  const componentIds = new Set(resolved.components.map((row) => row.id));
+  const archivedGroups = new Set(resolved.groups.filter(archived).map((row) => row.id));
+  const componentIds = new Set<string>();
   const created = saved.page.createdAt ?? "1970-01-01T00:00:00.000Z";
   function add(kind: string, raw: Record<string, unknown>, parentOrigin?: string) {
     const sourceId = String(raw.id), key = `${kind}:${sourceId}`;
@@ -42,27 +45,49 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     const payload = retainedInstatus(raw);
     records.push({ namespace: "instatus", kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
   }
-  function refusal(kind: string, row: Record<string, unknown>, reason: string, outcome: "skipped" | "rejected" = "rejected", channels?: string[]) {
+  function refusal(kind: string, row: Record<string, unknown>, reason: string, outcome: "skipped" | "rejected" | "changed" = "rejected", channels?: string[]) {
     accounting.push({ kind, sourceId: String(row.id), name: kind === "subscriber" ? "Instatus subscriber" : String(row.name ?? kind), outcome, reason, ...(channels ? { channels } : {}) });
   }
+  const teammates = normalizeTeammates(saved.collections.teammates, saved.teammateAccess);
+  if (teammates.people.length) data.teammates = teammates.people;
+  accounting.push(...teammates.accounting);
+  for (const row of saved.collections.teammates) add("teammate", { ...row, accessReview: teammates.reviews.get(String(row.id)) ?? null });
+  add("page", saved.page);
+  refusal("page", { id: saved.page.id, name: "Instatus page settings" },
+    "Source page settings are retained for review. Lamp keeps the destination page's branding, URL, locale and time zone.", "skipped");
   for (const group of resolved.groups) {
     if (wrongPage(group)) throw new Error("An Instatus visual group belongs to a different page.");
     const owner = resolved.components.find((row) => resolved.parentOf.get(row.id) === group.id);
     add("group", group, origins.has(`component:${group.id}`) ? `component:${group.id}` : `component:${owner?.id}`);
+    if (archivedGroups.has(group.id)) { refusal("group", group, "Archived or deleted in Instatus.", "skipped"); continue; }
+    if (group.description) refusal("group", group, "Lamp visual groups have no description field; the description is retained in the source record.", "changed");
     data.groups.push({ id: group.id, name: group.name, description: group.description, components: resolved.components.filter((row) => resolved.parentOf.get(row.id) === group.id).map((row) => row.id), position: group.order ?? 0, created_at: group.createdAt ?? created });
   }
   for (const row of resolved.components) {
     add("component", row);
     if (row.siteId && row.siteId !== saved.page.id) throw new Error("An Instatus component belongs to a different page.");
-    if (row.archivedAt || unpublished(row) || scoped(row)) throw new Error("Archived, unpublished or restricted Instatus components cannot be exposed on Lamp's public page.");
+    if (archived(row)) { refusal("component", row, "Archived or deleted in Instatus.", "skipped"); continue; }
+    if (archivedGroups.has(resolved.parentOf.get(row.id) ?? "")) { refusal("component", row, "Its visual group was archived or deleted in Instatus.", "skipped"); continue; }
     if (!row.status) throw new Error("An Instatus component is missing its documented status.");
+    componentIds.add(row.id);
+    const changes = [];
+    if (Array.from(row.name).length > 120) changes.push("Name shortened to 120 characters.");
+    if (Array.from(row.description ?? "").length > 500) changes.push("Description shortened to 500 characters.");
+    if (row.showUptime === false) changes.push("Lamp does not carry the per-component setting to hide uptime.");
+    if (changes.length) refusal("component", row, changes.join(" "), "changed");
     data.components.push({ id: row.id, name: row.name, description: row.description, group_id: resolved.parentOf.get(row.id), position: row.order ?? 0, status: statuses[row.status] as SourceData["components"][number]["status"], created_at: row.createdAt ?? created });
   }
   for (const raw of saved.collections.incidents) {
     const row = incidentSchema.parse(raw); add("incident", row);
+    if (archived(row) || row.updates.some(archived)) { refusal("incident", row, "Archived or deleted Instatus incident or update; it was not republished.", "skipped"); continue; }
     if (unpublished(row) || scoped(row) || row.updates.some((update) => unpublished(update) || scoped(update))) { refusal("incident", row, "Unpublished or audience-scoped incident history cannot be made public."); continue; }
-    if (row.components.some((component) => !componentIds.has(component.id) || !component.status)) { refusal("incident", row, "An affected component or its source status is absent from the saved Instatus responses."); continue; }
+    if (row.components.some((component) => !componentIds.has(component.id) || !component.status)) { refusal("incident", row, "An affected component is absent or archived, or its source status was not supplied."); continue; }
     if (new Set(row.updates.map((update) => update.id)).size !== row.updates.length) throw new Error("Instatus incident contains duplicate update identities.");
+    const changes = [];
+    if (row.user) changes.push("The original incident creator is retained in the source record. Lamp attributes the import to its operator.");
+    if (row.translations) changes.push("Translations are retained in the source record only.");
+    if (row.postmortem) changes.push("The supplied postmortem is retained in the source record only.");
+    if (changes.length) refusal("incident", row, changes.join(" "), "changed");
     data.incidents.push({ id: row.id, name: row.name, status: lifecycles[row.status], created_at: row.started, resolved_at: row.resolved, components: row.components.map(({ id }) => ({ id })), incident_updates: row.updates.map((update) => ({ id: `${row.id}:${update.id}`, status: lifecycles[update.status], body: update.message, created_at: update.createdAt ?? update.started, display_at: update.started, affected_components: row.components.map((component) => ({ code: component.id, new_status: statuses[component.status!] as SourceData["components"][number]["status"] })) })) });
   }
   for (const raw of saved.collections.maintenances) {
@@ -71,19 +96,23 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     const row = maintenanceSchema.parse({ ...list, ...detail, end: detail.end ?? list.end, duration: detail.duration ?? list.duration });
     add("maintenance", { id: detail.id, detail, list: raw });
     // An omitted detail flag cannot erase a known restriction in the list.
+    if ([list, detail, ...list.updates, ...detail.updates].some(archived)) { refusal("maintenance", row, "Archived or deleted Instatus maintenance or update; it was not republished.", "skipped"); continue; }
     if ([list, detail, ...list.updates, ...detail.updates].some((source) => unpublished(source) || scoped(source))) { refusal("maintenance", row, "Unpublished or audience-scoped maintenance history cannot be made public."); continue; }
-    if (row.components!.some((component) => !componentIds.has(component.id))) { refusal("maintenance", row, "A maintenance component is absent from the saved Instatus components."); continue; }
-    const applicableDuration = row.duration != null && (row.status === "COMPLETED" || row.autoEnd === true);
-    const derivedInstant = applicableDuration ? new Date(Date.parse(row.start) + row.duration! * 60_000) : undefined;
+    if (row.components!.some((component) => !componentIds.has(component.id))) { refusal("maintenance", row, "A maintenance component is absent or archived in the saved Instatus components."); continue; }
+    const derivedInstant = row.duration != null ? new Date(Date.parse(row.start) + row.duration * 60_000) : undefined;
     if (derivedInstant && !Number.isFinite(derivedInstant.getTime())) { refusal("maintenance", row, "Maintenance duration exceeds the supported date range."); continue; }
     const derivedEnd = derivedInstant?.toISOString();
     if (row.end && derivedEnd && Date.parse(row.end) !== Date.parse(derivedEnd)) { refusal("maintenance", row, "Maintenance end contradicts its documented duration in minutes."); continue; }
     const end = row.end ?? derivedEnd;
     if (!end || Date.parse(end) <= Date.parse(row.start)) { refusal("maintenance", row, "Maintenance has no valid end or applicable duration in minutes."); continue; }
     if (new Set(row.updates.map((update) => update.id)).size !== row.updates.length) throw new Error("Instatus maintenance contains duplicate update identities.");
-    const window: SourceIncident = { id: row.id, name: row.name, status: lifecycles[row.status], created_at: row.start, scheduled_for: row.start, scheduled_until: end, resolved_at: row.status === "COMPLETED" ? end : undefined, components: row.components!.map(({ id }) => ({ id })), incident_updates: row.updates.map((update) => ({ id: `${row.id}:${update.id}`, status: lifecycles[update.status], body: update.message, created_at: update.createdAt ?? update.started, display_at: update.started })) };
+    const window: SourceIncident = { id: row.id, name: row.name, status: lifecycles[row.status], created_at: row.start, scheduled_for: row.start, scheduled_until: end, scheduled_auto_in_progress: row.autoStart, scheduled_auto_completed: row.autoEnd, resolved_at: row.status === "COMPLETED" ? end : undefined, components: row.components!.map(({ id }) => ({ id })), incident_updates: row.updates.map((update) => ({ id: `${row.id}:${update.id}`, status: lifecycles[update.status], body: update.message, created_at: update.createdAt ?? update.started, display_at: update.started })) };
     data.maintenance.push(window);
-    if (!row.end) accounting.push({ kind: "maintenance", sourceId: row.id, name: row.name, outcome: "changed", reason: `End derived from start plus ${row.duration} documented minutes (${row.status === "COMPLETED" ? "completed duration" : "autoEnd planned duration"}); ${row.updates.length} updates retained silently.` });
+    const changes = [];
+    if (!row.end) changes.push(`End derived from start plus ${row.duration} documented minutes.`);
+    if (Array.from(row.name).length > 250) changes.push("Title shortened to 250 characters.");
+    if (row.notifyEarly || row.notifyStart != null || row.notifyEnd != null) changes.push("Instatus per-window notification settings are retained in the source record only.");
+    if (changes.length) refusal("maintenance", row, changes.join(" "), "changed");
   }
   for (const raw of saved.collections.subscribers) {
     const row = subscriberSchema.parse(raw); add("subscriber", row);

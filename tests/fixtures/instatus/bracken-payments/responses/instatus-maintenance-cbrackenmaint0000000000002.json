@@ -1,0 +1,78 @@
+{
+  "id": "cbrackenmaint0000000000002",
+  "name": "Network failover exercise",
+  "status": "COMPLETED",
+  "start": "2025-06-14T01:15:00.000+05:30",
+  "duration": 67,
+  "notifyStart": true,
+  "notifyEnd": true,
+  "notifyEarly": false,
+  "notifyMinutes": 60,
+  "autoStart": false,
+  "autoEnd": true,
+  "updates": [
+    {
+      "id": "cbrackenmaint0000000000002u01",
+      "message": "Settlement will queue briefly. Pagamentos continuam disponíveis.",
+      "messageHtml": "<p>Settlement will queue briefly. Pagamentos continuam disponíveis.</p>",
+      "status": "NOTSTARTEDYET",
+      "notify": true,
+      "started": "2025-06-13T01:15:00.000+05:30",
+      "ended": null,
+      "duration": null,
+      "createdAt": "2025-06-13T01:17:00.000+05:30"
+    },
+    {
+      "id": "cbrackenmaint0000000000002u02",
+      "message": "The maintenance window has opened.",
+      "messageHtml": "<p>The maintenance window has opened.</p>",
+      "status": "INPROGRESS",
+      "notify": true,
+      "started": "2025-06-14T01:15:00.000+05:30",
+      "ended": null,
+      "duration": null,
+      "createdAt": "2025-06-14T01:17:00.000+05:30"
+    },
+    {
+      "id": "cbrackenmaint0000000000002u03",
+      "message": "Maintenance is complete. Backlogs have cleared.",
+      "messageHtml": "<p>Maintenance is complete. Backlogs have cleared.</p>",
+      "status": "COMPLETED",
+      "notify": true,
+      "started": "2025-06-14T02:22:00.000+05:30",
+      "ended": null,
+      "duration": null,
+      "createdAt": "2025-06-14T02:24:00.000+05:30"
+    }
+  ],
+  "components": [
+    {
+      "id": "cbrackencomponent000000008",
+      "name": "Asia–Pacific routing",
+      "status": "DEGRADEDPERFORMANCE",
+      "showUptime": true,
+      "site": {
+        "id": "cbrackenstatus000000000001",
+        "name": "Bracken Payments",
+        "subdomain": "bracken-payments",
+        "color": null,
+        "logoUrl": null,
+        "publicEmail": null
+      }
+    },
+    {
+      "id": "cbrackencomponent000000013",
+      "name": "Documentation",
+      "status": "OPERATIONAL",
+      "showUptime": true,
+      "site": {
+        "id": "cbrackenstatus000000000001",
+        "name": "Bracken Payments",
+        "subdomain": "bracken-payments",
+        "color": null,
+        "logoUrl": null,
+        "publicEmail": null
+      }
+    }
+  ]
+}

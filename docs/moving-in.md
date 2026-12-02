@@ -669,17 +669,48 @@ also absent. A missing component or group `order` defaults to `0`. This
 timestamp is a source-normalization default; Lamp timestamps native groups at
 import time.
 
-Incident update chronology uses `started`, preserving supplied creation
-metadata separately. Maintenance uses its explicit end, or an end derived from
-documented duration minutes when completed or configured to end automatically.
-Missing or contradictory required ends are refused. Every maintenance update
-is retained as history without lifecycle notices or replayed notifications.
+Incident update chronology uses `started`. The owner and public incident
+history show the complete original `message`. Creation metadata, original
+incident creators, translations and rich HTML stay in the retained source.
+Inline links and embedded media found only in that HTML are named in the
+report by update ID. Lamp never fetches them. Archived components and history
+are accounted for and left off the public page.
+
+Maintenance uses its explicit end or the documented duration in minutes,
+including manually started or ended windows. Missing or contradictory ends
+are refused. The source's `autoStart` and `autoEnd` switches carry over when
+supplied. Each maintenance update is counted once from its detail response.
+Past windows and their historical updates create no lifecycle notices or
+replayed notifications.
+
+The saved job and dry run count incident and maintenance updates separately.
+Each update left out with its parent has its own source ID and reason. The
+page record anchors the import to the selected project. The destination
+keeps its own page branding, domain, locale and time zone.
 
 Only confirmed, approved, email-only subscribers come across, subscribed. Unconfirmed,
 unapproved, unsubscribed or deleted rows and unsupported phone, webhook or chat
 subscriptions are skipped with reasons. Component preferences must resolve
 and are never widened. Capability fields such as tokens, component automation
 addresses and webhook credentials are omitted from retained source records.
+
+For teammates, save every unchanged array from
+[`GET /v1/:page_id/team`](https://instatus.com/help/api/teammates) as
+`instatus-teammates.json`, `instatus-teammates-2.json`, and so on. The team
+response provides identities and omits membership state and role. Include the
+owner's separate `instatus-teammate-access.json` review alongside the responses.
+It has the selected `pageId` and a `teammates` array. Each entry has the
+Instatus team row `id`, `status` (`active`, `pending`, or `inactive`),
+the Instatus `permission`, and the owner's selected `lampRole`
+(`communicator`, `responder`, or `viewer`) for active non-owners. Review these
+against the source team's settings. `FULL` can only match the existing Lamp
+Owner and takes no `lampRole`. Lamp reports unresolved, pending, inactive,
+and unsupported roles without granting access. Approved members arrive active
+and can use the installation's normal sign-in. The import sends no invitations.
+The dry run names the selected Lamp roles. Business requires an explicit review
+for imports with teammate files, including catch-up. A later source change to
+an imported member's access is reviewed in Lamp's Operators settings. Undo
+leaves used or edited accounts with their existing access.
 
 The optional summary file preserves exact supplied public URLs from
 `activeIncidents`, `activeMaintenances` and `recentlyResolvedIncidents`, matched
@@ -808,4 +839,7 @@ query per table, not one per record.
 Subscribers arriving through Business come across subscribed, as they do through
 Move in, and Business's dry run (`plan`) answers `subscriberChannels`: for each
 channel the source rows had, `read`, `carried` and `notCarried` counts, never an
-address. Imported history never queues notices.
+address. For Instatus, `plan` also returns `entityCounts` by record kind and
+`exceptions` with affected source IDs, outcomes and reasons. `imported` and
+`changed` both count toward carried records. Compare the review with the completed
+plan's signed `reconcile` response. Imported history never queues notices.

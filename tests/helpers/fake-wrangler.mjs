@@ -26,16 +26,17 @@ async function execute(sql) {
 }
 
 if (group === 'd1' && command === 'migrations' && rest[0] === 'apply') {
-  await execute('CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)');
-  const [ledger] = await execute('SELECT name FROM d1_migrations ORDER BY name');
+  const migrationTable = /^migrations_table\s*=\s*"([A-Za-z_][A-Za-z0-9_]*)"/m.exec(config)?.[1] ?? 'd1_migrations';
+  await execute(`CREATE TABLE IF NOT EXISTS ${migrationTable} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)`);
+  const [ledger] = await execute(`SELECT name FROM ${migrationTable} ORDER BY name`);
   const directory = /^migrations_dir\s*=\s*"([^"]+)"/m.exec(config)[1];
   const pending = readdirSync(directory).filter(name => name.endsWith('.sql')).sort().filter(name => !ledger.results.some(row => row.name === name));
   const limit = Number(process.env.LAMP_FAKE_WRANGLER_LIMIT ?? Infinity);
   for (const name of pending.slice(0, limit)) {
     // Wrangler commits the file and its applied marker together.
-    await execute(readFileSync(resolve(directory, name), 'utf8') + `\n; INSERT INTO d1_migrations (name) VALUES (${literal(name)});`);
+    await execute(readFileSync(resolve(directory, name), 'utf8') + `\n; INSERT INTO ${migrationTable} (name) VALUES (${literal(name)});`);
   }
-  state.applied = (await execute('SELECT name FROM d1_migrations ORDER BY name'))[0].results.map(row => row.name);
+  if (migrationTable === 'd1_migrations') state.applied = (await execute('SELECT name FROM d1_migrations ORDER BY name'))[0].results.map(row => row.name);
   save();
   if (process.env.LAMP_FAKE_WRANGLER_INTERRUPT === 'true' && pending.length) {
     console.error('Synthetic interruption after committed migrations');

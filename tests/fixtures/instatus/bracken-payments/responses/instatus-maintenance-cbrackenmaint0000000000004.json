@@ -1,0 +1,56 @@
+{
+  "id": "cbrackenmaint0000000000004",
+  "name": "Merchant exports index rebuild",
+  "status": "NOTSTARTEDYET",
+  "start": "2026-12-15T01:15:00.000+05:30",
+  "duration": 69,
+  "notifyStart": true,
+  "notifyEnd": true,
+  "notifyEarly": false,
+  "notifyMinutes": 60,
+  "autoStart": true,
+  "autoEnd": true,
+  "updates": [
+    {
+      "id": "cbrackenmaint0000000000004u01",
+      "message": "Settlement will queue briefly. Pagamentos continuam disponíveis.",
+      "messageHtml": "<p>Settlement will queue briefly. Pagamentos continuam disponíveis.</p>",
+      "status": "NOTSTARTEDYET",
+      "notify": true,
+      "started": "2026-12-14T01:15:00.000+05:30",
+      "ended": null,
+      "duration": null,
+      "createdAt": "2026-12-14T01:17:00.000+05:30"
+    }
+  ],
+  "components": [
+    {
+      "id": "cbrackencomponent000000010",
+      "name": "UK settlement",
+      "status": "OPERATIONAL",
+      "showUptime": true,
+      "site": {
+        "id": "cbrackenstatus000000000001",
+        "name": "Bracken Payments",
+        "subdomain": "bracken-payments",
+        "color": null,
+        "logoUrl": null,
+        "publicEmail": null
+      }
+    },
+    {
+      "id": "cbrackencomponent000000012",
+      "name": "Partner webhooks",
+      "status": "OPERATIONAL",
+      "showUptime": true,
+      "site": {
+        "id": "cbrackenstatus000000000001",
+        "name": "Bracken Payments",
+        "subdomain": "bracken-payments",
+        "color": null,
+        "logoUrl": null,
+        "publicEmail": null
+      }
+    }
+  ]
+}

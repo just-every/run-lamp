@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { retireD1ImportCustody, type D1ImportContext, type D1Sql } from '../../../../modules/import-kit/src/d1/index.ts';
 import { statuspageTargets } from './targets';
 
-/** A subscriber leaving Lamp, with the exact addresses they were known by. */
+/** A person leaving Lamp, with the exact addresses they were known by. */
 export interface CustodySubject { id: string; values: string[] }
 
 /** Lamp's own read of the door's retained plan snapshots, upload bundles and
@@ -29,10 +29,10 @@ async function doorTexts(db: D1Database): Promise<string[]> {
 /** Which subjects import custody holds: a subscriber an import created, or an
  * address inside a retained door bundle or plan snapshot. Those are erased
  * through the kit; anyone else is an ordinary native deletion. */
-export async function subjectsInCustody(db: D1Database, subjects: CustodySubject[]): Promise<CustodySubject[]> {
+export async function subjectsInCustody(db: D1Database, subjects: CustodySubject[], kind: 'subscriber' | 'teammate' = 'subscriber'): Promise<CustodySubject[]> {
   if (!subjects.length) return [];
-  const imported = new Set((await db.prepare("SELECT DISTINCT target_id AS id FROM ik_provenance WHERE destination='lamp' AND target_kind='subscriber' AND target_id IN (SELECT value FROM json_each(?))")
-    .bind(JSON.stringify(subjects.map((subject) => subject.id))).all<{ id: string }>()).results.map((row) => row.id));
+  const imported = new Set((await db.prepare("SELECT DISTINCT target_id AS id FROM ik_provenance WHERE destination='lamp' AND target_kind=? AND target_id IN (SELECT value FROM json_each(?))")
+    .bind(kind, JSON.stringify(subjects.map((subject) => subject.id))).all<{ id: string }>()).results.map((row) => row.id));
   if (subjects.every((subject) => imported.has(subject.id))) return subjects;
   // Addresses compare case-insensitively: a source may spell one in any case.
   const texts = (await doorTexts(db)).map((text) => text.toLowerCase());
@@ -47,10 +47,26 @@ export async function subjectsInCustody(db: D1Database, subjects: CustodySubject
  * admission, checked before and after the batch's writes. Lamp's archives never
  * carry import custody, so `checkpoint`, the deletion's record, fences it. */
 export async function retireSubscriberCustody(db: D1Database, subject: CustodySubject, native: D1Sql[], checkpoint: D1Sql[], authorization: { principalId: string; authority: D1Sql }) {
+  return retirePersonCustody(db, 'subscriber', subject, native, checkpoint, authorization);
+}
+
+export async function retirePersonCustody(db: D1Database, kind: 'subscriber' | 'teammate', subject: CustodySubject, native: D1Sql[], checkpoint: D1Sql[], authorization: { principalId: string; authority: D1Sql }) {
   const context: D1ImportContext = {
-    destination: 'lamp', namespace: 'subscriber-erasure', mappingVersion: '1',
-    storage: { database: db as never, targets: statuspageTargets },
+    destination: 'lamp', namespace: `${kind}-erasure`, mappingVersion: '1',
+    storage: { database: db as never, targets: kind === 'teammate' ? {
+      ...statuspageTargets,
+      matchesParts(row, destination, targetKind, id) {
+        // A teammate may have matched an existing Lamp account without creating
+        // an owned target. The erasure checkpoint fences that native account.
+        if (!row && targetKind === 'teammate') return [{ sql: 'NOT EXISTS(SELECT 1 FROM statuspage_import_teammate_targets WHERE id=?)', params: [id] }];
+        return statuspageTargets.matchesParts!(row, destination, targetKind, id);
+      },
+    } : statuspageTargets },
     authorization: { principalId: authorization.principalId, predicate: () => authorization.authority },
   };
-  return retireD1ImportCustody({ target: { kind: 'subscriber', id: subject.id }, values: subject.values.filter(Boolean) }, native, context, checkpoint);
+  const values = subject.values.filter(Boolean);
+  return retireD1ImportCustody({ target: { kind, id: subject.id }, values, ...(kind === 'teammate' ? { related: { source(record) {
+    const email = (record.payload as { raw?: { user?: { email?: unknown } } } | null)?.raw?.user?.email;
+    return record.kind === kind && typeof email === 'string' && values.some(value => value.toLowerCase() === email.toLowerCase());
+  } } } : {}) }, native, context, checkpoint);
 }

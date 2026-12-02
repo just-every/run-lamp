@@ -1,0 +1,43 @@
+{
+  "page": {
+    "name": "Bracken Payments",
+    "url": "https://status.bracken.example.com",
+    "status": "SOMEDEGRADEDPERFORMANCE"
+  },
+  "activeIncidents": [
+    {
+      "id": "cbrackenincident0000000018",
+      "name": "Elevated latency in Asia–Pacific",
+      "started": "2026-12-02T18:30:00.000+09:00",
+      "status": "MONITORING",
+      "impact": "DEGRADEDPERFORMANCE",
+      "url": "https://status.bracken.example.com/incident/cbrackenincident0000000018",
+      "updatedAt": "2026-12-02T18:50:00.000+09:00",
+      "lastUpdate": {
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "createdAt": "2026-12-02T18:52:00.000+09:00"
+      }
+    }
+  ],
+  "activeMaintenances": [
+    {
+      "id": "cbrackenmaint0000000000004",
+      "name": "Merchant exports index rebuild",
+      "start": "2026-12-15T01:15:00.000+05:30",
+      "status": "NOTSTARTEDYET",
+      "duration": "69",
+      "url": "https://status.bracken.example.com/maintenance/cbrackenmaint0000000000004",
+      "updatedAt": "2026-12-14T01:15:00.000+05:30"
+    }
+  ],
+  "recentlyResolvedIncidents": [
+    {
+      "id": "cbrackenincident0000000001",
+      "name": "Checkout delay — São Paulo",
+      "started": "2026-12-01T09:05:00.000-03:00",
+      "resolved": "2026-12-01T09:50:00.000-03:00",
+      "impact": "PARTIALOUTAGE",
+      "url": "https://status.bracken.example.com/incident/cbrackenincident0000000001"
+    }
+  ]
+}

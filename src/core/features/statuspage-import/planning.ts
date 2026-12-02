@@ -1,3 +1,4 @@
+import { instatusUpdateItems } from "./instatus/receipt";
 import type { SorryRead } from "./sorry/read";
 import type { SorryField } from "./sorry/schema";
 import { cutoverFromPlan, type CutoverPreview } from "./cutover";
@@ -138,7 +139,7 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   return { namespace, source: { records, artifacts: read.artifacts, diagnostics: [] }, entries, mapping };
 }
 
-export type CountKind = EntityKind | "postmortem";
+export type CountKind = EntityKind | "postmortem" | "page" | "incident-update" | "maintenance-update";
 export type Counts = Record<CountKind, { read: number; imported: number; changed: number; skipped: number; rejected: number; "kept-private": number }>;
 /** Source subscribers by channel: how many rows had it, how many came across subscribed, how many did not. Lamp carries
  * Email; every other channel a source row had is counted here as not carried, never dropped silently. */
@@ -162,9 +163,17 @@ export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; li
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
   plan = moveInPlan(plan);
-  const items = plan.entries.flatMap((entry) => entry.erased ? [] : ((entry.source.payload as { accounting?: Accounting[] }).accounting ?? []));
-  const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
+  const items = plan.entries.flatMap(entry => {
+    if (entry.erased) return [];
+    const rows = (entry.source.payload as { accounting?: Accounting[] }).accounting ?? [];
+    return plan.namespace === "instatus" ? [...rows, ...instatusUpdateItems(entry, rows)] : rows;
+  });
+  const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template", "teammate"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
   if (plan.namespace === "statuspage" || items.some(item => item.kind === "postmortem")) kinds.push("postmortem");
+  if (plan.namespace === "instatus") {
+    kinds.push("incident-update", "maintenance-update");
+    if (items.some(item => item.kind === "page")) kinds.unshift("page");
+  }
   const counts = Object.fromEntries((kinds as CountKind[]).map((kind) => [kind, { read: 0, imported: 0, changed: 0, skipped: 0, rejected: 0, "kept-private": 0 }])) as Counts;
   for (const item of items) { counts[item.kind as CountKind].read += 1; counts[item.kind as CountKind][item.outcome] += 1; }
   // Sorry parents become groups only. Count the native records the import

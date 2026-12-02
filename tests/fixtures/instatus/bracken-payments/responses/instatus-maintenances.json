@@ -1,0 +1,172 @@
+[
+  {
+    "id": "cbrackenmaint0000000000001",
+    "name": "EU settlement database upgrade",
+    "status": "COMPLETED",
+    "start": "2025-05-14T01:15:00.000+05:30",
+    "duration": 66,
+    "notifyStart": true,
+    "notifyEnd": true,
+    "notifyEarly": false,
+    "notifyMinutes": 60,
+    "autoStart": false,
+    "autoEnd": true,
+    "updates": [
+      {
+        "id": "cbrackenmaint0000000000001u01",
+        "message": "Settlement will queue briefly. Pagamentos continuam disponíveis.",
+        "messageHtml": "<p>Settlement will queue briefly. Pagamentos continuam disponíveis.</p>",
+        "status": "NOTSTARTEDYET",
+        "notify": true,
+        "started": "2025-05-13T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-13T01:17:00.000+05:30"
+      },
+      {
+        "id": "cbrackenmaint0000000000001u02",
+        "message": "The maintenance window has opened.",
+        "messageHtml": "<p>The maintenance window has opened.</p>",
+        "status": "INPROGRESS",
+        "notify": true,
+        "started": "2025-05-14T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-14T01:17:00.000+05:30"
+      },
+      {
+        "id": "cbrackenmaint0000000000001u03",
+        "message": "Maintenance is complete. Backlogs have cleared.",
+        "messageHtml": "<p>Maintenance is complete. Backlogs have cleared.</p>",
+        "status": "COMPLETED",
+        "notify": true,
+        "started": "2025-05-14T02:21:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-14T02:23:00.000+05:30"
+      }
+    ]
+  },
+  {
+    "id": "cbrackenmaint0000000000002",
+    "name": "Network failover exercise",
+    "status": "COMPLETED",
+    "start": "2025-06-14T01:15:00.000+05:30",
+    "duration": 67,
+    "notifyStart": true,
+    "notifyEnd": true,
+    "notifyEarly": false,
+    "notifyMinutes": 60,
+    "autoStart": false,
+    "autoEnd": true,
+    "updates": [
+      {
+        "id": "cbrackenmaint0000000000002u01",
+        "message": "Settlement will queue briefly. Pagamentos continuam disponíveis.",
+        "messageHtml": "<p>Settlement will queue briefly. Pagamentos continuam disponíveis.</p>",
+        "status": "NOTSTARTEDYET",
+        "notify": true,
+        "started": "2025-06-13T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-13T01:17:00.000+05:30"
+      },
+      {
+        "id": "cbrackenmaint0000000000002u02",
+        "message": "The maintenance window has opened.",
+        "messageHtml": "<p>The maintenance window has opened.</p>",
+        "status": "INPROGRESS",
+        "notify": true,
+        "started": "2025-06-14T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-14T01:17:00.000+05:30"
+      },
+      {
+        "id": "cbrackenmaint0000000000002u03",
+        "message": "Maintenance is complete. Backlogs have cleared.",
+        "messageHtml": "<p>Maintenance is complete. Backlogs have cleared.</p>",
+        "status": "COMPLETED",
+        "notify": true,
+        "started": "2025-06-14T02:22:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-14T02:24:00.000+05:30"
+      }
+    ]
+  },
+  {
+    "id": "cbrackenmaint0000000000003",
+    "name": "Rotate reporting database replicas",
+    "status": "COMPLETED",
+    "start": "2025-07-14T01:15:00.000+05:30",
+    "duration": 68,
+    "notifyStart": true,
+    "notifyEnd": true,
+    "notifyEarly": false,
+    "notifyMinutes": 60,
+    "autoStart": false,
+    "autoEnd": true,
+    "updates": [
+      {
+        "id": "cbrackenmaint0000000000003u01",
+        "message": "Settlement will queue briefly. Pagamentos continuam disponíveis.",
+        "messageHtml": "<p>Settlement will queue briefly. Pagamentos continuam disponíveis.</p>",
+        "status": "NOTSTARTEDYET",
+        "notify": true,
+        "started": "2025-07-13T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-13T01:17:00.000+05:30"
+      },
+      {
+        "id": "cbrackenmaint0000000000003u02",
+        "message": "The maintenance window has opened.",
+        "messageHtml": "<p>The maintenance window has opened.</p>",
+        "status": "INPROGRESS",
+        "notify": true,
+        "started": "2025-07-14T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-14T01:17:00.000+05:30"
+      },
+      {
+        "id": "cbrackenmaint0000000000003u03",
+        "message": "Maintenance is complete. Backlogs have cleared.",
+        "messageHtml": "<p>Maintenance is complete. Backlogs have cleared.</p>",
+        "status": "COMPLETED",
+        "notify": true,
+        "started": "2025-07-14T02:23:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-14T02:25:00.000+05:30"
+      }
+    ]
+  },
+  {
+    "id": "cbrackenmaint0000000000004",
+    "name": "Merchant exports index rebuild",
+    "status": "NOTSTARTEDYET",
+    "start": "2026-12-15T01:15:00.000+05:30",
+    "duration": 69,
+    "notifyStart": true,
+    "notifyEnd": true,
+    "notifyEarly": false,
+    "notifyMinutes": 60,
+    "autoStart": true,
+    "autoEnd": true,
+    "updates": [
+      {
+        "id": "cbrackenmaint0000000000004u01",
+        "message": "Settlement will queue briefly. Pagamentos continuam disponíveis.",
+        "messageHtml": "<p>Settlement will queue briefly. Pagamentos continuam disponíveis.</p>",
+        "status": "NOTSTARTEDYET",
+        "notify": true,
+        "started": "2026-12-14T01:15:00.000+05:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-14T01:17:00.000+05:30"
+      }
+    ]
+  }
+]

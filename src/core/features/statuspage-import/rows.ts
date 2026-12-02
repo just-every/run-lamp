@@ -5,9 +5,10 @@ import { mapTemplates } from "./templates";
 import { mostSevereState, type ComponentState, type IncidentLifecycle } from "../../shared/domain";
 import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
 import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
+import { mapTeammates, type TeammateAccount } from "./teammate-targets.repository";
 
 export type Row = Record<string, string | number | null>;
-export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
+export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template" | "teammate";
 export interface NativeValue { tables: Record<string, Row[]> }
 /** `channels`: on a subscriber, every channel the source row had (Email, SMS / phone, Slack and so on), so the report counts
  * by channel what was carried and what was not. Lamp carries Email; every other channel is counted, never dropped silently. */
@@ -31,6 +32,7 @@ export interface Snapshot {
   destinations: Map<string, string | null>;
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
+  teammateAccounts?: Map<string, TeammateAccount>;
 }
 export interface Mapped { kind: EntityKind; sourceId: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
 
@@ -43,6 +45,7 @@ export const entityTables: Record<EntityKind, Record<string, string>> = {
   template: { incident_templates: "id", incident_template_components: "template_id" },
   "update-template": { incident_templates: "id", incident_template_components: "template_id" },
   subscriber: { subscribers: "id", subscriber_components: "subscriber_id", incident_subscriptions: "subscriber_id" },
+  teammate: { oa_operators: "id", operator_roles: "operator_id" },
 };
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -127,7 +130,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   const nextIncident = references("INC"), nextMaintenance = references("SCH");
 
   for (const incident of [...data.incidents].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
-    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || data.publicFeed === true, data.publicFeed === true, ["statuspage", "sorry"].includes(namespace));
+    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || data.publicFeed === true, data.publicFeed === true, ["statuspage", "sorry", "instatus"].includes(namespace));
     attachPostmortem(mapped, incident, operatorId, asOf, identify);
     results.push(mapped);
   }
@@ -171,8 +174,9 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     if(subscriberResults.length) subscriberResults[0].subscriberCapacity={overLimit:capacity.refused.size>0,summaries:capacity.summaries};
   }
   const templates = mapTemplates(data, components, snapshot, operatorId, asOf, identify);
-  const order: EntityKind[] = ["group", "component", "incident", "maintenance", "template", "update-template", "subscriber"];
-  return [...results, ...componentResults, ...templates, ...subscriberResults].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  const teammates = data.teammates ? mapTeammates(data.teammates, snapshot.teammateAccounts ?? new Map(), operatorId, asOf, identify) : [];
+  const order: EntityKind[] = ["group", "component", "incident", "maintenance", "template", "update-template", "subscriber", "teammate"];
+  return [...results, ...componentResults, ...templates, ...subscriberResults, ...teammates].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
 function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt?: string | null, allowUnattached = false, independentImpact = false, namesListed = false, wholeSourceText = false): Mapped {

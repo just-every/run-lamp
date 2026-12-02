@@ -23,6 +23,7 @@ import { attributedStatuspageTargets } from "./targets";
 import { doorMapping, moveInPlan, readDoorExport } from './door-plan';
 import { approvalCaption } from '../../../../modules/import-kit/src/door/failures';
 import { readImportVerification } from './verification.repository';
+import { readTeammateAccounts } from './teammate-targets.repository';
 
 const DESTINATION = "lamp";
 const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
@@ -31,9 +32,10 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
+  const { allocated, destinations, references, orders, pageOrders, templateNames, teammateAccounts, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
+    ...(teammateAccounts ? { teammateAccounts: map(teammateAccounts) } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
 }
 
@@ -235,6 +237,12 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       const context = doorPreparationContext(db, principalId, input.source, authority);
       // Imported records name the operator who imported them as their author.
       const native = await snapshot(context);
+      if (read.records.some(record => record.kind === 'teammate')) {
+        native.teammateAccounts = await readTeammateAccounts(db);
+        if (read.data.teammates?.length && ![...native.teammateAccounts.values()].some(account => account.id === operatorId && account.role === 'owner' && account.status === 'active')) {
+          throw new Error('Only an active Lamp Owner can approve a teammate access review.');
+        }
+      }
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);
       // Only reviews saved before the destination digest used the internal
@@ -248,7 +256,9 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     async reviewDestination(plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql) {
       const view = moveInPlan(plan);
       const context = doorPreparationContext(db, principalId, view.namespace, authority);
-      if (pageState(await snapshot(context), operatorId) !== expected) return false;
+      const native = await snapshot(context);
+      if (view.entries.some(entry => entry.source.kind === 'teammate')) native.teammateAccounts = await readTeammateAccounts(db);
+      if (pageState(native, operatorId) !== expected) return false;
       const entries = view.entries.map(entry => ({
         ...entry, identity: sourceIdentity(DESTINATION, view.namespace, entry.source.kind, entry.source.sourceId),
       }));

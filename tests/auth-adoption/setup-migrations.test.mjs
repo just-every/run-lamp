@@ -10,14 +10,15 @@ import { cloudflareEdge } from '../helpers/cloudflare-edge.mjs';
 import { reachBuiltWorkerOptions } from '../e2e/helpers/reach-built-worker.mjs';
 import { assertMigrationObservation, schemaProbeClock } from '../e2e/helpers/health-schema-proof.mjs';
 import { platformLedgerRows } from '../../scripts/platform-ledger.mjs';
+import { ownerMigrationFiles } from '../../scripts/owner-migrations.mjs';
 import { unstable_readConfig } from 'wrangler';
 
 const require = createRequire(import.meta.url);
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare');
 
 // scripts/setup.mjs, run as `pnpm setup:cloudflare` runs it, against the fake Cloudflare edge and a stand-in
-// wrangler (../helpers/fake-wrangler.mjs). Only Cloudflare and wrangler are substituted; the migration list is
-// this checkout's own migrations/core.
+// wrangler (../helpers/fake-wrangler.mjs). Cloudflare and both Wrangler entry
+// points are substituted. The core and owner SQL files are the checkout's own.
 const root = process.cwd();
 const shipped = (await readdir(join(root, 'migrations/core'))).filter(name => name.endsWith('.sql')).sort();
 
@@ -75,6 +76,9 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     await writeFile(join(directory, 'package.json'), JSON.stringify({ private: true, scripts: { 'setup:cloudflare': `${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, 'scripts/setup.mjs'))}` } }));
     await mkdir(join(directory, 'node_modules/wrangler/bin'), { recursive: true });
     await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), join(directory, 'node_modules/wrangler/bin/wrangler.js'));
+    await mkdir(join(directory, 'node_modules/.bin'), { recursive: true });
+    await writeFile(join(directory, 'node_modules/.bin/wrangler'),
+      '#!/bin/sh\nexec node "$(dirname "$0")/../wrangler/bin/wrangler.js" "$@"\n', { mode: 0o755 });
     await symlink(join(root, 'migrations'), join(directory, 'migrations'));
     const before = await runtime.dispatchFetch('https://app.example.test/health');
     assert.equal((await before.json()).schemaObservation.reason, 'ledger_missing');
@@ -86,6 +90,11 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.match(complete.output, /setup is continuing with pass/);
     assert.match(complete.output, /Provisioned lamp-setup-migrations; migrations and page settings are initialized\./);
     assert.deepEqual(complete.ledger.applied, shipped);
+    const ownerMigrations = await ownerMigrationFiles();
+    if (ownerMigrations.length) {
+      const { results } = await db.prepare('SELECT name FROM lamp_ext_migrations ORDER BY name').all();
+      assert.deepEqual(results.map(row => row.name), ownerMigrations, 'owner migrations have their own applied ledger');
+    }
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
     const first = await observe();
     const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));

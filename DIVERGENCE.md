@@ -2121,3 +2121,14 @@ Settings → Page controls public support contacts, the optional operator
 sign-in link and the accessibility report address. By default the public footer
 links the current Lamp report on the status host, and the operator documentation
 continues to serve it on the app host. Companies can set their own report address.
+
+## Instatus move-in rehearsal — 2 December 2026
+
+An agent moves the company's published history and confirmed email subscriptions
+from saved Instatus REST responses through the existing reviewed import door.
+Separate accounting covers incident and maintenance updates and identifies
+archived records, unsupported delivery channels and HTML-only links by source
+ID. The complete incident wording reaches the owner and customer histories.
+Teammates with an owner-reviewed active membership and equivalent permission
+arrive active through the same import, with no invitation. Business reconciliation and the local rehearsal check counts, publication
+and silent replay.

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "cbrackenstatus000000000001",
+    "name": "Bracken Payments",
+    "subdomain": "bracken-payments",
+    "color": null,
+    "logoUrl": null,
+    "publicEmail": null,
+    "customDomain": "status.bracken.example.com",
+    "faviconUrl": null,
+    "websiteUrl": "https://bracken.example.com",
+    "status": "HASISSUES",
+    "language": "en",
+    "useLargeHeader": true,
+    "createdAt": "2023-01-01T00:00:00.000Z"
+  }
+]

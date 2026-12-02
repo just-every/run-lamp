@@ -1,0 +1,1236 @@
+[
+  {
+    "id": "cbrackensubscriber00000001",
+    "email": "merchant-001@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000001"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000002",
+    "email": "merchant-002@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000002"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000003",
+    "email": "merchant-003@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000004",
+    "email": "merchant-004@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000004"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000005",
+    "email": "merchant-005@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000005"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000006",
+    "email": "merchant-006@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000007",
+    "email": "merchant-007@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000007"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000008",
+    "email": "merchant-008@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000008"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000009",
+    "email": "merchant-009@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000010",
+    "email": "merchant-010@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000010"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000011",
+    "email": "merchant-011@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000011"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000012",
+    "email": "merchant-012@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000013",
+    "email": "merchant-013@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000013"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000014",
+    "email": "merchant-014@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000014"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000015",
+    "email": "merchant-015@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000016",
+    "email": "merchant-016@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000002"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000017",
+    "email": "merchant-017@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000003"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000018",
+    "email": "merchant-018@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000019",
+    "email": "merchant-019@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000005"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000020",
+    "email": "merchant-020@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000006"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000021",
+    "email": "merchant-021@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000022",
+    "email": "merchant-022@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000008"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000023",
+    "email": "merchant-023@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000009"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000024",
+    "email": "merchant-024@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000025",
+    "email": "merchant-025@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000011"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000026",
+    "email": "merchant-026@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000012"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000027",
+    "email": "merchant-027@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000028",
+    "email": "merchant-028@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000014"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000029",
+    "email": "merchant-029@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000001"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000030",
+    "email": "merchant-030@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000031",
+    "email": "merchant-031@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000003"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000032",
+    "email": "merchant-032@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000004"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000033",
+    "email": "merchant-033@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000034",
+    "email": "merchant-034@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000006"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000035",
+    "email": "merchant-035@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000007"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000036",
+    "email": "merchant-036@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000037",
+    "email": "merchant-037@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000009"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000038",
+    "email": "merchant-038@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000010"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000039",
+    "email": "merchant-039@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000040",
+    "email": "merchant-040@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000012"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000041",
+    "email": "merchant-041@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000013"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000042",
+    "email": "merchant-042@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000043",
+    "email": "merchant-043@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000001"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000044",
+    "email": "merchant-044@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000002"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000045",
+    "email": "merchant-045@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000046",
+    "email": "merchant-046@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000004"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000047",
+    "email": "merchant-047@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000005"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000048",
+    "email": "merchant-048@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000049",
+    "email": "merchant-049@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000007"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000050",
+    "email": "merchant-050@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000008"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000051",
+    "email": "merchant-051@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000052",
+    "email": "merchant-052@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000010"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000053",
+    "email": "merchant-053@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000011"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000054",
+    "email": "merchant-054@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000055",
+    "email": "merchant-055@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000013"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000056",
+    "email": "merchant-056@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000014"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000057",
+    "email": "merchant-057@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000058",
+    "email": "merchant-058@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000002"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000059",
+    "email": "merchant-059@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000003"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000060",
+    "email": "merchant-060@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000061",
+    "email": "merchant-061@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000005"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000062",
+    "email": "merchant-062@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000006"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000063",
+    "email": "merchant-063@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000064",
+    "email": "merchant-064@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000008"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000065",
+    "email": "merchant-065@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000009"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000066",
+    "email": "merchant-066@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000067",
+    "email": "merchant-067@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000011"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000068",
+    "email": "merchant-068@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000012"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000069",
+    "email": "merchant-069@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000070",
+    "email": "merchant-070@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000014"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000071",
+    "email": "merchant-071@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000001"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000072",
+    "email": "merchant-072@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000073",
+    "email": "merchant-073@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000003"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000074",
+    "email": "merchant-074@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000004"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000075",
+    "email": "merchant-075@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000076",
+    "email": "merchant-076@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000006"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000077",
+    "email": "merchant-077@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000007"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000078",
+    "email": "merchant-078@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000079",
+    "email": "merchant-079@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000009"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000080",
+    "email": "merchant-080@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000010"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000081",
+    "email": "merchant-081@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000082",
+    "email": "merchant-082@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000012"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000083",
+    "email": "merchant-083@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000013"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000084",
+    "email": "merchant-084@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000085",
+    "email": "merchant-085@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000001"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000086",
+    "email": "merchant-086@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000002"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000087",
+    "email": "merchant-087@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000088",
+    "email": "merchant-088@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000004"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000089",
+    "email": "merchant-089@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000005"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000090",
+    "email": "merchant-090@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000091",
+    "email": "merchant-091@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000007"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000092",
+    "email": "merchant-092@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000008"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000093",
+    "email": "merchant-093@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000094",
+    "email": "merchant-094@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000010"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000095",
+    "email": "merchant-095@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000011"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000096",
+    "email": "merchant-096@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000097",
+    "email": "merchant-097@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000013"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000098",
+    "email": "merchant-098@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000014"
+    ]
+  },
+  {
+    "id": "cbrackensubscriber00000099",
+    "email": "merchant-099@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": true,
+    "components": []
+  },
+  {
+    "id": "cbrackensubscriber00000100",
+    "email": "merchant-100@bracken.example.com",
+    "phone": null,
+    "webhook": null,
+    "webhookEmail": null,
+    "confirmed": true,
+    "approved": true,
+    "all": false,
+    "components": [
+      "cbrackencomponent000000002"
+    ]
+  }
+]

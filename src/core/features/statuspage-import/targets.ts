@@ -4,6 +4,7 @@ import { entityTables, type EntityKind, type NativeValue, type Row } from "./row
 import { allMarkers, fixedNativeColumns, markerTable, markerWhere, optionalNativeTables, sealedDefaults, tablesOf } from "./native-tables";
 import { createUlid, nowIso } from "../../shared/ids";
 import { matchesAll } from "./target-digest";
+import { teammateInUse } from "./teammate-targets.repository";
 
 const kinds = Object.keys(entityTables) as EntityKind[];
 const valueOf = (row: TargetRow) => row.value as unknown as NativeValue;
@@ -110,7 +111,10 @@ export const statuspageTargets: D1TargetAdapter = {
       sql: row ? `EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql} AND revision=?)` : `NOT EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql})`,
       params: row ? [...where.params, id, row.revision] : [...where.params, id],
     }];
-    for (const [table, column] of Object.entries(tablesOf(kind))) parts.push(!row && kind === "subscriber" && table === "subscribers" ? anonymisedOnly(id) : exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
+    for (const [table, column] of Object.entries(tablesOf(kind))) {
+      if (!row && kind === "subscriber" && table === "subscribers") parts.push(anonymisedOnly(id));
+      else parts.push(exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
+    }
     return parts;
   },
   write(row) {
@@ -146,6 +150,11 @@ export const statuspageTargets: D1TargetAdapter = {
     // Child rows cascade from the owning row; history and claims cascade from a component.
     const [owner] = Object.keys(tablesOf(kind));
     const where = markerWhere(kind);
+    if (kind === "teammate") return [
+      { sql: "DELETE FROM operator_roles WHERE operator_id=?", params: [id] },
+      { sql: "DELETE FROM oa_operators WHERE id=?", params: [id] },
+      { sql: "DELETE FROM operators WHERE id=?", params: [id] },
+    ];
     return [{ sql: `DELETE FROM ${owner} WHERE id=?`, params: [id] }, { sql: `DELETE FROM ${markerTable(kind)} WHERE ${where.sql}`, params: [...where.params, id] }];
   },
   async list(db, destination) {
@@ -163,6 +172,12 @@ export const statuspageTargets: D1TargetAdapter = {
       const current = rows.get(`${kind}:${id}`);
       observations.push({ effectId: effect.provenance.id, current: current ?? null, entity: { table: Object.keys(tablesOf(kind))[0], recordId: id } });
       guards.push(...this.matchesParts!(current ?? null, destination, kind, id));
+      if (kind === "teammate") {
+        const inUse = teammateInUse(id);
+        const row = await db.prepare(`SELECT (${inUse.sql}) AS used`).bind(...inUse.params ?? []).first<{ used: number }>();
+        if (row?.used) dependencies.push({ requiredEffectId: effect.provenance.id, cause: { table: "oa_operators", recordId: id }, evidence: { reason: "The imported operator has credentials, sign-in history or activity in Lamp." } });
+        guards.push({ sql: `(${inUse.sql})=?`, params: [...inUse.params ?? [], row?.used ?? 0] });
+      }
       // An imported target stays while a native record still cites it.
       // Saving a vendor template is an owner choice, outside the import.
       for (const [table, column] of citingTables(kind)) {

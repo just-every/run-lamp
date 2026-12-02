@@ -16,6 +16,16 @@
           "size": 20969
         }
       }
+    },
+    {
+      "incumbent": "Instatus",
+      "product": "Lamp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file",
+        "key"
+      ],
+      "export": "Instatus management REST JSON response files, with a separate owner access review for teammates. See docs/moving-in.md#instatus."
     }
   ]
 }

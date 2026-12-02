@@ -19,7 +19,7 @@ const componentRef = z.object({ id: instatusId, status: componentStatus.optional
 const updateFields = {
   id: instatusId, message: text, started: time, ended: time.nullable().optional(),
   duration: z.number().int().nonnegative().nullable().optional(), createdAt: time.optional(), updatedAt: time.optional(),
-  notify: z.boolean().optional(),
+  notify: z.boolean().optional(), messageHtml: z.string().nullish(),
 };
 export const incidentUpdateSchema = z.object({ ...updateFields, status: incidentStatus }).passthrough();
 export const maintenanceUpdateSchema = z.object({ ...updateFields, status: maintenanceStatus }).passthrough();
@@ -29,7 +29,7 @@ export const incidentSchema = z.object({
 }).passthrough();
 export const maintenanceSchema = z.object({
   id: instatusId, name: text, status: maintenanceStatus, start: time, end: time.nullable().optional(),
-  duration: z.number().int().nonnegative().nullable().optional(), autoEnd: z.boolean().optional(),
+  duration: z.number().int().nonnegative().nullable().optional(), autoStart: z.boolean().optional(), autoEnd: z.boolean().optional(),
   updates: z.array(maintenanceUpdateSchema), components: z.array(componentRef).optional(),
 }).passthrough();
 export const subscriberSchema = z.object({

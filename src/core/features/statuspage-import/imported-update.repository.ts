@@ -23,17 +23,18 @@ interface UpdateWording {
 /** These are the source formats already retained by both import doors. Using
  * their source update identities also supports journals made before this fix. */
 function retainedBodies(namespace: string, sourceId: string, raw: Record<string, unknown>): Array<{ id: string; body: string }> {
-  const updates = namespace === "statuspage" ? raw.incident_updates : namespace === "sorry" ? raw.updates : undefined;
+  const updates = namespace === "statuspage" ? raw.incident_updates : namespace === "sorry" || namespace === "instatus" ? raw.updates : undefined;
   if (!Array.isArray(updates)) return [];
   return updates.flatMap((update: Record<string, unknown>) => {
     if (!update || typeof update !== "object" || Array.isArray(update)) return [];
-    const content = namespace === "statuspage" ? update.body : update.content;
-    const instant = namespace === "statuspage" ? update.display_at ?? update.created_at : update.created_at;
+    const content = namespace === "statuspage" ? update.body : namespace === "instatus" ? update.message : update.content;
+    const instant = namespace === "statuspage" ? update.display_at ?? update.created_at : namespace === "instatus" ? update.started : update.created_at;
     if ((typeof content !== "string" && content !== null) || typeof instant !== "string" || !Number.isFinite(Date.parse(instant))) return [];
     const sourceUpdateId = namespace === "statuspage" ? update.id : `${sourceId}:${update.id ?? `at-${sha256(canonicalJson({ created_at: update.created_at, state: update.state ?? null, content: update.content } as Json))}`}`;
     if (typeof sourceUpdateId !== "string") return [];
-    const fallback = namespace === "statuspage" ? raw.name : raw.subject;
-    const body = (typeof content === "string" ? content.trim() : "") || (typeof fallback === "string" ? fallback : "");
+    const fallback = namespace === "sorry" ? raw.subject : raw.name;
+    const body = namespace === "instatus" && typeof content === "string" ? content
+      : (typeof content === "string" ? content.trim() : "") || (typeof fallback === "string" ? fallback : "");
     return [{ id: stableId(`incident-update:${sourceUpdateId}`, instant, namespace), body: body.toWellFormed() }];
   });
 }

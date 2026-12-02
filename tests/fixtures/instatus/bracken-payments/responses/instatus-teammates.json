@@ -1,0 +1,110 @@
+[
+  {
+    "id": "cbrackenmember000000000001",
+    "user": {
+      "id": "cbrackenuser00000000000001",
+      "name": "Inês Morel",
+      "email": "ines@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000002",
+    "user": {
+      "id": "cbrackenuser00000000000002",
+      "name": "Šimon Kovář",
+      "email": "simon@bracken.example.com",
+      "avatar": "https://cdn.bracken.example.com/avatars/simon.jpg"
+    }
+  },
+  {
+    "id": "cbrackenmember000000000003",
+    "user": {
+      "id": "cbrackenuser00000000000003",
+      "name": "Mina Watanabe",
+      "email": "mina@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000004",
+    "user": {
+      "id": "cbrackenuser00000000000004",
+      "name": "Solène Clarke",
+      "email": "solene@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000005",
+    "user": {
+      "id": "cbrackenuser00000000000005",
+      "name": "León Brooks",
+      "email": "leon@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000006",
+    "user": {
+      "id": "cbrackenuser00000000000006",
+      "name": "Maya Nwosu",
+      "email": "maya@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000007",
+    "user": {
+      "id": "cbrackenuser00000000000007",
+      "name": "Ivo Reed",
+      "email": "ivo@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000008",
+    "user": {
+      "id": "cbrackenuser00000000000008",
+      "name": "Asha Raman",
+      "email": "asha@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000009",
+    "user": {
+      "id": "cbrackenuser00000000000009",
+      "name": "Débora Leal",
+      "email": "debora@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000010",
+    "user": {
+      "id": "cbrackenuser00000000000010",
+      "name": "Noah Liu",
+      "email": "noah@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000011",
+    "user": {
+      "id": "cbrackenuser00000000000011",
+      "name": "Sana Ortega",
+      "email": "sana@bracken.example.com",
+      "avatar": null
+    }
+  },
+  {
+    "id": "cbrackenmember000000000012",
+    "user": {
+      "id": "cbrackenuser00000000000012",
+      "name": "Alma Zhou",
+      "email": "alma@bracken.example.com",
+      "avatar": null
+    }
+  }
+]

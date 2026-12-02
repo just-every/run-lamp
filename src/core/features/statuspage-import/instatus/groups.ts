@@ -5,10 +5,10 @@ export function resolveInstatusGroups(rows: InstatusComponent[]) {
   const groups = new Map<string, InstatusComponent>();
   const children = new Map<string, InstatusComponent>();
   const parentOf = new Map<string, string>();
-  const signature = (row: InstatusComponent) => JSON.stringify([row.name, row.description ?? "", row.order ?? 0, row.groupId ?? null, row.createdAt ?? null, row.updatedAt ?? null, row.archivedAt ?? null, row.siteId ?? null]);
+  const signature = (row: InstatusComponent) => JSON.stringify([row.name, row.description ?? "", row.order ?? 0, row.groupId ?? null, row.createdAt ?? null, row.updatedAt ?? null, row.archivedAt ?? null, row.deletedAt ?? null, row.siteId ?? null]);
   function visit(row: InstatusComponent, ancestors: Set<string>) {
     if (ancestors.has(row.id) || ancestors.size > 32) throw new Error("Instatus component grouping contains a cycle or exceeds 32 levels.");
-    if (row.archivedAt || row.private === true || row.useAllowList === true || row.secureLink || (Array.isArray(row.allowList) && row.allowList.length) || (Array.isArray(row.audienceGroups) && row.audienceGroups.length) || row.shouldPublish === false || row.published === false || row.isPublished === false || row.draft === true) throw new Error("Archived, unpublished or restricted Instatus components and visual groups cannot be made public.");
+    if (row.private === true || row.useAllowList === true || row.secureLink || (Array.isArray(row.allowList) && row.allowList.length) || (Array.isArray(row.audienceGroups) && row.audienceGroups.length) || row.shouldPublish === false || row.published === false || row.isPublished === false || row.draft === true) throw new Error("Unpublished or restricted Instatus components and visual groups cannot be made public.");
     const next = new Set([...ancestors, row.id]);
     const parsed = row.group == null ? null : componentSchema.safeParse(row.group);
     if (parsed && !parsed.success) throw new Error("Instatus visual group has an invalid parent component shape.");

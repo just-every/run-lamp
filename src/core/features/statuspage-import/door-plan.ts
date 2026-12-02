@@ -65,7 +65,14 @@ export function doorMapping(plan: MappingInput, pageState: string): { records: P
 function timeless(plan: MappingInput) {
   const asOf = (plan.entries.find(entry=>entry.source.kind==='metadata')?.source.payload as {raw?:{asOf?:string}} | undefined)?.raw?.asOf;
   const entries = plan.entries.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,payload:entry.source.payload,effects:entry.effects,unmapped:entry.unmapped,rejection:entry.rejection ?? null}));
-  const text = canonicalJson(JSON.parse(JSON.stringify(entries)) as Json);
+  // Base's operator table stores its creation instant as epoch milliseconds.
+  const comparable = entries.map(entry => ({ ...entry, effects: entry.effects.map(effect => {
+    if (effect.targetKind !== 'teammate') return effect;
+    const value = effect.value as unknown as { tables: { oa_operators: Record<string, unknown>[] } };
+    const oa_operators = value.tables.oa_operators.map(row => row.created_at === Date.parse(asOf ?? '') ? { ...row, created_at: asOf } : row);
+    return { ...effect, value: { tables: { ...value.tables, oa_operators } } };
+  }) }));
+  const text = canonicalJson(JSON.parse(JSON.stringify(comparable)) as Json);
   return sha256(asOf ? text.split(asOf).join('') : text);
 }
 

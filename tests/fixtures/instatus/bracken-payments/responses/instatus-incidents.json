@@ -1,0 +1,1122 @@
+[
+  {
+    "id": "cbrackenincident0000000001",
+    "name": "Checkout delay — São Paulo",
+    "started": "2026-12-01T09:05:00.000-03:00",
+    "status": "RESOLVED",
+    "resolved": "2026-12-01T09:50:00.000-03:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000001u01",
+        "message": "Cartões no Brasil: a confirmação pode levar até 40 segundos. 東京は通常どおりです。 💳\n\nRetries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Long message end: the manual reconciliation remains available.",
+        "messageHtml": "<p>Cartões no Brasil: a confirmação pode levar até 40 segundos. 東京は通常どおりです。 💳\n\nRetries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Retries should reuse the same idempotency reference. Long message end: the manual reconciliation remains available.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2026-12-01T09:05:00.000-03:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-01T09:07:00.000-03:00"
+      },
+      {
+        "id": "cbrackenincident0000000001u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2026-12-01T09:25:00.000-03:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-01T09:27:00.000-03:00"
+      },
+      {
+        "id": "cbrackenincident0000000001u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2026-12-01T09:50:00.000-03:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-01T09:52:00.000-03:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000001",
+        "name": "Checkout API",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000003",
+      "name": "Mina Watanabe",
+      "email": "mina@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000002",
+    "name": "Dashboard charts delayed",
+    "started": "2025-02-03T09:05:00.000+09:30",
+    "status": "RESOLVED",
+    "resolved": "2025-02-03T09:50:00.000+09:30",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000002u01",
+        "message": "Some merchants report a delay. We are investigating dashboard charts delayed.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating dashboard charts delayed.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-02-03T09:05:00.000+09:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-02-03T09:07:00.000+09:30"
+      },
+      {
+        "id": "cbrackenincident0000000002u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-02-03T09:25:00.000+09:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-02-03T09:27:00.000+09:30"
+      },
+      {
+        "id": "cbrackenincident0000000002u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-02-03T09:50:00.000+09:30",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-02-03T09:52:00.000+09:30"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000002",
+        "name": "Merchant dashboard",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000004",
+      "name": "Solène Clarke",
+      "email": "solene@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000003",
+    "name": "Webhook delivery retries",
+    "started": "2025-03-04T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-03-04T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000003u01",
+        "message": "Some merchants report a delay. We are investigating webhook delivery retries.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating webhook delivery retries.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-03-04T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-03-04T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000003u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-03-04T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-03-04T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000003u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-03-04T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-03-04T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000003",
+        "name": "Disputes",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000005",
+      "name": "León Brooks",
+      "email": "leon@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000004",
+    "name": "Payout exports delayed",
+    "started": "2025-04-05T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-04-05T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000004u01",
+        "message": "Some merchants report a delay. We are investigating payout exports delayed.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating payout exports delayed.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-04-05T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-04-05T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000004u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-04-05T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-04-05T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000004u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-04-05T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-04-05T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000004",
+        "name": "Exports",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000006",
+      "name": "Maya Nwosu",
+      "email": "maya@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000005",
+    "name": "Checkout delay — São Paulo",
+    "started": "2025-05-06T09:05:00.000-03:00",
+    "status": "RESOLVED",
+    "resolved": "2025-05-06T09:50:00.000-03:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000005u01",
+        "message": "Some merchants report a delay. We are investigating checkout delay — são paulo.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating checkout delay — são paulo.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-05-06T09:05:00.000-03:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-06T09:07:00.000-03:00"
+      },
+      {
+        "id": "cbrackenincident0000000005u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-05-06T09:25:00.000-03:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-06T09:27:00.000-03:00"
+      },
+      {
+        "id": "cbrackenincident0000000005u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-05-06T09:50:00.000-03:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-06T09:52:00.000-03:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000005",
+        "name": "Invoices",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000007",
+      "name": "Ivo Reed",
+      "email": "ivo@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000006",
+    "name": "Invoices temporarily unavailable",
+    "started": "2025-06-07T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-06-07T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000006u01",
+        "message": "Some merchants report a delay. We are investigating invoices temporarily unavailable.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating invoices temporarily unavailable.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-06-07T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-07T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000006u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-06-07T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-07T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000006u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-06-07T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-07T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000006",
+        "name": "Test environment",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000008",
+      "name": "Asha Raman",
+      "email": "asha@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000007",
+    "name": "Settlement report lag",
+    "started": "2025-07-08T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-07-08T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000007u01",
+        "message": "Some merchants report a delay. We are investigating settlement report lag.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating settlement report lag.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-07-08T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-08T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000007u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-07-08T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-08T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000007u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-07-08T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-08T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000007",
+        "name": "EU settlement",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000009",
+      "name": "Débora Leal",
+      "email": "debora@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000008",
+    "name": "Card routing degraded",
+    "started": "2025-08-09T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-08-09T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000008u01",
+        "message": "Some merchants report a delay. We are investigating card routing degraded.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating card routing degraded.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-08-09T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-08-09T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000008u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-08-09T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-08-09T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000008u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-08-09T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-08-09T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000008",
+        "name": "Asia–Pacific routing",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000002",
+      "name": "Šimon Kovář",
+      "email": "simon@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000009",
+    "name": "Delayed dispute attachments",
+    "started": "2025-09-10T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-09-10T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000009u01",
+        "message": "Some dispute uploads failed. See the attached evidence and our public recovery guide.",
+        "messageHtml": "<p>Some dispute uploads failed. See the attached evidence and our public recovery guide. <img src=\"https://files.bracken.example.com/private/dispute-evidence.png\" alt=\"Dispute evidence\"> <a href=\"https://bracken.example.com/recovery\">Recovery guide</a></p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-09-10T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-09-10T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000009u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-09-10T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-09-10T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000009u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-09-10T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-09-10T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000009",
+        "name": "North America routing",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000003",
+      "name": "Mina Watanabe",
+      "email": "mina@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000010",
+    "name": "EU payouts delayed",
+    "started": "2025-10-11T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-10-11T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000010u01",
+        "message": "Some merchants report a delay. We are investigating eu payouts delayed.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating eu payouts delayed.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-10-11T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-10-11T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000010u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-10-11T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-10-11T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000010u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-10-11T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-10-11T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000010",
+        "name": "UK settlement",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000004",
+      "name": "Solène Clarke",
+      "email": "solene@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000011",
+    "name": "Documentation errors",
+    "started": "2025-01-12T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-01-12T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000011u01",
+        "message": "Some merchants report a delay. We are investigating documentation errors.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating documentation errors.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-01-12T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-01-12T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000011u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-01-12T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-01-12T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000011u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-01-12T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-01-12T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000011",
+        "name": "Brazil routing",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": null
+  },
+  {
+    "id": "cbrackenincident0000000012",
+    "name": "Sandbox intermittently unavailable",
+    "started": "2025-02-13T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-02-13T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000012u01",
+        "message": "Some merchants report a delay. We are investigating sandbox intermittently unavailable.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating sandbox intermittently unavailable.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-02-13T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-02-13T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000012u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-02-13T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-02-13T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000012u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-02-13T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-02-13T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000012",
+        "name": "Partner webhooks",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000006",
+      "name": "Maya Nwosu",
+      "email": "maya@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000013",
+    "name": "Scheduled report generation lag",
+    "started": "2025-03-14T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-03-14T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000013u01",
+        "message": "Some merchants report a delay. We are investigating scheduled report generation lag.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating scheduled report generation lag.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-03-14T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-03-14T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000013u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-03-14T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-03-14T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000013u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-03-14T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-03-14T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000013",
+        "name": "Documentation",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000007",
+      "name": "Ivo Reed",
+      "email": "ivo@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000014",
+    "name": "Card authorizations delayed",
+    "started": "2025-04-15T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-04-15T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000014u01",
+        "message": "Some merchants report a delay. We are investigating card authorizations delayed.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating card authorizations delayed.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-04-15T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-04-15T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000014u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-04-15T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-04-15T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000014u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-04-15T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-04-15T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000014",
+        "name": "Payouts",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000008",
+      "name": "Asha Raman",
+      "email": "asha@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000015",
+    "name": "Dashboard sign-in issues",
+    "started": "2025-05-16T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-05-16T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000015u01",
+        "message": "Some merchants report a delay. We are investigating dashboard sign-in issues.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating dashboard sign-in issues.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-05-16T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-16T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000015u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-05-16T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-16T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000015u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-05-16T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-05-16T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000001",
+        "name": "Checkout API",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000009",
+      "name": "Débora Leal",
+      "email": "debora@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000016",
+    "name": "Closed gateway timeout",
+    "started": "2025-06-17T09:05:00.000+09:00",
+    "status": "RESOLVED",
+    "resolved": "2025-06-17T09:50:00.000+09:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000016u01",
+        "message": "Some merchants report a delay. We are investigating closed gateway timeout.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating closed gateway timeout.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-06-17T09:05:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-17T09:07:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000016u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-06-17T09:25:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-17T09:27:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000016u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-06-17T09:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-06-17T09:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000015",
+        "name": "Retired settlement gateway",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000002",
+      "name": "Šimon Kovář",
+      "email": "simon@bracken.example.com"
+    }
+  },
+  {
+    "id": "cbrackenincident0000000017",
+    "name": "Internal payout investigation",
+    "started": "2025-07-18T09:05:00.000+00:00",
+    "status": "RESOLVED",
+    "resolved": "2025-07-18T09:50:00.000+00:00",
+    "updates": [
+      {
+        "id": "cbrackenincident0000000017u01",
+        "message": "Some merchants report a delay. We are investigating internal payout investigation.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating internal payout investigation.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2025-07-18T09:05:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-18T09:07:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000017u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2025-07-18T09:25:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-18T09:27:00.000+00:00"
+      },
+      {
+        "id": "cbrackenincident0000000017u03",
+        "message": "Processing has returned to normal.",
+        "messageHtml": "<p>Processing has returned to normal.</p>",
+        "status": "RESOLVED",
+        "notify": true,
+        "started": "2025-07-18T09:50:00.000+00:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2025-07-18T09:52:00.000+00:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000003",
+        "name": "Disputes",
+        "status": "PARTIALOUTAGE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000003",
+      "name": "Mina Watanabe",
+      "email": "mina@bracken.example.com"
+    },
+    "shouldPublish": false
+  },
+  {
+    "id": "cbrackenincident0000000018",
+    "name": "Elevated latency in Asia–Pacific",
+    "started": "2026-12-02T18:30:00.000+09:00",
+    "status": "MONITORING",
+    "resolved": null,
+    "updates": [
+      {
+        "id": "cbrackenincident0000000018u01",
+        "message": "Some merchants report a delay. We are investigating elevated latency in asia–pacific.",
+        "messageHtml": "<p>Some merchants report a delay. We are investigating elevated latency in asia–pacific.</p>",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2026-12-02T18:30:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-02T18:32:00.000+09:00"
+      },
+      {
+        "id": "cbrackenincident0000000018u02",
+        "message": "A fix is in place; we are monitoring merchant traffic.",
+        "messageHtml": "<p>A fix is in place; we are monitoring merchant traffic.</p>",
+        "status": "MONITORING",
+        "notify": true,
+        "started": "2026-12-02T18:50:00.000+09:00",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-02T18:52:00.000+09:00"
+      }
+    ],
+    "components": [
+      {
+        "id": "cbrackencomponent000000008",
+        "name": "Asia–Pacific routing",
+        "status": "DEGRADEDPERFORMANCE",
+        "showUptime": true,
+        "site": {
+          "id": "cbrackenstatus000000000001",
+          "name": "Bracken Payments",
+          "subdomain": "bracken-payments",
+          "color": null,
+          "logoUrl": null,
+          "publicEmail": null
+        }
+      }
+    ],
+    "user": {
+      "id": "cbrackenuser00000000000004",
+      "name": "Solène Clarke",
+      "email": "solene@bracken.example.com"
+    }
+  }
+]

@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { incidentSnapshot } from '../helpers/incident-snapshot.mjs';
+import { importedRecordInventory, moveInDoor, notificationInventory, publicAliasInventory } from '../helpers/import-notifications.mjs';
+import { eventually, openStatusJourney, visibleText } from './helpers/status-journey.mjs';
+
+const fixture = new URL('../fixtures/instatus/bracken-payments/', import.meta.url);
+const responses = new URL('responses/', fixture);
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+const iso = value => new Date(value).toISOString();
+
+async function loadExport() {
+  const names = (await readdir(responses)).sort();
+  const source = new Map();
+  const files = await Promise.all(names.map(async name => {
+    const text = await readFile(new URL(name, responses), 'utf8');
+    source.set(name, JSON.parse(text));
+    return { name, text };
+  }));
+  const list = kind => {
+    const base = 'instatus-' + kind;
+    const rows = [...source.get(base + '.json')];
+    for (let page = 2; source.has(base + '-' + page + '.json'); page++) rows.push(...source.get(base + '-' + page + '.json'));
+    return rows;
+  };
+  const teammateAccessName = 'instatus-teammate-access.json';
+  const teammateAccess = await readFile(new URL(teammateAccessName, fixture), 'utf8');
+  return {
+    files: [...files, { name: teammateAccessName, text: teammateAccess }],
+    access: JSON.parse(teammateAccess).teammates,
+    page: list('pages')[0],
+    components: list('components').filter(row => !row.isParent),
+    groups: list('components').filter(row => row.isParent),
+    incidents: list('incidents'),
+    windows: list('maintenances').map(row => source.get('instatus-maintenance-' + row.id + '.json')),
+    subscribers: list('subscribers'),
+    teammates: list('teammates'),
+    summary: source.get('instatus-summary.json'),
+  };
+}
+
+function businessDoor(runtime, { issuer, kid, installationId, operator, privateKey }) {
+  return async function request(action, body, approval = {}, expectedStatus = 200) {
+    const now = Math.floor(Date.now() / 1000);
+    const claims = {
+      v: 1, iss: issuer, aud: runtime.appOrigin, installationId, email: operator.email, jti: randomUUID(),
+      iat: now, exp: now + 300, action, namespace: 'instatus', maxBytes: 8 * 1024 * 1024, maxChunks: 128, maxRecords: 5000, ...approval,
+    };
+    const input = encode({ alg: 'ES256', typ: 'rer-import-grant+jwt', kid }) + '.' + encode(claims);
+    const signature = sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+    const response = await runtime.raw('/api/rer/import/' + action, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + input + '.' + signature, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    assert.equal(response.status, expectedStatus, action + ': ' + JSON.stringify(result));
+    return result;
+  };
+}
+
+async function upload(door, file) {
+  const bytes = Buffer.from(JSON.stringify(file));
+  const bundleSha256 = hash(bytes);
+  const chunkSize = 65536;
+  const totalChunks = Math.ceil(bytes.length / chunkSize);
+  let uploadId;
+  for (let index = 0; index < totalChunks; index++) {
+    const chunk = bytes.subarray(index * chunkSize, (index + 1) * chunkSize);
+    ({ uploadId } = await door('uploads', {
+      ...(uploadId ? { uploadId } : {}), name: 'bracken-instatus.json', bundleSha256, totalBytes: bytes.length,
+      totalChunks, index, chunkSha256: hash(chunk), base64: chunk.toString('base64'),
+    }));
+  }
+  return uploadId;
+}
+
+async function finish(step, inProgress) {
+  for (let attempts = 0; attempts < 100; attempts++) {
+    const result = await step();
+    if (!inProgress.includes(result.job?.state ?? result.state)) return result;
+  }
+  assert.fail('The import did not finish in 100 steps.');
+}
+
+async function ownerSubscribers(runtime) {
+  const rows = [];
+  let offset = 0;
+  for (;;) {
+    const page = await runtime.json('/api/app/subscribers?limit=100&offset=' + offset);
+    rows.push(...page.subscribers);
+    if (!page.hasMore) break;
+    assert.equal(page.subscribers.length, 100);
+    offset += 100;
+  }
+  assert.equal(new Set(rows.map(row => row.id)).size, rows.length, 'subscriber pages never duplicate a row');
+  return rows;
+}
+
+const updates = records => records.flatMap(record => record.updates ?? record.importedUpdates);
+const translateStatus = { INVESTIGATING: 'Investigating', IDENTIFIED: 'Identified', MONITORING: 'Monitoring', RESOLVED: 'Resolved' };
+const maintenanceStatus = { NOTSTARTEDYET: 'scheduled', INPROGRESS: 'in_progress', COMPLETED: 'completed' };
+const incidentFields = record => ({
+  title: record.title, lifecycle: record.lifecycle, openedAt: record.openedAt, resolvedAt: record.resolvedAt,
+  components: record.components.map(component => component.componentName ?? component),
+  updates: record.updates.map(update => [update.lifecycle, update.publishedAt, update.customerImpact]).sort((left, right) => left[1].localeCompare(right[1])),
+});
+
+test('MOVE-001 MOVE-002 MOVE-003 — documented Instatus files reconcile through the Business import door and remain silent on replay', { timeout: 180_000 }, async t => {
+  const source = await loadExport();
+  const bootstrap = source.teammates[0].user;
+  const operator = { email: bootstrap.email, name: bootstrap.name };
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const issuer = 'https://business.example.com', kid = 'synthetic-business', installationId = randomUUID();
+  const runtime = await openStatusJourney({ owner: operator, extraBindings: {
+    RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
+    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [kid]: publicKey.export({ format: 'jwk' }) }),
+  } });
+  try {
+    await runtime.json('/api/app/import-door/settings', 'PUT', { enabled: true });
+    const door = businessDoor(runtime, { issuer, kid, installationId, operator, privateKey });
+    const quiet = await notificationInventory(runtime);
+    const initial = await importedRecordInventory(runtime);
+    const initialOperators = (await runtime.json('/api/app/operators')).operators;
+    assert.equal(initialOperators.length, 1);
+    const file = { source: 'instatus', pageId: source.page.id, publicAccessAcknowledged: true, files: source.files };
+    const started = performance.now();
+    const uploadId = await upload(door, file);
+    const review = await finish(() => door('plan', { uploadId, stepped: true }), ['preparing']);
+    const planned = performance.now();
+    assert.ok(review.planId && review.fingerprint);
+    assert.deepEqual(await importedRecordInventory(runtime), initial, 'dry run writes no native data');
+    assert.deepEqual((await runtime.json('/api/app/operators')).operators, initialOperators, 'dry run creates no operator');
+    assert.deepEqual(await notificationInventory(runtime), quiet, 'dry run sends and queues nothing');
+
+    const report = review.entityCounts;
+    const exceptions = review.exceptions;
+    const total = (kind, inputCount, carried, notCarried) => {
+      const count = report[kind];
+      assert.equal(count.read, inputCount, kind + ' read');
+      assert.equal(count.imported + count.changed, carried, kind + ' carried');
+      assert.equal(count.skipped + count.rejected + count['kept-private'], notCarried, kind + ' reported out');
+      assert.equal(inputCount, carried + notCarried, kind + ' reconciles');
+      assert.equal(exceptions.filter(item => item.kind === kind && ['skipped', 'rejected', 'kept-private'].includes(item.outcome)).length, notCarried);
+      return [inputCount, carried, notCarried];
+    };
+    const why = (kind, sourceId, pattern) => {
+      const item = exceptions.find(row => row.kind === kind && row.sourceId === sourceId);
+      assert.ok(item, kind + ' ' + sourceId + ' is accounted for');
+      assert.match(item.reason, pattern);
+    };
+    const archived = source.components.find(row => row.archivedAt);
+    const [archivedIncident, privateIncident] = source.incidents.slice(15, 17);
+    why('page', source.page.id, /page|branding/i);
+    why('component', archived.id, /archived/i);
+    why('incident', archivedIncident.id, /component/i);
+    why('incident', privateIncident.id, /unpublished/i);
+    for (const incident of [archivedIncident, privateIncident]) for (const update of incident.updates) why('incident-update', incident.id + ':' + update.id, /incident/i);
+    for (const [index, pattern] of [/unconfirmed/iu, /unapproved/iu, /deleted/iu, /unsubscribed/iu, /phone|SMS/iu, /webhook/iu, /already has a subscription/iu].entries()) {
+      why('subscriber', source.subscribers[205 + index].id, pattern);
+    }
+    const richIncident = source.incidents[8];
+    why('incident-update', richIncident.id + ':' + richIncident.updates[0].id, /rich|HTML|attachment|link/i);
+    assert.deepEqual(review.subscriberChannels, [
+      { channel: 'Email', read: 210, carried: 205, notCarried: 5 },
+      { channel: 'SMS / phone', read: 1, carried: 0, notCarried: 1 },
+      { channel: 'Webhook', read: 1, carried: 0, notCarried: 1 },
+    ]);
+    assert.ok(exceptions.every(item => item.reason && !item.reason.includes('@')), 'the agent receipt names ids and reasons without addresses');
+
+    const applyBody = { planId: review.planId, reviewedFingerprint: review.fingerprint };
+    const approval = { fingerprint: review.fingerprint, approvalRecordId: randomUUID(), approvedAt: new Date().toISOString() };
+    const apply = () => door('apply', applyBody, approval);
+    const applied = await finish(apply, ['queued', 'applying']);
+    assert.equal(applied.job.state, 'completed');
+    const appliedAt = performance.now();
+    const reconciled = await door('reconcile', { planId: review.planId });
+    assert.equal(reconciled.ok, true);
+    const ownerReceipt = await runtime.json('/api/app/statuspage-import/jobs/' + applied.job.id + '/verification');
+    assert.equal(ownerReceipt.unexplainedDifferences, 0);
+    assert.deepEqual(ownerReceipt.manifests.rows.target, ownerReceipt.manifests.rows.source);
+
+    const owner = {
+      ...await runtime.json('/api/app/components'),
+      incidents: await incidentSnapshot(async path => ({ status: 200, body: await runtime.json(path) })),
+      windows: (await runtime.json('/api/app/maintenance')).maintenance,
+      subscribers: await ownerSubscribers(runtime),
+      teammates: (await runtime.json('/api/app/operators')).operators,
+    };
+    const census = {
+      page: total('page', 1, 0, 1),
+      group: total('group', source.groups.length, owner.groups.length, 0),
+      component: total('component', source.components.length, owner.components.length, 1),
+      incident: total('incident', source.incidents.length, owner.incidents.length, 2),
+      incidentUpdates: total('incident-update', updates(source.incidents).length, updates(owner.incidents).length, 6),
+      maintenance: total('maintenance', source.windows.length, owner.windows.length, 0),
+      maintenanceUpdates: total('maintenance-update', updates(source.windows).length, updates(owner.windows).length, 0),
+      subscriber: total('subscriber', source.subscribers.length, owner.subscribers.length, 7),
+      teammate: total('teammate', source.teammates.length, owner.teammates.length, 3),
+    };
+    assert.deepEqual((await runtime.json('/api/app/operators/invited')).operators, [], 'no imported operator is waiting on an invitation');
+    assert.ok(owner.subscribers.every(row => row.channel === 'email' && row.state === 'active'));
+    assert.ok(owner.teammates.some(row => row.id === initialOperators[0].id && row.role === 'owner'), 'the reviewed owner matches the original Lamp identity');
+
+    const publicCollection = kind => async () => JSON.parse(await runtime.publicText('/api/public/v1/' + kind)).data;
+    const [publicComponents, publicIncidents, publicWindows] = await Promise.all([
+      eventually(publicCollection('components'), rows => rows.length === owner.components.length, 'imported public components'),
+      eventually(publicCollection('incidents'), rows => rows.length === owner.incidents.length, 'imported public incidents'),
+      eventually(publicCollection('maintenance'), rows => rows.length === owner.windows.length, 'imported public maintenance'),
+    ]);
+    const group = source.groups[1], component = source.components[7], incident = source.incidents[0];
+    const maintenance = source.windows[0], subscriber = source.subscribers[0], teammate = source.teammates[1];
+    const nativeGroup = owner.groups.find(row => row.name === group.name);
+    assert.ok(nativeGroup);
+    const nativeComponent = owner.components.find(row => row.name === component.name);
+    const publicComponent = publicComponents.find(row => row.id === nativeComponent.id);
+    const componentFields = { name: component.name, description: component.description, state: 'Degraded performance' };
+    assert.deepEqual({ name: nativeComponent.name, description: nativeComponent.description, state: nativeComponent.publicState }, componentFields);
+    assert.equal(nativeComponent.groupId, nativeGroup.id);
+    assert.deepEqual({ name: publicComponent.name, description: publicComponent.description, state: publicComponent.state }, componentFields);
+    assert.ok(visibleText(await runtime.publicText('/')).includes(group.name), 'the component group is public');
+
+    const nativeIncident = owner.incidents.find(row => row.title === incident.name && row.openedAt === iso(incident.started));
+    const publicIncident = publicIncidents.find(row => row.id === nativeIncident.id);
+    const expectedIncident = {
+      title: incident.name, lifecycle: 'Resolved', openedAt: iso(incident.started), resolvedAt: iso(incident.resolved),
+      components: incident.components.map(row => row.name),
+      updates: incident.updates.map(update => [translateStatus[update.status], iso(update.started), update.message]),
+    };
+    assert.equal(owner.incidents.filter(row => row.title === incident.name).length, 2, 'two different incidents with the same title remain separate');
+    for (const record of [nativeIncident, publicIncident]) assert.deepEqual(incidentFields(record), expectedIncident);
+    const incidentHtml = visibleText(await runtime.publicText('/incidents/' + nativeIncident.reference));
+    assert.ok(incidentHtml.includes(incident.name) && incidentHtml.includes('Long message end: the manual reconciliation remains available.'));
+    const oldLink = new URL(source.summary.recentlyResolvedIncidents[0].url).pathname;
+    const alias = await runtime.publicResponse(oldLink);
+    assert.equal(alias.status, 301);
+    assert.equal(alias.headers.get('location'), '/incidents/' + nativeIncident.reference);
+    const richPublic = publicIncidents.find(row => row.title === richIncident.name);
+    const richHtml = await runtime.publicText('/incidents/' + richPublic.reference);
+    assert.ok(visibleText(richHtml).includes(richIncident.updates[0].message));
+    assert.doesNotMatch(richHtml, /dispute-evidence\.png|bracken\.example\.com\/recovery/u, 'the omitted source media and link never reach customer markup');
+
+    const nativeWindow = owner.windows.find(row => row.title === maintenance.name);
+    const publicWindow = publicWindows.find(row => row.id === nativeWindow.id);
+    const end = iso(Date.parse(maintenance.start) + maintenance.duration * 60_000);
+    assert.deepEqual([nativeWindow.autoStart, nativeWindow.autoComplete], [maintenance.autoStart, maintenance.autoEnd]);
+    for (const record of [nativeWindow, publicWindow]) {
+      assert.deepEqual([record.title, record.state, record.startsAt, record.endsAt, record.completedAt, record.notices.length],
+        [maintenance.name, 'Completed', iso(maintenance.start), end, end, 0]);
+      assert.deepEqual(record.components.map(row => row.componentName ?? row).sort(), maintenance.components.map(row => row.name).sort());
+      const history = record.importedUpdates.map(row => [row.body, row.publishedAt, JSON.parse(row.sourceStates).status]);
+      assert.deepEqual(history.sort((left, right) => left[1].localeCompare(right[1])),
+        maintenance.updates.map(update => [update.message, iso(update.started), maintenanceStatus[update.status]]));
+    }
+    const maintenanceHtml = visibleText(await runtime.publicText('/maintenance/' + nativeWindow.reference));
+    assert.ok(maintenanceHtml.includes(maintenance.name) && maintenanceHtml.includes(maintenance.updates[0].message));
+
+    const nativeSubscriber = owner.subscribers.find(row => row.destination === subscriber.email);
+    assert.equal(nativeSubscriber.state, 'active');
+    assert.equal(nativeSubscriber.selectionMode, 'selected');
+    assert.deepEqual(nativeSubscriber.componentSelections.map(row => row.name), subscriber.components.map(id => source.components.find(row => row.id === id).name));
+    const nativeTeammate = owner.teammates.find(row => row.email === teammate.user.email);
+    assert.deepEqual([nativeTeammate.displayName, nativeTeammate.role, Boolean(nativeTeammate.isSetupOperator)], [teammate.user.name, source.access[1].lampRole, false]);
+    assert.ok(!incidentHtml.includes(subscriber.email) && !incidentHtml.includes(teammate.user.email), 'imported private identities stay private');
+    assert.deepEqual(await notificationInventory(runtime), quiet, 'the reviewed import sends and queues nothing');
+
+    const beforeRepeat = await importedRecordInventory(runtime), aliases = await publicAliasInventory(runtime);
+    const repeatedUpload = await upload(door, file);
+    const repeated = await finish(() => door('plan', { uploadId: repeatedUpload, stepped: true }), ['preparing']);
+    assert.equal(repeated.created, false);
+    assert.deepEqual([repeated.planId, repeated.fingerprint], [review.planId, review.fingerprint]);
+    assert.deepEqual(repeated.entityCounts, review.entityCounts);
+    assert.deepEqual(repeated.exceptions, review.exceptions);
+    const replayed = await finish(apply, ['queued', 'applying']);
+    assert.equal(replayed.job.id, applied.job.id);
+    await runtime.tick(Date.now());
+    assert.deepEqual(await importedRecordInventory(runtime), beforeRepeat, 'replay preserves every imported native record and child');
+    assert.deepEqual(await publicAliasInventory(runtime), aliases, 'replay preserves every public alias and redirect');
+    assert.deepEqual((await runtime.json('/api/app/operators')).operators, owner.teammates, 'replay preserves every active member and role');
+    assert.deepEqual(await notificationInventory(runtime), quiet, 'replay sends and queues nothing, including after the scheduled tick');
+
+    const revisedFiles = source.files.map(file => file.name === 'instatus-teammate-access.json' ? {
+      ...file, text: JSON.stringify({ pageId: source.page.id, teammates: [...source.access,
+        { id: source.teammates.at(-1).id, status: 'active', permission: 'EDITOR', lampRole: 'communicator' }] }),
+    } : file);
+    const changedUpload = await upload(door, { ...file, files: revisedFiles });
+    const bounded = await door('plan', { uploadId: changedUpload, catchup: true }, {
+      catchup: 'bounded', approvalRecordId: randomUUID(), approvedAt: new Date().toISOString(),
+    }, 409);
+    assert.equal(bounded.error, 'teammate_access_requires_review');
+    assert.deepEqual((await runtime.json('/api/app/operators')).operators, owner.teammates, 'standing catch-up cannot grant access to another person');
+
+    t.diagnostic(JSON.stringify({
+      durationMs: { uploadAndPlan: Math.round(planned - started), apply: Math.round(appliedAt - planned), total: Math.round(performance.now() - started) },
+      census, checkedSourceIds: [group.id, component.id, incident.id, maintenance.id, subscriber.id, teammate.id],
+    }));
+  } finally { await runtime.close(); }
+});
+
+test('Instatus teammate access requires review, keeps used accounts on undo and erases source custody', { timeout: 75_000 }, async () => {
+  const source = await loadExport();
+  const owner = source.teammates[0].user;
+  const people = source.teammates.slice(1, 4);
+  const [usedPerson, anotherUnusedPerson, unusedPerson] = people;
+  const runtime = await openStatusJourney({ owner: { email: owner.email, name: owner.name } });
+  try {
+    const send = (path, body, headers) => runtime.api(path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : {});
+    const moveIn = moveInDoor(send);
+    const listOperators = async () => (await runtime.json('/api/app/operators')).operators;
+    const invite = await runtime.post('/api/app/operators/invite', {
+      email: 'import-admin@bracken.example.com', displayName: 'Import rehearsal admin', role: 'admin',
+    });
+    assert.equal(invite.status, 202);
+    await runtime.signIn('import-admin@bracken.example.com');
+    await runtime.signIn(owner.email);
+    const existing = await listOperators();
+    const quiet = await notificationInventory(runtime);
+    const file = (name, value) => ({ name, text: JSON.stringify(value) });
+    const responses = ['components', 'incidents', 'maintenances', 'subscribers', 'audience-groups'].map(kind => file('instatus-' + kind + '.json', []));
+    responses.push(file('instatus-pages.json', [source.page]), file('instatus-teammates.json', people));
+
+    const input = { source: 'instatus', pageId: source.page.id, publicAccessAcknowledged: true, files: responses };
+    const unreviewed = await moveIn.preview(input);
+    assert.equal(unreviewed.status, 200);
+    assert.equal(unreviewed.body.report.counts.teammate.skipped, people.length);
+    assert.match(unreviewed.body.report.items.find(item => item.kind === 'teammate').reason, /omits role and active state/u);
+    assert.deepEqual(await listOperators(), existing);
+
+    const review = file('instatus-teammate-access.json', {
+      pageId: source.page.id, teammates: people.map(person => ({ id: person.id, status: 'active', permission: 'EDITOR', lampRole: 'communicator' })),
+    });
+    const reviewedInput = { ...input, files: [...responses, review] };
+    await runtime.signIn('import-admin@bracken.example.com');
+    const deniedPlan = await moveIn.preview(reviewedInput);
+    assert.equal(deniedPlan.status, 400);
+    assert.match(deniedPlan.body.error, /only an active Lamp Owner/i);
+    await runtime.signIn(owner.email);
+    const reviewed = await moveIn.preview(reviewedInput);
+    assert.equal(reviewed.status, 200);
+    await runtime.signIn('import-admin@bracken.example.com');
+    assert.equal((await moveIn.apply(reviewed.body)).status, 403);
+    await runtime.signIn(owner.email);
+
+    const applied = await moveIn.apply(reviewed.body);
+    assert.equal(applied.status, 200);
+    assert.deepEqual(await notificationInventory(runtime), quiet, 'importing active teammates sends and queues nothing');
+    const operatorByEmail = async email => (await listOperators()).find(operator => operator.email === email);
+    const unusedOperator = await operatorByEmail(anotherUnusedPerson.user.email);
+    assert.equal(unusedOperator.role, 'communicator');
+    // Existing login requests use the local test sink, independently from import.
+    await runtime.signIn(usedPerson.user.email);
+    const signedIn = (await runtime.json('/api/app/session')).operator;
+    assert.equal(signedIn.email, usedPerson.user.email);
+    assert.equal(signedIn.role, 'communicator');
+    await runtime.signIn(owner.email);
+
+    const undone = await moveIn.undo(applied.body.door);
+    assert.equal(undone.status, 200, JSON.stringify(undone.body));
+    assert.equal(undone.body.job.state, 'undone');
+    assert.equal((await operatorByEmail(usedPerson.user.email)).id, signedIn.id);
+    assert.equal(await operatorByEmail(unusedPerson.user.email), undefined);
+    assert.equal(await operatorByEmail(anotherUnusedPerson.user.email), undefined);
+
+    const erased = await runtime.request('/api/app/operators/' + signedIn.id, { method: 'DELETE' });
+    assert.equal(erased.status, 204, await erased.clone().text());
+    assert.equal(await operatorByEmail(usedPerson.user.email), undefined);
+    const stored = await runtime.db.prepare('SELECT email, display_name, status FROM oa_operators WHERE id=?').bind(signedIn.id).first();
+    assert.deepEqual(stored, { email: 'deleted-' + signedIn.id.toLowerCase() + '@operator.invalid', display_name: 'Erased operator', status: 'inactive' });
+    assert.equal((await runtime.db.prepare('SELECT count(*) AS copies FROM ik_door_plan_chunks WHERE plan_id=?').bind(reviewed.body.planId).first()).copies, 0);
+    const repeat = await moveIn.preview({ ...reviewedInput, files: reviewedInput.files.map(response => response.name === 'instatus-teammates.json'
+      ? file(response.name, people.map(person => person === usedPerson ? { ...person, user: { ...person.user, name: 'Still erased' } } : person))
+      : response) });
+    assert.equal(repeat.status, 409, 'an updated export cannot re-create the erased membership');
+    assert.equal(repeat.body.error, 'source_erased');
+    assert.equal(await operatorByEmail(usedPerson.user.email), undefined);
+  } finally {
+    await runtime.close();
+  }
+});

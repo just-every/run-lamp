@@ -1,0 +1,68 @@
+{
+  "pageId": "cbrackenstatus000000000001",
+  "teammates": [
+    {
+      "id": "cbrackenmember000000000001",
+      "status": "active",
+      "permission": "FULL"
+    },
+    {
+      "id": "cbrackenmember000000000002",
+      "status": "active",
+      "permission": "EDITOR",
+      "lampRole": "communicator"
+    },
+    {
+      "id": "cbrackenmember000000000003",
+      "status": "active",
+      "permission": "EDITOR",
+      "lampRole": "communicator"
+    },
+    {
+      "id": "cbrackenmember000000000004",
+      "status": "active",
+      "permission": "MEMBER",
+      "lampRole": "responder"
+    },
+    {
+      "id": "cbrackenmember000000000005",
+      "status": "active",
+      "permission": "MEMBER",
+      "lampRole": "viewer"
+    },
+    {
+      "id": "cbrackenmember000000000006",
+      "status": "active",
+      "permission": "MEMBER",
+      "lampRole": "responder"
+    },
+    {
+      "id": "cbrackenmember000000000007",
+      "status": "active",
+      "permission": "MEMBER",
+      "lampRole": "viewer"
+    },
+    {
+      "id": "cbrackenmember000000000008",
+      "status": "active",
+      "permission": "EDITOR",
+      "lampRole": "communicator"
+    },
+    {
+      "id": "cbrackenmember000000000009",
+      "status": "active",
+      "permission": "MEMBER",
+      "lampRole": "responder"
+    },
+    {
+      "id": "cbrackenmember000000000010",
+      "status": "active",
+      "permission": "Custom embedded-project access"
+    },
+    {
+      "id": "cbrackenmember000000000011",
+      "status": "pending",
+      "permission": "MEMBER"
+    }
+  ]
+}
