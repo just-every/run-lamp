@@ -56,13 +56,14 @@ export async function historyCatchupFlow({ t, runtime, api, moveIn, repeatImport
   assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
   const { differences } = reviewed.body;
   assert.deepEqual(differences.conflicts, [key('incident', incidents[1].id)], 'the incident the owner edited is listed as a conflict');
-  assert.deepEqual(differences.additions.toSorted(), [key('component', leftOut.id), ...subscribers.map(row => key('subscriber', row.id))].toSorted(), 'what setup left out comes as new records');
+  assert.deepEqual(differences.additions.toSorted(), [key('page', json('page.json').id), key('component', leftOut.id), ...subscribers.map(row => key('subscriber', row.id))].toSorted(), 'what setup left out comes as new records');
   for (const record of [key('component', kept.id), key('incident', incidents[0].id)]) assert.ok(differences.replacements.includes(record), `${record} is replaced in place`);
   assert.deepEqual(await importedRecordInventory(runtime), edited, 'the full Move in review writes nothing');
   const caught = await moveIn.apply(reviewed.body);
   assert.equal(caught.status, 200, JSON.stringify(caught.body));
   assert.equal(caught.body.job.state, 'completed');
 
+  assert.equal((await api('/api/app/page-settings')).body.settings.pageName, json('page.json').name);
   const moved = await importedRecordInventory(runtime), only = (inventory, table, id) => inventory[table].filter(row => row.id === id);
   assert.deepEqual(only(moved, 'components', component.id).map(row => row.description), [kept.description], 'the kept component is replaced in place with its full description');
   assert.deepEqual(added(moved, edited, 'components').map(row => row.name), [leftOut.name], 'only the component setup left out is added');

@@ -11,6 +11,12 @@ import { DAY, localMidnight } from "./format";
 import { historyMinimumMs, longEnoughSql } from "./history-minimum";
 import { publicPeakImpactSql } from "./public-impact";
 
+export const publicMaintenanceColumns = {
+  ...getTableColumns(maintenance),
+  autoStart: sql<number>`COALESCE((SELECT auto_start FROM maintenance_automation WHERE maintenance_id=maintenance.id),1)`,
+  autoComplete: sql<number>`COALESCE((SELECT auto_complete FROM maintenance_automation WHERE maintenance_id=maintenance.id),1)`,
+};
+
 type RecordKey = { id: string; at: string; kind: "incident" | "maintenance" };
 type EventKey = { id: string; at: string; recordId: string; kind: "incident-update" | "maintenance-notice" };
 // Only records with a published public attachment can enter the archive. Keep
@@ -133,7 +139,7 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
   const [[incidentRows, maintenanceRows, attachments, maintenanceAttachments, updates], notices, reports, importedUpdates] = await Promise.all([
     database.batch([
       database.select({ ...getTableColumns(incidents), retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}` }).from(incidents).where(and(inArray(incidents.id, incidentIds), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
-      database.select().from(maintenance).where(inArray(maintenance.id, maintenanceIds)).orderBy(asc(maintenance.startsAt), asc(maintenance.id)),
+      database.select(publicMaintenanceColumns).from(maintenance).where(inArray(maintenance.id, maintenanceIds)).orderBy(asc(maintenance.startsAt), asc(maintenance.id)),
       database.select(getTableColumns(incidentComponents)).from(incidentComponents).leftJoin(components, eq(incidentComponents.componentId, components.id)).where(and(inArray(incidentComponents.incidentId, incidentIds), sql`incident_components.published_at IS NOT NULL`, scope ? inArray(incidentComponents.componentId, selected) : or(and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal=0`), eq(components.internal, false)))),
       database.select(getTableColumns(maintenanceComponents)).from(maintenanceComponents).leftJoin(components, eq(maintenanceComponents.componentId, components.id)).where(and(inArray(maintenanceComponents.maintenanceId, maintenanceIds), scope ? inArray(maintenanceComponents.componentId, selected) : or(and(isNull(maintenanceComponents.componentId), sql`maintenance_components.detached_internal=0`), eq(components.internal, false)))),
       database.select().from(incidentUpdates).where(and(inArray(incidentUpdates.incidentId, incidentIds), updateIds ? inArray(incidentUpdates.id, updateIds) : undefined)).orderBy(desc(incidentUpdates.publishedAt), desc(incidentUpdates.id)),

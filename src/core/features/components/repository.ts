@@ -1,3 +1,5 @@
+import { importedComponentFacts } from "./imported-catalogue.repository";
+import type { StatuspageUptime } from "../statuspage-import/component-uptime";
 import { componentNotificationStatements } from "../deliveries/component-notifications.repository";
 import { currentStateHistoryStatement } from "./state-history-repository";
 import { deletionAudit } from "./deletion-audit";
@@ -24,7 +26,7 @@ import { reorderComponentPage, reorderComponents, type ComponentOrderKind } from
 export type StoredComponent = typeof components.$inferSelect;
 export type CurrentComponentClaim = { componentId: string; state: ComponentState; causeType: "standing-claim" | "incident" | "maintenance" | "vendor" };
 export type StateClaimCause = { type: "standing-claim" | "incident" | "maintenance" | "correction"; id: string | null; operatorId: string | null };
-export type StoredComponentGroup = typeof componentGroups.$inferSelect;
+export type StoredComponentGroup = typeof componentGroups.$inferSelect & { description?: string };
 export type ComponentHistoryEntry = Pick<typeof componentStateHistory.$inferSelect, "id" | "previousState" | "newState" | "causeType" | "causeId" | "operatorId" | "changedAt" | "createdAt" | "sourceName" | "sourceUrl">;
 export type ComponentHistoryCorrection = Pick<typeof componentStateCorrections.$inferSelect, "id" | "historyId" | "state" | "startsAt" | "endsAt" | "reason" | "operatorId" | "createdAt">;
 export type ComponentClaimEvent = Pick<typeof componentClaimEvents.$inferSelect, "id" | "componentId" | "causeType" | "causeId" | "state" | "changedAt" | "createdAt">;
@@ -41,6 +43,7 @@ export interface ComponentRepository {
   reorder(kind: ComponentOrderKind, expectedIds: string[], orderedIds: string[], groupId: string | null): Promise<void>;
   reorderPage(kind: ComponentOrderKind, id: string, expectedIds: string[], orderedIds: string[]): Promise<void>;
   listGroups(): Promise<StoredComponentGroup[]>;
+  statuspageUptime(componentId: string): Promise<StatuspageUptime[]>;
   findComponent(componentId: string): Promise<StoredComponent | null>;
   findStandingClaimState(componentId: string): Promise<ComponentState | null>;
   listClaims(componentId: string): Promise<ComponentState[]>;
@@ -120,7 +123,13 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     reorder: (kind, expectedIds, orderedIds, groupId) => reorderComponents(binding, kind, expectedIds, orderedIds, groupId),
     reorderPage: (kind, id, expectedIds, orderedIds) => reorderComponentPage(binding, kind, id, expectedIds, orderedIds),
     async listGroups() {
-      return database.select().from(componentGroups).orderBy(componentGroups.displayOrder, componentGroups.id).all();
+      const groups = await database.select().from(componentGroups).orderBy(componentGroups.displayOrder, componentGroups.id).all();
+      const { descriptions } = await importedComponentFacts(binding, [], groups.map(group => group.id));
+      return groups.map(group => descriptions.get(group.id) ? { ...group, description: descriptions.get(group.id)! } : group);
+    },
+    async statuspageUptime(componentId) {
+      const { components } = await importedComponentFacts(binding, [componentId], []);
+      return components.get(componentId)?.ranges ?? [];
     },
     async findComponent(componentId) {
       const component = await database.select().from(components).where(eq(components.id, componentId)).get();

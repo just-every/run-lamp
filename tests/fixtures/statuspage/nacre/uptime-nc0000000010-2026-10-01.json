@@ -1,0 +1,10 @@
+{
+  "id": "nc0000000010",
+  "name": "Recherche Montréal",
+  "range_start": "2026-10-01",
+  "range_end": "2026-10-31",
+  "uptime_percentage": 100.0,
+  "major_outage": 0,
+  "partial_outage": 0,
+  "warnings": []
+}

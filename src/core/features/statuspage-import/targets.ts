@@ -3,6 +3,7 @@ import { insertJsonRows } from "../../../../modules/import-kit/src/d1/sets.ts";
 import { entityTables, type EntityKind, type NativeValue, type Row } from "./rows";
 import { allMarkers, fixedNativeColumns, markerTable, markerWhere, optionalNativeTables, sealedDefaults, tablesOf } from "./native-tables";
 import { createUlid, nowIso } from "../../shared/ids";
+import { undoImportPageSettings, writeImportPageSettings } from "./page-settings.repository";
 import { matchesAll } from "./target-digest";
 
 const kinds = Object.keys(entityTables) as EntityKind[];
@@ -38,7 +39,7 @@ const anonymisedOnly = (id: string): D1Sql => ({ sql: "NOT EXISTS(SELECT 1 FROM 
 
 // Archive restore changes rowids. New imported history has a stable order
 // shared with its planned value, including updates at the same instant.
-const orderOf = (table: string) => table === "import_maintenance_updates" ? "x.published_at,x.id" : table === "incident_template_components" ? "x.id" : "x.rowid";
+const orderOf = (table: string) => table === "import_maintenance_updates" ? "x.published_at,x.id" : ["incident_template_components", "statuspage_import_page_values"].includes(table) ? "x.id" : "x.rowid";
 
 /** One owner's rows of one table, as its revision value holds them. */
 function settle(tables: NativeValue["tables"], table: string, rows: Row[]) {
@@ -77,7 +78,7 @@ async function readTargets(db: D1Database, destination: string, wanted?: Readonl
 /** Native records that cite an imported target, by cited id, in one query per citing table. */
 const citingTables = (kind: string) => kind === "group" ? [["components", "group_id"]] : kind === "component" ? [["incident_components", "component_id"], ["maintenance_components", "component_id"], ["subscriber_components", "component_id"], ["component_standing_claims", "component_id"], ["incident_template_components", "component_id"]] : kind === "incident" ? [["incident_subscriptions", "incident_id"]] : ["template", "update-template"].includes(kind) ? [["vendor_dependencies", "template_id"]]
   // A carried subscriber that has been sent an update is cited by its delivery records, which keep it (ON DELETE RESTRICT).
-  : kind === "subscriber" ? [["notification_deliveries", "subscriber_id"], ["component_notification_deliveries", "subscriber_id"], ["report_notification_deliveries", "subscriber_id"]] : [];
+  : kind === "subscriber" ? [["sms_deliveries", "subscriber_id"], ["notification_deliveries", "subscriber_id"], ["component_notification_deliveries", "subscriber_id"], ["report_notification_deliveries", "subscriber_id"]] : [];
 const citerIdentity = (table: string) => table === "incident_subscriptions" ? "subscriber_id" : "id";
 async function readCiting(db: D1Database, effects: D1UndoEffect[]) {
   const cited = new Map<string, string[]>();
@@ -114,6 +115,7 @@ export const statuspageTargets: D1TargetAdapter = {
     return parts;
   },
   write(row) {
+    if (row.targetKind === "page") return writeImportPageSettings(row);
     const statements: D1Sql[] = [];
     const entries = Object.entries(tablesOf(row.targetKind));
     const [owner] = entries[0];
@@ -125,7 +127,8 @@ export const statuspageTargets: D1TargetAdapter = {
       const sealed = valueOf(row).tables[table] ?? [];
       // Older journal values omit a null page order. Restoring one must also
       // clear any explicit position from the replacement row.
-      const records = table === "components" ? sealed.map(record => ({ page_order: null, ...record })) : sealed;
+      const records = table === "components" ? sealed.map(record => ({ page_order: null, ...record }))
+        : table === "incident_updates" ? sealed.map(record => ({ component_changes_json: "[]", ...record })) : sealed;
       if (!records.length) continue;
       const columns = Object.keys(records[0]);
       if (columns.some((key) => !/^\w+$/u.test(key)) || records.some((record) => Object.keys(record).length !== columns.length || columns.some((key) => !(key in record)))) throw new Error("Invalid native columns.");
@@ -143,6 +146,7 @@ export const statuspageTargets: D1TargetAdapter = {
     return statements;
   },
   remove(_destination, kind, id) {
+    if (kind === "page") return undoImportPageSettings();
     // Child rows cascade from the owning row; history and claims cascade from a component.
     const [owner] = Object.keys(tablesOf(kind));
     const where = markerWhere(kind);

@@ -1,3 +1,4 @@
+import { readImportPageSettings } from "./page-settings.repository";
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
 import { createSubscriberLimitRepository } from "../subscribers/limits.repository";
 import { fetchSorryPublicResponses } from "./sorry";
@@ -31,8 +32,9 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
+  const { allocated, destinations, countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
+    ...(countedDestinations?.size ? { countedDestinations: [...countedDestinations].sort() } : {}),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
 }
@@ -113,14 +115,14 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     if (row?.allowed !== 1) throw new Error('NOT_AUTHORIZED');
   }
 
-  async function snapshot(context: D1ImportContext): Promise<Snapshot> {
+  async function snapshot(context: D1ImportContext, includePage: boolean): Promise<Snapshot> {
     await assertAuthority(context);
     const [groups, components, counters, allocated, destinations, templates, references, orders] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT coalesce(max(display_order), -1) AS value FROM component_groups"),
       db.prepare("SELECT coalesce(max(display_order), -1) AS value FROM components"),
       db.prepare("SELECT namespace, last_number FROM reference_counters"),
       db.prepare("SELECT reference FROM reference_allocations"),
-      db.prepare("SELECT s.destination, CASE WHEN EXISTS (SELECT 1 FROM ik_provenance p WHERE p.destination='lamp' AND p.target_kind='subscriber' AND p.target_id=s.id AND p.reversed=0) THEN s.id END AS imported FROM subscribers s"),
+      db.prepare("SELECT s.destination, s.state, CASE WHEN EXISTS (SELECT 1 FROM ik_provenance p WHERE p.destination='lamp' AND p.target_kind='subscriber' AND p.target_id=s.id AND p.reversed=0) THEN s.id END AS imported FROM subscribers s"),
       db.prepare("SELECT t.name, CASE WHEN EXISTS (SELECT 1 FROM ik_provenance p WHERE p.destination='lamp' AND p.target_kind IN ('template','update-template') AND p.target_id=t.id AND p.reversed=0) THEN t.id END AS imported FROM incident_templates t"),
       db.prepare("SELECT id, reference FROM incidents UNION ALL SELECT id, reference FROM maintenance"),
       db.prepare("SELECT id, display_order, CASE WHEN group_id IS NULL THEN page_order END AS page_order FROM components UNION ALL SELECT id, display_order, NULL FROM component_groups"),
@@ -128,6 +130,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const last = Object.fromEntries(counters.results.map((row) => [row.namespace, Number(row.last_number)]));
     return {
+      ...(includePage ? { page: await readImportPageSettings(db) ?? undefined } : {}),
       subscriberCounts: await createSubscriberLimitRepository(db).counts(),
       incidentIncludeReport: (await createIncidentFollowSettingsRepository(db).get()).includeReport,
       maxGroupOrder: Number(groups.results[0].value), maxComponentOrder: Number(components.results[0].value),
@@ -137,6 +140,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       orders: new Map(orders.results.map((row) => [String(row.id), Number(row.display_order)])),
       pageOrders: new Map(orders.results.flatMap((row) => row.page_order === null ? [] : [[String(row.id), Number(row.page_order)] as const])),
       templateNames: new Map(templates.results.map((row) => [String(row.name), row.imported === null ? null : String(row.imported)])),
+      countedDestinations: new Set(destinations.results.filter(row => row.state !== "deactivated").map(row => String(row.destination))),
       destinations: new Map(destinations.results.map((row) => [String(row.destination), row.imported === null ? null : String(row.imported)])),
     };
   }
@@ -234,7 +238,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       if (namespace!==input.source) throw new Error('The grant namespace must match the source.');
       const context = doorPreparationContext(db, principalId, input.source, authority);
       // Imported records name the operator who imported them as their author.
-      const native = await snapshot(context);
+      const native = await snapshot(context, Boolean(read.data.page));
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);
       // Only reviews saved before the destination digest used the internal
@@ -248,7 +252,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     async reviewDestination(plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql) {
       const view = moveInPlan(plan);
       const context = doorPreparationContext(db, principalId, view.namespace, authority);
-      if (pageState(await snapshot(context), operatorId) !== expected) return false;
+      if (pageState(await snapshot(context, view.entries.some(entry => entry.source.kind === "page")), operatorId) !== expected) return false;
       const entries = view.entries.map(entry => ({
         ...entry, identity: sourceIdentity(DESTINATION, view.namespace, entry.source.kind, entry.source.sourceId),
       }));

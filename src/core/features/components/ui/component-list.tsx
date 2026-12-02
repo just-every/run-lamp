@@ -6,13 +6,13 @@ import { publicStateSource } from "./public-state-source";
 
 type Component = Awaited<ReturnType<ComponentsService["list"]>>[number];
 type Group = Awaited<ReturnType<ComponentsService["listGroups"]>>[number];
-type Section = { key: string; name: string | null; components: Component[] };
+type Section = { key: string; name: string | null; description?: string; components: Component[] };
 
 export function ComponentGroups({ groups, components, openId, onOpen }: { groups: Group[]; components: Component[]; openId: string | null; onOpen: (component: Component) => void }) {
   const sections: Section[] = [];
   for (const entry of componentPageEntries(groups, components)) {
     if (entry.kind === "group") {
-      sections.push({ key: `group:${entry.item.id}`, name: entry.item.name, components: components.filter(component => component.groupId === entry.item.id) });
+      sections.push({ key: `group:${entry.item.id}`, name: entry.item.name, description: entry.item.description, components: components.filter(component => component.groupId === entry.item.id) });
     } else {
       const previous = sections.at(-1);
       if (previous?.name === null) previous.components.push(entry.item);
@@ -22,6 +22,7 @@ export function ComponentGroups({ groups, components, openId, onOpen }: { groups
   if (!sections.length) return null;
   return <div className="component-groups">{sections.map((section) => <div key={section.key} className="component-group">
     {section.name !== null && <h2 className="component-group-heading">{section.name} <span className="component-group-count">{section.components.length}<span className="sr-only"> {section.components.length === 1 ? "component" : "components"}</span></span></h2>}
+    {section.description && <p>{section.description}</p>}
     {section.components.length
       ? <ul className="data-card component-rows">{section.components.map((component) => <ComponentRow key={component.id} component={component} open={component.id === openId} onOpen={() => onOpen(component)} />)}</ul>
       : <p className="data-card empty-component-group">No components in this group yet.</p>}

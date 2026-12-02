@@ -27,7 +27,7 @@ export async function readVisibility(files: SavedFile[]) {
     // team-members flag is false: audience pages can have their own access rules.
     if (!z.array(z.never()).safeParse(JSON.parse(groups.text)).success) throw new Error("audience");
     const groupRead = await readFileSource({ namespace: "statuspage", name: groups.name, bytes: new TextEncoder().encode(groups.text), format: "json", parse() { throw new Error("audience"); } });
-    return [...read.artifacts, ...groupRead.artifacts];
+    return { artifacts: [...read.artifacts, ...groupRead.artifacts], pageRecord: read.records[0] };
   } catch {
     throw new Error("Statuspage visibility is private, restricted, audience-scoped or unknown. Lamp cannot preserve that access, so this import was refused.");
   }

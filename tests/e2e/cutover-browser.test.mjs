@@ -198,7 +198,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner r
       const readers = page.getByRole('heading', { name: 'Feeds and other readers', exact: true }).locator('..');
       const text = await readers.innerText();
       for (const served of [/RSS is available at \/feed\.rss and \/history\.rss/, /\/history\.atom answers with Lamp’s Atom feed after import, also available at \/feed\.atom/, /Statuspage \/api\/v2\/ read endpoints.*are served/, /\/embed\/script\.js tags serve Lamp’s floating notice on the moved hostname/, /Allow the website that embeds it in Settings/]) assert.match(text, served);
-      for (const unavailable of [/Per-window switches and Verifying are unavailable/, /Webhook body compatibility and component automation email addresses remain unavailable/]) assert.match(text, unavailable);
+      for (const detail of [/Scheduled start and completion switches carry across/, /Verifying appears as In progress in Lamp, with its original update label/, /Imported webhooks use the Statuspage body format/, /Component automation email addresses remain unavailable/]) assert.match(text, detail);
       const guide = page.getByRole('heading', { name: 'Operating Lamp after Statuspage', exact: true }).locator('..');
       const notes = await guide.getByRole('listitem').allTextContents();
       assert.equal(notes.length, 3);

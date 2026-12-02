@@ -19,7 +19,7 @@ export async function loadPublicApiIds(db: D1Database, readPlans = readPublicPla
     if (/^[a-z0-9]{12}$/.test(entry.source.sourceId)) ids[row.target_id] = entry.source.sourceId;
     const raw = (entry.source.payload as { raw?: { incident_updates?: Array<{ id: string; display_at?: string | null; created_at: string }> } }).raw;
     for (const update of raw?.incident_updates ?? []) {
-      if (/^[a-z0-9]{12}$/.test(update.id)) ids[stableId(`incident-update:${update.id}`, update.display_at ?? update.created_at)] = update.id;
+      if (/^[a-z0-9]{12}$/.test(update.id)) ids[stableId(`${entry.source.kind === "maintenance" ? "maintenance" : "incident"}-update:${update.id}`, update.display_at ?? update.created_at)] = update.id;
     }
   }
   return ids;

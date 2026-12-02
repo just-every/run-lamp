@@ -20,10 +20,10 @@ type Result = { job: Job; door: DoorPlan | null; report: MoveInReport; undo?: { 
 
 const kindLabels: Record<string, string> = { group: "Component groups", component: "Components", incident: "Incidents", maintenance: "Maintenance", subscriber: "Subscribers", postmortem: "Postmortems", template: "Incident templates" };
 
-/** What the move does to each subscriber channel the old page had: Lamp carries Email; the rest are counted, never dropped silently. */
+/** The reviewed disposition of each channel, including records kept inactive. */
 function SubscriberChannels({ report }: { report: MoveInReport }) {
   if (!report.subscriberChannels?.length) return null;
-  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table><thead><tr><th scope="col">Subscriber channel</th><th scope="col">Read</th><th scope="col">Come across subscribed</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table><thead><tr><th scope="col">Subscriber channel</th><th scope="col">Read</th><th scope="col">Come across subscribed</th><th scope="col">Kept inactive</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.inactive ?? 0}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
 }
 
 function ReportTable({ report }: { report: MoveInReport }) {
@@ -164,7 +164,7 @@ export function MoveInPage() {
   const saved = preview?.files ? URL.createObjectURL(new Blob([JSON.stringify(preview.files)], { type: "application/json" })) : null;
 
   return <div className="page-stack move-in-page">
-    <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications. Email subscribers come across subscribed, as they were, and are sent nothing by the move. {source === "sorry" && "Public pages supply history only; subscribers need an API key."}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
+    <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications. {source === "statuspage" ? "Email, SMS and webhook subscriptions keep their source status. The move sends nothing." : "Email subscribers come across subscribed, as they were, and are sent nothing by the move."} {source === "sorry" && "Public pages supply history only; subscribers need an API key."}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
     <section className="data-card"><form className="move-in-form" onSubmit={dryRun}>
       <label className="form-label">Source<select value={source} disabled={busy || !hydrated} onChange={event => { detectionApplied.current = true; setSource(event.target.value as typeof source); setPreview(null); setResult(null); setFiles([]); setPageId(""); setPublicUrl(""); setApiKey(""); setAcknowledged(false); setPublicAccessAcknowledged(false); setError(null); clearCutover(); }}><option value="statuspage">Statuspage</option><option value="betterstack">Better Stack</option><option value="instatus">Instatus</option><option value="sorry">Sorry</option></select></label>
       <fieldset><legend>From your {sourceLabel} account</legend><AccountHelp source={source} />

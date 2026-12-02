@@ -2,7 +2,7 @@ import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from ".
 import { publicPeakImpactSql } from "./public-impact";
 import { publicWithdrawals } from "./withdrawals";
 import { createRelayReadinessRepository } from "../subscribers/relay-readiness.repository";
-import { loadArchiveSource, publicIncident, publicMaintenance, scopedRecord } from "./archive.repository";
+import { loadArchiveSource, publicIncident, publicMaintenance, publicMaintenanceColumns, scopedRecord } from "./archive.repository";
 import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import type { createStatusPageRepository } from "../page-settings/status-page.repository";
 import { createUlid } from "../../shared/ids";
@@ -12,6 +12,8 @@ import { createMetricsRepository } from "../metrics/repository";
 import type { PublicMetric } from "../metrics/types";
 import { readCarriedSubscriberNamespaces, readImportedNamespaces, readImportedPublicRecords } from "../statuspage-import/alias-repository";
 import type { ImportedPublicRecord } from "../statuspage-import/public-addresses";
+import type { UptimeFigures } from "../statuspage-import/component-uptime";
+import { importedComponentFacts } from "../components/imported-catalogue.repository";
 import { loadPublicApiIds } from "./api-identity-repository";
 import { prepareReliabilityHistory, type ReliabilityHistory } from "./reliability-history";
 import { collectMarkNotices, type MarkNotice, type MarkNoticeRow } from "./mark-notices";
@@ -91,6 +93,9 @@ export interface PublicSnapshotSource {
     region?: string | null;
     onlyShowIfDegraded?: boolean;
     uptimeStartDate?: string | null;
+    statuspageUptime?: UptimeFigures[];
+    showcase?: boolean;
+    groupDescription?: string;
     note: string;
     groupId: string | null;
     groupName: string | null;
@@ -107,8 +112,8 @@ export interface PublicSnapshotSource {
   corrections: Array<typeof componentStateCorrections.$inferSelect>;
   incidents: Array<typeof incidents.$inferSelect>;
   incidentComponents: Array<typeof incidentComponents.$inferSelect>;
-  updates: Array<typeof incidentUpdates.$inferSelect>;
-  maintenance: Array<typeof maintenance.$inferSelect>;
+  updates: Array<typeof incidentUpdates.$inferSelect & { statuspageTimes?: import("../statuspage-import/imported-update.repository").StatuspageUpdateTimes }>;
+  maintenance: Array<typeof maintenance.$inferSelect & { autoStart?: number; autoComplete?: number }>;
   maintenanceComponents: Array<typeof maintenanceComponents.$inferSelect>;
   reports: Array<{ incidentId: string; summary: string; timeline: string; cause: string; remediation: string; publishedAt: string }>;
   importedMaintenanceUpdates?: Array<{ id: string; maintenanceId: string; body: string; publishedAt: string; sourceStates?: string }>;
@@ -249,7 +254,7 @@ export function createSnapshotRepository(
           .leftJoin(components, eq(incidentComponents.componentId, components.id))
           .where(and(inArray(incidentComponents.incidentId, recentIncidents), sql`incident_components.published_at IS NOT NULL`, scope ? inArray(incidentComponents.componentId, selected) : or(and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal = 0`), eq(components.internal, false)))),
         database.select().from(incidentUpdates).where(inArray(incidentUpdates.incidentId, recentIncidents)).orderBy(desc(incidentUpdates.publishedAt)),
-        database.select().from(maintenance).where(inArray(maintenance.id, recentMaintenance)).orderBy(asc(maintenance.startsAt)),
+        database.select(publicMaintenanceColumns).from(maintenance).where(inArray(maintenance.id, recentMaintenance)).orderBy(asc(maintenance.startsAt)),
         database
           .select(getTableColumns(maintenanceComponents))
           .from(maintenanceComponents)
@@ -290,6 +295,7 @@ export function createSnapshotRepository(
         loadMetrics(),
         relayGated ? createRelayReadinessRepository(binding).proved() : false,
       ]);
+      const sourceCatalogue = await importedComponentFacts(binding, componentRows.map(c => c.id), [...new Set(componentRows.flatMap(c => c.groupId ? [c.groupId] : []))]);
       return {
         bounded: true,
         protectedPage: scope?.path,
@@ -301,7 +307,14 @@ export function createSnapshotRepository(
         importedPublicRecords, importedNamespaces, carriedSubscriberNamespaces,
         settings,
         dependencies,
-        components: componentRows,
+        components: componentRows.map(component => {
+          const ranges = sourceCatalogue.components.get(component.id)?.ranges;
+          const description = component.groupId && sourceCatalogue.descriptions.get(component.groupId);
+          return { ...component, ...(description ? { groupDescription: description } : {}),
+            ...(sourceCatalogue.components.get(component.id)?.showcase !== undefined ? { showcase: sourceCatalogue.components.get(component.id)?.showcase } : {}),
+            ...(ranges ? { statuspageUptime: ranges.map(({ range_start, range_end, uptime_percentage, major_outage, partial_outage }) => ({ range_start, range_end, uptime_percentage, major_outage, partial_outage })) } : {}),
+          };
+        }),
         claims: [...standingClaims, ...incidentClaims, ...maintenanceClaims]
           .filter((claim): claim is { componentId: string; state: typeof componentStandingClaims.$inferSelect.state } => claim.componentId !== null),
         history,
