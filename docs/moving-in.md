@@ -218,13 +218,16 @@ address already holds a page subscription. Resolved incidents, quarantined
 addresses and unsupported channels are named and skipped. Followers arrive
 following that incident, as at the source, and import sends them nothing.
 
-For each showcased component, save the response from
+For each component, save the response from
 `GET /v1/pages/{page_id}/components/{component_id}/uptime?start=YYYY-MM-DD&end=YYYY-MM-DD`
 as `uptime-{component_id}.json`. For additional periods, use
 `uptime-{component_id}-{range_start_date}.json`. A Statuspage range covers
 up to six calendar months. Repeat for the history the company wants to keep.
-The saved component ID and date must match the file name. A missing component
-or a duplicate range refuses the dry run. Lamp carries the returned inclusive
+For many periods, upload one `uptime.json` containing an array of the unchanged
+response objects. You can combine this file with individually named ranges.
+Each range counts toward the 5,000 non-subscriber record limit. In individually
+named files, the component ID and optional start date must match the response.
+A missing component or duplicate range refuses the dry run. Lamp carries the returned inclusive
 range, exact percentage, and seconds of partial and major outage. Customers
 can read these periods on the page and in `/api/public/v1/components.json`;
 operators can also read the warnings and related incident IDs in the component
@@ -239,9 +242,6 @@ is retained as the folder and the dry run names that change. Include later pages
 `<resource>-2.json`, `<resource>-3.json` and so on. The incidents and scheduled
 incidents collections may both contain a maintenance; duplicates are carried
 once. Maintenance messages appear on the window at their source publication times.
-Save each component uptime range as `uptime-<component_id>-<YYYY-MM-DD>.json`,
-using the range start date. These are Statuspage’s measured ranges and can include
-manual adjustments. The incident timeline supplies the individual state changes.
 API reads stop on a short page or refuse the import when a bound is exceeded. In saved-file mode, `components.json` is required, but the reader
 cannot establish that the files cover every source page or form a complete page
 sequence. Include the unchanged pages from one export set. The reader checks

@@ -179,13 +179,15 @@ export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource
   }
   completeStatuspageGroups(data, headings, records, origins);
   const uptimeFiles = files.filter(file => uptimeFilename.test(file.name));
+  let otherRecords = records.length - data.subscribers.length;
   if (uptimeFiles.length) {
-    const uptime = await readComponentUptime(uptimeFiles, new Set(data.components.map(component => component.id)));
+    const uptime = await readComponentUptime(uptimeFiles, new Set(data.components.map(component => component.id)), { ...importLimits, maxRecords: importLimits.maxOtherRecords });
+    otherRecords += uptime.count;
     data.statuspageUptime = uptime.byComponent;
     artifacts.push(...uptime.artifacts);
   }
   if(data.subscribers.length>importLimits.maxSubscriberRecords)throw new Error(`Import limit: ${importLimits.maxSubscriberRecords} subscriber records.`);
-  if(records.length-data.subscribers.length>importLimits.maxOtherRecords)throw new Error(`Import limit: ${importLimits.maxOtherRecords} other source records.`);
+  if(otherRecords>importLimits.maxOtherRecords)throw new Error(`Import limit: ${importLimits.maxOtherRecords} other source records.`);
   return { records, artifacts, data, origins, overlaps: identities.overlaps };
 }
 
