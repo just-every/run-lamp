@@ -1,7 +1,9 @@
 # Move in from another status page
 
-Lamp can bring components, incident history, scheduled maintenance and eligible
-email subscribers into your page.
+Lamp can bring components, incident history, scheduled maintenance and email
+subscribers into your page. Your email subscribers come across as they were:
+subscribed, with the same component choices. Nobody is asked to confirm again
+and the move sends them nothing.
 
 After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture --key-file /private/test.pem --out /new/output` (reading the request metadata from `/unchanged/capture.metadata.json`) verifies a public capture in a disposable test installation and signs its receipt; reviewed receipts live in `docs/receipts/` and their public keys belong only in the consumer's test trust store.
 
@@ -22,22 +24,17 @@ After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture -
 5. Open **Settings → Cutover** (`/app/cutover`). Before import it shows proposed
    destinations; after import it shows surviving records. Review the first 25 old
    public addresses, the total address count, unavailable links, reader gaps and
-   eligible invitation count.
-6. Choose **Send invitations** in Cutover. This is the only move-in action that
-   sends mail. It sends one invitation to each eligible pending email subscriber;
-   repeat for any remaining batch before the confirmation deadline.
-   For Sorry, complete the hostname switch and observation window first; its
-   imported subscriber candidates are held until that readiness check, for at
-   most 30 days.
-7. Point a hostname you control to Lamp using [the custom-domain guide](domains.md),
+   how many email subscribers came across subscribed.
+6. Point a hostname you control to Lamp using [the custom-domain guide](domains.md),
    or keep the deployment's default public address. Select that public origin in
    Cutover. Selecting it records your choice; it does not check DNS.
-8. After switching, use **Check opens** for the listed links. These checks run in
+7. After switching, use **Check opens** for the listed links. These checks run in
    your browser without cookies or credentials, follow redirects and confirm a
    successful HTML page at the exact Lamp destination. A network, CORS or browser
    access error does not prove that a link works or that it is broken.
-9. Keep the old page available through the pending subscribers' confirmation
-   deadlines. Update old links, feeds, widgets and API readers before retiring it.
+8. Turn off the old page's email updates once Lamp serves your hostname, so
+   subscribers hear from one page. Update old links, feeds, widgets and API
+   readers before retiring it.
 
 Move in, `rer` and Business imports share one import door. **Run dry run**
 uploads the saved responses, unchanged, as one JSON envelope (`source`, `files`
@@ -78,7 +75,7 @@ you changed it in Lamp, nothing it holds is imported again, and what setup did n
 bring (maintenance, subscribers, the components you left out) is added without
 notifying anyone.
 
-Deleting a subscriber, and the expiry of an unconfirmed or held one, also erases
+Deleting a subscriber, and the expiry of an unconfirmed one, also erases
 that address from import custody: its imported record becomes an erased entry,
 and the door's retained uploads and plan snapshots, which hold whole exports, are
 withdrawn. Earlier imports still undo. An export that still holds an erased
@@ -122,7 +119,8 @@ Subject to the selected source's documented fields and the dry-run report:
 | Component groups and components | Native groups and components; supported names, descriptions, ordering and relationships are retained. |
 | Incidents and supplied updates | Native incident history at the source times the reader supports; notifications are not replayed. |
 | Scheduled maintenance | Native maintenance windows and source-specific history where supported; a window already over is imported as completed. |
-| Eligible email subscribers | Pending Lamp subscriptions; Sorry candidates are first held for cutover. Each person must confirm an invitation before the deadline. |
+| Email subscribers | Subscribed in Lamp, as they were, with their component choices. No confirmation is asked and nothing is sent at import; every later update has an unsubscribe link. |
+| Other subscriber channels (SMS, Slack, Microsoft Teams, Google Chat, webhooks and the like) | Not carried. The dry run and the import count every source subscriber by channel: how many came across subscribed and how many could not, so none is dropped silently. |
 
 The sources do not expose identical fields. Each source section and the dry run
 name omitted, changed, skipped or refused records; relevant source-specific
@@ -130,28 +128,20 @@ defaults are described below.
 
 Dry runs, import, **Continue**, job reads, re-running an import, undo and Cutover
 checks send no mail or trigger customer notices for imported history. Imported
-history appears on the public page. Only **Send invitations** sends mail.
-Eligible email rows stay pending until they confirm; Sorry candidates are held
-until released to pending after cutover. Unconfirmed or unsubscribed source rows
-are skipped where the source provides those states; the reader differences are
-described below. Lamp permits at most one invitation per
-imported subscriber and claims it before the mail transport call. A claimed or
-uncertain send is not automatically retried. A transport acceptance does not
-prove inbox delivery. Local development silently suppresses mail and retains no
-invitations to open; use a hosted installation and a real mailbox to exercise
-subscriber confirmation. Do not use local **Send invitations** to prepare
-subscriptions you intend to invite after moving that data to hosting: its durable
-claims still prevent those invitations from being sent again.
+history appears on the public page. The move itself sends no mail.
+Email subscribers arrive subscribed and get your next update like any other
+subscriber, with a working unsubscribe link in every email. Unconfirmed or
+unsubscribed source rows are skipped where the source provides those states; the
+reader differences are described below. The **Subscribers by channel** table in
+the dry run and the import names, for each channel the source rows had, how many
+were read, how many came across subscribed and how many were not carried. A
+Business import's dry run answers the same counts as `subscriberChannels`.
 
-For Statuspage, Better Stack and Instatus, the confirmation deadline is
-**72 hours from the import review time**, even if you have not sent the
-invitation yet. Sending later leaves only the time remaining. Sorry candidates
-are held without a confirmation deadline until released after cutover; their
-72-hour clock starts at release. Candidates not released **30 days after the
-import review time** are deleted with their addresses, as an undo would remove
-them; Cutover shows the date as **Release by**. Expired pending subscriptions cannot be
-invited; the expiry job deletes their unconfirmed addresses. Cutover shows
-eligible, already-claimed and expired counts.
+On Managed hosting the platform's mail relay sends subscriber updates and holds
+who may be mailed. Until the relay accepts a carried list as subscribed, an
+update to a carried subscriber the relay has not confirmed is recorded as
+suppressed and goes nowhere; Lamp keeps the subscription and sends it as soon as
+the relay accepts the address.
 
 Lamp serves its native public JSON at `/api/public/status`. It does not provide a
 provider-shaped JSON compatibility API by default. Cutover lists the selected
@@ -197,11 +187,10 @@ as `page-access-groups.json`. Also upload the unchanged JSON arrays named:
 `incidents-scheduled.json`, `subscribers.json` and `incident-templates.json`.
 For an unresolved incident, also include its unchanged incident-subscriber array
 as `incident-subscribers-<incident_id>.json`. Lamp imports supported email
-followers as distinct pending subscriptions to that incident, even when the
+followers as distinct subscriptions to that incident, even when the
 address already holds a page subscription. Resolved incidents, quarantined
-addresses and unsupported channels are named and skipped. Import sends nothing;
-the owner must send invitations, and each recipient must confirm in Lamp. A
-public follow form cannot bypass that invitation action.
+addresses and unsupported channels are named and skipped. Followers arrive
+following that incident, as at the source, and import sends them nothing.
 
 An optional `incident-template-groups.json` array of group IDs and names supplies
 template folder names; embedded template groups also supply names. The documented
@@ -224,8 +213,7 @@ The subscriber API defaults to `state=active`; Lamp does not request
 `/subscribers/unsubscribed` endpoint. For a saved-file import, provide the
 default active collection. The saved-row reader cannot reliably reclassify a
 hand-picked all-state export, so do not upload one. Non-email and quarantined
-rows are skipped. Eligible email rows become pending and need the Lamp
-invitation and confirmation described above.
+rows are skipped. Eligible email rows arrive subscribed.
 
 The reader refuses team-member-only pages, IP restrictions and nonempty page-access
 groups. Missing or unreadable visibility also refuses the import with a plain
@@ -356,7 +344,7 @@ metadata and refusal samples are separate.
 
 The fixture has 56 component rows (52 native components + 4 parent groups), 53
 notices (43 incidents + 10 maintenance windows), 106 updates, and REST subscriber
-pages of 500, 500 and 3. It expects 994 held email candidates and nine refused
+pages of 500, 500 and 3. It expects 994 email subscribers carried as subscribed and nine refused
 subscriber rows, with each lost field named. Public collections use 25-row pages
 and have no subscribers. The proof compares the field ledger with the independent
 source inventory, verifies unchanged native/public/notification inventories on
@@ -498,7 +486,7 @@ export. Do not guess a feed endpoint or treat a recent feed window as the
 archive. Replace existing feed readers with Lamp's `/feed.atom` and JSON readers
 with `/api/public/status`. See Sorry's [feed and notification comparison](https://www.sorryapp.com/compare/sorry-vs-statuspage/notifications/).
 
-### Review history, then release subscribers after cutover
+### Review history and subscribers
 
 The dry run reports native mappings, unsupported records and any changes to
 source meaning. Canceled maintenance remains canceled and never acquires
@@ -522,33 +510,23 @@ record here answer `200` with a "moved" page that carries the Subscribe form:
 a notice Lamp does not hold (such as the notice posted on Sorry after the move,
 which Sorry emails to its subscribers with a link to the moved hostname), and
 Sorry's subscribe, subscriber and manage-subscription pages (`/subscriber/...`,
-`/subscribers/...`, `/audience/...`). The page says email updates from the
-previous page have ended, because Sorry subscriptions are not carried over
-until confirmed. It is part of the same snapshot and goes with a complete undo.
+`/subscribers/...`, `/audience/...`). When the import carried Sorry's email
+subscribers, the page tells them they are still subscribed here, with the same
+choices and an unsubscribe link in every email; it offers the Subscribe form to
+everyone else. It is part of the same snapshot and goes with a complete undo.
 
 Eligible email candidates have `notify_by_email: true` and an email address,
 even when other channels are enabled or populated. SMS / phone, Slack, Microsoft
 Teams, Google Chat and legacy Slack channels are listed as not carried in the
-dry run, and their values are not retained. Rows without an enabled email
-channel are skipped with a reason. Component preferences must resolve and are
-never broadened. Import holds Sorry candidates inactive, without sending mail
-or starting the confirmation deadline. They receive no ordinary notifications
-while held. If you neither release them nor undo the import, they are deleted
-with their addresses 30 days after the import review time, so an abandoned move
-keeps no one's address. Other provider confirmation deadlines are unchanged.
+dry run and counted by channel, and their values are not retained. Rows
+without an enabled email channel are skipped with a reason. Component
+preferences must resolve and are never broadened. Enabled email subscriptions
+arrive subscribed, and import sends them nothing.
 
 Switch the intended hostname using [the custom-domain guide](domains.md), check
-that Lamp serves it, and finish the observation window you chose for the move.
-Keep Sorry available during this period. In Cutover, use that exact configured
-public origin and explicitly confirm both that the hostname is live and that
-the observation window has ended before **Send invitations**. Selecting an
-origin alone does not verify DNS or finish the observation window.
-
-This readiness action releases held candidates to pending confirmation and
-starts their 72-hour deadline at release. Send the remaining invitation batches
-within that window, keep the old page available through confirmation, and check
-delivery separately. Only recipients who confirm become active. Import,
-re-import, history inspection, link checks and the held state send no mail.
+that Lamp serves it, then turn off Sorry's own email updates so subscribers hear
+from one page. Import, re-import, history inspection and link checks send no
+mail.
 
 Sorry references above checked **16 October 2026**. The public API and REST API
 describe different response envelopes; keep their captures separate and review
@@ -610,8 +588,7 @@ Maintenance windows need a valid end; supplied history appears on the owner
 record and public maintenance page without native lifecycle notices, feed
 notices or notification jobs.
 
-Only email rows with a valid source confirmation time become pending
-subscriptions. Unconfirmed, missing or invalid confirmation, declared
+Only email rows with a valid source confirmation time come across, subscribed. Unconfirmed, missing or invalid confirmation, declared
 unsubscribed and unsupported channel rows are skipped with reasons. Missing
 preferences or unresolved selected resource IDs are never broadened to all
 components; an empty explicit selection means all. Existing subscriptions and
@@ -688,7 +665,7 @@ documented duration minutes when completed or configured to end automatically.
 Missing or contradictory required ends are refused. Every maintenance update
 is retained as history without lifecycle notices or replayed notifications.
 
-Only confirmed, approved, email-only subscribers become pending. Unconfirmed,
+Only confirmed, approved, email-only subscribers come across, subscribed. Unconfirmed,
 unapproved, unsubscribed or deleted rows and unsupported phone, webhook or chat
 subscriptions are skipped with reasons. Component preferences must resolve
 and are never widened. Capability fields such as tokens, component automation
@@ -787,7 +764,7 @@ another action, installation or owner, or an expired grant, 401 without a grant,
 and changes nothing else. Given `{since}` (an ISO time) it answers counts and ids
 only: the old addresses Cutover lists (their total and up to 25 `{path, target}`
 pairs), how many components, incidents and maintenance windows Lamp holds,
-subscribers held for cutover and pending, invitations sent since, incidents,
+active and pending subscribers, incidents,
 maintenance and subscribers created in Lamp since (imported records excluded), and
 each alert source's id, kind and receipts since. It never returns a name, title,
 address or secret.
@@ -818,9 +795,7 @@ and right-to-left text; half of a surrogate pair with no partner reads as U+FFFD
 For reconcile, catch-up and undo, Lamp reads its imported records with one
 query per table, not one per record.
 
-Subscribers from every source arriving through Business are held without
-invitations until cutover. In Cutover, select the configured live public hostname
-and explicitly confirm that it is live and the watch window has closed before
-**Send invitations**. That separate owner action starts the existing 72-hour
-confirmation window. Unreleased held subscribers expire after 30 days. Undo
-cannot recall an invitation already sent. Imported history never queues notices.
+Subscribers arriving through Business come across subscribed, as they do through
+Move in, and Business's dry run (`plan`) answers `subscriberChannels`: for each
+channel the source rows had, `read`, `carried` and `notCarried` counts, never an
+address. Imported history never queues notices.

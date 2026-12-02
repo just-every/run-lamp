@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Accounting } from "../rows";
+import { subscriberChannel, type Accounting } from "../rows";
 import type { SourceData, SourceIncident } from "../source";
 import { schemas, sourceTime, type BetterPage, type BetterReport, type BetterSubscriber, type BetterUpdate } from "./schema";
 
@@ -53,11 +53,11 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
     });
     if (channel !== undefined && channel !== "email") reason = `Unsupported Better Stack subscriber channel: ${String(channel)}. Only confirmed email subscriptions can move.`;
     else if (unsupportedDestination) reason = `Unsupported source destination evidence (${unsupportedDestination}); only confirmed email subscriptions can move.`;
-    else if (a.unsubscribed_at || a.unsubscribed === true || a.status === "unsubscribed") reason = "Unsubscribed at the source; no invitation will be sent.";
-    else if (!a.confirmed_at || !sourceTime.safeParse(a.confirmed_at).success) reason = "Missing or invalid source confirmation; no invitation will be sent.";
+    else if (a.unsubscribed_at || a.unsubscribed === true || a.status === "unsubscribed") reason = "Unsubscribed at the source; it was not carried.";
+    else if (!a.confirmed_at || !sourceTime.safeParse(a.confirmed_at).success) reason = "Missing or invalid source confirmation; it was not carried.";
     else if (!Array.isArray(a.status_page_resource_ids)) reason = "Missing component preferences; the subscription cannot safely be broadened to all components.";
     else if (a.status_page_resource_ids.some((id) => !componentIds.has(id))) reason = "An explicitly selected displayed resource is missing; the subscription cannot safely be broadened.";
-    if (reason) accounting.push({ kind: "subscriber", sourceId: row.id, name: "Email subscriber", outcome: "skipped", reason });
+    if (reason) accounting.push({ kind: "subscriber", sourceId: row.id, name: "Email subscriber", outcome: "skipped", reason, channels: [subscriberChannel(String(channel ?? (unsupportedDestination ? unsupportedDestination.replace(/_.*$/u, "") : "email")))] });
     else data.subscribers.push({ id: row.id, mode: "email", email: a.email, components: a.status_page_resource_ids, created_at: a.created_at });
   }
   return { data, accounting };

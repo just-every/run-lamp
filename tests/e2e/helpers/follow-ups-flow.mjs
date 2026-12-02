@@ -152,10 +152,7 @@ export async function followUpsFlow(t) {
       assert.equal(find(rows, "report", report)?.dueAt, iso(Date.parse(report.resolvedAt) + 7 * 24 * hour));
       assert.equal(find(rows, "report-reminder", report)?.dueAt, iso(Date.parse(report.resolvedAt) + 7 * 24 * hour));
     }
-    const invitation = find(rows, "imported-invitation", imported.subscriber);
-    assert.equal(invitation?.dueAt, iso(Date.parse(imported.subscriber.createdAt) + 72 * hour));
-    assert.equal(invitation.owner, null);
-    assert.ok(invitation.link.includes(imported.jobId));
+    assert.equal(find(rows, "imported-invitation", imported.subscriber), undefined, "a carried subscriber leaves nothing to follow up");
     const privateMetadata = JSON.stringify(rows);
     assert.ok(!privateMetadata.includes(imported.subscriber.destination), "imported addresses are absent from follow-up metadata");
 
@@ -178,13 +175,6 @@ export async function followUpsFlow(t) {
     const publishedReport = await post(`/api/app/incidents/${written.id}/report/publish`, { channels: [] });
     assert.equal(publishedReport.status, 200, publishedReport.text);
     await expectAbsent(reports.flatMap(report => [`report:${report.id}`, `report-reminder:${report.id}`]));
-    const invited = await post(`/api/app/statuspage-import/jobs/${imported.jobId}/send-invitations`);
-    assert.equal(invited.status, 200, invited.text);
-    const invitationMail = fixture.messages.find(message => message.to.includes(imported.subscriber.destination));
-    assert.ok(invitationMail, "the explicit owner action sends the real confirmation email");
-    const confirmation = invitationMail.text.match(/https?:\/\/\S+\/confirm-subscription\/\S+/)[0];
-    assert.equal((await fixture.runtime.dispatchFetch(confirmation)).status, 200);
-    await expectAbsent([invitation.id]);
     await followUpsQueueFlow({ fixture, component, createIncident, publish });
     await followUpsNotificationFlow({ fixture, component, createIncident, publish, operatorEmails, tick, t });
     // Public-page requests cannot turn the operator-only dismissal into a write.

@@ -18,6 +18,7 @@ import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
 import { reviewedPage } from './door-plan';
+import { reportFromPlan, subscriberChannelCounts } from './planning';
 import { withCredentialNames } from '../../../../modules/import-kit/src/provenance/credential-names';
 import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/authority';
 
@@ -103,8 +104,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const body = await response.text();
     const { job } = JSON.parse(body) as { job?: { id: string; state: string; total: number } };
     if (job) {
-      if (path.endsWith('/undo')) await service.forgetUndoneInvites(job.id, fence);
-      else await repository.recordApproval(job.id, actor, fence);
+      if (!path.endsWith('/undo')) await repository.recordApproval(job.id, actor, fence);
       if (job.state === 'completed' || job.state === 'undone' || job.state === 'rolled_back') {
         // Native writes record durable snapshot work. Give a multi-batch move
         // a separate invocation for its larger rebuild. One-batch moves keep
@@ -188,7 +188,13 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       },
     });
     const response = await handle(read?.request ?? c.req.raw);
-    return response ? settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work)) : c.notFound();
+    if (!response) return c.notFound();
+    if (action !== 'plan' || !response.ok) return settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
+    // Business reads what the move does to the company's subscribers from the dry run itself: by channel, how many
+    // come across subscribed and how many cannot. Counts only, never an address.
+    const planned = await response.json() as { planId?: string };
+    const saved = typeof planned.planId === 'string' ? await repository.planSnapshot(key, planned.planId) : null;
+    return c.json(saved ? { ...planned, subscriberChannels: subscriberChannelCounts(reportFromPlan(saved.plan).items) } : planned, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 
   // The owner's own Move in: the current owner session, same-origin requests,

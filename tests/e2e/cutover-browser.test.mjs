@@ -133,7 +133,7 @@ async function checkImportedBookmark(page, bookmark, evidence) {
 
 // One owner migration through the actual wizard and Cutover documents. The source
 // table changes the saved export, not the behavior or the viewport under test.
-test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner reviews four providers, checks surviving public addresses, deliberately invites and undoes through Cutover', { timeout: 600_000 }, async () => {
+test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner reviews four providers, checks surviving public addresses, counts carried subscribers and undoes through Cutover', { timeout: 600_000 }, async () => {
   const runtime = await openNativeRuntime(); let browser;
   try {
     await runtime.start(); await runtime.seedOperator();
@@ -409,14 +409,11 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner r
       await page.getByRole('button', { name: 'Use this address for checks' }).click();
       const first = page.getByRole('button', { name: 'Check opens', exact: true }).first(); await first.click();
       await first.locator('..').getByRole('status').filter({ hasText: 'Could not verify' }).waitFor();
-      const sending = page.waitForResponse(response => response.url().endsWith('/send-invitations'));
-      await page.getByRole('button', { name: 'Send invitations', exact: true }).click();
-      const sent = await sending; assert.equal(sent.status(), 200, await sent.text());
-      assert.equal((await sent.json()).report.cutover.invitations.eligible, 0);
-      assert.equal(await page.getByRole('button', { name: 'Send invitations', exact: true }).isDisabled(), true);
-      await page.reload(); await page.getByRole('heading', { name: 'Old public addresses', exact: true }).waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Send invitations', exact: true }).isDisabled(), true);
-      const repeated = await moveIn.read(result.job.id); assert.equal(repeated.body.report.cutover.invitations.eligible, 0);
+      // Carried subscribers arrive subscribed: Cutover counts them and offers nothing to send.
+      await page.getByRole('heading', { name: 'Subscribers', exact: true }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Send invitations', exact: true }).count(), 0);
+      const carried = (await moveIn.read(result.job.id)).body.report.cutover.subscribers;
+      assert.equal(carried, result.report.counts.subscriber.imported + result.report.counts.subscriber.changed, 'Cutover counts every carried subscriber');
       const undone = await moveIn.undo(result.door); assert.equal(undone.status, 200, JSON.stringify(undone.body));
       assert.equal(undone.body.job.state, 'undone');
       await moveIn.waitForPublication();

@@ -72,7 +72,7 @@ export async function historyCatchupFlow({ t, runtime, api, moveIn, repeatImport
   assert.deepEqual(only(moved, 'incidents', other.id).map(row => [row.title, row.reference]), [[incidents[0].name, other.reference]], 'the other history incident is replaced in place, keeping its id and public reference');
   const arrived = added(moved, edited, 'subscribers');
   assert.equal(arrived.length, subscribers.length, 'each subscriber arrives once');
-  assert.ok(arrived.every(row => row.state === 'pending'), 'subscribers arrive pending, with no invitation');
+  assert.ok(arrived.every(row => row.state === 'active'), 'subscribers arrive subscribed, sent nothing');
   assert.deepEqual(await notificationInventory(runtime), notifications, 'the full Move in notifies no one');
   await runtime.tick(Date.now());
   assert.deepEqual(await notificationInventory(runtime), notifications, 'native scheduled processing after the full Move in notifies no one');

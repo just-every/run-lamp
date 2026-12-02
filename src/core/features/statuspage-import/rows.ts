@@ -9,7 +9,11 @@ import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
 export type Row = Record<string, string | number | null>;
 export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
 export interface NativeValue { tables: Record<string, Row[]> }
-export interface Accounting { kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string }
+/** `channels`: on a subscriber, every channel the source row had (Email, SMS / phone, Slack and so on), so the report counts
+ * by channel what was carried and what was not. Lamp carries Email; every other channel is counted, never dropped silently. */
+export interface Accounting { kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string; channels?: string[] }
+/** A source subscriber mode as the report's channel label. */
+export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS / phone", webhook: "Webhook", slack: "Slack", teams: "Microsoft Teams" } as Record<string, string>)[mode] ?? mode;
 export interface Snapshot {
   subscriberCounts: SubscriberCounts;
   incidentIncludeReport?: boolean;
@@ -269,8 +273,11 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
   } }, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: sourceState === state ? "imported" : "changed", reason: sourceState === state ? `${state} window carried over; no notice is sent for it.` : `Imported as ${state} because its window is ${state === "Completed" ? "over" : "under way"}; no notice is sent for it.` }] };
 }
 
+/** A carried email subscriber arrives as it was at the source: subscribed, with its component choices, and no mail at
+ * import. Every later notification carries its own unsubscribe link (deliveries' stableTokens). */
 function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { id: string }>, snapshot: Snapshot, asOf: string, identify: typeof stableId, namespace: string): Mapped {
-  const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason }] });
+  const channels = [subscriberChannel(subscriber.mode)];
+  const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason, channels }] });
   if (subscriber.mode !== "email") return skip(`Lamp carries email subscribers; ${subscriber.mode} subscribers subscribe again here.`);
   const email = subscriber.email?.trim().toLowerCase();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email)) return skip("No valid email address.");
@@ -284,17 +291,17 @@ function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { i
   if (subscriber.components?.some((code) => !components.has(code))) return skip("A selected component is missing; preferences cannot be broadened.");
   const selected = subscriber.components ?? [];
   return { kind: "subscriber", sourceId: subscriber.id, value: { tables: {
-    subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: namespace === "sorry" ? "deactivated" : "pending", selection_mode: selected.length ? "selected" : "all", token_hash: sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`), deactivation_reason: namespace === "sorry" ? "held for Sorry cutover" : null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
+    subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: "active", selection_mode: selected.length ? "selected" : "all", token_hash: sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
     subscriber_components: selected.map((code) => ({ id: identify(`subscriber-component:${subscriber.id}:${code}`, since), subscriber_id: id, component_id: components.get(code)!.id, created_at: asOf, updated_at: asOf })),
-  } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: namespace === "sorry" ? "Held without mail or confirmation expiry until you approve invitations after hostname cutover and the watch window. Each recipient must confirm in Lamp." : "Pending until they confirm one invitation; they are sent nothing about past incidents." }] };
+  } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: "Carried as subscribed, with the same component choices. Import sends them nothing; each later update has an unsubscribe link.", channels }] };
 }
 
 /** Incident subscriptions retain their distinct scope even when the address
- * already holds a page subscription. Import only supplies a pending record;
- * the same explicit owner invitation and confirmation doors supply consent. */
+ * already holds a page subscription, and arrive following that incident as they did at the source. */
 function mapIncidentSubscriber(subscriber: SourceSubscriber, incident: Row | undefined, snapshot: Snapshot, asOf: string, identify: typeof stableId): Mapped {
   const sourceId = `incident:${subscriber.incident_id}:${subscriber.id}`;
-  const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId, accounting: [{ kind: "subscriber", sourceId, name: "Incident email subscriber", outcome: "skipped", reason }] });
+  const channels = [subscriberChannel(subscriber.mode)];
+  const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId, accounting: [{ kind: "subscriber", sourceId, name: "Incident email subscriber", outcome: "skipped", reason, channels }] });
   if (!incident || incident.lifecycle === "Resolved") return skip("Only an unresolved incident imported into Lamp can retain incident subscribers.");
   if (subscriber.mode !== "email") return skip(`Lamp carries email incident subscribers; ${subscriber.mode} subscribers subscribe again here.`);
   const email = subscriber.email?.trim().toLowerCase();
@@ -308,10 +315,10 @@ function mapIncidentSubscriber(subscriber: SourceSubscriber, incident: Row | und
   if (snapshot.destinations.has(destination) && snapshot.destinations.get(destination) !== id) return skip("This address already follows this incident here.");
   snapshot.destinations.set(destination, id);
   return { kind: "subscriber", sourceId, value: { tables: {
-    subscribers: [{ id, channel: "email", destination, contact_email: null, state: "pending", selection_mode: "all", event_kinds_json: '["incidents"]', preferences_set: 1, token_hash: sha256(`statuspage-import-subscriber:${sourceId}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
+    subscribers: [{ id, channel: "email", destination, contact_email: null, state: "active", selection_mode: "all", event_kinds_json: '["incidents"]', preferences_set: 1, token_hash: sha256(`statuspage-import-subscriber:${sourceId}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
     subscriber_components: [],
     incident_subscriptions: [{ subscriber_id: id, incident_id: incident.id, destination: email, include_report: snapshot.incidentIncludeReport === false ? 0 : 1, resolution_at: null, resolution_delivered_at: null, ended_at: null, final_event_id: null, created_at: asOf }],
-  } }, accounting: [{ kind: "subscriber", sourceId, name: "Incident email subscriber", outcome: "imported", reason: "Pending until they confirm the owner's explicit invitation; follows this unresolved incident only, with no replay of past updates." }] };
+  } }, accounting: [{ kind: "subscriber", sourceId, name: "Incident email subscriber", outcome: "imported", reason: "Carried as following this unresolved incident, as at the source, with no replay of past updates.", channels }] };
 }
 
 /** The aggregate state timeline for one new component: an Operational

@@ -12,7 +12,7 @@ import { notificationActivity, assertNoNewNotifications, assertNoNewNotification
 import { importedIncidentLiveFlow } from './helpers/imported-incident-live-flow.mjs';
 import { incidentSubscriberFiles, incidentSubscriberImportFlow } from './helpers/incident-subscriber-import-flow.mjs';
 import { postmortemTemplateImportFlow } from './helpers/postmortem-template-import-flow.mjs';
-import { invitationFiles, importInvitationFlow, unsentExpiredImportFlow } from './helpers/import-invitation-flow.mjs';
+import { carriedSubscribersFlow } from './helpers/carried-subscribers-flow.mjs';
 import { subscriberMoveInCapacityFlow } from './helpers/subscriber-limits-flow.mjs';
 import { historyCatchupFlow } from './helpers/history-catchup-flow.mjs';
 
@@ -229,21 +229,13 @@ async function assertStatuspageComponentHistory(api, files, components, incident
   await reconcileComponentHistory(api, nativeControl, [standing(control)]);
 }
 
-test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOVE-012 MOVE-013 MOVE-014 SUB-023 ACCESS-001 — owner reviews provider history, imports silently, keeps public readers, invites deliberately and conditionally undoes', { timeout: 600_000 }, async t => {
+test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOVE-012 MOVE-013 MOVE-014 SUB-023 ACCESS-001 — owner reviews provider history, imports silently, keeps public readers, carries subscribers as subscribed and conditionally undoes', { timeout: 600_000 }, async t => {
   await subscriberMoveInCapacityFlow(t);
   const sourceFiles = fixtures('statuspage'), apiKey = 'synthetic-owner-import-key';
-  const requests = [], invitationControl = { uncertainRecipient: null };
+  const requests = [];
   let incidentSubscriberProbe = false;
-  const runtime = await openStatusJourney({ workerEntry: 'tests/e2e/helpers/import-invitation.worker.ts', providerEdge: async request => {
+  const runtime = await openStatusJourney({ providerEdge: async request => {
     const url = new URL(request.url);
-    if (url.origin === 'https://api.resend.com' && invitationControl.uncertainRecipient) {
-      const message = await request.clone().json();
-      if (message.to.includes(invitationControl.uncertainRecipient)) {
-        runtime.messages.push(message);
-        runtime.mailReceipts.push({ id: 'synthetic-lamp-uncertain-invitation', idempotencyKey: request.headers.get('Idempotency-Key') });
-        return Response.json({ message: 'Synthetic invitation acknowledgement interrupted' }, { status: 500 });
-      }
-    }
     if (url.origin !== 'https://api.statuspage.io') return;
     requests.push({ method: request.method, path: url.pathname, url: url.href, authorization: request.headers.get('authorization') });
     if (request.headers.get('authorization') !== `OAuth ${apiKey}`) return Response.json({}, { status: 401 });
@@ -330,10 +322,9 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
     // Assertions compare source records with native documents, rather than pinning fixture sizes.
     for (const source of ['statuspage', 'betterstack', 'instatus']) {
       const priorIds = new Set((await api('/api/app/subscribers?limit=100')).body.subscribers.map(row => row.id));
-      // Finish the preceding source's explicit invitation expiry and native
-      // publication work before measuring this independent silent import.
+      // Finish the preceding source's native publication work before measuring this independent silent import.
       await runtime.tick(Date.now());
-      const files = invitationFiles(source, fixtures(source)), input = { source, files, pageId: 'synthpage01', publicAccessAcknowledged: true };
+      const files = fixtures(source), input = { source, files, pageId: 'synthpage01', publicAccessAcknowledged: true };
       const continuityIncident = source === 'statuspage' ? enrichStatuspageCapture(files) : null;
       const before = await counts(), quiet = await notificationActivity(runtime);
       const firstStatuspageReview = source === 'statuspage';
@@ -553,19 +544,18 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
       assert.equal(draft.status, 200, JSON.stringify(draft.body));
       const published = await api(`/api/app/incidents/${edited.id}/publish`, { channels: [] }, { 'If-Match': `${draft.body.draft.id}:${edited.updates.length}` });
       assert.equal(published.status, 200, JSON.stringify(published.body));
-      const invitationDeadline = await importInvitationFlow({ runtime, api, source, result, priorIds, control: invitationControl });
+      await carriedSubscribersFlow({ runtime, api, source, priorIds, notify: source === 'statuspage' });
       const beforeUndo = await undoNotificationInventory(runtime);
       const undone = await moveIn.undo(result.door); assert.equal(undone.status, 200, JSON.stringify(undone.body));
       assert.equal(undone.body.job.state, 'undone');
       await assertNoNewNotificationWork(runtime, beforeUndo, `${source} conditional undo`);
-      await runtime.tick(invitationDeadline);
+      await runtime.tick(Date.now());
       await assertNoNewNotificationWork(runtime, beforeUndo, `${source} scheduled drain after conditional undo`);
       t.diagnostic(`PROBE MOVE-004 3 ${source}: native conditional undo and scheduled drain -> no new notification work or attempt identities, captured transports unchanged`);
       assert.ok(undone.body.undo.dispositions.some(row => row.targetKind === 'incident' && row.disposition === 'retained' && row.reason));
       const retained = await incidentSnapshot(api);
       assert.ok(retained.some(row => row.id === edited.id && row.updates.some(update => update.customerImpact === 'Owner correction after import')));
-      assert.equal(retained.length, before.incidents + 1, 'untouched source history is removed while the owner correction survives');
-      await unsentExpiredImportFlow({ runtime, api, moveIn, source, files });
+      assert.equal(retained.filter(row => !row.title.endsWith('carried subscribers hear this')).length, before.incidents + 1, 'untouched source history is removed while the owner correction survives');
     }
     // Published reports, private reports and reusable templates travel with a source,
     // remain private until publication, and retain operator edits through undo.

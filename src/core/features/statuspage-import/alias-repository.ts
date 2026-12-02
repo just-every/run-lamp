@@ -23,3 +23,12 @@ export async function readImportedNamespaces(db: D1Database): Promise<string[]> 
   const rows = await db.prepare("SELECT DISTINCT coalesce(d.namespace,j.namespace) AS namespace FROM ik_jobs j LEFT JOIN ik_door_plans d ON d.job_id=j.id WHERE j.destination='lamp' AND (j.namespace IN ('statuspage','betterstack','instatus','sorry') OR EXISTS(SELECT 1 FROM ik_door_plans d WHERE d.job_id=j.id AND d.namespace IN ('statuspage','betterstack','instatus','sorry'))) AND (j.state='completed' OR EXISTS(SELECT 1 FROM ik_provenance p JOIN statuspage_import_targets t ON t.kind=p.target_kind AND t.id=p.target_id WHERE p.job_id=j.id AND p.reversed=0))").all<{namespace: string}>();
   return rows.results.map((row) => row.namespace);
 }
+
+/** The import sources whose completed import still holds email subscribers it carried, so a moved page can tell the
+ * old page's subscribers they are still subscribed only when that is true. */
+export async function readCarriedSubscriberNamespaces(db: D1Database): Promise<string[]> {
+  const rows = await db.prepare(`SELECT DISTINCT coalesce(d.namespace,j.namespace) AS namespace FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id
+    LEFT JOIN ik_door_plans d ON d.job_id=j.id JOIN subscribers s ON s.id=p.target_id
+    WHERE j.destination='lamp' AND j.state='completed' AND p.target_kind='subscriber' AND p.reversed=0 AND s.state='active'`).all<{ namespace: string }>();
+  return rows.results.map((row) => row.namespace);
+}

@@ -1,7 +1,6 @@
 import type { LampServerExtensions } from "../api/extensions";
 import { lampServerExtensions } from "../../ext/index.server";
 import { defaultUpdateDuePolicy, defaultIncidentEscalationPolicy } from "../features/incidents/policies";
-import { HELD_SORRY_DAYS } from "../features/statuspage-import/held-sorry";
 
 const DAY_MS = 24 * 60 * 60_000;
 const REFRESH_MS = 5 * 60_000;
@@ -18,7 +17,6 @@ export interface ScheduledWork {
   relayActive: number;
   /** Five minutes since Lamp last asked whether the relay takes this Business's subscribers. */
   relayReadiness: number;
-  heldExpiry: number;
   restoreExpiry: number;
   incidents: number;
   maintenance: number;
@@ -54,8 +52,6 @@ const dueSql = `
     (EXISTS(SELECT 1 FROM subscribers WHERE state='active' AND channel='email')
       AND NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-active-check' AND checked_at>?12)) AS relayActive,
     NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12) AS relayReadiness,
-    EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason IN ('held for Sorry cutover','held for Business cutover')
-      AND created_at<?8) AS heldExpiry,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason='held for page data confirmation'
       AND deactivated_at<?7) AS restoreExpiry,
     EXISTS(SELECT 1 FROM incident_drafts WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at<=?9) AS incidents,
@@ -110,7 +106,7 @@ export async function scheduledWork(db: D1Database, scheduledAt: number, now: nu
       scheduledAt, scheduledAt - 120_000, Math.floor(scheduledAt / 60_000) * 60_000 - DAY_MS,
       Math.floor(scheduledAt / 3_600_000) * 3_600_000 - 30 * DAY_MS,
       iso(scheduledAt - 3 * DAY_MS), iso(scheduledAt - DAY_MS), iso(scheduledAt - 30 * DAY_MS),
-      iso(scheduledAt - HELD_SORRY_DAYS * DAY_MS), iso(now), iso(now + DAY_MS), iso(scheduledAt + lead.leadMinutes() * 60_000),
+      null /* ?8: unused */, iso(now), iso(now + DAY_MS), iso(scheduledAt + lead.leadMinutes() * 60_000),
       iso(now - REFRESH_MS), iso(now - PAGE_CHECK_MS), Math.floor(scheduledAt / DAY_MS) * DAY_MS - 90 * DAY_MS,
       iso(scheduledAt - escalation.overdueMinutes() * 60_000), Number(Boolean(policies?.["postmortem.due.v1"])), iso(scheduledAt),
     ),

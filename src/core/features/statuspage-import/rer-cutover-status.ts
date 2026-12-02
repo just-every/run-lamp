@@ -10,14 +10,13 @@ import { resolvePublicAddresses } from './public-addresses';
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 /** As many old addresses as Settings → Cutover lists. */
 const SAMPLE = 25;
-const HELD = "state='deactivated' AND deactivation_reason IN ('held for Sorry cutover','held for Business cutover')";
 /** A record Lamp's own people or tools created, never one an import still holds. */
 const native = (kind: string, table: string) => `NOT EXISTS(SELECT 1 FROM ik_provenance p WHERE p.target_kind='${kind}' AND p.target_id=${table}.id AND p.reversed=0)`;
 
 export interface CutoverStatus {
   old_addresses: { total: number; sample: Array<{ path: string; target: string }> };
   counts: { components: number; incidents: number; maintenance: number };
-  subscribers: { held: number; pending: number; invited_since: number };
+  subscribers: { active: number; pending: number };
   created_since: { incidents: number; maintenance: number; subscribers: number };
   intake: { sources: Array<{ id: string; kind: string; receipts_since: number }> };
 }
@@ -29,8 +28,7 @@ export async function readCutoverStatus(db: D1Database, since: string): Promise<
     readImportedPublicRecords(db),
     db.prepare("SELECT id,reference,'incident' AS kind FROM incidents WHERE deleted_at IS NULL UNION ALL SELECT id,reference,'maintenance' AS kind FROM maintenance").all<{ id: string; reference: string; kind: string }>(),
     Promise.all([count('SELECT COUNT(*) AS n FROM components'), count('SELECT COUNT(*) AS n FROM incidents WHERE deleted_at IS NULL'), count('SELECT COUNT(*) AS n FROM maintenance')]),
-    Promise.all([count(`SELECT COUNT(*) AS n FROM subscribers WHERE ${HELD}`), count("SELECT COUNT(*) AS n FROM subscribers WHERE state='pending'"),
-      count('SELECT COUNT(*) AS n FROM statuspage_import_invites WHERE sent_at IS NOT NULL AND julianday(sent_at)>=julianday(?)', since)]),
+    Promise.all([count("SELECT COUNT(*) AS n FROM subscribers WHERE state='active'"), count("SELECT COUNT(*) AS n FROM subscribers WHERE state='pending'")]),
     Promise.all([
       count(`SELECT COUNT(*) AS n FROM incidents WHERE deleted_at IS NULL AND julianday(created_at)>=julianday(?) AND ${native('incident', 'incidents')}`, since),
       count(`SELECT COUNT(*) AS n FROM maintenance WHERE julianday(created_at)>=julianday(?) AND ${native('maintenance', 'maintenance')}`, since),
@@ -50,7 +48,7 @@ export async function readCutoverStatus(db: D1Database, since: string): Promise<
   return {
     old_addresses: { total: rows.length, sample: rows.slice(0, SAMPLE) },
     counts: { components: counts[0], incidents: counts[1], maintenance: counts[2] },
-    subscribers: { held: subscribers[0], pending: subscribers[1], invited_since: subscribers[2] },
+    subscribers: { active: subscribers[0], pending: subscribers[1] },
     created_since: { incidents: created[0], maintenance: created[1], subscribers: created[2] },
     intake: { sources: sources.results.map(row => ({ id: row.id, kind: row.kind, receipts_since: row.receipts_since })) },
   };

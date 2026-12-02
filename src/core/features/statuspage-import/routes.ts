@@ -54,7 +54,7 @@ export function registerStatuspageImportRoutes(app: Hono<AppEnv>, service: Statu
     catch (cause) { return context.json({ error: refused(cause) }, 409); }
   });
   // Imports made before the door keep their read, resume and undo here; every
-  // import keeps its read and its Cutover invitations.
+  // import keeps its read.
   app.get("/api/app/statuspage-import/jobs/:id", async (context) => {
     const id = jobId.safeParse(context.req.param("id"));
     if (!id.success) return context.json({ error: "Import not found." }, 404);
@@ -64,13 +64,9 @@ export function registerStatuspageImportRoutes(app: Hono<AppEnv>, service: Statu
   app.post("/api/app/statuspage-import/jobs/:id/:action", async (context) => {
     const id = jobId.safeParse(context.req.param("id"));
     const action = context.req.param("action");
-    if (!id.success || (action !== "resume" && action !== "undo" && action !== "send-invitations")) return context.json({ error: "Import not found." }, 404);
+    if (!id.success || (action !== "resume" && action !== "undo")) return context.json({ error: "Import not found." }, 404);
     const who = context.get("operatorSession");
-    if (action === "send-invitations" && who.operator.role !== "owner") return context.json({ error: "Only the owner can send imported subscriber invitations." }, 403);
-    try {
-      const command = await context.req.json().catch(() => null);
-      if (action === 'send-invitations' && !z.union([z.object({}).strict(), z.object({ liveOrigin: z.string().url().max(2048), hostnameLive: z.literal(true), watchWindowClosed: z.literal(true) }).strict()]).safeParse(command).success) return context.json({ error: 'Confirm the live hostname and closed watch window before sending Sorry invitations.' }, 400);
-      return context.json(action === "send-invitations" ? await service.sendInvitations(id.data, who, command ?? undefined) : action === "resume" ? await service.resume(id.data, who) : await service.undo(id.data, who)); }
+    try { return context.json(action === "resume" ? await service.resume(id.data, who) : await service.undo(id.data, who)); }
     catch (cause) { return context.json({ error: refused(cause) }, 409); }
   });
 }

@@ -302,11 +302,9 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     unavailable: readingUnavailable ? "Lamp can't read websites on Managed hosting yet. Fill in the rest below." : null,
   });
 
-  // Imported subscribers each get one confirmation invite; past incidents notify no one.
+  // Carried subscribers arrive subscribed; past incidents notify no one.
   const importPublicOrigin = async () => execution instanceof Request ? publicPageOrigin(execution.url, bindings.LAMP_PAGE_HOST) : notificationOrigin(bindings);
   const statuspageImport = createStatuspageImportService(bindings.DB, {
-    publicOrigin: importPublicOrigin,
-    inviteSubscriber: async (subscriberId, claimSend) => subscribers.inviteImported(subscriberId, await importPublicOrigin(), (await pageSettings.get())?.pageName ?? "This status page", claimSend),
     publicDataChanged: () => publicSnapshots.rebuild(true),
   }, {
     apiOrigin: import.meta.env?.DEV && bindings.LAMP_DEV_STATUSPAGE_ORIGIN?.startsWith("http://127.0.0.1:") ? bindings.LAMP_DEV_STATUSPAGE_ORIGIN : undefined,
@@ -314,7 +312,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     capturePublicFeeds: readingUnavailable ? undefined : statusFeedCapture(devSiteOrigin),
   });
 
-  // Subscribers a restore could not vouch for get the same one confirmation as a move-in import's.
+  // Subscribers a restore could not vouch for each get one confirmation.
   const pageExport = createPageExportService(createPageExportRepository(bindings.DB), blobs, {
     integritySecret: bindings.SUBSCRIBER_TOKEN_SECRET,
     mailIdentityEditable: bindings.MAIL_PROVIDER !== "rer",

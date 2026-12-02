@@ -184,8 +184,9 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     // Links in Sorry's mail and pages with no record here (a notice posted on Sorry after the move, its subscribe and
     // manage pages) answer with the moved page and its Subscribe form, not a 404.
     for (const path of ['/notices/zq0ab12cd34ef56g-we-have-moved', '/history/2026/december/zq0ab12cd34ef56g-we-have-moved', '/subscriber/email/new', '/audience/sign_in']) {
-      const moved = await fetch(publicOrigin + path, { redirect: 'manual' });
-      assert.equal(moved.status, 200, path); assert.match(await moved.text(), /action="\/subscribe"/, path);
+      const moved = await fetch(publicOrigin + path, { redirect: 'manual' }), page = await moved.text();
+      assert.equal(moved.status, 200, path); assert.match(page, /action="\/subscribe"/, path);
+      assert.doesNotMatch(page, /still do/, 'a page moved without its subscribers never tells anyone they are still subscribed');
     }
     assert.equal((await apply(publicFiles)).job.id, publicImport.job.id);
     await repeat(publicFiles, publicImport);
@@ -194,15 +195,23 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.equal((await fetch(publicOrigin + '/subscriber/email/new', { redirect: 'manual' })).status, 404, 'the moved page goes with an undone Sorry import');
     const authenticatedFiles = fixture('sorry', 'authenticated');
     const held = await apply(authenticatedFiles), moved = await snapshot();
-    assert.ok(moved.subscribers.length && moved.subscribers.every(row => row.state === 'deactivated'), 'source subscribers stay held until the owner approves cutover');
+    assert.ok(moved.subscribers.length && moved.subscribers.every(row => row.state === 'active'), 'enabled Sorry email subscribers arrive subscribed');
+    assert.equal(held.report.cutover.subscribers, moved.subscribers.length);
+    const channels = Object.fromEntries(held.report.subscriberChannels.map(row => [row.channel, row]));
+    assert.equal(channels.Email.carried, moved.subscribers.length, 'the report counts every carried email subscriber');
+    for (const name of Object.keys(channels).filter(name => name !== 'Email')) assert.ok(channels[name].notCarried > 0 && channels[name].carried === 0, `${name} is counted as not carried`);
+    assert.ok(channels['SMS / phone'] && channels.Slack, 'every channel the export had is counted');
     assert.ok(moved.maintenance.every(row => row.notices.length === 0), 'old maintenance sends no new notice');
+    const landing = await (await fetch(publicOrigin + '/subscriber/email/new', { redirect: 'manual' })).text();
+    assert.match(landing, /still do/, 'Sorry\'s old subscriber links say carried subscribers are still subscribed');
+    assert.doesNotMatch(landing, /ended/, 'nobody is told their updates ended');
     const status = await cutover();
-    assert.equal(status.subscribers.held, moved.subscribers.length);
+    assert.equal(status.subscribers.active, moved.subscribers.length);
     assert.deepEqual(status.old_addresses.sample, held.report.cutover.rows.map(({ path, target }) => ({ path, target })).sort((a, b) => a.path.localeCompare(b.path)));
     assert.ok(!JSON.stringify(status).includes(moved.subscribers[0].destination), 'Business cutover status reveals counts, never destinations');
     await assertNoNewNotifications(runtime, quiet);
     await repeat(authenticatedFiles, held);
-    assert.equal((await owner(`/api/app/statuspage-import/jobs/${held.job.id}/send-invitations`, {})).status, 409);
+    assert.equal((await owner(`/api/app/statuspage-import/jobs/${held.job.id}/send-invitations`, {})).status, 404, 'carried subscribers have no invitation to send');
     assert.equal((await door('uploads', 'sorry', {})).status, 404, 'the Business door requires owner opt-in');
     assert.equal((await owner('/api/app/import-door/settings', { enabled: true }, 'PUT')).status, 200);
     const upload = async (namespace, files, name) => {
@@ -220,9 +229,6 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     const restored = await door('restore-check', 'sorry', { archiveId: archive.body.archiveId }); assert.equal(restored.status, 200, JSON.stringify(restored.body));
     assert.deepEqual(restored.body.counts, archive.body.counts); assert.deepEqual(restored.body.rejected, []);
     assert.deepEqual(await snapshot(), moved, 'archive restore-check never writes native records');
-    const released = await owner(`/api/app/statuspage-import/jobs/${held.job.id}/send-invitations`, { liveOrigin: publicOrigin, hostnameLive: true, watchWindowClosed: true });
-    assert.equal(released.status, 200, JSON.stringify(released.body));
-    assert.equal((await owner(`/api/app/statuspage-import/jobs/${held.job.id}/send-invitations`, { liveOrigin: publicOrigin, hostnameLive: true, watchWindowClosed: true })).body.invites.sent, 0);
     const subscriber = moved.subscribers[0]; assert.ok(await custodyHolds(runtime, subscriber.destination));
     assert.equal((await owner(`/api/app/subscribers/${subscriber.id}`, undefined, 'DELETE')).status, 204);
     assert.equal(await custodyHolds(runtime, subscriber.destination), false);
@@ -252,6 +258,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     };
     const preparing = (await importWork()).prepares;
     const reviewed = await plan(files); assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
+    assert.ok(reviewed.body.subscriberChannels.some(row => row.channel === 'Email' && row.carried > 0), 'Business reads subscriber counts by channel from its dry run');
     const prepared = (await importWork()).prepares;
     assert.equal(prepared, preparing + 1, 'the first Business plan prepares its bundle once');
     const repeated = await plan(files);
@@ -271,7 +278,8 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.ok((await owner('/api/app/audit-log?action=import-approved')).body.entries.some(row => row.entityId === reviewed.body.planId && Date.parse(row.createdAt) >= Date.parse(approval.approvedAt)));
     const imported = await snapshot(), original = imported.incidents.find(row => row.title === incidents[1].name);
     assert.equal(imported.incidents.length, baseline.incidents.length + incidents.length, 'the complete imported history includes all 60 source incidents across visible pages');
-    assert.ok(imported.subscribers.every(row => row.state === 'deactivated'), 'Business never activates subscribers on import');
+    const broughtIn = imported.subscribers.filter(row => !baseline.subscribers.some(before => before.id === row.id));
+    assert.ok(broughtIn.length && broughtIn.every(row => row.state === 'active'), 'a Business import brings subscribers across subscribed');
     assert.equal((await door('reconcile', 'statuspage', { planId: reviewed.body.planId })).body.ok, true);
     const changedFiles = structuredClone(files), changedRows = structuredClone(incidents);
     changedRows[1].name += ' corrected at source';

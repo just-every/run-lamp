@@ -42,6 +42,6 @@ export async function followUpsImport(fixture) {
     return incident;
   });
   const subscriber = (await fixture.api("/api/app/subscribers?limit=100")).body.subscribers.find(row => row.destination === "synthetic-lamp-invited@example.test");
-  assert.equal(subscriber?.state, "pending");
+  assert.equal(subscriber?.state, "active", "a carried subscriber arrives subscribed");
   return { reports, subscriber, jobId: applied.body.job.id, resolved };
 }

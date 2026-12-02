@@ -163,7 +163,7 @@ test('documented Sorry exports account for every field through preview, saved jo
       assert.deepEqual(await notificationInventory(runtime), before.notifications, 'apply and saved reads remain silent');
       const inventory = await importedRecordInventory(runtime);
       assert.equal(inventory.subscribers.length, mode === 'authenticated' ? census.eligibleHeldEmailSubscribers : 0);
-      assert.ok(inventory.subscribers.every(row => row.state === 'deactivated'));
+      assert.ok(inventory.subscribers.every(row => row.state === 'active'), 'enabled email subscribers arrive subscribed');
       const rawSummary = {
         mode, sourceRows: { components: census.sourceComponentRows, notices: census.sourceNotices, updates: census.sourceUpdates, subscribers: mode === 'authenticated' ? census.sourceSubscribers : 0 },
         nativeCounts: verification.body.nativeCounts, subscriberCount: inventory.subscribers.length,

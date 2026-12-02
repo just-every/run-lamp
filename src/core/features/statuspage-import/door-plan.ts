@@ -36,16 +36,15 @@ export function moveInPlan(plan: ImportPlan): ImportPlan {
  * door reads these records from the upload and plans them with this mapping.
  * The metadata also carries the page fingerprint: Lamp's own plan of these
  * responses against the page as it stood, so an apply can tell the page changed.
- * A Business import holds its subscribers until the owner's cutover release;
- * the owner's own Move in keeps each source's subscriber policy. */
+ * Business and the owner's own Move in map records alike: carried subscribers arrive subscribed. */
 type MappingInput = Pick<MoveInDraft, 'namespace' | 'entries' | 'source'> & { fingerprint: string };
 
-export function doorMapping(plan: MappingInput, business: boolean, pageState: string): { records: ParsedRecord[]; mapping: ImportMapping; page: string; shape(): string } {
+export function doorMapping(plan: MappingInput, pageState: string): { records: ParsedRecord[]; mapping: ImportMapping; page: string; shape(): string } {
   const effects = new Map(plan.entries.map(entry=>[`${entry.source.kind}:${entry.source.sourceId}`,entry]));
   const records = plan.source.records.map((record): ParsedRecord => {
     if (record.kind!=='metadata') return {kind:record.kind,sourceId:record.sourceId,payload:record.payload};
     const value = record.payload as {raw:Record<string,never>};
-    return {kind:record.kind,sourceId:plan.namespace,payload:{...value,raw:{...value.raw,importSource:plan.namespace,...(business ? {subscribersAfterCutover:true} : {}),bundle:record.sourceId,page:plan.fingerprint,pageState}}};
+    return {kind:record.kind,sourceId:plan.namespace,payload:{...value,raw:{...value.raw,importSource:plan.namespace,bundle:record.sourceId,page:plan.fingerprint,pageState}}};
   });
   const mapping: ImportMapping = {version:'1',map(record) {
     if (record.kind==='metadata') {
@@ -55,11 +54,7 @@ export function doorMapping(plan: MappingInput, business: boolean, pageState: st
     }
     const entry = effects.get(`${record.kind}:${record.sourceId}`);
     if (!entry) throw new Error('Unknown move-in record.');
-    return {effects:entry.effects.map(effect=> {
-      if (!business || effect.targetKind!=='subscriber') return effect;
-      const value = effect.value as {tables:Record<string,Array<Record<string,string|number|null>>>};
-      return {...effect,value:{...value,tables:{...value.tables,subscribers:value.tables.subscribers.map(row=>({...row,state:'deactivated',deactivation_reason:'held for Business cutover'}))}}};
-    }),unmapped:entry.unmapped,...(entry.rejection ? {rejection:entry.rejection} : {})};
+    return {effects:entry.effects,unmapped:entry.unmapped,...(entry.rejection ? {rejection:entry.rejection} : {})};
   }};
   return {records,mapping,page:plan.fingerprint,shape:() => timeless(plan)};
 }

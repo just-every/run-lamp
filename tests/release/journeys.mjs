@@ -35,14 +35,10 @@ export async function upgradedJourneys(mf, data, before, current, mail) {
   );
   const sent = mail.length;
   await settle(mf);
-  await c.api(
-    `/api/app/statuspage-import/jobs/${data.jobId}/send-invitations`,
-    {},
-  );
   assert.equal(
     mail.length,
     sent,
-    "upgrade, scheduled processing and repeated invitation action replay no mail",
+    "upgrade and scheduled processing replay no mail",
   );
   const afterStartup = await inventory(mf);
   assert.deepEqual(

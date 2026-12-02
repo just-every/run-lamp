@@ -1,6 +1,5 @@
 import { createApp } from "./server";
 import { notificationOrigin, prepareAppMailBindings } from "./mail";
-import { expireHeldSorrySubscribers } from "../features/statuspage-import/sorry-release.repository";
 import { pingExternalHeartbeat } from "./external-heartbeat";
 import type { ScheduledWork } from "./scheduled-work.repository";
 import type { AppBindings } from "./types";
@@ -16,7 +15,6 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     work.metrics && services.metrics.runDue(scheduledAt),
     work.subscriberExpiry && services.subscribers.expirePending(scheduledAt),
     work.relayReadiness && services.subscribers.checkRelayReadiness(),
-    work.heldExpiry && expireHeldSorrySubscribers(bindings.DB, scheduledAt),
     work.restoreExpiry && services.pageExport.expireHeld(scheduledAt),
     work.incidents && services.incidents.publishDue(dueThrough),
     work.maintenance && services.maintenance.runDue(dueThrough),

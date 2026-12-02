@@ -1,16 +1,12 @@
-import { claimImportInvitation, releaseImportInvitation } from "./invitation-claim.repository";
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
 import { createSubscriberLimitRepository } from "../subscribers/limits.repository";
 import { fetchSorryPublicResponses } from "./sorry";
-import { releaseSorrySubscribers, type SorryReleaseApproval } from "./sorry-release.repository";
 import { readCutover } from "./cutover.repository";
-import { cutoverFromPlan } from "./cutover";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans";
 import { readImportedPublicRecords } from "./alias-repository";
 import { sourcePublicAddresses, inspectSourcePublicAddresses, resolvePublicAddresses } from "./public-addresses";
 import type { Session } from '@runeditrun/rer/modules/operator-auth';
 import { sessionAuthority } from '../../platform/auth/authority';
-import { isMailPreparationError } from '../../platform/mail/sender';
 import { canonicalJson, readD1ImportJob, readD1ImportUndoReport, resumeD1Import, sha256, undoD1Import, type D1ImportContext, type D1Sql, type ImportJob, type ImportPlan } from "../../../../modules/import-kit/src/d1/index.ts";
 import { canonicalHash } from "../../../../modules/import-kit/src/provenance/canonical-hash";
 import { draftD1Import } from "../../../../modules/import-kit/src/d1/jobs";
@@ -29,7 +25,6 @@ import { approvalCaption } from '../../../../modules/import-kit/src/door/failure
 import { readImportVerification } from './verification.repository';
 
 const DESTINATION = "lamp";
-const INVITES_PER_REQUEST = 50;
 const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
 
 /** Store the mapping's native inputs in a stable order. An unchanged source
@@ -45,11 +40,9 @@ function pageState(snapshot: Snapshot, operatorId: string) {
 export type MoveInActor = Session;
 /** A door import's plan, for Move in's resume and undo through the door. */
 export interface MoveInDoorPlan { planId: string; fingerprint: string; namespace: string }
-export interface MoveInResult { job: ImportJob; door: MoveInDoorPlan | null; report: MoveInReport; invites: { sent: number; remaining: number }; undo?: Awaited<ReturnType<typeof readD1ImportUndoReport>> & { expiredSubscribers: number } }
+export interface MoveInResult { job: ImportJob; door: MoveInDoorPlan | null; report: MoveInReport; undo?: Awaited<ReturnType<typeof readD1ImportUndoReport>> & { expiredSubscribers: number } }
 export interface MoveInHooks {
-  inviteSubscriber(subscriberId: string, claimSend: () => Promise<boolean>): Promise<boolean>;
   publicDataChanged(): Promise<void>;
-  publicOrigin?(): Promise<string>;
 }
 
 /** The kit evaluates this in D1 before and after every batch: a signed-out or
@@ -198,43 +191,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     return clear;
   }
 
-  async function sendInvites(jobId: string, plan: ImportPlan, context: D1ImportContext) {
-    const fence = context.authorization.predicate('apply', DESTINATION);
-    await assertAuthority(context);
-    const subscriberIds = plan.entries.flatMap((entry) => entry.effects.filter((effect) => effect.targetKind === "subscriber").map((effect) => effect.targetId));
-    if (subscriberIds.length) await db.batch(subscriberIds.map((id) => db.prepare(`INSERT OR IGNORE INTO statuspage_import_invites (subscriber_id, job_id, sent_at) SELECT ?, ?, NULL WHERE ${fence.sql}`).bind(id, jobId, ...fence.params ?? [])));
-    const due = (await db.prepare(`SELECT i.subscriber_id AS id,d.destination FROM statuspage_import_invites i JOIN subscribers s ON s.id=i.subscriber_id JOIN subscriber_directory d ON d.id=s.id
-      WHERE i.job_id=? AND i.sent_at IS NULL AND s.state='pending' AND s.channel='email' AND julianday(s.created_at)>julianday('now','-72 hours')
-      AND NOT EXISTS(SELECT 1 FROM incident_subscriptions f WHERE f.subscriber_id=s.id AND (f.ended_at IS NOT NULL OR f.resolution_at IS NOT NULL))
-      AND (i.confirmation_address_hash IS NULL OR NOT EXISTS(SELECT 1 FROM subscriber_confirmation_attempts a WHERE a.email_hash=i.confirmation_address_hash AND julianday(a.last_sent_at)>=julianday('now','-24 hours')))
-      ORDER BY i.subscriber_id LIMIT ?`).bind(jobId, INVITES_PER_REQUEST).all<{ id: string;destination:string }>()).results;
-    let sent = 0;
-    for (const { id,destination } of due) {
-      let claimedAt: string | undefined;
-      try {
-        if (await hooks.inviteSubscriber(id, async () => {
-          // The final authority and eligibility check is atomic with the claim.
-          const timestamp = nowIso();
-          const claimed=await claimImportInvitation(db,{id,jobId,destination,at:timestamp,fence});
-          if(claimed){claimedAt=timestamp;return true;}
-          await assertAuthority(context);
-          return false;
-        })) sent += 1;
-      } catch (error) {
-        // A transport rejection/timeout or arbitrary extension error is not
-        // evidence that nothing was sent. Release only this invocation's claim
-        // when the adapter explicitly proves it never reached transport.
-        if (claimedAt && isMailPreparationError(error)) await releaseImportInvitation(db,{id,jobId,destination,at:claimedAt});
-        throw error;
-      }
-    }
-    const remaining = await db.prepare("SELECT count(*) AS n FROM statuspage_import_invites i JOIN subscribers s ON s.id=i.subscriber_id WHERE i.job_id=? AND i.sent_at IS NULL AND s.state='pending' AND s.channel='email' AND julianday(s.created_at) > julianday('now','-72 hours')").bind(jobId).first<{ n: number }>();
-    await assertAuthority(context);
-    return { sent, remaining: Number(remaining?.n ?? 0) };
-  }
-
-  // A held Sorry subscriber deleted by its expiry (held-sorry.ts) before the undo
-  // reads as retained in the undo report; it is gone, not kept, so it is counted apart.
+  // An imported subscriber already gone before the undo (an unconfirmed one an earlier
+  // Lamp expired, or one erased) reads as retained in the undo report; it is counted apart.
   async function undoReport(id: string, context: D1ImportContext) {
     const report = await readD1ImportUndoReport(id, context, { limit: 1000 });
     const kept = report.dispositions.filter((row) => row.disposition === "retained" && row.targetKind === "subscriber").map((row) => row.targetId);
@@ -248,7 +206,6 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     const job = await readD1ImportJob(id, context);
     const { plan } = await stored(id, context);
     const cutover = await readCutover(db, job.id, moveInPlan(plan));
-    const invites = { sent: 0, remaining: cutover.invitations.eligible };
     await assertAuthority(context);
     const report = reportFromPlan(plan, job.state);
     report.cutover = cutover;
@@ -256,7 +213,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     report.unavailableAddresses = [...new Set([...report.unavailableAddresses, ...cutover.unavailable])];
     await assertAuthority(context);
     // A door import's job reads as its source, as Move in's history lists it.
-    return { job: door ? { ...job, namespace: door.namespace } : job, door, report, invites, ...(job.state === "undone" ? { undo: await undoReport(job.id, context) } : {}) };
+    return { job: door ? { ...job, namespace: door.namespace } : job, door, report, ...(job.state === "undone" ? { undo: await undoReport(job.id, context) } : {}) };
   }
 
   return {
@@ -286,7 +243,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         : { ...draft, principalId, fingerprint: canonicalHash(draft.entries) };
       await sourceClear(plan, business);
       await assertAuthority(context);
-      return doorMapping(plan, business, reviewed);
+      return doorMapping(plan, reviewed);
     },
     async reviewDestination(plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql) {
       const view = moveInPlan(plan);
@@ -357,24 +314,9 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     async undo(id: string, actor: MoveInActor) {
       const context = await contextForLegacyJob(id, actor);
       await undoD1Import(id, context);
-      await this.forgetUndoneInvites(id, context.authorization.predicate('undo', DESTINATION));
       await assertAuthority(context);
       await hooks.publicDataChanged();
       return result(id, actor);
-    },
-    /** Invitation claims of subscribers an undo removed. */
-    async forgetUndoneInvites(jobId: string, fence: D1Sql) {
-      await db.prepare(`DELETE FROM statuspage_import_invites WHERE job_id=? AND subscriber_id NOT IN (SELECT id FROM subscribers) AND ${fence.sql}`).bind(jobId, ...fence.params ?? []).run();
-    },
-    async sendInvitations(id: string, actor: MoveInActor, approval?: SorryReleaseApproval) {
-      const context = await contextForJob(id, actor);
-      const job = await readD1ImportJob(id, context);
-      if (job.state !== "completed") throw new Error("Finish the import before sending invitations.");
-      const { plan } = await stored(id, context);
-      // Subscribers held until cutover (Sorry's, and every Business import's) are released first.
-      if (cutoverFromPlan(moveInPlan(plan), "").afterCutover) await releaseSorrySubscribers(db, id, plan, context, approval, await hooks.publicOrigin?.());
-      const invites = await sendInvites(id, plan, context);
-      return { ...await result(id, actor), invites };
     },
     read: (id: string, actor: MoveInActor) => result(id, actor),
     /** Move in's history: every door import, the owner's own and Business's,

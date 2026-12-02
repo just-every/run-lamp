@@ -7,7 +7,6 @@ import { Button } from "../../../app/client/ui/button";
 import { EmptyState } from "../../../app/client/ui/lit-states";
 import { FormError } from "../../../app/client/ui/states";
 import type { MoveInReport } from "../planning";
-import { HELD_SORRY_DAYS } from "../held-sorry";
 import { moveInDoor } from "./door-client";
 import { usePublication } from "./use-publication";
 import type { WebsiteRecord } from "../../website/repository";
@@ -17,12 +16,18 @@ type Preview = { report: MoveInReport; jobId?: string; files?: SavedFile[]; plan
 /** A door import carries its plan; an import from before the door has none. */
 type DoorPlan = { planId?: string | null; fingerprint?: string | null; namespace?: string };
 type Job = DoorPlan & { approvalCaption?: string; canResume?: boolean; id: string; state: string; checkpoint: number; total: number };
-type Result = { job: Job; door: DoorPlan | null; report: MoveInReport; invites: { sent: number; remaining: number }; undo?: { dispositions: Array<{ disposition: string; targetKind?: string; reason?: string }>; expiredSubscribers: number } };
+type Result = { job: Job; door: DoorPlan | null; report: MoveInReport; undo?: { dispositions: Array<{ disposition: string; targetKind?: string; reason?: string }>; expiredSubscribers: number } };
 
 const kindLabels: Record<string, string> = { group: "Component groups", component: "Components", incident: "Incidents", maintenance: "Maintenance", subscriber: "Subscribers", postmortem: "Postmortems", template: "Incident templates" };
 
+/** What the move does to each subscriber channel the old page had: Lamp carries Email; the rest are counted, never dropped silently. */
+function SubscriberChannels({ report }: { report: MoveInReport }) {
+  if (!report.subscriberChannels?.length) return null;
+  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table><thead><tr><th scope="col">Subscriber channel</th><th scope="col">Read</th><th scope="col">Come across subscribed</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
+}
+
 function ReportTable({ report }: { report: MoveInReport }) {
-  return <><Reconciliation report={report} />{report.limits.length ? <div role="status"><ul>{report.limits.map(summary=><li key={summary}>{summary}</li>)}</ul><p>Leave out subscriber channels or excess subscriber rows and run a fresh dry run.</p></div> : null}{report.unavailableAddresses?.length > 0 && <div role="status"><p>Some old public addresses are unavailable:</p><ul>{report.unavailableAddresses.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}<div className="table-scroll" tabIndex={0} role="region" aria-label="Move-in counts"><table><thead><tr><th scope="col">Records</th><th scope="col">Read</th><th scope="col">Imported</th><th scope="col">Kept private</th><th scope="col">Changed</th><th scope="col">Skipped</th><th scope="col">Refused</th></tr></thead><tbody>{Object.entries(report.counts).map(([kind, count]) => <tr key={kind}><th scope="row">{kindLabels[kind] ?? kind}</th><td>{count.read}</td><td>{count.imported}</td><td>{count["kept-private"] ?? 0}</td><td>{count.changed}</td><td>{count.skipped}</td><td>{count.rejected}</td></tr>)}</tbody></table></div></>;
+  return <><Reconciliation report={report} />{report.limits.length ? <div role="status"><ul>{report.limits.map(summary=><li key={summary}>{summary}</li>)}</ul><p>Leave out subscriber channels or excess subscriber rows and run a fresh dry run.</p></div> : null}{report.unavailableAddresses?.length > 0 && <div role="status"><p>Some old public addresses are unavailable:</p><ul>{report.unavailableAddresses.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}<div className="table-scroll" tabIndex={0} role="region" aria-label="Move-in counts"><table><thead><tr><th scope="col">Records</th><th scope="col">Read</th><th scope="col">Imported</th><th scope="col">Kept private</th><th scope="col">Changed</th><th scope="col">Skipped</th><th scope="col">Refused</th></tr></thead><tbody>{Object.entries(report.counts).map(([kind, count]) => <tr key={kind}><th scope="row">{kindLabels[kind] ?? kind}</th><td>{count.read}</td><td>{count.imported}</td><td>{count["kept-private"] ?? 0}</td><td>{count.changed}</td><td>{count.skipped}</td><td>{count.rejected}</td></tr>)}</tbody></table></div><SubscriberChannels report={report} /></>;
 }
 
 /** How the source's rows arrive, so a buyer checking counts against the incumbent sees why they differ. */
@@ -159,7 +164,7 @@ export function MoveInPage() {
   const saved = preview?.files ? URL.createObjectURL(new Blob([JSON.stringify(preview.files)], { type: "application/json" })) : null;
 
   return <div className="page-stack move-in-page">
-    <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications; subscribers wait for your invitation. {source === "sorry" && `Public pages supply history only. Subscribers need an API key and wait up to ${HELD_SORRY_DAYS} days for an invitation after cutover.`}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
+    <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications. Email subscribers come across subscribed, as they were, and are sent nothing by the move. {source === "sorry" && "Public pages supply history only; subscribers need an API key."}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
     <section className="data-card"><form className="move-in-form" onSubmit={dryRun}>
       <label className="form-label">Source<select value={source} disabled={busy || !hydrated} onChange={event => { detectionApplied.current = true; setSource(event.target.value as typeof source); setPreview(null); setResult(null); setFiles([]); setPageId(""); setPublicUrl(""); setApiKey(""); setAcknowledged(false); setPublicAccessAcknowledged(false); setError(null); clearCutover(); }}><option value="statuspage">Statuspage</option><option value="betterstack">Better Stack</option><option value="instatus">Instatus</option><option value="sorry">Sorry</option></select></label>
       <fieldset><legend>From your {sourceLabel} account</legend><AccountHelp source={source} />
@@ -192,10 +197,9 @@ export function MoveInPage() {
       <h2 id="move-in-result">{publishing ? "Publishing to the public page" : result.job.state === "completed" ? "Imported" : result.job.state === "undone" ? "Undone" : result.job.state === "undoing" ? "Undo in progress" : "Import in progress"}</h2>
       {publishing && <p>This usually takes about a minute. This screen will update when the public page and feed are ready.</p>}
     </div>
-      <p><a className="text-link" href={`/app/cutover?job=${encodeURIComponent(result.job.id)}`}>Read Cutover and send invitations</a>{result.job.state === "completed" && <> · <a className="text-link" href="#import-history">Undo this import in Your imports</a></>}</p><ReportTable report={result.report} /><ReportItems report={result.report} /><FieldLedger report={result.report} />
-      {result.job.state === "completed" && <p>{result.invites.remaining ? `${result.invites.remaining} subscriber invitations still to send.` : "No eligible invitations remain. Read Cutover for subscription and expiry details."}</p>}
+      <p><a className="text-link" href={`/app/cutover?job=${encodeURIComponent(result.job.id)}`}>Read Cutover</a>{result.job.state === "completed" && <> · <a className="text-link" href="#import-history">Undo this import in Your imports</a></>}</p><ReportTable report={result.report} /><ReportItems report={result.report} /><FieldLedger report={result.report} />
       {result.undo && <p>{result.undo.dispositions.filter((item) => item.disposition === "retained").length} record(s) changed since the import stayed.</p>}
-      {result.undo?.expiredSubscribers ? <p>{result.undo.expiredSubscribers} held subscriber(s) had already expired and were deleted before this undo.</p> : null}
+      {result.undo?.expiredSubscribers ? <p>{result.undo.expiredSubscribers} imported subscriber(s) were already gone before this undo.</p> : null}
       {(result.job.state === "applying") && <Button type="button" disabled={busy} onClick={() => act({ id: result.job.id, ...result.door }, "resume")}>Continue</Button>}
       {result.job.state === "undoing" && <Button type="button" disabled={busy} onClick={() => act({ id: result.job.id, ...result.door }, "undo")}>Continue undo</Button>}
     </section>}

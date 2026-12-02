@@ -42,8 +42,8 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     const payload = retainedInstatus(raw);
     records.push({ namespace: "instatus", kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
   }
-  function refusal(kind: string, row: Record<string, unknown>, reason: string, outcome: "skipped" | "rejected" = "rejected") {
-    accounting.push({ kind, sourceId: String(row.id), name: kind === "subscriber" ? "Instatus subscriber" : String(row.name ?? kind), outcome, reason });
+  function refusal(kind: string, row: Record<string, unknown>, reason: string, outcome: "skipped" | "rejected" = "rejected", channels?: string[]) {
+    accounting.push({ kind, sourceId: String(row.id), name: kind === "subscriber" ? "Instatus subscriber" : String(row.name ?? kind), outcome, reason, ...(channels ? { channels } : {}) });
   }
   for (const group of resolved.groups) {
     if (wrongPage(group)) throw new Error("An Instatus visual group belongs to a different page.");
@@ -87,15 +87,15 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   }
   for (const raw of saved.collections.subscribers) {
     const row = subscriberSchema.parse(raw); add("subscriber", row);
-    const channels = [row.phone && "phone", row.webhook && "webhook", row.webhookEmail && "webhook contact", (row.slack || row.slackTeam) && "Slack", (row.discord || row.discordTeam) && "Discord", (row.teams || row.microsoftTeamsWebhook) && "Microsoft Teams", (row.googleChat || row.googleChatWebhook || row.googleChatSpace) && "Google Chat"].filter(Boolean);
+    const channels = [row.phone && "SMS / phone", row.webhook && "Webhook", row.webhookEmail && "webhook contact", (row.slack || row.slackTeam) && "Slack", (row.discord || row.discordTeam) && "Discord", (row.teams || row.microsoftTeamsWebhook) && "Microsoft Teams", (row.googleChat || row.googleChatWebhook || row.googleChatSpace) && "Google Chat"].filter(Boolean);
     let reason: string | undefined;
     if (channels.length || !row.email) reason = `Unsupported Instatus ${channels.join(" / ") || "non-email"} subscription; only email subscriptions can move.`;
     else if (row.unsubscribed === true || row.unsubscribedAt || row.deletedAt) reason = "Unsubscribed or deleted at Instatus; consent was not carried.";
-    else if (!row.confirmed) reason = "Unconfirmed at Instatus; no subscription or invitation was created.";
-    else if (!row.approved) reason = "Unapproved at Instatus; no subscription or invitation was created.";
+    else if (!row.confirmed) reason = "Unconfirmed at Instatus; it was not carried.";
+    else if (!row.approved) reason = "Unapproved at Instatus; it was not carried.";
     else if ((!row.all && !row.components.length) || row.components.some((id) => !componentIds.has(id))) reason = "Instatus component preferences are empty or unresolved; importing would broaden the subscription.";
     else if (row.all && row.components.length) reason = "Instatus all-components flag conflicts with explicit component preferences.";
-    if (reason) { refusal("subscriber", row, reason, "skipped"); continue; }
+    if (reason) { refusal("subscriber", row, reason, "skipped", [...(row.email ? ["Email"] : []), ...channels.filter((channel): channel is string => typeof channel === "string" && channel !== "webhook contact")]); continue; }
     data.subscribers.push({ id: row.id, mode: "email", email: row.email, components: row.all ? [] : [...new Set(row.components)] });
   }
   if (saved.summary) {

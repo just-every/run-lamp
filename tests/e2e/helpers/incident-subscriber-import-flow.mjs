@@ -1,4 +1,3 @@
-import { submitPublicSubscription } from "./public-subscribe-request.mjs";
 import assert from "node:assert/strict";
 import { notificationActivity, assertNoNewNotifications } from "../../helpers/import-notifications.mjs";
 
@@ -35,31 +34,16 @@ export async function incidentSubscriberImportFlow({ t, runtime, api, moveIn, im
   const { result } = await importAll(files);
   const subscribers = (await api("/api/app/subscribers?limit=100")).body.subscribers.filter(row => row.destination === "synthetic-lamp-import-follower@example.test");
   assert.equal(subscribers.length, 2);
-  assert.ok(subscribers.every(row => row.state === "pending"), "neither source consent nor import silently activates a subscription");
+  assert.ok(subscribers.every(row => row.state === "active"), "the page subscription and the incident follow arrive subscribed, as at the source");
   const incident = (await api("/api/app/incidents")).body.incidents.find(row => row.title === "Unresolved incident with followers");
   const follower = subscribers.find(row => row.incident?.id === incident.id);
   assert.ok(follower, "operator list retains the exact imported incident scope");
   assert.equal(subscribers.filter(row => !row.incident).length, 1, "the page subscription retains its independent scope");
   await assertNoNewNotifications(runtime, activity, "applying incident followers sends no replay or invitation");
-  const tokensForFollower = async () => (await runtime.db.prepare('SELECT COUNT(*) AS count FROM subscriber_tokens WHERE subscriber_id=?').bind(follower.id).first()).count;
-  assert.equal(await tokensForFollower(), 0, "silent import creates no confirmation authority");
-  const repeatedPublicPost = await submitPublicSubscription(runtime.raw, publicOrigin + "/subscribe/incident", { method: "POST", headers: { Accept: "text/html", "Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": "same-origin" }, body: new URLSearchParams({ incidentId: incident.id, channel: "email", email: follower.destination }) });
-  assert.equal(repeatedPublicPost.status, 202, await repeatedPublicPost.clone().text());
-  assert.match(await repeatedPublicPost.text(), /Check your inbox/u);
-  assert.equal(await tokensForFollower(), 0, "a repeated public POST cannot bypass the owner's import invitation or mint a confirmation token");
-  const mailBefore = runtime.messages.length;
-  const invited = { invited: await api(`/api/app/statuspage-import/jobs/${result.job.id}/send-invitations`, {}) };
-  assert.equal((await api(`/api/app/statuspage-import/jobs/${result.job.id}/send-invitations`, {})).status, 200);
-  invited.messages = runtime.messages.slice(mailBefore).map(message => ({ message: { ...message, to: message.to[0] } }));
-  assert.equal(invited.invited.status, 200, JSON.stringify(invited.invited.body));
-  assert.equal(invited.invited.body.invites.sent, 1, "the owner action sends at most one confirmation to a shared address per day");
-  assert.equal(invited.messages.length, 1, "repeating the action sends nothing twice");
-  assert.equal(invited.invited.body.invites.remaining,1,"the daily-blocked scope remains pending for a later explicit invitation");
-  assert.ok(invited.messages.every(row => row.message.to === "synthetic-lamp-import-follower@example.test"));
   const activityAfterInvitations = await notificationActivity(runtime);
   const undone = await moveIn.undo(result.door);
   assert.equal(undone.status, 200, JSON.stringify(undone.body));
   assert.equal(undone.body.job.state, "undone");
-  assert.equal((await api("/api/app/subscribers?limit=100")).body.subscribers.length, before.length, "undo removes both pending subscriptions and their incident sidecar");
+  assert.equal((await api("/api/app/subscribers?limit=100")).body.subscribers.length, before.length, "undo removes both carried subscriptions and their incident sidecar");
   await assertNoNewNotifications(runtime, activityAfterInvitations, "undo sends no incident notification");
 }

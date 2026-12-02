@@ -24,17 +24,12 @@ export async function importedIncidentLiveFlow(original) {
     assert.equal(applied.status, 200, JSON.stringify(applied.body));
     assert.equal(applied.body.job.state, "completed");
     const follower = (await fixture.list()).find(row => row.destination === email);
-    assert.equal(follower.state, "pending");
+    assert.equal(follower.state, "active", "the imported follower arrives following the incident");
     assert.equal(fixture.messagesFor(email).length, 0, "importing historical updates and their follower sends no replay");
     const incident = (await fixture.api("/api/app/incidents")).body.incidents.find(row => row.id === follower.incident.id);
     assert.ok(incident.updates.some(update => update.isRetroactive), "the followed incident retains imported historical updates");
     assert.equal((await fixture.scope(follower.id)).include_report, 0, "the import snapshots the owner's current report choice");
-    const invited = await fixture.post(`/api/app/statuspage-import/jobs/${applied.body.job.id}/send-invitations`);
-    assert.equal(invited.status, 200, invited.text);
-    assert.equal(invited.body.invites.sent, 1);
-    assert.equal(fixture.messagesFor(email).length, 1, "only the explicit owner action sends one invitation");
-    await fixture.confirm(email);
-    assert.equal((await fixture.list()).find(row => row.id === follower.id).state, "active");
+    assert.equal(fixture.messagesFor(email).length, 0, "nobody is asked to confirm a carried follow");
 
     const components = (await fixture.api("/api/app/components")).body.components;
     const component = components.find(row => row.id === incident.components[0].componentId);

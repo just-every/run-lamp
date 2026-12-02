@@ -1479,24 +1479,24 @@ Core · published · **partial**
 1. Each incident update keeps its original publication time, and imported component state history derives from those times under INCIDENT-009.
 2. Past maintenance is completed; import creates no lifecycle maintenance notice and queues no incident or maintenance notification.
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
-4. Imported email subscribers remain pending for the separate invitation action.
+4. Imported email subscribers arrive subscribed under MOVE-013; import sends them nothing.
 
 **Evidence.** `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/sorry-import.test.mjs`
 **Gap.** Old cited evidence asserts Sorry incident update timestamps equal source times; Past Sorry maintenance is completed; Imported Better Stack maintenance has no native notice; Import queues no notification delivery. Unasserted: Complete imported component history derives from original update times; Concurrent repeated applies send no mail; Preview sends no mail; Every resume sends no mail; Cutover checks send no mail; Each imported email subscriber is pending.
 
-#### MOVE-013 — Explicit imported invitations
+#### MOVE-013 — Subscribers arrive as they were
 
 Core · published · **done** · From MOVE-002 · Cites BASE-MAIL-001
 
-**Requirement.** The owner explicitly invites eligible imported email subscribers, without replaying past incidents or extending their original confirmation deadline.
+**Requirement.** When a company moves in from another tool, its email subscribers come across subscribed, with their component choices, without being asked to confirm again or told their updates ended. Channels Lamp cannot carry are counted, never dropped silently. (Owner, 1 December 2026, on moving his status-page subscribers: "We can't just export them?" / "Why would this not be the default?". This replaces the 2 November explicit-invitation clause.)
 
 **Acceptance.**
-1. Only the signed-in owner's explicit invitation action sends a confirmation, with no past incident content.
-2. Repeated or concurrent invitation batches hand each eligible address to transport at most once.
-3. Statuspage, Better Stack and Instatus invitations expire seventy-two hours from import review even when sending is delayed; expired subscribers cannot be invited and SUB-003 removes unconfirmed addresses.
-4. A proven failure before submission can be retried; an interrupted or uncertain submitted attempt remains claimed and is not automatically resubmitted.
+1. Statuspage, Better Stack, Instatus and Sorry email subscribers that the source holds as subscribed arrive active, through Move in and through Business; the import sends no confirmation or other mail.
+2. Every later notification to a carried subscriber carries a working unsubscribe link.
+3. The dry run and the import count each source subscriber channel: rows read, carried subscribed and not carried; Business's dry run answers the same counts, never an address.
+4. A Sorry old-link landing page tells carried subscribers they are still subscribed and never says their updates ended; a move that carried none offers only the Subscribe form.
 
-**Evidence.** `tests/e2e/statuspage-import.test.mjs` (owner reviews provider history, imports silently, keeps public readers, invites deliberately and conditionally undoes), calling `tests/e2e/helpers/import-invitation-flow.mjs` (importInvitationFlow and unsentExpiredImportFlow): point 1 checks signed-out and revoked-session refusal changing nothing, and signed-in Admin and Communicator refusal before the owner's first send, which sends no mail and leaves every remaining invitation and every other row unchanged apart from the refused operator's own attributed access-denied audit entry, which the owner reads, plus complete confirmation-only envelopes for Statuspage, Better Stack and Instatus; point 2 reconciles every eligible transport recipient and stable identity across concurrent and repeated batches, including 57 Statuspage messages; point 3 checks native review timestamps, delayed original deadlines, expired-recipient exclusion, an entirely unsent reviewed import refused at its deadline, deadline confirmation refusal, bounded native pending expiry, address erasure and replay refusal for all three sources; point 4 retries proven pre-submission failure and retains uncertain submitted claims without another transport call.
+**Evidence.** `tests/e2e/statuspage-import.test.mjs` (owner reviews provider history, imports silently, keeps public readers, carries subscribers as subscribed and conditionally undoes), calling `tests/e2e/helpers/carried-subscribers-flow.mjs` (carriedSubscribersFlow): for Statuspage, Better Stack and Instatus every carried email subscriber is active and no mail reaches any of them at import; for Statuspage the next published update reaches a carried subscriber with no confirmation link and its one-click unsubscribe link ends the subscription. `tests/e2e/sorry-import.test.mjs` (Sorry move-in, Business approval, bounded catch-up, original archive, cutover and erasure remain one recoverable owner flow): Sorry's enabled email subscribers arrive active with no new notification, the report counts Email carried and SMS / phone and Slack not carried, Business's dry run answers `subscriberChannels`, a Business import's subscribers arrive active, the old-link landing page says carried subscribers still get updates and never that they ended, and a public-only move never claims it.
 **Gap.** None.
 
 #### MOVE-003 — One import per source
@@ -1552,9 +1552,9 @@ Core · published · **partial**
 
 **Acceptance.**
 1. The dry run and saved import show up to twenty-five old incident/maintenance addresses, proposed or surviving permalinks, unavailable addresses and source-host limits.
-2. The preview lists source feeds, unsupported JSON/RSS/widget readers and eligible invitations with their original expiry deadline.
+2. The preview lists source feeds, unsupported JSON/RSS/widget readers and how many email subscribers come across subscribed.
 3. An Opens check follows redirects without credentials and verifies both the final native address and successful HTML; failures remain visible.
-4. The ordered guide covers import, preview, explicit invitations, hostnames/custom domains, rechecking and retaining the source through the confirmation window.
+4. The ordered guide covers import, preview, hostnames/custom domains, rechecking, and turning off the old page's email updates once the hostname has moved.
 
 **Evidence.** `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/cutover-browser.test.mjs`, `tests/e2e/sorry-import.test.mjs`
 **Gap.** Old cited evidence asserts Nonempty cutover rows have native targets; The large preview returns at most 25 rows; Its reported total exceeds the displayed row count; Eligible imported invitation count is complete. Unasserted: Its total equals the complete source address count; A nonempty large preview has an address in every row; A nonempty large preview has a source path in every row; A nonempty large preview has a native target in every row; Unavailable addresses are displayed; Source-host limits are displayed; Each source feed answer is displayed; JSON reader limitation is displayed; RSS reader limitation is displayed; Widget reader limitation is displayed; Original expiry deadline is displayed in Cutover; Opens requests omit credentials; Opens validates final native address; Opens validates successful HTML; Unreachable checks remain visibly failed; Guide orders import before preview; Guide orders explicit invitations and hostname instructions; Guide includes custom-domain steps; Guide includes rechecking; Guide retains source through confirmation window.
@@ -2523,7 +2523,7 @@ Core · target · **done** · From SUB-019 · Cites BASE-ACCESS-003, BASE-PUBLIC
 3. With scripting disabled, an email visitor subscribes from one incident's permalink and confirms it; resubmitting gets the neutral response and cross-site submission is refused.
 4. The token management page names the followed incident and unsubscribes at once; operators see these subscribers on the incident and subscriber list.
 5. The management API lists, creates and deletes incident subscriptions, including the Statuspage-compatible incident-subscriber doors.
-6. Unresolved Statuspage incidents import subscribers as pending under MOVE-002; these consume SUB-020 capacity, and a full channel creates and sends nothing while showing its usual full-channel response.
+6. Unresolved Statuspage incidents import subscribers as following that incident under MOVE-013; these consume SUB-020 capacity, and a full channel creates and sends nothing while showing its usual full-channel response.
 
 **Evidence.** Points 1 and 3: `tests/e2e/delivery-contract.test.mjs` (Owner-selected provider fallback preserves frozen notifications and reconciles delivery receipts), loading `tests/e2e/helpers/incident-follow-browser-flow.mjs` (incidentFollowBrowserFlow): script-free public email, configured SMS and webhook forms, confirmation, per-recipient report choice and 1440 and 390 screens. Point 2: the same file (Scoped incident subscriptions — native and Statuspage API consent, private reads and revoked writes), loading `tests/e2e/helpers/incident-follow-flow.mjs` (incidentFollowFlow), `tests/e2e/helpers/incident-follow-consent-flow.mjs` (incidentFollowConsentFlow); the same registration file (Subscriber consent, selected publication, channel delivery, export and erasure) loads `tests/e2e/helpers/incident-follow-sms-flow.mjs`: daily address allowance, pending expiry, neutral replies, cross-site refusal and signed channel consent. Point 4: incidentFollowFlow and incidentFollowBrowserFlow prove scoped token management, immediate unsubscribe and both operator views. Point 5: `tests/e2e/helpers/incident-subscription-api-flow.mjs` (incidentSubscriptionApiFlow), loaded by the same file (Scoped incident subscriptions — native and Statuspage API consent, private reads and revoked writes), proves native and Statuspage-compatible CRUD, explicit private read and write scopes, refusal of existing public-data readers, wrong-incident refusal and revoked-credential refusal without writes. Point 6: `tests/e2e/statuspage-import.test.mjs` (owner reviews provider history, imports silently, keeps public readers, invites deliberately and conditionally undoes), loading `tests/e2e/helpers/incident-subscriber-import-flow.mjs` (incidentSubscriberImportFlow) and `tests/e2e/helpers/imported-incident-live-flow.mjs`; incidentFollowFlow proves capacity refusal without subscriber writes or mail.
 **Gap.** None.
@@ -3488,7 +3488,7 @@ Core · target · **missing**
 1. Statuspage, Status.io and Better Stack imports include email, webhook, Slack, Teams and SMS subscribers, plus subscribers of unresolved Statuspage incidents.
 2. A source-confirmed webhook is held in its source body format until the owner activates it at cutover; activation needs no receiver reply, and the next incident update and component change use that format.
 3. An unconfirmed webhook remains pending until its contact confirms; delivery failures deactivate and notify the contact under SUB-010.
-4. SMS needs a new YES consent, Slack needs reinstalling Lamp's app, Teams needs its verification card and email follows MOVE-013.
+4. SMS needs a new YES consent, Slack needs reinstalling Lamp's app, Teams needs its verification card and email arrives subscribed under MOVE-013.
 5. All pending channels keep the original confirmation windows and count toward SUB-020 limits; the dry run names and refuses an excess channel.
 6. Activated webhooks retain the import as consent source, undo deactivates them, and Cutover lists activated Statuspage receivers as served.
 7. A four-channel fixture sends nothing before owner action, then delivers source-format webhook incident and component events, and activates SMS only after YES.

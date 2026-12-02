@@ -10,7 +10,7 @@ import { createDependencyRepository } from "../dependencies/repository";
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
 import { createMetricsRepository } from "../metrics/repository";
 import type { PublicMetric } from "../metrics/types";
-import { readImportedNamespaces, readImportedPublicRecords } from "../statuspage-import/alias-repository";
+import { readCarriedSubscriberNamespaces, readImportedNamespaces, readImportedPublicRecords } from "../statuspage-import/alias-repository";
 import type { ImportedPublicRecord } from "../statuspage-import/public-addresses";
 import { loadPublicApiIds } from "./api-identity-repository";
 import { prepareReliabilityHistory, type ReliabilityHistory } from "./reliability-history";
@@ -80,6 +80,8 @@ export interface PublicSnapshotSource {
   publicApiIds?: Record<string, string>;
   incidentImpacts?: Record<string, typeof componentStandingClaims.$inferSelect.state>;
   importedNamespaces?: string[];
+  /** Import sources whose carried email subscribers are still subscribed here. */
+  carriedSubscriberNamespaces?: string[];
   importedPublicRecords?: ImportedPublicRecord[];
   settings: typeof pageSettings.$inferSelect;
   components: Array<{
@@ -274,7 +276,7 @@ export function createSnapshotRepository(
         D1Result<{ at: string | null }>,
       ]>;
       const [[componentRows, standingClaims, incidentClaims, maintenanceClaims, history, corrections, attachedComponents, updates, maintenanceRows, attachedMaintenanceComponents],
-        [reports, maintenanceNotices, importedMaintenanceUpdates, reliability, oldestRecord], website, incidentFollow, dependencies, importedPublicRecords, importedNamespaces, publicApiIds, metrics, relayTakes] = await Promise.all([
+        [reports, maintenanceNotices, importedMaintenanceUpdates, reliability, oldestRecord], website, incidentFollow, dependencies, importedPublicRecords, importedNamespaces, carriedSubscriberNamespaces, publicApiIds, metrics, relayTakes] = await Promise.all([
         sourceRows,
         supplementalRows,
         createWebsiteRepository(binding).get(),
@@ -282,6 +284,7 @@ export function createSnapshotRepository(
         scope ? [] : createDependencyRepository(binding).publicRows(),
         scope ? [] : readImportedPublicRecords(binding, readPlans),
         scope ? [] : readImportedNamespaces(binding),
+        scope ? [] : readCarriedSubscriberNamespaces(binding),
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
         relayGated ? createRelayReadinessRepository(binding).proved() : false,
@@ -294,7 +297,7 @@ export function createSnapshotRepository(
         incidentIncludeReport: incidentFollow.includeReport,
         publicOrigin,
         publicApiIds, incidentImpacts: Object.fromEntries(incidentRowsWithImpact.flatMap(({ id, peakImpact }) => peakImpact === null ? [] : [[id, peakImpact]])),
-        importedPublicRecords, importedNamespaces,
+        importedPublicRecords, importedNamespaces, carriedSubscriberNamespaces,
         settings,
         dependencies,
         components: componentRows,

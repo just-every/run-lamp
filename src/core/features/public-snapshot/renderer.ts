@@ -236,11 +236,14 @@ function renderNotFoundPage(model: ReturnType<typeof toPublicModel>, slots: Lamp
   return pageShell(`Page not found · ${model.settings.pageName}`, content, model, slots, "other");
 }
 
-/** For links into the Sorry page this one replaced: Sorry's notice emails, subscribe and manage pages. Old
- * subscriptions do not carry over, so the page says so and offers the Subscribe form in place. */
-function renderSorryMovedPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSlots) {
+/** For links into the Sorry page this one replaced: Sorry's notice emails, subscribe and manage pages. When the move
+ * carried the page's email subscribers, it tells them they are still subscribed here; the Subscribe form stays for
+ * everyone else. */
+function renderSorryMovedPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSlots, subscribersCarried: boolean) {
   const subscribe = subscriptionMarkup(model);
-  const content = `<section class="history not-found" aria-labelledby="moved-title"><h1 id="moved-title">Our status page has moved here</h1><p>You followed a link to our previous status page. This is our status page now: the current status and every past notice are here.</p>${subscribe ? "<p><strong>Email updates from the previous page have ended.</strong> To keep getting updates, subscribe below.</p>" : ""}<nav class="not-found-links" aria-label="Status navigation"><a class="text-link" href="/">Current status</a><a class="text-link" href="/history">History</a></nav></section>${subscribe}`;
+  const carried = subscribersCarried ? "<p><strong>If you got email updates from our previous page, you still do.</strong> Your subscription moved here with the same choices, so there is nothing to do. Every email has a link to unsubscribe.</p>" : "";
+  const offer = subscribe ? `<p>${subscribersCarried ? "Not subscribed yet? Subscribe below." : "To get updates by email, subscribe below."}</p>` : "";
+  const content = `<section class="history not-found" aria-labelledby="moved-title"><h1 id="moved-title">Our status page has moved here</h1><p>You followed a link to our previous status page. This is our status page now: the current status and every past notice are here.</p>${carried}${offer}<nav class="not-found-links" aria-label="Status navigation"><a class="text-link" href="/">Current status</a><a class="text-link" href="/history">History</a></nav></section>${subscribe}`;
   return pageShell(`Our status page has moved · ${model.settings.pageName}`, content, model, slots, "other").replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">');
 }
 
@@ -282,7 +285,7 @@ export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt =
   ];
   artifacts.push(...model.maintenance.map((item) => ({ key: `maintenance/${encodeURIComponent(item.reference)}.html`, body: pageShell(`${item.title} · ${model.settings.pageName}`, `${maintenanceMarkup(item, model.settings.timezone, generatedAt, true)}`, model, slots, "other"), contentType: "text/html; charset=utf-8" })));
   if (!source.bounded) artifacts.push(...historyMonths(model).map(month => ({ key: `history/${month}.html`, body: renderHistory(model, slots, month), contentType: "text/html; charset=utf-8" })));
-  artifacts.push(...renderImportAliases(source, model.incidents, model.maintenance, renderHistory(model, slots), () => renderSorryMovedPage(model, slots)));
+  artifacts.push(...renderImportAliases(source, model.incidents, model.maintenance, renderHistory(model, slots), () => renderSorryMovedPage(model, slots, source.carriedSubscriberNamespaces?.includes("sorry") ?? false)));
   artifacts.push(...templateArtifacts(model));
   return { generatedAt, artifacts };
 }

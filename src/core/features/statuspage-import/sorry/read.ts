@@ -86,15 +86,16 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
       const field = key.replace("notify_by_", "");
       return sorrySubscriberChannels[field as keyof typeof sorrySubscriberChannels] ?? field;
     });
-    const channels = [...new Set([...otherChannels, ...Object.entries(sorrySubscriberChannels).filter(([field]) => Boolean(row[field])).map(([, label]) => label)])];
-    const omitted = channels.length ? ` ${channels.join(", ")} channels were not carried; their values were not retained.` : "";
+    const others = [...new Set([...otherChannels, ...Object.entries(sorrySubscriberChannels).filter(([field]) => Boolean(row[field])).map(([, label]) => label)])];
+    const channels = [...(row.notify_by_email && row.email ? ["Email"] : []), ...others];
+    const omitted = others.length ? ` ${others.join(", ")} channels were not carried; their values were not retained.` : "";
     if (!row.notify_by_email || !row.email) reason = "Sorry subscription has no enabled email channel; no subscriber was created.";
     else if (row.confirmed === false || row.verified === false || row.email_verified === false || row.unsubscribed === true || row.unsubscribed_at || row.deleted_at || row.deactivated_at) reason = "Sorry subscription is explicitly unconfirmed, unsubscribed or inactive; consent was not carried.";
     else if (!selected || selected.some((id) => !componentScope.has(id))) reason = "Sorry component preferences are absent or unresolved; importing would broaden the subscription.";
     else if (row.components && row.component_ids && canonicalJson([...selected].sort()) !== canonicalJson([...row.component_ids].sort())) reason = "Sorry subscription component_ids and included components disagree.";
-    if (reason) { accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "skipped", reason: reason + omitted }); continue; }
+    if (reason) { accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "skipped", reason: reason + omitted, channels }); continue; }
     data.subscribers.push({ id: row.id, mode: "email", email: row.email, components: [...new Set(selected!.flatMap(id => componentScope.get(id)!))] });
-    accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "changed", reason: "Documented enabled email preference retained for an owner-released confirmation invitation; no active subscription or notification is created by import." + omitted });
+    accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "changed", reason: "From Sorry's enabled email preference." + omitted, channels });
   }
   return { namespace: "sorry", fieldLedger: saved.fieldLedger, fieldMetadata: saved.fieldMetadata, records, artifacts: saved.artifacts, data, origins, accounting, publicAddresses,
     sourceInfo: { label: "Sorry", pageId: saved.page.id ?? options.pageId ?? new URL(saved.pageUrl).hostname, publicUrl: saved.pageUrl } };

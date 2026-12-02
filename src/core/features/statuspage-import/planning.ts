@@ -42,9 +42,14 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     const key = `${item.kind}:${item.sourceId}`;
     const entry = byKey.get(key);
     if (entry) {
-      if (entry.accounting.some(row => row.outcome === "rejected" || row.outcome === "skipped")) continue;
+      // The reader knows every channel a source row had; the native mapping knows only the one it carries.
+      if (entry.accounting.some(row => row.outcome === "rejected" || row.outcome === "skipped")) {
+        if (item.channels) entry.accounting = entry.accounting.map(row => ({ ...row, channels: item.channels }));
+        continue;
+      }
       const reason = [...entry.accounting.map(row => row.reason), item.reason].join(" ");
-      entry.accounting = [{ ...item, reason }];
+      const channels = item.channels ?? entry.accounting.find(row => row.channels)?.channels;
+      entry.accounting = [{ ...item, reason, ...(channels ? { channels } : {}) }];
     } else {
       const unhandled = { kind: item.kind as EntityKind, sourceId: item.sourceId, accounting: [item] };
       mapped.push(unhandled);
@@ -135,7 +140,24 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
 
 export type CountKind = EntityKind | "postmortem";
 export type Counts = Record<CountKind, { read: number; imported: number; changed: number; skipped: number; rejected: number; "kept-private": number }>;
-export interface MoveInReport { limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
+/** Source subscribers by channel: how many rows had it, how many came across subscribed, how many did not. Lamp carries
+ * Email; every other channel a source row had is counted here as not carried, never dropped silently. */
+export interface SubscriberChannelCount { channel: string; read: number; carried: number; notCarried: number }
+export function subscriberChannelCounts(items: Accounting[]): SubscriberChannelCount[] {
+  const counts = new Map<string, SubscriberChannelCount>();
+  for (const item of items) {
+    if (item.kind !== "subscriber") continue;
+    for (const channel of item.channels ?? []) {
+      const count = counts.get(channel) ?? { channel, read: 0, carried: 0, notCarried: 0 };
+      count.read += 1;
+      if (channel === "Email" && (item.outcome === "imported" || item.outcome === "changed")) count.carried += 1; else count.notCarried += 1;
+      counts.set(channel, count);
+    }
+  }
+  return [...counts.values()].sort((a, b) => Number(b.channel === "Email") - Number(a.channel === "Email") || a.channel.localeCompare(b.channel));
+}
+
+export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
 
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
@@ -169,5 +191,5 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
       return { ...dictionary.rules[field[2]], file: dictionary.files[field[0]], path: field[1],
         kind: field[3] ?? entry.source.kind, sourceId: field[4] ?? entry.source.sourceId };
     })) : undefined;
-  return { ...(fieldLedger ? { fieldLedger } : {}), limits, cutover: cutoverFromPlan(plan, metadata?.raw?.asOf ?? ""), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
+  return { ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
 }
