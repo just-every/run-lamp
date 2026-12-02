@@ -1,3 +1,4 @@
+import { savedStatuspageHistory } from "../components/imported-catalogue.repository";
 import { createSmsRepository } from "../sms/repository";
 import { readImportPageSettings } from "./page-settings.repository";
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
@@ -17,7 +18,7 @@ import { stored } from "../../../../modules/import-kit/src/d1/jobs.ts";
 import { nowIso } from "../../shared/ids";
 import { draftMoveIn, reportFromPlan, type MoveInReport } from "./planning";
 import type { Accounting, Snapshot } from "./rows";
-import { ownedWithoutBaseline, type OwnedRecord } from "./ownership.repository";
+import { assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
 import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
 import type { SavedFile } from "./source";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
@@ -33,8 +34,9 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
+  const { allocated, destinations, ownedPageSubscribers, countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
+    ...(ownedPageSubscribers?.size ? { ownedPageSubscribers: map(ownedPageSubscribers) } : {}),
     ...(countedDestinations?.size ? { countedDestinations: [...countedDestinations].sort() } : {}),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
@@ -116,7 +118,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     if (row?.allowed !== 1) throw new Error('NOT_AUTHORIZED');
   }
 
-  async function snapshot(context: D1ImportContext, includePage: boolean): Promise<Snapshot> {
+  async function snapshot(context: D1ImportContext, pageId: string | undefined, componentIds: string[], subscriberIds: string[]): Promise<Snapshot> {
     await assertAuthority(context);
     const [groups, components, counters, allocated, destinations, templates, references, orders] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT coalesce(max(display_order), -1) AS value FROM component_groups"),
@@ -129,9 +131,11 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       db.prepare("SELECT id, display_order, CASE WHEN group_id IS NULL THEN page_order END AS page_order FROM components UNION ALL SELECT id, display_order, NULL FROM component_groups"),
     ]);
     await assertAuthority(context);
+    const savedHistory = pageId ? await savedStatuspageHistory(db, componentIds) : {};
     const last = Object.fromEntries(counters.results.map((row) => [row.namespace, Number(row.last_number)]));
     return {
-      ...(includePage ? { page: await readImportPageSettings(db) ?? undefined, smsCountries: (await createSmsRepository(db).settings()).countries } : {}),
+      ...savedHistory,
+      ...(pageId ? { ownedPageSubscribers: await ownedStatuspageSubscribers(db, pageId, subscriberIds), page: await readImportPageSettings(db) ?? undefined, smsCountries: (await createSmsRepository(db).settings()).countries } : {}),
       subscriberCounts: await createSubscriberLimitRepository(db).counts(),
       incidentIncludeReport: (await createIncidentFollowSettingsRepository(db).get()).includeReport,
       maxGroupOrder: Number(groups.results[0].value), maxComponentOrder: Number(components.results[0].value),
@@ -148,6 +152,10 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
 
   /** Equal operators share native data, but each source record lands once. */
   async function sourceClear(plan: Pick<ImportPlan, 'namespace' | 'entries' | 'fingerprint' | 'principalId'>, business = false) {
+    if (plan.namespace === "statuspage") {
+      const pageId = statuspageSourcePage(plan.entries);
+      if (pageId) await assertStatuspageSourcePage(db, pageId);
+    }
     // Door jobs use a bundle-specific kit namespace, so owner uploads are
     // compared with the source's explicit identities. A later upload of an
     // imported source is that import's catch-up (docs/moving-in.md): the door
@@ -239,7 +247,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       if (namespace!==input.source) throw new Error('The grant namespace must match the source.');
       const context = doorPreparationContext(db, principalId, input.source, authority);
       // Imported records name the operator who imported them as their author.
-      const native = await snapshot(context, Boolean(read.data.page));
+      const native = await snapshot(context, read.data.page?.id as string | undefined, read.data.components.map(row => row.id),
+        read.records.filter(row => row.kind === "subscriber").map(row => row.sourceId));
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);
       // Only reviews saved before the destination digest used the internal
@@ -253,7 +262,10 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     async reviewDestination(plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql) {
       const view = moveInPlan(plan);
       const context = doorPreparationContext(db, principalId, view.namespace, authority);
-      if (pageState(await snapshot(context, view.entries.some(entry => entry.source.kind === "page")), operatorId) !== expected) return false;
+      const pageId = view.entries.find(entry => entry.source.kind === "page")?.source.sourceId;
+      const componentIds = view.entries.filter(entry => entry.source.kind === "component").map(entry => entry.source.sourceId);
+      const subscriberIds = view.entries.filter(entry => entry.source.kind === "subscriber").map(entry => entry.source.sourceId);
+      if (pageState(await snapshot(context, pageId, componentIds, subscriberIds), operatorId) !== expected) return false;
       const entries = view.entries.map(entry => ({
         ...entry, identity: sourceIdentity(DESTINATION, view.namespace, entry.source.kind, entry.source.sourceId),
       }));

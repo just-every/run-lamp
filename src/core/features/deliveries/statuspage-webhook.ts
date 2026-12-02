@@ -11,18 +11,19 @@ import { statuspagePublicId } from "../../shared/statuspage-mapping";
 
 function projection(source:PublicSnapshotSource,origin:string,rollup:PageStatusRollupPolicy):StatuspageProjectionModel {
   const components=source.components.map(component=>({...component,state:mostSevereState(source.claims.filter(claim=>claim.componentId===component.id).map(claim=>claim.state))}));
-  const hidden=new Set(components.filter(component=>!isPublicComponentShown(component)).map(component=>component.id));
+  const visibleComponents=components.filter(isPublicComponentShown);
+  const visibleIds=new Set(visibleComponents.map(component=>component.id));
   return {
     settings:source.settings,origin:source.publicOrigin??origin,generatedAt:new Date().toISOString(),overall:rollup(components.map(component=>component.state)),
-    visibleComponents:components.filter(isPublicComponentShown),
+    visibleComponents,
     incidents:source.incidents.map(incident=>({...incident,
       ...incidentImpact(source.incidentImpacts?.[incident.id],incident.impactOverride,source.incidentComponents.filter(component=>component.incidentId===incident.id).map(component=>component.state)),
-      components:source.incidentComponents.filter(component=>component.incidentId===incident.id&&(!component.componentId||!hidden.has(component.componentId))).map(component=>component.componentName),
-      updates:source.updates.filter(update=>update.incidentId===incident.id).map(update=>publicUpdate(source,update)),
+      components:source.incidentComponents.filter(component=>component.incidentId===incident.id&&(!component.componentId||visibleIds.has(component.componentId))).map(component=>component.componentName),
+      updates:source.updates.filter(update=>update.incidentId===incident.id).map(update=>publicUpdate(source,update,visibleIds)),
       report:source.reports.find(report=>report.incidentId===incident.id)??null,
     })).filter(incident=>incident.updates.length>0&&source.incidentComponents.some(component=>component.incidentId===incident.id)),
     maintenance:source.maintenance.map(item=>({...item,
-      components:source.maintenanceComponents.filter(component=>component.maintenanceId===item.id&&(!component.componentId||!hidden.has(component.componentId))).map(component=>component.componentName),
+      components:source.maintenanceComponents.filter(component=>component.maintenanceId===item.id&&(!component.componentId||visibleIds.has(component.componentId))).map(component=>component.componentName),
       notices:source.maintenanceNotices.filter(notice=>notice.maintenanceId===item.id),
       importedUpdates:(source.importedMaintenanceUpdates??[]).filter(update=>update.maintenanceId===item.id),
     })).filter(item=>source.maintenanceComponents.some(component=>component.maintenanceId===item.id)),

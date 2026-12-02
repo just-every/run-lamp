@@ -741,6 +741,9 @@ test('MAINT-015 — imported maintenance messages retain their own source lifecy
     assert.equal(updated.status, 200, JSON.stringify(updated.body));
     const key = source => JSON.stringify(['maintenance', source.id]);
     assert.deepEqual(updated.body.differences.conflicts, [key(running)], 'a changed source cannot take ownership back from a native edit');
+    const conflict = updated.body.report.items.find(item => item.kind === 'maintenance' && item.sourceId === running.id);
+    assert.equal(conflict.outcome, 'rejected', 'the receipt reports the final door decision');
+    assert.match(conflict.reason, /native edit conflict/i);
     const replacements = updated.body.differences.replacements.filter(item => JSON.parse(item)[0] === 'maintenance');
     assert.deepEqual(replacements.toSorted(), [key(future), key(window)].toSorted(), 'the unedited sidecar and sidecar-free journal are both eligible for replacement');
     const caughtUp = await moveIn.apply(updated.body);
@@ -879,6 +882,19 @@ test('MOVE-001 MOVE-012 — Statuspage captures reconcile overlapping IDs and re
       assert.equal(refused.status, 400, name);
       assert.match(refused.body.error, issue);
     }
+    const group = { id: 'group01', name: 'Routing', page_id: component.page_id, position: '1', created_at: component.created_at, components: [component.id] };
+    const heading = { ...component, id: group.id, name: group.name, group: true };
+    const groupResponses = [];
+    for (const [definition, listing, issue] of [
+      [group, [{ ...component, group_id: group.id }, { ...heading, name: 'Different group title' }], /conflicting.*group.*name/i],
+      [{ ...group, id: component.id, components: [] }, [component], /both a group and a component/i],
+    ]) {
+      const capture = [{ name: 'component-groups.json', text: JSON.stringify([definition]) }, ...withRows('components.json', listing)];
+      const refused = await moveIn.preview({ files: capture });
+      groupResponses.push({ refused, issue });
+    }
+    assert.deepEqual(groupResponses.map(({ refused }) => refused.status), [400, 400], 'both inconsistent group captures refuse the review');
+    for (const { refused, issue } of groupResponses) assert.match(refused.body.error, issue);
     assert.deepEqual(await importedRecordInventory(runtime), unchanged);
     const repeated = { ...incident, incident_updates: [...incident.incident_updates, incident.incident_updates[0]] };
     const input = { files: [...withRows('incidents.json', [repeated]), { name: 'incidents-2.json', text: JSON.stringify([repeated]) }] };
@@ -896,6 +912,9 @@ test('MOVE-001 MOVE-012 — Statuspage captures reconcile overlapping IDs and re
     const list = (await runtime.json('/api/app/incidents')).incidents;
     assert.equal(list.length, 1);
     assert.equal((await runtime.read(list[0].id)).updates.length, incident.incident_updates.length);
+    const receipt = await runtime.json('/api/app/statuspage-import/jobs/' + finished.body.job.id + '/verification');
+    assert.equal(receipt.sourceCounts.updates, incident.incident_updates.length, 'one source identity per distinct update');
+    assert.equal(receipt.nativeCounts.updates, incident.incident_updates.length);
   } finally {
     await runtime.close();
   }
@@ -971,6 +990,10 @@ test('MOVE-004 — undo restores the previous page presentation and preserves a 
     const settings = async () => (await runtime.json('/api/app/page-settings')).settings;
     const presentation = ({ pageName, tagline, accentColor, timezone, hostname, mailFromAddress, theme, emailBranding }) =>
       ({ pageName, tagline, accentColor, timezone, hostname, mailFromAddress, theme, emailBranding });
+    const existing = await settings();
+    await runtime.json('/api/app/page-settings', 'PUT', { ...presentation(existing),
+      theme: { ...existing.theme, headerLinks: [{ label: 'Owner help', href: 'https://help.example.com' }] },
+      footerCreditEnabled: existing.footerCreditEnabled });
     const initial = presentation(await settings());
     for (const edit of [false, true]) {
       const preview = await door.preview(input);
@@ -988,6 +1011,22 @@ test('MOVE-004 — undo restores the previous page presentation and preserves a 
       assert.equal(imported.emailBranding.footer, source.notifications_email_footer);
       assert.equal(imported.hostname, initial.hostname);
       assert.equal(imported.mailFromAddress, initial.mailFromAddress);
+      if (!edit) {
+        const changedPage = { ...source, url: 'https://new-home.example.org', support_url: null };
+        const changedFiles = files.map(file => file.name === 'page.json' ? { ...file, text: JSON.stringify(changedPage) } : file);
+        const next = await door.preview({ ...input, files: changedFiles });
+        assert.equal(next.status, 200, next.body.error);
+        const caughtUp = await door.apply(next.body);
+        assert.equal(caughtUp.status, 200, caughtUp.body.error);
+        const { theme } = await settings();
+        assert.deepEqual(theme.headerLinks, [...initial.theme.headerLinks, { label: 'Website', href: changedPage.url }],
+          'catch-up replaces the old source website, preserving native header links');
+        assert.equal(theme.publicFooter?.contactUrl || '', initial.theme.publicFooter?.contactUrl || '',
+          'removing the source support address removes the imported override');
+        const restored = await door.undo(caughtUp.body.door);
+        assert.equal(restored.status, 200, restored.body.error);
+        assert.deepEqual(presentation(await settings()), presentation(imported));
+      }
       if (edit) {
         await runtime.json('/api/app/page-settings', 'PUT', { ...presentation(imported),
           pageName: 'Owner changed this after the move', footerCreditEnabled: imported.footerCreditEnabled });
@@ -1011,6 +1050,10 @@ test('MOVE-002 — compatible history preserves source-only update statuses, emp
   const [opened, resolved] = incident.incident_updates;
   Object.assign(opened, { body: '  ', display_at: null, updated_at: null });
   Object.assign(resolved, { body: null, status: 'postmortem' });
+  const long = { ...opened, id: 'durable-update', status: 'identified',
+    body: 'Maintenance teams continued to accept parcels while restoring the dispatch queue. '.repeat(16),
+    created_at: '2026-01-11T09:35:00.000Z', updated_at: '2026-01-11T10:00:00.000Z', display_at: '2026-01-11T09:32:00.000Z' };
+  incident.incident_updates.push(long);
   const window = {
     id: 'maintnull001', name: 'Maintenance log with no message', status: 'completed', impact: 'maintenance',
     created_at: opened.created_at, scheduled_for: opened.created_at, scheduled_until: resolved.created_at,
@@ -1024,7 +1067,7 @@ test('MOVE-002 — compatible history preserves source-only update statuses, emp
   const applied = await moveIn.apply(reviewed.body);
   assert.equal(applied.status, 200, JSON.stringify(applied.body));
   await moveIn.waitForPublication();
-  for (const [collection, original] of [['incidents', incident], ['scheduled_maintenances', window]]) {
+  async function verifyCollection(collection, original) {
     const response = await runtime.publicResponse('/api/v2/' + collection.replace('_', '-') + '.json');
     assert.equal(response.status, 200);
     const published = (await response.json())[collection].find(row => row.name === original.name);
@@ -1036,6 +1079,23 @@ test('MOVE-002 — compatible history preserves source-only update statuses, emp
       for (const field of ['body', 'status', 'display_at', 'updated_at']) assert.equal(saved[field], item[field], item.id + ' ' + field);
     }
   }
+  await verifyCollection('incidents', incident);
+  await verifyCollection('scheduled_maintenances', window);
+  const [native] = (await runtime.json('/api/app/incidents')).incidents;
+  // Earlier imported rows have no supplemental presentation column value and
+  // continue reading their full wording from their original retained journal.
+  const imported = native.updates.find(row => row.publishedAt === long.display_at);
+  const facts = await runtime.db.prepare('SELECT statuspage_update_json FROM incident_updates WHERE id=?').bind(imported.id).first();
+  await runtime.db.prepare('UPDATE incident_updates SET statuspage_update_json=NULL WHERE id=?').bind(imported.id).run();
+  assert.equal((await runtime.read(native.id)).updates.find(row => row.id === imported.id).customerImpact, long.body);
+  await runtime.db.prepare('UPDATE incident_updates SET statuspage_update_json=? WHERE id=?').bind(facts.statuspage_update_json, imported.id).run();
+  // A native restore retains published records while dropping the private import journal.
+  await runtime.db.prepare("DELETE FROM ik_provenance WHERE destination='lamp' AND target_kind='incident' AND target_id=?").bind(native.id).run();
+  await runtime.json('/api/app/prelaunch', 'PATCH', { enabled: false });
+  await moveIn.waitForPublication();
+  await verifyCollection('incidents', incident);
+  const restored = await runtime.read(native.id);
+  assert.equal(restored.updates.find(row => row.publishedAt === long.display_at).customerImpact, long.body);
 });
 
 test('MOVE-012 — saved uptime and historical maintenance changes respect public component visibility', async () => {
@@ -1048,6 +1108,19 @@ test('MOVE-012 — saved uptime and historical maintenance changes respect publi
     const [shown, hidden] = maintenance.components.map(ref => source('components.json').find(row => row.id === ref.id));
     const hiddenChange = maintenance.incident_updates[0].affected_components.find(change => change.code === hidden.id);
     hiddenChange.name = shown.name; // A name may coincide across visibility boundaries.
+    const incident = {
+      id: 'historyvis01', name: 'A resolved delivery interruption', status: 'resolved',
+      created_at: '2026-10-10T12:00:00Z', resolved_at: '2026-10-10T13:00:00Z',
+      components: [shown, hidden].map(({ id }) => ({ id })),
+      incident_updates: ['investigating', 'resolved'].map((status, index) => ({
+        id: 'historyvis0' + (index + 2), status, body: 'A historical service update.',
+        created_at: '2026-10-10T1' + (2 + index) + ':00:00Z',
+        affected_components: [shown, hidden].map(({ id, name }) => ({
+          code: id, name, old_status: index ? 'partial_outage' : 'operational',
+          new_status: index ? 'operational' : 'partial_outage',
+        })),
+      })),
+    };
     const range = source('uptime-' + shown.id + '.json');
     range.uptime_percentage = 98.67891;
     const files = [
@@ -1056,7 +1129,7 @@ test('MOVE-012 — saved uptime and historical maintenance changes respect publi
         { ...shown, group_id: null, showcase: false },
         { ...hidden, group_id: null, status: 'operational', only_show_if_degraded: true },
       ]),
-      file('incidents-scheduled.json', [maintenance]), file('uptime-' + shown.id + '.json', range),
+      file('incidents.json', [incident]), file('incidents-scheduled.json', [maintenance]), file('uptime-' + shown.id + '.json', range),
     ];
     const move = moveInDoor((path, body, headers) => journey.api(path, {
       method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
@@ -1074,6 +1147,19 @@ test('MOVE-012 — saved uptime and historical maintenance changes respect publi
     assert.deepEqual(publicComponents.map(row => row.name), [shown.name]);
     assert.ok(!Object.hasOwn(publicComponents[0], 'statuspageUptime'));
     assert.ok(!(await journey.publicText('/')).includes(String(range.uptime_percentage)));
+    const publicUptime = publicComponents[0].uptime;
+    assert.deepEqual([publicUptime.percentage, publicUptime.marks], [null, []], 'a disabled source showcase publishes no per-service uptime figures or history');
+    const uptimeBadge = await journey.publicText('/components/' + publicComponents[0].slug + '/uptime.svg');
+    assert.ok(uptimeBadge.includes('No data'), 'the component badge has no public uptime figure');
+    const [ownerIncident] = (await journey.json('/api/app/incidents')).incidents;
+    assert.ok(ownerIncident.updates.every(update => update.componentChanges.some(change => change.name === hidden.name)));
+    const [publicIncident] = (await readPublic('/api/public/v1/incidents')).data;
+    for (const update of publicIncident.updates) {
+      assert.deepEqual(update.componentChanges.map(change => change.name), [shown.name], 'customers see the displayed component changes');
+      assert.equal(update.affectedAudience, 'Affected customers', 'the generated audience does not name a suppressed component');
+    }
+    const incidentPage = await journey.publicText('/incidents/' + ownerIncident.reference);
+    assert.ok(!incidentPage.includes(hidden.name), 'the public permalink respects the same component visibility');
     const ownerWindow = (await journey.json('/api/app/maintenance')).maintenance[0];
     assert.ok(ownerWindow.importedUpdates.some(update => JSON.parse(update.sourceStates).components.some(c => c.code === hidden.id)));
     const [publicWindow] = (await readPublic('/api/public/v1/maintenance')).data;
@@ -1082,6 +1168,13 @@ test('MOVE-012 — saved uptime and historical maintenance changes respect publi
     assert.deepEqual([...new Set(publicChanges.map(change => change.code))], [shown.id]);
     const [compatible] = (await readPublic('/api/v2/scheduled-maintenances.json')).scheduled_maintenances;
     assert.deepEqual([...new Set(compatible.incident_updates.flatMap(update => update.affected_components.map(change => change.code)))], [shown.id]);
+    // A rebuilt native backup has product rows but no local import custody.
+    // Withdraw just this fixture's journal link to exercise that same read.
+    await journey.db.prepare("DELETE FROM ik_provenance WHERE destination='lamp' AND target_kind='incident' AND target_id=?").bind(ownerIncident.id).run();
+    await journey.json('/api/app/prelaunch', 'PATCH', { enabled: false });
+    await move.waitForPublication();
+    const [restoredIncident] = (await readPublic('/api/public/v1/incidents')).data;
+    assert.ok(restoredIncident.updates.every(update => update.affectedAudience === 'Affected customers'), 'the native history projection also respects visibility without import custody');
   } finally { await journey.close(); }
 });
 
@@ -1121,6 +1214,9 @@ test('SUB-013 MOVE-002 MOVE-003 — Statuspage SMS checks the source number and 
     assert.equal(result(reviewed, uk.id).subscriberState, 'active');
     const moved = await move.apply(reviewed.body);
     assert.equal(moved.status, 200, moved.body.error);
+    const receipt = await runtime.json('/api/app/statuspage-import/jobs/' + moved.body.job.id + '/verification');
+    assert.equal(receipt.sourceCounts.subscriber, invalid.length + 2, 'the source census includes the three unrepresentable SMS records');
+    assert.equal(receipt.nativeCounts.subscriber, 2);
     const directory = async () => (await runtime.json('/api/app/subscribers?limit=100')).subscribers;
     const current = await directory();
     assert.deepEqual(current.map(row => [row.destination, row.state]).sort(), [['+447700900001','active'], ['+447700900002','deactivated']]);
@@ -1147,6 +1243,14 @@ test('MOVE-002 — explicitly page-wide public Statuspage incidents retain their
       incident_updates: original.incident_updates.map((update, index) => ({ ...update, id: id + index, incident_id: id, affected_components: [] })),
     });
     const general = notice('publicwide01', 'Service-wide billing notice');
+    const openGeneral = { ...notice('publicwide02', 'Active service-wide notice'), status: 'investigating', resolved_at: null };
+    openGeneral.incident_updates = openGeneral.incident_updates.slice(0, 1);
+    const openReview = await move.preview({ source: 'statuspage', files: files.map(file =>
+      file.name === 'incidents.json' ? { ...file, text: JSON.stringify([openGeneral]) } : file) });
+    assert.equal(openReview.status, 200, openReview.body.error);
+    const openItem = openReview.body.report.items.find(row => row.sourceId === openGeneral.id && row.kind === 'incident');
+    assert.equal(openItem.outcome, 'changed');
+    assert.match(openItem.reason, /attach (?:a|at least one) component before publishing/i);
     const unknown = notice('unknowncomp1', 'Incomplete component export', [{ id: 'missingservice' }]);
     const incomplete = notice('missingscope', 'No evidence of scope');
     delete incomplete.components;
@@ -1165,6 +1269,9 @@ test('MOVE-002 — explicitly page-wide public Statuspage incidents retain their
     await move.waitForPublication();
     const owner = (await runtime.json('/api/app/incidents')).incidents;
     assert.deepEqual(owner.map(row => row.title), [general.name]);
+    const receipt = await runtime.json('/api/app/statuspage-import/jobs/' + completed.body.job.id + '/verification');
+    assert.deepEqual([receipt.sourceCounts.incident, receipt.nativeCounts.incident], [4, 1]);
+    assert.deepEqual([receipt.sourceCounts.updates, receipt.nativeCounts.updates], [4 * general.incident_updates.length, general.incident_updates.length]);
     const detail = await runtime.read(owner[0].id);
     assert.deepEqual(detail.components, []);
     assert.equal(detail.updates.length, general.incident_updates.length);
@@ -1181,4 +1288,160 @@ test('MOVE-002 — explicitly page-wide public Statuspage incidents retain their
     assert.equal(scoped.status, 200, scoped.text);
     assert.deepEqual(scoped.body.data, [], 'an unrelated audience has no publication of the general incident');
   } finally { await runtime.close(); }
+});
+
+test('MOVE-003 SUB-019 — catch-up quarantines a formerly active imported incident follower', async () => {
+  const journey = await openStatusJourney();
+  try {
+    const move = moveInDoor((path, body, headers) => journey.api(path, {
+      headers, method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
+    }));
+    const capture = incidentSubscriberFiles(fixtures('statuspage'));
+    const applyCapture = async () => {
+      const review = await move.preview({ files: capture });
+      assert.equal(review.status, 200, review.body.error);
+      const applied = await move.apply(review.body);
+      assert.equal(applied.status, 200, applied.body.error);
+    };
+    const directory = async () => (await journey.json('/api/app/subscribers?limit=100')).subscribers;
+    const quiet = await undoNotificationInventory(journey);
+    await applyCapture();
+    const initial = await directory();
+    const follower = initial.find(row => row.incident);
+    const pageSubscriber = initial.find(row => !row.incident && row.destination === follower.destination);
+    assert.equal(follower.state, 'active');
+    assert.equal(pageSubscriber.state, 'active');
+
+    const file = capture.find(row => row.name === 'incident-subscribers-followinc001.json');
+    const rows = JSON.parse(file.text);
+    rows.find(row => row.id === 'shared-incident-subscriber').quarantined_at = '2026-11-25T12:00:00Z';
+    file.text = JSON.stringify(rows);
+    await applyCapture();
+    const after = await directory();
+    assert.equal(after.find(row => row.id === follower.id)?.state, 'deactivated',
+      'the source quarantine stops future deliveries for this incident follow');
+    assert.equal(after.find(row => row.id === pageSubscriber.id)?.state, 'active',
+      'this incident quarantine leaves the separate page subscription active');
+    await assertNoNewNotificationWork(journey, quiet, 'import and catch-up remain silent');
+  } finally { await journey.close(); }
+});
+
+test('MOVE-001 SUB-019 — incident followers with contradictory quarantine evidence require review', async () => {
+  const journey = await openStatusJourney();
+  try {
+    const move = moveInDoor((path, body, headers) => journey.api(path, {
+      headers, method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
+    }));
+    const files = incidentSubscriberFiles(fixtures('statuspage'));
+    const file = files.find(row => row.name === 'incident-subscribers-followinc001.json');
+    const rows = JSON.parse(file.text);
+    const active = rows.find(row => row.id === 'shared-incident-subscriber');
+    rows.push({ ...active, id: 'second-incident-record', quarantined_at: '2026-11-25T12:00:00Z' });
+    file.text = JSON.stringify(rows);
+    const review = await move.preview({ files });
+    assert.equal(review.status, 400, 'the same incident and address cannot be both active and quarantined');
+    assert.match(JSON.stringify(review.body), /disagree on state, scope or contact/);
+    assert.deepEqual((await journey.json('/api/app/subscribers?limit=100')).subscribers, []);
+  } finally { await journey.close(); }
+});
+
+test('MOVE-003 — a page catch-up stops prior delivery when a withdrawal omits contact or narrows consent', async () => {
+  const runtime = await openStatusJourney();
+  try {
+    const move = moveInDoor((path, body, headers) => runtime.api(path, {
+      headers, method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
+    }));
+    const base = fixtures('statuspage').filter(file => ['page.json', 'page-access-groups.json', 'components.json', 'component-groups.json'].includes(file.name));
+    const email = id => ({ id, mode: 'email', email: id + '@example.org', components: [], created_at: '2026-10-01T12:00:00Z' });
+    const left = email('former-page-reader');
+    const quarantined = { ...email('muted-webhook'), mode: 'webhook', endpoint: 'https://status-hooks.example.org/event' };
+    const audienceOnly = email('private-audience-reader');
+    const unknown = email('unknown-scope-reader');
+    const missing = email('missing-service-reader');
+    const unaffected = email('unaffected-reader');
+    const overlapping = email('former-reader-with-changed-address');
+    const changedAddress = email('redirected-reader');
+    const changedMode = email('changed-mode-reader');
+    const disabledSms = { id: 'disabled-sms-reader', mode: 'sms', phone_country: 'US', phone_number: '+12025550166', components: [] };
+    const native = await runtime.json('/api/app/subscribers', 'POST', {
+      channel: 'email', email: 'native-reader@example.org', componentIds: [],
+    }, 201);
+    const otherNative = await runtime.json('/api/app/subscribers', 'POST', {
+      channel: 'email', email: 'independent-native-reader@example.org', componentIds: [],
+    }, 201);
+    const independent = [native.subscriber.id, otherNative.subscriber.id];
+    const apply = async cohorts => {
+      const files = [...base, ...Object.entries(cohorts).map(([cohort, rows]) => ({ name: cohort + '.json', text: JSON.stringify(rows) }))];
+      const review = await move.preview({ files });
+      assert.equal(review.status, 200, review.body.error);
+      const result = await move.apply(review.body);
+      assert.equal(result.status, 200, result.body.error);
+      return result;
+    };
+    const directory = async () => (await runtime.json('/api/app/subscribers?limit=100')).subscribers;
+    const quiet = await undoNotificationInventory(runtime);
+    await apply({ subscribers: [unaffected] });
+    // These subscriptions first arrive in a catch-up whose page itself is unchanged.
+    await apply({ subscribers: [left, quarantined, audienceOnly, unknown, missing, overlapping, changedAddress, changedMode, disabledSms, unaffected] });
+    const before = await directory();
+    assert.equal(before.length, 12);
+    assert.ok(before.filter(row => !independent.includes(row.id)).every(row => row.state === 'active'));
+    await runtime.json('/api/app/sms/settings', 'PUT', { countries: ['CA'], supportContact: 'https://help.example.org/' });
+    await apply({
+      subscribers: [
+        { ...audienceOnly, page_access_user_id: 'audience-person' }, { ...unknown, components: null },
+        { ...missing, components: ['formerly-listed-service'] }, { ...changedMode, mode: 'slack', email: null },
+        { ...changedAddress, email: native.subscriber.destination }, disabledSms, unaffected,
+      ],
+      'subscribers-unsubscribed': [{ id: left.id, mode: 'email' }, { ...overlapping, email: otherNative.subscriber.destination }],
+      'subscribers-quarantined': [{ id: quarantined.id, mode: 'webhook', endpoint: quarantined.endpoint, email: null }],
+    });
+    const after = await directory();
+    assert.equal(after.length, before.length);
+    const priorRecipients = before.filter(row => row.destination !== unaffected.email && !independent.includes(row.id));
+    assert.deepEqual(priorRecipients.map(old => after.find(row => row.id === old.id)?.state), Array(9).fill('deactivated'),
+      'a formerly deliverable scope cannot survive an incomplete withdrawal, audience restriction or unrepresentable selection');
+    assert.equal(after.find(row => row.destination === unaffected.email)?.state, 'active');
+    assert.deepEqual(after.filter(row => independent.includes(row.id)), before.filter(row => independent.includes(row.id)),
+      'an address now belonging to a separate native subscription does not authorize changing it');
+    await assertNoNewNotificationWork(runtime, quiet, 'catch-up of withdrawn and narrowed subscriptions');
+  } finally { await runtime.close(); }
+});
+
+test('MOVE-003 — recipient custody checks the source page in the subscriber’s own reviewed job', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { ownedStatuspageSubscribers } = await import('../../src/core/features/statuspage-import/ownership.repository.ts');
+  const { sourceIdentity } = await import('../../modules/import-kit/src/provenance/identity.ts');
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    sqlite.exec(`
+      CREATE TABLE ik_jobs(id TEXT, namespace TEXT, destination TEXT, state TEXT);
+      CREATE TABLE ik_door_plans(id TEXT, job_id TEXT, namespace TEXT, previous_id TEXT, complete INTEGER);
+      CREATE TABLE ik_provenance(job_id TEXT, destination TEXT, target_kind TEXT, target_id TEXT, reversed INTEGER, record_json TEXT);
+      CREATE TABLE ik_d1_plan_index(job_id TEXT, source_identity TEXT, target_identity TEXT);
+      CREATE TABLE subscribers(id TEXT, channel TEXT, destination TEXT, contact_email TEXT, created_at TEXT, sms_kind INTEGER, webhook_format TEXT, token_hash TEXT);
+      CREATE TABLE incident_subscriptions(subscriber_id TEXT);
+    `);
+    function job(id, page, previous = null) {
+      sqlite.prepare('INSERT INTO ik_jobs VALUES(?,?,?,?)').run(id, id, 'lamp', 'completed');
+      sqlite.prepare('INSERT INTO ik_door_plans VALUES(?,?,?,?,1)').run(id, id, 'statuspage', previous);
+      sqlite.prepare('INSERT INTO ik_d1_plan_index VALUES(?,?,?)').run(id, sourceIdentity('lamp', id, 'page', page), previous ? '' : 'page-target');
+    }
+    job('initial-a', 'page-a');
+    job('delta-a', 'page-a', 'initial-a');
+    job('initial-b', 'page-b');
+    sqlite.prepare('INSERT INTO ik_provenance VALUES(?,?,?,?,0,?)').run('initial-a','lamp','page','default',JSON.stringify({ sourceId: 'page-a' }));
+    function subscriber(job, sourceId, id) {
+      sqlite.prepare('INSERT INTO ik_provenance VALUES(?,?,?,?,0,?)').run(job,'lamp','subscriber',id,JSON.stringify({ sourceId }));
+      sqlite.prepare('INSERT INTO subscribers VALUES(?,?,?,?,?,?,?,?)').run(id,'email',id + '@example.org',null,'2026-12-01',0,'lamp',id);
+    }
+    subscriber('delta-a', 'shared-source-id', 'subscriber-from-a');
+    subscriber('initial-b', 'shared-source-id', 'subscriber-from-b');
+    subscriber('initial-a', 'not-in-current-upload', 'unrequested-subscriber');
+    const db = { prepare: sql => ({ bind: (...args) => ({ all: async () => ({ results: sqlite.prepare(sql).all(...args) }) }) }) };
+    const selected = await ownedStatuspageSubscribers(db, 'page-a', ['shared-source-id']);
+    assert.deepEqual([...selected.values()].map(row => row.id), ['subscriber-from-a']);
+    const other = await ownedStatuspageSubscribers(db, 'page-b', ['shared-source-id']);
+    assert.deepEqual([...other.values()].map(row => row.id), ['subscriber-from-b']);
+  } finally { sqlite.close(); }
 });

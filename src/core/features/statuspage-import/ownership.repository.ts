@@ -1,3 +1,8 @@
+import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
+import type { ImportPlan } from "../../../../modules/import-kit/src/types";
+
+import { sourceIdentity } from "../../../../modules/import-kit/src/provenance/identity.ts";
+
 /** A source record Lamp already holds from a door import of the same source,
  * with the state of the import that wrote it. */
 export interface OwnedRecord { kind: string; sourceId: string; state: string }
@@ -28,4 +33,82 @@ export async function ownedWithoutBaseline(db: D1Database, destination: string, 
       AND (json_extract(p.record_json,'$.sourceKind'),json_extract(p.record_json,'$.sourceId')) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?))`)
     .bind(namespace, namespace, destination, namespace, JSON.stringify(identities)).all<OwnedRecord>();
   return results;
+}
+
+export interface OwnedPageSubscriber {
+  id: string; channel: string; destination: string; contact_email: string | null;
+  created_at: string; sms_kind: number; webhook_format: string; token_hash: string;
+}
+
+/** For a withdrawal without a usable address, identify the former recipient by
+ * the Statuspage page and source subscriber the door originally imported. */
+export async function ownedStatuspageSubscribers(db: D1Database, pageId: string, sourceIds: string[]) {
+  const known = new Map<string, OwnedPageSubscriber>();
+  if (!sourceIds.length) return known;
+  const jobs = await db.prepare(`SELECT DISTINCT j.id,j.namespace
+    FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id JOIN ik_door_plans d ON d.job_id=j.id
+    WHERE p.destination='lamp' AND p.target_kind='subscriber' AND p.reversed=0 AND d.namespace='statuspage'
+      AND j.state='completed' AND d.complete=1 AND json_extract(p.record_json,'$.sourceId') IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(sourceIds)).all<{ id: string; namespace: string }>();
+  if (!jobs.results.length) return known;
+  // Every plan indexes its input identities, including an unchanged page
+  // that contributed no new page target during a differential catch-up.
+  const pageWitnesses = JSON.stringify(jobs.results.map(job => [job.id, sourceIdentity('lamp', job.namespace, 'page', pageId)]));
+  for (let start = 0; start < sourceIds.length; start += 200) {
+    const ids = JSON.stringify(sourceIds.slice(start, start + 200));
+    const { results } = await db.prepare(`WITH page_jobs AS (
+        SELECT i.job_id FROM json_each(?) w JOIN ik_d1_plan_index i ON
+          i.job_id=json_extract(w.value,'$[0]') AND i.source_identity=json_extract(w.value,'$[1]'))
+      SELECT json_extract(p.record_json,'$.sourceId') AS sourceId,
+        s.id,s.channel,s.destination,s.contact_email,s.created_at,s.sms_kind,s.webhook_format,s.token_hash
+      FROM ik_provenance p JOIN subscribers s ON s.id=p.target_id
+      WHERE p.job_id IN (SELECT job_id FROM page_jobs) AND p.destination='lamp'
+        AND p.target_kind='subscriber' AND p.reversed=0
+        AND json_extract(p.record_json,'$.sourceId') IN (SELECT value FROM json_each(?))
+        AND NOT EXISTS (SELECT 1 FROM incident_subscriptions i WHERE i.subscriber_id=s.id)`)
+      .bind(pageWitnesses, ids).all<OwnedPageSubscriber & { sourceId: string }>();
+    for (const { sourceId, ...row } of results) {
+      if (known.has(sourceId)) throw new Error(`Multiple imports own Statuspage subscriber ${sourceId}. Resolve the duplicate before review.`);
+      known.set(sourceId, row);
+    }
+  }
+  return known;
+}
+
+/** Management captures identify the page as an entity. Setup's public feed
+ * instead records its verified page ID in the bundle metadata. */
+export function statuspageSourcePage(entries: ImportPlan["entries"]) {
+  const page = entries.find(entry => !entry.erased && entry.source.kind === "page");
+  if (page) return page.source.sourceId;
+  const metadata = entries.find(entry => !entry.erased && entry.source.kind === "metadata");
+  const payload = metadata?.source.payload as { raw?: { sourceInfo?: { pageId?: string } } } | undefined;
+  return payload?.raw?.sourceInfo?.pageId;
+}
+
+/** Both import doors share Lamp's primary page. Before treating another
+ * upload as a catch-up, require the same source page as the retained import. */
+export async function assertStatuspageSourcePage(db: D1Database, pageId: string) {
+  const managed = await db.prepare(`SELECT json_extract(p.record_json,'$.sourceId') AS id FROM ik_provenance p
+    WHERE p.destination='lamp' AND p.target_kind='page' AND p.target_id='default' AND p.reversed=0`).first<{ id: string }>();
+  let previous = managed?.id;
+  if (!previous) {
+    const journal = await db.prepare(`SELECT j.id,j.plan_json FROM ik_provenance p
+      JOIN ik_jobs j ON j.id=p.job_id AND j.destination=p.destination
+      JOIN ik_door_plans d ON d.job_id=j.id AND d.namespace='statuspage'
+      WHERE p.destination='lamp' AND p.target_kind='source' AND p.target_id='business-door:statuspage' AND p.reversed=0`).first<{ id: string; plan_json: string }>();
+    if (!journal) return;
+    const plan = (await loadPlans([journal], db as never)).get(journal.id)!;
+    previous = statuspageSourcePage(plan.entries);
+    // Management captures made before page settings were imported retain the
+    // source page ID on the original component and incident response rows.
+    if (!previous) {
+      for (const entry of plan.entries) {
+        if (entry.erased) continue;
+        const payload = entry.source.payload as { raw?: { page_id?: string } };
+        if (payload.raw?.page_id) { previous = payload.raw.page_id; break; }
+      }
+    }
+    if (!previous) throw new Error("The earlier Statuspage import does not identify its page. Undo that import before starting a separate move.");
+  }
+  if (previous !== pageId) throw new Error("This capture belongs to a different Statuspage page. Use the original page for catch-up or start a separate Lamp installation.");
 }

@@ -15,21 +15,21 @@ function conjunction(parts: readonly string[]): string {
   return parts.length ? join(0, parts.length) : "1";
 }
 
+/** Sealed journal values omit migration defaults. A replacement must write
+ * those defaults back, and its atomic fence must check them even when omitted. */
+function withNativeDefaults(table: string, rows: Row[]) {
+  const defaults = sealedDefaults[table];
+  return defaults ? rows.map(row => ({ ...defaults, ...row })) : rows;
+}
+
 /** Exactly these rows, and no others, under the entity's owning column. */
 function exactRows(table: string, column: string, id: string, rows: Row[]): D1Sql {
-  const keys = rows.flatMap((row) => Object.keys(row));
-  if (table === "components") keys.push("page_order");
-  const columns = fixedNativeColumns[table] ?? [...new Set(keys)];
+  const wanted = withNativeDefaults(table, rows);
+  const columns = fixedNativeColumns[table] ?? [...new Set(wanted.flatMap(row => Object.keys(row)))];
   if (columns.some((key) => !/^\w+$/u.test(key))) throw new Error("Invalid native column.");
   return {
-    sql: `(SELECT count(*) FROM ${table} WHERE ${column}=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) wanted WHERE NOT EXISTS(SELECT 1 FROM ${table} actual WHERE ${conjunction(columns.map((key) => {
-      const wanted = `json_extract(wanted.value,'$.${key}')`;
-      // One incident can mix sealed pre-migration updates with a later native
-      // publication. Missing new fields mean their database default, not NULL.
-      const value = table === "incident_updates" && ["component_changes_json", "component_snapshot_json"].includes(key) ? `COALESCE(${wanted},'[]')` : wanted;
-      return `actual.${key} IS ${value}`;
-    }))}))`,
-    params: [id, rows.length, JSON.stringify(rows)],
+    sql: `(SELECT count(*) FROM ${table} WHERE ${column}=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) wanted WHERE NOT EXISTS(SELECT 1 FROM ${table} actual WHERE ${conjunction(columns.map(key => `actual.${key} IS json_extract(wanted.value,'$.${key}')`))}))`,
+    params: [id, rows.length, JSON.stringify(wanted)],
   };
 }
 
@@ -125,12 +125,7 @@ export const statuspageTargets: D1TargetAdapter = {
     for (const [table, column] of entries.slice(1).reverse()) statements.push({ sql: `DELETE FROM ${table} WHERE ${column}=?`, params: [row.targetId] });
     for (const [table] of entries) {
       const sealed = valueOf(row).tables[table] ?? [];
-      // Older journal values omit a null page order. Restoring one must also
-      // clear any explicit position from the replacement row. A subscriber
-      // changing channel must likewise clear a former SMS flag or format.
-      const records = table === "components" ? sealed.map(record => ({ page_order: null, ...record }))
-        : table === "subscribers" ? sealed.map(record => ({ ...sealedDefaults.subscribers, ...record }))
-        : table === "incident_updates" ? sealed.map(record => ({ component_changes_json: "[]", ...record })) : sealed;
+      const records = withNativeDefaults(table, sealed);
       if (!records.length) continue;
       const columns = Object.keys(records[0]);
       if (columns.some((key) => !/^\w+$/u.test(key)) || records.some((record) => Object.keys(record).length !== columns.length || columns.some((key) => !(key in record)))) throw new Error("Invalid native columns.");

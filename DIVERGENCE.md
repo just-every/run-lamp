@@ -16,6 +16,12 @@ component uptime measurements retain their source ranges. The dry run explains
 what cannot move. The Nacre fixture and its owner and public checks exercise
 this requirement on a synthetic company.
 
+Catch-up must identify the same source page, stop delivery when the source
+withdraws consent, and retain previously imported history outside the new
+capture. Readers should see the same published words and links after restoring
+Lamp on another computer. Private import files and approval history stay on
+the installation that performed the move.
+
 ## What a customer would notice on the status page — 30 November 2026
 
 Before the owner is asked again to switch his status page, a reviewer with no
