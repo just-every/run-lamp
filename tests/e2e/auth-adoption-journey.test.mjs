@@ -1,4 +1,4 @@
-import { workingCheckout } from '../helpers/native-transfer.mjs';
+import { command, proxy, workingCheckout } from '../helpers/native-transfer.mjs';
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
 import {access,mkdtemp,rm,writeFile,readFile,mkdir} from 'node:fs/promises';
@@ -88,6 +88,26 @@ test('remote terminal sign-in refuses a missing environment secret before invoki
   assert.ok(result.stdout === '', 'remote issuance prints no link on stdout');
   assert.ok(!/https?:\/\//i.test(result.stderr), 'the diagnostic contains no link');
   await assert.rejects(access(invocation), { code: 'ENOENT' }, 'Wrangler never runs');
+});
+
+test('Repeated rer setup saves the accent the local page kept', { timeout: 300_000 }, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lamp-setup-accent-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await workingCheckout(process.cwd(), root);
+  const port = await reservePort();
+  for (const accent of [setupAccent, '#245D84']) {
+    await writeFile(join(root, 'setup-answers.json'), JSON.stringify({ LAMP_ACCENT_COLOR: accent }), { mode: 0o600 });
+    await command(root, 'setup', '--answers', 'setup-answers.json', '--owner-email', owner, '--non-interactive', '--port', String(port));
+  }
+  const runtime = await proxy(root);
+  try {
+    const retained = await runtime.env.DB.prepare("SELECT accent_color FROM page_settings WHERE id = 'default'").first();
+    const saved = JSON.parse(await readFile(join(root, '.seed/installer/setup-answers.json'), 'utf8'));
+    assert.equal(retained.accent_color, setupAccent);
+    assert.equal(saved.LAMP_ACCENT_COLOR, retained.accent_color);
+  } finally {
+    await runtime.dispose();
+  }
 });
 
 test('SETUP-002 ACCESS-001 TEAM-002 TEAM-006 native rer setup, owner sign-in, invitations and deliberate sign-out',{timeout:1200000},async t=>{

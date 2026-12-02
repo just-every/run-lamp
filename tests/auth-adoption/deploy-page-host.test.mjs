@@ -10,6 +10,7 @@ import { unstable_readConfig } from 'wrangler';
 import { accentColor, deploymentConfig, renderWranglerToml, resourceNames } from '../../scripts/ops-config.mjs';
 import { readOperations } from '../../scripts/operations.mjs';
 import { dryRunInputFailure, realDeployInputFailure } from '../../scripts/deploy-preflight.mjs';
+import { lampDeploy } from '../../scripts/installer/deploy.mjs';
 import { withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
 import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
@@ -115,6 +116,30 @@ test('Native deploy accepts the setup accent default and preserves an explicit c
   assert.equal(accentColor(explicitAccent, setupAccent), explicitAccent);
   assert.throws(() => accentColor('invalid', setupAccent), /LAMP_ACCENT_COLOR must be a six-digit hex colour/);
   assert.throws(() => deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: 'blue' }), /LAMP_ACCENT_COLOR must be a six-digit hex colour/);
+});
+
+test('The native deploy hook passes the setup accent or a deploy override to the build', async t => {
+  const inherited = process.env.LAMP_ACCENT_COLOR;
+  t.after(() => {
+    if (inherited === undefined) delete process.env.LAMP_ACCENT_COLOR;
+    else process.env.LAMP_ACCENT_COLOR = inherited;
+  });
+  const setupAccent = '#A84E26';
+  const deploy = lampDeploy();
+  const colors = [];
+  const store = {
+    async run(_label, _command, _args, { env }) {
+      colors.push(env.LAMP_ACCENT_COLOR);
+    },
+    report() {},
+  };
+  const context = { root, options: { dryRun: true }, input: { LAMP_ACCENT_COLOR: setupAccent }, store };
+  delete process.env.LAMP_ACCENT_COLOR;
+  await deploy({ ...context, input: {} });
+  await deploy(context);
+  process.env.LAMP_ACCENT_COLOR = '#245D84';
+  await deploy(context);
+  assert.deepEqual(colors, ['#2563eb', setupAccent, '#245D84']);
 });
 
 async function nativeSetup(directory, env, { dryRun = true, edge, environment = 'production' } = {}) {

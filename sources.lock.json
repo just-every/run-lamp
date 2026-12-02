@@ -4260,7 +4260,7 @@
       "executable": false
     },
     "scripts/installer/bootstrap.mjs": {
-      "sha256": "f306c087582eb440cef272a2e677778a0edd3e08f76aebadc53c71ccdeab26a0",
+      "sha256": "661e0183ec643ad66895998ca7535cfdc60856c7bf29ab2f11241705f936be4d",
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
@@ -4412,7 +4412,7 @@
       "executable": false
     },
     "scripts/signin-link/database.mjs": {
-      "sha256": "544bfb9883985c79c9ed20f4dc42c957a78aebb9f86e166edb4d4036a3f07385",
+      "sha256": "cfa896f448f4c33500e4e32fa3e8be539ee8b6b8663565def1bc453440f9b0f3",
       "executable": false
     },
     "scripts/signin-link/issue.mjs": {
@@ -8724,7 +8724,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "f68688aed7812efe29aaba55a9903608754870e58e32c43da4caa199dfca3420",
+      "sha256": "f16ac3ddc3bfad0e2e20f90f00ba63cfe3fbd85c4bb181dd6f7b175482265517",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
@@ -8828,7 +8828,7 @@
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
-      "sha256": "77de4902e78a410cfbf7e7340363f2163a16a7d0f9a12be9fe94e51b640783e2",
+      "sha256": "7f18be5b888f1fccf7173f425278e5efcb7e6c154e20d7e343d520873e05e159",
       "executable": false
     },
     "tests/e2e/channels-and-presets.test.mjs": {
