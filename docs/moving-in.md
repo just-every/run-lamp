@@ -147,7 +147,10 @@ An import made by a Lamp before 1.11.63 keeps its subscribers as that version
 left them: held for cutover (deleted 30 days after that import's review time, as
 before) or pending the invitation it offered (deleted at its 72-hour deadline).
 To bring them across subscribed, undo that import under **Your imports** and
-import the same saved responses again.
+import the same saved responses again. That works only when the undo removed
+everything the import made: if it kept a record (a component changed or cited in
+Lamp since, or a subscriber who confirmed), the new dry run is refused and names
+it, and held subscribers are then deleted at their 30-day mark.
 
 Lamp serves its native public JSON at `/api/public/status`. It does not provide a
 provider-shaped JSON compatibility API by default. Cutover lists the selected

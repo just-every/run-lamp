@@ -660,7 +660,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "8b458f44db427e5651fd0adc51cd30035f8230d4b9724baf5f8d495f23369dc4",
+      "sha256": "501bf9e9cf0c10f9f042e877a1fe4ac81950c02af1f47e4cc3230d95c69cc478",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -3320,11 +3320,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9f24ab0641d076fc29e5a2951b4e17daf350ef2cc950f6752663303c65b2b587",
+      "sha256": "aa30b682575e697b451050bd2af686be982bddbd67cd4d72b06433155b009947",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "aac1345d13374dafb2897a5465cd4fc3086393f475a0f6bdae34c08eefbb7704",
+      "sha256": "608ef9083d5058f943b6a3b2c1796b4b51759ea1f93481acb7b445f9dba6244c",
       "executable": false
     },
     "rer-packaging.json": {
