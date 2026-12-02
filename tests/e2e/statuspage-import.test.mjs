@@ -863,6 +863,9 @@ test('MOVE-001 MOVE-012 — Statuspage captures reconcile overlapping IDs and re
     const component = parsed(files, 'components.json')[0];
     const subscriber = parsed(files, 'subscribers.json')[0];
     const withRows = (name, rows) => [...files.filter(file => file.name !== name), { name, text: JSON.stringify(rows) }];
+    const wrongPage = await moveIn.preview({ files, pageId: 'otherpage' });
+    assert.equal(wrongPage.status, 400);
+    assert.match(wrongPage.body.error, /different Statuspage page ID/);
     const unchanged = await importedRecordInventory(runtime);
     for (const [name, rows, issue] of [
       ['components-2.json', [{ ...component, page_id: 'otherpage' }], /different Statuspage page/],
