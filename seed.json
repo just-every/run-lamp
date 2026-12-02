@@ -513,9 +513,9 @@
     },
     {
       "name": "LAMP_ACCENT_COLOR",
-      "required": true,
+      "required": false,
       "secret": false,
-      "why": "Initial persisted six-digit public accent colour created by pnpm setup (PAGE-012)."
+      "why": "Initial persisted six-digit public accent colour (PAGE-012). Local setup and native deployment default to #2563eb."
     },
     {
       "name": "MAIL_PROVIDER_API_KEY",

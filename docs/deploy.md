@@ -124,15 +124,16 @@ and follow [Hostnames and your own domain](domains.md) first.
 LAMP_PAGE_NAME=Acme Status
 LAMP_PAGE_TAGLINE=Service updates for Acme customers
 LAMP_PAGE_TIMEZONE=Europe/London
-LAMP_ACCENT_COLOR=#16794C
+LAMP_ACCENT_COLOR="#16794C"
 ```
 
 `LAMP_PAGE_NAME` is the page's title (up to 120 characters) and
 `LAMP_PAGE_TAGLINE` the sentence under it. `LAMP_PAGE_TIMEZONE` is the time zone
 your page shows times in, as a name from the
 [time zone list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
-such as `America/New_York`. `LAMP_ACCENT_COLOR` is your brand color: `#` and
-six hex digits. You can change all four later in **Settings**.
+such as `America/New_York`. To use your brand color, set `LAMP_ACCENT_COLOR`
+to `#` followed by six hex digits. When omitted, Lamp uses the same blue as
+local setup (`#2563eb`). You can change all four later in **Settings**.
 
 ## Step 5: You, the owner
 

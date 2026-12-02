@@ -89,7 +89,9 @@ provider credentials never enter the application build.
 
 Free and Assisted hosting retain your own Resend or SendGrid configuration. For
 native deployment, supply the Cloudflare credentials, both hostnames,
-page branding and first operator email. An enabled direct mail provider also
+the page name, description and time zone, and the first operator email.
+The accent colour is optional and defaults to the same blue as local setup.
+An enabled direct mail provider also
 requires `MAIL_FROM_ADDRESS`, `MAIL_DKIM_SELECTOR` and `MAIL_PROVIDER_API_KEY`. The complete [input reference](docs/deployment-reference.md#inputs-you-supply-and-values-rer-generates)
 distinguishes owner-supplied values from generated runtime secrets and uses the
 same names as the CLI. The required-input source of truth is

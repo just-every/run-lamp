@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unstable_readConfig } from 'wrangler';
 import { deploymentConfig, renderWranglerToml, resourceNames } from '../../scripts/ops-config.mjs';
+import { readOperations } from '../../scripts/operations.mjs';
+import { dryRunInputFailure, realDeployInputFailure } from '../../scripts/deploy-preflight.mjs';
 import { withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
 import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
@@ -96,6 +98,21 @@ const inputs = () => ({
   MAIL_FROM: 'status@example.test', MAIL_RELAY_URL: 'https://relay.example.test/send', MAIL_API_KEY: `synthetic-${hex()}`,
   SETUP_TOKEN: hex(), SESSION_SECRET: hex(), SUBSCRIBER_TOKEN_SECRET: hex(), WEBHOOK_SIGNING_SECRET: hex(), INSTALLATION_KEY: hex(),
 });
+
+test('Native deploy accepts the setup accent default and preserves an explicit colour', async () => {
+  const { LAMP_ACCENT_COLOR: explicitAccent, ...withoutAccent } = inputs();
+  const { descriptor } = await readOperations(root);
+
+  assert.equal(dryRunInputFailure(descriptor, withoutAccent), null);
+  assert.equal(realDeployInputFailure(descriptor, {
+    ...withoutAccent, CLOUDFLARE_ACCOUNT_ID: 'synthetic-account', CLOUDFLARE_API_TOKEN: 'synthetic-token',
+  }), null);
+  assert.equal(deploymentConfig(withoutAccent).pageAccentColor, '#2563eb');
+  assert.equal(deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: '  ' }).pageAccentColor, '#2563eb');
+  assert.equal(deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: explicitAccent }).pageAccentColor, explicitAccent);
+  assert.throws(() => deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: 'blue' }), /LAMP_ACCENT_COLOR must be a six-digit hex colour/);
+});
+
 async function nativeSetup(directory, env, { dryRun = true, edge, environment = 'production' } = {}) {
   const file = join(directory, 'inputs.env');
   await writeFile(file, Object.entries(env).map(([key, value]) => `${key}=${value}\n`).join(''), { mode: 0o600 });

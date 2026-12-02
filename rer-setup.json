@@ -56,7 +56,7 @@
       "label": "Page accent colour",
       "kind": "colour",
       "required": false,
-      "default": "#163c60",
+      "default": "#2563eb",
       "group": "page"
     },
     {
