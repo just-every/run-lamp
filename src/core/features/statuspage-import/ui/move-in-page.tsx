@@ -45,7 +45,7 @@ function SubscriberCarry({ carry, busy, retry }: { carry: NonNullable<MoveInRepo
     <h3>Mail relay subscriber carry</h3>
     <div role="status">
       <p>{carry.message}</p>
-      <p>Carried {counts.carried} · Already confirmed {counts.already_confirmed} · Skipped invalid {counts.skipped_invalid} · Skipped left {counts.skipped_left} · Skipped duplicate {counts.skipped_duplicate} · Remaining {carry.remaining}</p>
+      <p>Carried {counts.carried} · Already confirmed {counts.already_confirmed} · Skipped invalid {counts.skipped_invalid} · Skipped previously unsubscribed {counts.skipped_left} · Skipped duplicate {counts.skipped_duplicate} · Remaining {carry.remaining}</p>
     </div>
     {previousFailures.length > 0 && <div><h4>Earlier carry attempts</h4>
       <ol>{previousFailures.map((failure, index) => <li key={index}>{failure.message} Remaining {failure.remaining}.</li>)}</ol>

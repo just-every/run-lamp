@@ -295,7 +295,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner r
       if (source === 'statuspage') {
         const carry = page.getByRole('region', { name: 'Mail relay subscriber carry', exact: true });
         await carry.getByText(result.report.subscriberCarry.message, { exact: true }).waitFor();
-        const carrySummary = 'Carried 0 · Already confirmed 0 · Skipped invalid 0 · Skipped left 0 · Skipped duplicate 0 · Remaining ' + result.report.subscriberCarry.remaining;
+        const carrySummary = 'Carried 0 · Already confirmed 0 · Skipped invalid 0 · Skipped previously unsubscribed 0 · Skipped duplicate 0 · Remaining ' + result.report.subscriberCarry.remaining;
         await carry.getByText(carrySummary, { exact: true }).waitFor();
         assert.equal(await carry.getByRole('button', { name: 'Retry subscriber carry' }).count(), 0);
         await openWizard();

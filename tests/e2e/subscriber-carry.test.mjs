@@ -109,7 +109,7 @@ test('MOVE-013 — Move in carries locally with no mail relay configured', async
   try {
     const { result, moved } = await flow.apply('statuspage', statuspageFiles(2));
     const report = await flow.report(result, t);
-    assert.match(report.message, /no mail relay.*configured/i);
+    assert.equal(report.message, 'No mail relay was configured for this move. 2 subscribers were carried in Lamp only.');
     assert.equal(moved.length, 2);
     assert.equal(report.retryable, false);
   } finally { await flow.close(); }
@@ -170,8 +170,21 @@ test('MOVE-013 — owner can reconcile the platform carry counts, permission, so
       assert.deepEqual(failed.counts, counts());
     }
     const beforeCalls = flow.calls.length;
-    flow.answer(body => Response.json(counts(body.emails.length)));
-    const retried = await flow.retry(denied.result.job.id);
+    const entered = Promise.withResolvers(), release = Promise.withResolvers();
+    flow.answer(async body => {
+      entered.resolve();
+      await release.promise;
+      return Response.json(counts(body.emails.length));
+    });
+    const pending = flow.retry(denied.result.job.id);
+    try {
+      await Promise.race([entered.promise, pending.then(() => assert.fail('The retry returned before reaching the relay.'))]);
+      const concurrent = await flow.retry(denied.result.job.id);
+      assert.equal(concurrent.status, 200, concurrent.body.error);
+      assert.match(concurrent.body.report.subscriberCarry.message, /in progress/i);
+      assert.equal(flow.calls.length, beforeCalls + 1, 'two simultaneous retries share one outbound batch');
+    } finally { release.resolve(); }
+    const retried = await pending;
     assert.equal(retried.status, 200, retried.body.error);
     const granted = await flow.report(retried.body, t);
     assert.deepEqual(granted.failures, failures.map(message => ({ message, remaining: denied.moved.length })));
@@ -221,13 +234,19 @@ test('MOVE-013 — a quota between batches retains progress and honours Retry-Af
     assert.match(limited.message, /429/);
     assert.ok(limited.message.includes(limited.retryAt));
 
-    const next = await flow.apply('csv', [{ name: 'subscribers.csv', text: 'email\nother-move@example.test\n' }], 'csv', false);
+    const next = await flow.apply('csv', [{ name: 'subscribers.csv', text: 'email\nother-move@example.test\nleaving@example.test\n' }], 'csv', false);
     const nextLimit = await flow.report(next.result, t);
     assert.equal(nextLimit.code, 'subscriber_carry_limit');
     assert.deepEqual(nextLimit.counts, counts());
-    assert.equal(nextLimit.remaining, 1);
+    assert.equal(nextLimit.remaining, 2);
     assert.equal(nextLimit.retryAt, limited.retryAt, 'the known Business quota also holds a second move from a different source');
+    // Record a local opt-out while this second import is waiting for the Business quota.
+    const optedOut = next.moved.find(row => row.destination === 'leaving@example.test');
+    const stopped = await flow.runtime.db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='unsubscribed' WHERE id=?")
+      .bind(optedOut.id).run();
+    assert.equal(stopped.meta.changes, 1);
     const beforeRetry = await flow.local();
+    assert.ok(beforeRetry.every(row => row.state === (row.id === optedOut.id ? 'deactivated' : 'active')));
     await flow.runtime.restart();
     await clock(start + delay * 1_000 - 1);
     await flow.retry(result.job.id);

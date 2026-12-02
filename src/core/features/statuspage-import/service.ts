@@ -212,7 +212,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const report = reportFromPlan(plan, job.state);
     report.cutover = cutover;
-    const receipt = await carry.read(id);
+    const receipt = await carry.read(id, sessionAuthority(actor));
     if (receipt) report.subscriberCarry = { ...receipt, retryable: receipt.retryable && job.state === "completed" };
     report.unavailableAddresses = [...new Set([...report.unavailableAddresses, ...cutover.unavailable])];
     await assertAuthority(context);

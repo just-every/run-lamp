@@ -71,9 +71,17 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
   const kid = 'synthetic-business', installationId = randomUUID(), issuer = 'https://business.example.test';
   const trust = { RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [kid]: publicKey.export({ format: 'jwk' }) }), RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId };
   const work = { prepares: 0, builds: 0, finished: 0 };
+  const carries = [], mailKey = randomUUID();
   let rebuildHeld, releaseRebuild, failBuild = false;
   const runtime = await openStatusJourney({ extraBindings: { ...trust, LAMP_TEST_IMPORT_WORK: 'https://import-work.example.test' }, providerEdge: async request => {
     const url = new URL(request.url);
+    if (url.href === 'https://carry.example.test/api/managed-mail/subscribers/carry') {
+      const body = await request.json();
+      assert.equal(request.method, 'POST');
+      assert.ok(request.headers.get('Authorization') === `Bearer ${mailKey}`);
+      carries.push(body);
+      return Response.json({ carried: body.emails.length, already_confirmed: 0, skipped_invalid: 0, skipped_left: 0, skipped_duplicate: 0 });
+    }
     if (url.hostname !== 'import-work.example.test') return;
     if (url.pathname === '/prepare') work.prepares++;
     if (url.pathname === '/finished') work.finished++;
@@ -235,6 +243,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     const erasedArchive = await door('restore-check', 'sorry', { archiveId: archive.body.archiveId }); assert.equal(erasedArchive.status, 410);
     await undo(held);
 
+    await runtime.restart({ bindings: { MAIL_RELAY_URL: 'https://carry.example.test/api/managed-mail/send', MAIL_API_KEY: mailKey } });
     // A retained Business approval can catch up a large source within its scope.
     // The whole reviewed source is compared through native routes after each step.
     const files = fixture('statuspage', 'small');
@@ -247,10 +256,10 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     incidentFile.text = JSON.stringify(incidents);
     const baseline = await snapshot();
     const plan = async (exportFiles, extra = {}) => door('plan', 'statuspage', { uploadId: await upload('statuspage', exportFiles, 'statuspage-history.json'), ...(extra.catchup ? { catchup: true } : {}) }, extra);
-    const run = async (action, planned, approval = {}) => {
+    const run = async (action, planned, approval = {}, namespace = 'statuspage') => {
       let result;
       for (let batch = 0; batch < 100; batch++) {
-        result = await door(action, 'statuspage', { planId: planned.planId, ...(action === 'apply' ? { reviewedFingerprint: planned.fingerprint } : {}) }, approval);
+        result = await door(action, namespace, { planId: planned.planId, ...(action === 'apply' ? { reviewedFingerprint: planned.fingerprint } : {}) }, approval);
         assert.equal(result.status, 200, JSON.stringify(result.body));
         if (['completed', 'undone'].includes(result.body.job?.state)) return result.body;
       }
@@ -270,9 +279,10 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.deepEqual(await snapshot(), baseline, 'Business planning writes nothing native');
     const approval = { fingerprint: reviewed.body.fingerprint, approvalRecordId: randomUUID(), approvedAt: new Date().toISOString() };
     assert.equal((await door('apply', 'statuspage', { planId: reviewed.body.planId, reviewedFingerprint: 'unreviewed' }, approval)).status, 403);
+    assert.equal(carries.length, 0, 'planning and declining an unreviewed apply send no subscriber carry');
     const firstBusiness = await run('apply', reviewed.body, approval);
     const receipt = (await moveIn.read(firstBusiness.job.id)).body.report.subscriberCarry;
-    assert.match(receipt.message, /no mail relay was configured/i);
+    assert.equal(receipt.remaining, 0);
     assert.deepEqual(firstBusiness.subscriberCarry, receipt, 'Business receives the same subscriber carry outcome as the owner');
     const repeatedApply = await run('apply', reviewed.body, approval);
     assert.deepEqual(repeatedApply.subscriberCarry, receipt, 'a repeated Business apply preserves the receipt');
@@ -285,6 +295,9 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.equal(imported.incidents.length, baseline.incidents.length + incidents.length, 'the complete imported history includes all 60 source incidents across visible pages');
     const broughtIn = imported.subscribers.filter(row => !baseline.subscribers.some(before => before.id === row.id));
     assert.ok(broughtIn.length && broughtIn.every(row => row.state === 'active'), 'a Business import brings subscribers across subscribed');
+    assert.deepEqual(carries.map(call => ({ ...call, emails: call.emails.toSorted() })),
+      [{ list: 'updates', source: 'statuspage', emails: broughtIn.map(row => row.destination).toSorted() }]);
+    assert.equal(receipt.counts.carried, broughtIn.length, 'the Business receipt counts every subscriber the relay accepted');
     assert.equal((await door('reconcile', 'statuspage', { planId: reviewed.body.planId })).body.ok, true);
     const changedFiles = structuredClone(files), changedRows = structuredClone(incidents);
     changedRows[1].name += ' corrected at source';
@@ -300,6 +313,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     await beforeRebuild('apply', () => run('apply', caught.body, { ...standing, fingerprint: caught.body.fingerprint }));
     await eventually(() => runtime.publicText(`/incidents/${original.reference}`), html => html.includes(changedRows[1].name), 'the changed public incident converges after apply');
     const updated = await snapshot();
+    assert.equal(carries.length, 1, 'an incident-only catch-up does not carry the subscriber list again');
     assert.ok(updated.incidents.some(row => row.id === original.id && row.reference === original.reference && row.title === changedRows[1].name));
     assert.equal(updated.incidents.filter(row => row.title === addition.name).length, 1);
     assert.equal((await door('reconcile', 'statuspage', { planId: caught.body.planId })).body.ok, true);
@@ -317,6 +331,17 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.ok(editedEvidence.body.unexplainedDifferences > 0, 'receipt evidence detects a native record removed through its real owner door');
     assert.equal((await plan(changedFiles, standing)).status, 409, 'standing approval cannot replace an owner edit');
     await run('undo', reviewed.body);
+    await runtime.restart();
+    const localFiles = [{ name: 'subscribers.csv', text: 'email\nbusiness-reader@example.test\n' }];
+    const localPlan = await door('plan', 'csv', { uploadId: await upload('csv', localFiles, 'subscribers.json') });
+    assert.equal(localPlan.status, 200);
+    const localApproval = { fingerprint: localPlan.body.fingerprint, approvalRecordId: randomUUID(), approvedAt: new Date().toISOString() };
+    const localApply = await run('apply', localPlan.body, localApproval, 'csv');
+    assert.match(localApply.subscriberCarry.message, /no mail relay was configured/i);
+    assert.deepEqual(localApply.subscriberCarry, (await moveIn.read(localApply.job.id)).body.report.subscriberCarry);
+    assert.deepEqual((await run('apply', localPlan.body, localApproval, 'csv')).subscriberCarry, localApply.subscriberCarry);
+    assert.equal(carries.length, 1, 'a Business move with no configured relay stays local');
+
     const token = grant('uploads', 'statuspage');
     assert.equal((await owner('/api/app/import-door/settings', { enabled: true, revokedKids: [kid] }, 'PUT')).status, 200);
     const revoked = await nativeRequest('/api/rer/import/uploads', { method: 'POST', json: {}, headers: { Authorization: `Bearer ${token}` } }); assert.equal(revoked.status, 403);

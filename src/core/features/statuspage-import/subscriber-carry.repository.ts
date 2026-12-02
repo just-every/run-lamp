@@ -18,7 +18,6 @@ type CarryRow = CarryCounts & {
   lease_until: string | null; error_code: string | null; message: string | null; retry_at: string | null;
 };
 
-const localOnly = "No mail relay was configured for this move. Subscribers were carried in Lamp only.";
 const completed = "The relay accounted for every eligible subscriber in this move.";
 const leaseUntil = () => new Date(Date.now() + 60_000).toISOString();
 const now = () => new Date(Date.now()).toISOString();
@@ -27,7 +26,7 @@ function report(row: CarryRow, failures: SubscriberCarryReport["failures"]): Sub
   const busy = !!row.lease_until && row.lease_until > now();
   const { carried, already_confirmed, skipped_invalid, skipped_left, skipped_duplicate } = row;
   const message = busy ? "Subscriber carry is in progress."
-    : row.state === "local" ? localOnly : row.state === "complete" ? completed
+    : row.state === "complete" ? completed
     : row.message ?? "Subscriber carry is waiting. Retry in Move in to continue.";
   const retryAt = busy ? row.lease_until : row.retry_at;
   return {
@@ -38,10 +37,11 @@ function report(row: CarryRow, failures: SubscriberCarryReport["failures"]): Sub
 }
 
 export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<AppBindings, "MAIL_RELAY_URL" | "MAIL_API_KEY">) {
-  async function read(id: string) {
+  async function read(id: string, authority: D1Sql) {
+    const params = [id, ...(authority.params ?? [])];
     const [status, attempts] = await db.batch([
-      db.prepare("SELECT * FROM ik_door_subscriber_carry WHERE job_id=?").bind(id),
-      db.prepare("SELECT message,remaining FROM ik_door_subscriber_carry_failures WHERE job_id=? ORDER BY id").bind(id),
+      db.prepare(`SELECT * FROM ik_door_subscriber_carry WHERE job_id=? AND (${authority.sql})`).bind(...params),
+      db.prepare(`SELECT message,remaining FROM ik_door_subscriber_carry_failures WHERE job_id=? AND (${authority.sql}) ORDER BY id`).bind(...params),
     ]);
     const row = status.results[0] as CarryRow | undefined;
     return row ? report(row, attempts.results as SubscriberCarryReport["failures"]) : undefined;
@@ -57,7 +57,7 @@ export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<A
       WHERE job_id=? AND (state='pending' OR (state='failed' AND ?))
         AND (lease_until IS NULL OR lease_until<=?) AND (retry_at IS NULL OR retry_at<=?) AND ${admitted}
       RETURNING *`).bind(lease, leaseUntil(), id, retry ? 1 : 0, now(), now(), ...fence).first<CarryRow>();
-    if (!claim) return read(id);
+    if (!claim) return read(id, authority);
 
     const failed = async (outcome: Extract<CarryBatchResult, { ok: false }>) => {
       await db.prepare(`UPDATE ik_door_subscriber_carry SET state='failed',error_code=?,message=?,retry_at=?,
@@ -69,11 +69,13 @@ export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<A
     // Losing an already-configured relay on retry is a configuration failure.
     if (!bindings.MAIL_RELAY_URL) {
       if (claim.state === "pending" && claim.cursor === -1 && !retry) {
-        await db.prepare("UPDATE ik_door_subscriber_carry SET state='local',remaining=0,lease_id=NULL,lease_until=NULL WHERE job_id=? AND lease_id=?").bind(id, lease).run();
+        const local = claim.remaining === 1 ? "1 subscriber was" : `${claim.remaining} subscribers were`;
+        await db.prepare("UPDATE ik_door_subscriber_carry SET state='local',message=?,remaining=0,lease_id=NULL,lease_until=NULL WHERE job_id=? AND lease_id=?")
+          .bind(`No mail relay was configured for this move. ${local} carried in Lamp only.`, id, lease).run();
       } else {
         await failed({ ok: false, code: "relay_url_missing", message: "Restore MAIL_RELAY_URL on this installation, then retry subscriber carry in Move in." });
       }
-      return read(id);
+      return read(id, authority);
     }
 
     let cursor = claim.cursor;
@@ -87,11 +89,13 @@ export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<A
         break;
       }
       const rows = (await db.prepare(`SELECT ordinal,email FROM ik_door_subscriber_carry_candidates
-        WHERE job_id=? AND ordinal>? AND ${admitted} ORDER BY ordinal LIMIT ?`)
-        .bind(id, cursor, ...fence, CARRY_BATCH_SIZE).all<{ ordinal: number; email: string }>()).results;
+        WHERE job_id=? AND ordinal>? AND ${admitted}
+          AND EXISTS (SELECT 1 FROM ik_door_subscriber_carry WHERE job_id=? AND lease_id=? AND lease_until>?)
+        ORDER BY ordinal LIMIT ?`)
+        .bind(id, cursor, ...fence, id, lease, now(), CARRY_BATCH_SIZE).all<{ ordinal: number; email: string }>()).results;
       if (!rows.length) {
         await db.prepare(`UPDATE ik_door_subscriber_carry SET state='complete',remaining=0,error_code=NULL,
-          message=NULL,retry_at=NULL,lease_id=NULL,lease_until=NULL WHERE job_id=? AND lease_id=? AND ${admitted}`).bind(id, lease, ...fence).run();
+          message=NULL,retry_at=NULL,lease_id=NULL,lease_until=NULL WHERE job_id=? AND lease_id=? AND lease_until>? AND ${admitted}`).bind(id, lease, now(), ...fence).run();
         break;
       }
 
@@ -110,7 +114,7 @@ export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<A
           counts.skipped_left, counts.skipped_duplicate, id, cursor, id, lease).first<{ remaining: number }>();
       if (!saved?.remaining) break;
     }
-    return read(id);
+    return read(id, authority);
   }
   return { read, run };
 }
