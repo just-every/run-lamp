@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.62
+
+- **Deploy finishes on a status address that already has its own DNS record.** When the page host is in a zone your Cloudflare account holds and already has its own CNAME, A or AAAA record (an existing status address moved to Lamp, often with CAA records beside it), `rer deploy` attaches it as the Workers route `<host>/*` on that zone instead of a custom domain, which Cloudflare refuses there (error 100117). The deploy then runs to the end: it checks the app and the page and removes the one-time setup token. The record, its CAA records and the zone's certificate are left as they are. While the record is DNS-only, the page check is skipped with a line saying so. A deploy with `LAMP_HOSTING=workers-dev` is refused while such a route sends visitors to Lamp's Worker, because the page would then answer 404. Page hosts without their own record keep their custom domain.
+- **The minute's page build no longer fails while subscribers wait on the mail relay.** Lamp now reads the relay's subscriber status once the page build ends instead of beside it, so those reads no longer time out behind the build's storage writes. Before this, a page with pending subscribers logged "The mail relay could not answer N subscriber status reads" about every 6 minutes, and the queue retried the whole scheduled run.
+
 ## 1.11.61
 
 - **Security: public reads can no longer fill your storage.** History, month and feed pages are stored only when they are pages your status page links to; any other address is answered without being kept.
