@@ -9484,7 +9484,7 @@
       "executable": false
     },
     "tests/e2e/helpers/theme-browser-flow.mjs": {
-      "sha256": "3128e986655dfceb440ef29ebdc1f4c7f69ab105dcb812cc80e603ca478cd36d",
+      "sha256": "784c622fcdc414cef88afec68ba258c2af5e3d925fcdaa2a1b8f3012c61dfc85",
       "executable": false
     },
     "tests/e2e/helpers/theme-fixture.mjs": {

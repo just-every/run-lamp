@@ -132,12 +132,12 @@ export async function themeBrowserFlow({ appUrl, pageUrl, sessionId, cookieName,
       await page.screenshot({ path: `${directory}/settings-navigation-failed.png`, fullPage: true }).catch(() => {});
       throw cause;
     }
-    await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
     await operatorHydrated(page);
     await page.waitForFunction(() => {
       const form = document.querySelector(".settings-page");
       return form && !form.inert;
     }, null, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
     const saved = () => expect(page.getByRole("status").filter({ hasText: /^Saved · live$/ })).toBeVisible({ timeout: 60_000 });
     const open = async title => { const detail = page.locator("details").filter({ has: page.locator(":scope > summary", { hasText: title }) }).first(); if (!await detail.getAttribute("open")) await detail.locator(":scope > summary").click(); };
     await open("Colours");
