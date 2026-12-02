@@ -12,3 +12,18 @@ export function publicUpdate(source: PublicSnapshotSource, update: PublicSnapsho
     nextUpdateAt: update.nextUpdateAt, publishedAt: update.publishedAt, componentChanges,
   };
 }
+
+/** A maintenance update keeps the IDs and names recorded at publication.
+ * Project its component changes against this page before providing the JSON
+ * to templates, compatible APIs or native public collections. */
+export function publicMaintenanceUpdate(
+  update: NonNullable<PublicSnapshotSource["importedMaintenanceUpdates"]>[number],
+  nativeIds: Set<string>, sourceIds: Set<string>,
+) {
+  if (!update.sourceStates) return update;
+  const source = JSON.parse(update.sourceStates);
+  const components = Array.isArray(source) ? source : source?.components;
+  if (!Array.isArray(components)) return update;
+  const visible = components.filter(change => change?.nativeId ? nativeIds.has(change.nativeId) : sourceIds.has(change?.code));
+  return { ...update, sourceStates: JSON.stringify(Array.isArray(source) ? visible : { ...source, components: visible }) };
+}
