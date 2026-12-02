@@ -6780,7 +6780,7 @@
       "executable": false
     },
     "src/core/features/setup/company-content.ts": {
-      "sha256": "b8cec29ff68ed6af90ba197ef6bbe02594782607c2fe12f4ae00baec552ed359",
+      "sha256": "73e3eb706da5b7137189ac0a27724e2fe5be7e9cd870a0773695aa5aca4bbde1",
       "executable": false
     },
     "src/core/features/setup/company-page.ts": {
@@ -8872,7 +8872,7 @@
       "executable": false
     },
     "tests/e2e/first-content.test.mjs": {
-      "sha256": "de26730270370e0d26d5aa5b4a6dbb5a8e8aaebb24669882d61e621bf06307a3",
+      "sha256": "bc7b5629b6a05a1cd4e13704e7097df10e27bb606d1b779a679f15ca3abb6568",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {

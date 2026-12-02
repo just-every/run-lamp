@@ -3,7 +3,7 @@ import { publicFooterSchema } from "../../shared/public-footer";
 
 const inputSchema = z.object({
   offers: z.array(z.object({ name: z.string().trim().min(1).max(160) })).max(50).default([]),
-  website: z.httpUrl().optional(),
+  website: z.url({ protocol: /^https?$/ }).optional(),
   email: publicFooterSchema.shape.supportEmail.optional(),
 });
 

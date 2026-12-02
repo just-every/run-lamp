@@ -106,6 +106,15 @@ test('A contact-only setup leaves the wizard open and a later website supplies a
   await apply({ ...content, offers: [] });
   assert.deepEqual((await components(db)).map(row => row.name), ['harbour.example.com']);
   assert.equal(await count(db, 'setup_readiness'), 1);
+
+  const { companyContent } = await load('src/core/features/setup/company-content.ts');
+  for (const host of ['xn--fsqu00a.xn--fiqs8s', 'example.com.', '203.0.113.2']) {
+    const website = 'https://' + host;
+    const result = companyContent({ website });
+    assert.equal(result.components[0].name, host);
+    assert.equal(result.contactUrl, website);
+  }
+  assert.throws(() => companyContent({ website: 'ftp://example.com' }));
 });
 
 test('First content respects the owner’s catalogue and individual footer settings, including a completed empty page', async t => {
