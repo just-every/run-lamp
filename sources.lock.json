@@ -688,11 +688,7 @@
       "executable": false
     },
     "docs/receipts/statuspage-nacre-synthetic/receipt.json": {
-      "sha256": "988d454a47081895b2467c55e38c049acd757f6909db1170df1ee1d42d52bdc0",
-      "executable": false
-    },
-    "docs/receipts/statuspage-nacre-synthetic/verification.json": {
-      "sha256": "750b9c01c52308b9911043cf3434d6bdc459adae3ca47d8a0ff4213d07fc136e",
+      "sha256": "a91d24215f2aa31effe5a89d95e98e403d67be93145031441f3eced8da6db260",
       "executable": false
     },
     "docs/site.json": {
@@ -8020,7 +8016,7 @@
       "executable": false
     },
     "src/editor/visual-edits.json": {
-      "sha256": "ea22cbab26d5d294b50f1f878e58f265224bd62f81d9db2f2e413323eed84bbb",
+      "sha256": "dc0f122fbd01e213e74f07ab9f05381ca5406296c68163850456fd8181d78c0d",
       "executable": false
     },
     "src/editor/visual-style.ts": {
