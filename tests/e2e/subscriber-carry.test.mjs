@@ -27,10 +27,11 @@ function statuspageFiles(size) {
   return files;
 }
 
-async function openCarry({ configured = true, clock = false } = {}) {
+async function openCarry({ configured = true, clock = false, builtWorker = false } = {}) {
   const key = randomUUID(), calls = [];
   let answer;
   const runtime = await openStatusJourney({
+    ...(builtWorker ? { builtWorker: true, pageHost: 'localhost' } : {}),
     ...(clock ? { workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' } : {}),
     extraBindings: configured ? { MAIL_RELAY_URL: relayOrigin + '/api/managed-mail/send', MAIL_API_KEY: key } : {},
     async providerEdge(request) {
@@ -116,7 +117,7 @@ test('MOVE-013 — Move in carries locally with no mail relay configured', async
 });
 
 test('MOVE-013 — owner can reconcile the platform carry counts, permission, source and suspension from Move in', { timeout: 180_000 }, async t => {
-  const flow = await openCarry();
+  const flow = await openCarry({ builtWorker: true });
   try {
     const accepted = counts(2, 1, 1, 1, 1);
     flow.answer(() => Response.json(accepted));
@@ -206,7 +207,6 @@ test('MOVE-013 — owner can reconcile the platform carry counts, permission, so
       assert.deepEqual(failure.counts, counts());
       assert.equal(failure.remaining, moved.length);
     }
-    flow.answer(body => Response.json(counts(body.emails.length)));
     await csvMoveInFlow(flow, t);
     assert.ok((await flow.local()).every(row => row.state === 'active'), 'no relay response marks anyone gone or left');
   } finally { await flow.close(); }

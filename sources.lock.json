@@ -8984,7 +8984,7 @@
       "executable": false
     },
     "tests/e2e/helpers/csv-move-in-flow.mjs": {
-      "sha256": "a0832b4d68ea0b884007399e5548cd80d2450b9c496c7dcd91aa8e6b6f6bb394",
+      "sha256": "efa31661ecc67ba7eabc4fc1456fc21ea65bd6e7d91fd508680420b0ba6d7020",
       "executable": false
     },
     "tests/e2e/helpers/d1-meter-worker.ts": {
@@ -9656,7 +9656,7 @@
       "executable": false
     },
     "tests/e2e/subscriber-carry.test.mjs": {
-      "sha256": "3dad463d4faa11e3b880e6684ec9ee6083b84cdce3ec07733e81d7a67d489172",
+      "sha256": "dbb40e902a4cf0c111b35e9e932231751669128fcba913a8c444fb2facb1b85f",
       "executable": false
     },
     "tests/e2e/teams-subscriptions-helper.mjs": {
