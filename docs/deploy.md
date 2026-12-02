@@ -355,12 +355,12 @@ the link it prints within 15 minutes; it works once:
 rer signin --environment production --env-file "$LAMP_DEPLOY_ENV"
 ```
 
-For an agent setting up Lamp through Run Edit Run Business, the first-owner
+For an agent reporting a hosted Lamp installation, the first-owner
 sign-in link is the URL printed after `One-time sign-in link for the owner`
 by this command. Pass it only in `session.report` as `tools[i].sign_in`, with
 the same HTTPS host and port as that tool's address. Keep it out of chat and files.
 
-First-run setup then walks you through your components. Your public page is at
+Company setup publishes the supplied components. Manual first-run setup walks you through choosing them. Your public page is at
 `https://<LAMP_PAGE_HOST>`. See [terminal entry](operators-and-sign-in.md#terminal-entry-for-the-hosted-owner)
 for details of `rer signin`.
 

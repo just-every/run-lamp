@@ -38,6 +38,11 @@ Node version when needed even if your shell has a newer Node.
 rer dev
 ```
 
+For a Git-only or offline local run, set `LAMP_SITE_RELEASE_TAG` to a known
+published Lamp tag, such as `v1.11.62`. The companion Run page can then link to
+that release without looking up GitHub’s latest-release redirect.
+
+
 On first launch, `rer dev` installs locked dependencies and prepares a local
 owner automatically. When ready, it prints `RER_READY` with the app address and
 `RER_OPEN` with your private one-click owner entry link. Open the `RER_OPEN`

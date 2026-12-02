@@ -61,11 +61,13 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
     // It must neither turn a native source into a Managed install nor travel as
     // owner data to the restored database.
     await query(source, observationLedgerSql(shippedMigrations(), shippedMigrations()));
-    const platformTableNames = ['_rer_portability_migrations', '_rer_archive_fixture', 'rer_portability_state'];
+    const platformTableNames = ['_rer_portability_migrations', '_rer_archive_fixture', 'rer_portability_state', 'rer_first_run'];
     await query(source, `
       CREATE TABLE _rer_portability_migrations (name TEXT PRIMARY KEY, sha256 TEXT, state TEXT);
       INSERT INTO _rer_portability_migrations VALUES ('synthetic-lamp-1', 'synthetic-lamp-hash', 'applied');
       CREATE TABLE _rer_archive_fixture (value TEXT);
+      CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL);
+      INSERT INTO rer_first_run VALUES ('source-content-hash', '2026-12-02');
       CREATE TABLE rer_portability_state (id INTEGER PRIMARY KEY, source_identity TEXT);
       INSERT INTO rer_portability_state VALUES (1, 'synthetic-lamp-2');
     `);

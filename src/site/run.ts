@@ -21,6 +21,12 @@ export const run: RunData = checkRunData({
 });
 
 export async function publishedLampTag(): Promise<string> {
+  // An offline installer can supply a known release tag for its local Run page.
+  const supplied = process.env.LAMP_SITE_RELEASE_TAG;
+  if (supplied !== undefined) {
+    if (!/^v\d+\.\d+\.\d+$/.test(supplied)) throw new Error('LAMP_SITE_RELEASE_TAG must be a stable release tag such as v1.2.3.');
+    return supplied;
+  }
   const response = await fetch(latestRelease, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) });
   const location = response.headers.get('location');
   const prefix = `${repository}/releases/tag/`;

@@ -29,6 +29,8 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     execFileSync('pnpm', ['run', 'migrate:local'], { cwd: source, env: { ...environment, LAMP_WORKERS_STATE_PATH: join(source, '.wrangler/state') }, stdio: 'pipe' });
     current = await proxy(source);
     const db = current.env.DB, native = authFixture(db);
+    await db.prepare('CREATE TABLE rer_first_run(hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)').run();
+    await db.prepare("INSERT INTO rer_first_run VALUES ('source-content-hash','2026-12-02')").run();
     await db.prepare("INSERT INTO oc_owner_claims(singleton,jti,installation_id,email,issued_at,expires_at,consumed_at,operator_id,session_id,completed) VALUES(1,'consumed-portable-claim','portable-installation','owner@example.test',1,10,2,'opaque-owner','opaque-session',1)").run();
     const bootstrap = await native.handle(native.request('/auth/bootstrap', { method: 'POST', body: { token: setupToken, displayName: 'Portable owner' } }));
     assert.equal(bootstrap.status, 303);
@@ -86,6 +88,8 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assertArchiveHistory(sourceHistory, firstExport);
     for await (const record of fileRecords(join(directory, 'installation.rer'))) {
       if (record.kind !== 'manifest') continue;
+      assert.ok(record.excludedTables.includes('rer_first_run'));
+      assert.ok(!record.tables.some(table => table.name === 'rer_first_run'), 'content application is local to the source database');
       assert.equal(record.tables.find(table => table.name === 'incident_subscriptions')?.count, 2);
       assert.equal(record.tables.find(table => table.name === 'incident_follow_settings')?.count, 1);
       assert.equal(record.tables.find(table => table.name === 'report_notification_deliveries')?.count, 1);

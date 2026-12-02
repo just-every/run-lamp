@@ -10,7 +10,7 @@ import {ensureChromium} from '@runeditrun/rer/internal/cli/browser-runtime.mjs';
 import {commandAdapter as createCommandAdapter} from '@runeditrun/rer/adapter';
 import {localPortability} from '@runeditrun/rer/portability';
 import {coreMigrationPrefix,pageInitializer} from '../platform-ledger.mjs';
-import {nativeOwner} from './bootstrap.mjs';
+import {initializePage,nativeOwner} from './bootstrap.mjs';
 import {localSignIn} from './signin.mjs';
 import {lampDeploy} from './deploy.mjs';
 import {validateAnswers} from './validation.mjs';
@@ -62,7 +62,12 @@ export const adapter=localInstaller({
  prepareData:legacyState,
  secrets:{keepExisting:true,originKey:'LAMP_LOCAL_ORIGIN',values:context=>({LAMP_LOCAL_ORIGIN:context.origin,AUTH_LOCAL:'true'})},
  build:['pnpm',['run','build:app']],
- migrate:context=>['node',['scripts/migrate-local.mjs'],{env:environment(context)}],
+ migrate:async context=>{
+  const migrate=['node',['scripts/migrate-local.mjs'],{env:environment(context)}];
+  if(context.verb==='dev' || context.demo)return migrate;
+  await localHosts(context);
+  return [migrate,await initializePage(context)];
+ },
  start:preview,owner:nativeOwner,signIn:localSignIn,
 });
 

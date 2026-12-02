@@ -1410,7 +1410,7 @@ Core · published · **partial** · Cites BASE-MAIL-001
 
 Core · published · **partial** · Cites BASE-INPUT-001
 
-**Requirement.** First-run setup begins with the owner's website and lets them edit what the site supplied before confirming the installed page. The original setup decisions are recorded in RULINGS.md.
+**Requirement.** Setup publishes a company's supplied first content, or begins with the owner's website and lets them edit what the site supplied before confirming the installed page. The original setup decisions are recorded in RULINGS.md.
 
 **Acceptance.**
 1. Every operator document sends a signed-in owner with no saved first-run completion to setup; a signed-out setup visitor signs in and returns there.
@@ -1420,6 +1420,7 @@ Core · published · **partial** · Cites BASE-INPUT-001
 5. A status feed with no components changes none; an unreadable site or omitted website leaves editable plain defaults with one calm explanation.
 6. Confirming stores the edited settings, PNG mark and components and durably marks setup complete; all remain editable in Settings.
 7. After completion setup opens the app; migration marks installations with a pre-existing operator complete, and rerunning setup never clears that completion.
+8. With company offers or a website, a fresh page publishes its configured name, accent and time zone, contact links and public components in offer order. A website alone supplies its hostname as a component. The owner opens Overview once publication succeeds. An email alone can fill an unset support address while leaving setup open. Repeating setup preserves the catalogue, settings and installer audit.
 
 **Evidence.** `tests/e2e/auth-adoption-journey.test.mjs`, `tests/e2e/website-onboarding.test.mjs`
 **Gap.** Old cited evidence asserts No website script request occurs; Reload makes no second site read; Observed page name is stored; Observed tagline is stored. Unasserted: Every operator document gates incomplete first run; Signed-out setup returns through sign-in to setup; Every redirect refuses private/loopback destinations; Instatus and Better Stack linked/subdomain source selection; History imports no maintenance; History imports no subscriber; Omitted website leaves editable plain defaults; A status feed with no components changes none; Completion durably persists; All settings remain editable after completion; Every pre-existing operator installation is migration-complete; Completed setup redirects to app.

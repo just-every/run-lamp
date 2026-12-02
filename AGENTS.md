@@ -35,7 +35,7 @@ Lamp is a status-page product for one business.
 
 ## Launch
 
-Locally: follow [RUN-LOCALLY.md](RUN-LOCALLY.md). Local database, storage and queues start without accounts; the page starts empty, and mail is silently suppressed. Sign in with the one-click owner entry. No messages are retained.
+Locally: follow [RUN-LOCALLY.md](RUN-LOCALLY.md). Local database, storage and queues start without accounts; company answers can publish the first page, and mail is silently suppressed. Sign in with the one-click owner entry. No messages are retained.
 
 To Cloudflare: `rer deploy` with the owner inputs in `OPERATIONS.md`. It validates owner inputs, creates or reuses resources, builds and uploads the Worker with secrets, then checks health; `--dry-run` builds and validates locally with no provider request.
 
@@ -46,7 +46,7 @@ build jobs must never receive production environment secrets.
 
 Live check: `GET <url>/health` returns 200. Public surfaces are at `deploy.publicPaths` in `seed.json`.
 
-First-run card: choose **Skip, I'll fill it in** (or **Read website**), then **Open Lamp**
+With company first content the owner opens Overview. On the manual first-run card, choose **Skip, I'll fill it in** (or **Read website**), then **Open Lamp**
 (**Looks right, open Lamp** after a website was read).
 
 Set-up order and first check: the public page shows the company's components, so set Lamp up after

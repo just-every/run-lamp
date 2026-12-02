@@ -1,6 +1,31 @@
 # First run and sign-in
 
-After installing Lamp, open your owner entry link. Setup reads your website and lets you choose what to call your page and which time zone to use. It keeps your saved time zone, with a suggestion from your browser only when the saved zone is invalid. Search by city to change it. Your page name appears in your workspace, tab and sign-in card; change it in Settings → Page. You can upload a wide logo and a separate optional square icon there, or during setup. Maintenance forms use your chosen local time and link back to that setting. — sd, 2026-11-17.
+With a company-aware version of rer, `rer setup --answers FILE` can prepare the
+page before you open your owner link. A ferry operator might use these answers.
+
+```json
+{
+  "SETUP_OPERATOR_EMAIL": "owner@example.com",
+  "LAMP_ACCENT_COLOR": "#21665A",
+  "company": {
+    "name": "Harbor Ferry",
+    "timeZone": "America/New_York",
+    "email": "help@example.com",
+    "website": "https://ferry.example.com",
+    "offers": [{ "name": "Ferry crossings" }, { "name": "Ticket reservations" }]
+  }
+}
+```
+
+The public page lists the offers in order. If only a website is supplied, its
+hostname becomes the component. Lamp uses the supplied address directly,
+without reading the site. The footer can show a support email and an HTTPS
+contact link. The native page answers take precedence for the name, time zone,
+description and accent. The owner opens Overview once Lamp has published the
+page, and can edit these details in Settings. An existing catalogue and explicitly
+cleared contact fields keep the owner’s choices. Repeating setup preserves those edits.
+
+With no offers or website, open your owner entry link to finish setup. Lamp can still add a supplied support email to the page. Setup reads your website and lets you choose what to call your page and which time zone to use. It keeps your saved time zone, with a suggestion from your browser only when the saved zone is invalid. Search by city to change it. Your page name appears in your workspace, tab and sign-in card; change it in Settings → Page. You can upload a wide logo and a separate optional square icon there, or during setup. Maintenance forms use your chosen local time and link back to that setting. — sd, 2026-11-17.
 
 If your site links to a status page you run on Statuspage, Instatus or Better
 Stack, or one that names your site answers at `status.<your domain>`, the card takes that page's own
@@ -65,7 +90,7 @@ host. Locally, `rer dev` prints a private one-click owner entry address on the
 The hosted owner can also use `rer signin` from the deploying checkout with the
 original Cloudflare credentials and environment. It prints a single-use link
 without sending email; follow [terminal entry](operators-and-sign-in.md#terminal-entry-for-the-hosted-owner).
-When an agent sets up a hosted Lamp through Run Edit Run Business, it takes the
+When a setup agent reports a hosted Lamp installation, it takes the
 first-owner HTTPS link from the `rer signin` terminal output and passes it only
 as `tools[i].sign_in` in `session.report`. Keep the link out of chat and files.
 Optional OpenID Connect

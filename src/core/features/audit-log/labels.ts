@@ -17,6 +17,7 @@ const actionLabels: Record<string, string> = {
   created: "Created an item",
   updated: "Updated an item",
   expired: "Expired a pending subscription",
+  "first_run.applied": "Applied company setup",
   "import-approved": "Approved an import",
 };
 

@@ -1,4 +1,6 @@
 /// <reference path="../scripts/dev-ingress/virtual.d.ts" />
+import { withFirstRun, type FirstRunContent } from "@runeditrun/rer/modules/first-run";
+import firstRun from "./first-run.json";
 import { withDemo } from "@runeditrun/rer/modules/demo";
 import { createHostDispatch, isAppAssetPath } from "./core/app/host-dispatch";
 import { operatorRequestObject } from "./core/app/operator-request-path";
@@ -25,7 +27,7 @@ async function forwardOperatorRequest(request: Request, object: Pick<Fetcher, "f
   return response;
 }
 
-export default withDemo({
+const worker = {
   async fetch(request: Request, bindings: AppBindings, executionContext: ExecutionContext): Promise<Response> {
     if (import.meta.env.DEV) {
       const { enabled, authenticate } = await import("virtual:lamp-dev-ingress");
@@ -104,6 +106,28 @@ export default withDemo({
   async queue(batch: MessageBatch<unknown>, bindings: AppBindings) {
     await runQueue(batch, bindings);
   },
-} satisfies ExportedHandler<AppBindings>, {
+} satisfies ExportedHandler<AppBindings>;
+
+const settings: { content?: FirstRunContent; opens: string } = firstRun;
+const companyWorker = withFirstRun<AppBindings, typeof worker>(worker, {
+  content: settings.content,
+  apply: async (env, content) => {
+    const { applyCompanyPage } = await import("./core/features/setup/company-page");
+    await applyCompanyPage(env.DB, content, async () => {
+      const { createBackgroundSnapshots } = await import("./core/app/snapshot-services");
+      await (await createBackgroundSnapshots(env)).confirmPublication();
+    });
+  },
+});
+
+export default withDemo({
+  ...companyWorker,
+  fetch(request: Request, env: AppBindings, execution: ExecutionContext) {
+    // Setup visits the app host before returning. A cold public reader must
+    // still be able to serve its retained snapshot when D1 is unavailable.
+    const apply = companyWorker !== worker && createHostDispatch(env).surfaceFor(request) === "app";
+    return (apply ? companyWorker : worker).fetch(request, env, execution);
+  },
+}, {
   seed: async (...args: Parameters<typeof import("./demo").seedDemo>) => (await import("./demo")).seedDemo(...args),
 });

@@ -339,7 +339,7 @@ Back up your data and source changes and exercise a restored copy before adoptin
 - **Long deployment removals report progress and can resume.** Lamp reports each resource and progress during an R2 purge. Each invocation allows up to 60 seconds per resource readback and 10 minutes per R2 bucket purge. If it reports `remove-incomplete`, rerun the same command and wait for `read back: none remains`.
 - **Staff and named audience pages show their saved accent colours.** The accent appears in the masthead, including on retained pages. Signed-out visitors opening a protected page in a browser get a sign-in link that returns them to that page.
 - **The README and Run page show a tagged local install.** The homepage links to the deployment dry-run guide. The deployment instructions show the first-owner name flag and explain how to run with email disabled.
-- **Setup guides explain first-owner sign-in for Run Edit Run Business.** The setup agent uses the one-time HTTPS link from `rer signin` and passes it only in `session.report` as `tools[i].sign_in`.
+- **Setup guides explain first-owner sign-in for setup agents.** The setup agent uses the one-time HTTPS link from `rer signin` and passes it only in `session.report` as `tools[i].sign_in`.
 - **Release verification follows the documented local launch.** The journey uses the public rer installer and the tagged clone steps from the guide, checks the Run page command, and exercises owner entry and status publication.
 
 ### Upgrading from 1.11.26

@@ -174,7 +174,7 @@ through Base's `reversalPolicy: 'preserve-conflicts'` option, and migration
 door's `archive` and `restore-check` grant actions.
 
 `POST /api/rer/cutover-status` (`src/core/features/statuspage-import/rer-cutover-status.ts`)
-is Run Edit Run Business's signed read of a move: an RER grant of action
+provides a signed read of a move: an RER grant of action
 `cutover-status` verified with Base's `verifyRerGrant` under the owner-claim key ring,
 refused for a key revoked in Settings → Business imports, and 404 without that trust.
 It takes `{since}` and answers counts and ids only: the old addresses Cutover lists

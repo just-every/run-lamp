@@ -31,7 +31,8 @@ export default {
   replaceableTables: ['public_snapshot_work', 'snapshot_build_control', 'reference_counters', 'page_settings', 'sms_settings', 'incident_follow_settings'],
   derivedTables: ['status_page_snapshot_work'],
   includeTables: operatorContinuity,
-  excludeTables: ['subscriber_oauth_states', 'chat_link_codes', 'chat_previews', 'chat_requests', 'oa_sessions', 'oa_tokens', 'oa_step_up_challenges', 'oa_credentials', 'oa_dev_credentials', ...importCustody],
+  // The per-install content hash is local. The page, audit and setup completion travel.
+  excludeTables: ['rer_first_run', 'subscriber_oauth_states', 'chat_link_codes', 'chat_previews', 'chat_requests', 'oa_sessions', 'oa_tokens', 'oa_step_up_challenges', 'oa_credentials', 'oa_dev_credentials', ...importCustody],
   requiredConfiguration: ['SETUP_TOKEN', 'SESSION_SECRET', 'SUBSCRIBER_TOKEN_SECRET', 'WEBHOOK_SIGNING_SECRET'],
   // A PagerDuty source's sealed REST key never travels, as in the hosted archive
   // (scripts/export.mjs): the column stays, so earlier archives still restore, and

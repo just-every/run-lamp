@@ -21,6 +21,12 @@
       "summary": "The Cutover preview counts subscribers who come across subscribed; the guide drops invitations and the confirmation window.",
       "was": "The preview lists eligible invitations with their original expiry deadline, and the guide covers explicit invitations and retaining the source through the confirmation window.",
       "now": "The preview lists how many email subscribers come across subscribed, and the guide covers turning off the old page's email updates once the hostname has moved."
+    },
+    "SETUP-002": {
+      "change": "changed",
+      "summary": "Company setup publishes the first status page and opens Overview. An owner setting up interactively can still review the website and confirm the page.",
+      "was": "First-run setup began with the owner's website and required confirmation.",
+      "now": "Company answers can supply the initial page, contact links and components. Lamp records completion after publishing them and preserves the owner's subsequent edits."
     }
   },
   "proseChanges": [],
