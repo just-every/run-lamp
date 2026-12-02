@@ -16,7 +16,7 @@ export interface SourceInput { source?: ImportSource; files?: SavedFile[]; pageI
  * Better Stack also read a keyless capture of the page's public feeds, as setup brings its history across. */
 export const sourceAdapters = {
   sorry: { label: 'Sorry', read: readSorryResponses, fetch: (input: { pageId: string; apiKey: string }) => fetchSorryResponses(input) },
-  statuspage: { label: 'Statuspage', read: (files: SavedFile[], input: SourceInput) => isPublicFeedCapture('statuspage', files) ? readPublicFeeds('statuspage', files, input) : readSavedResponses(files), fetch: (input: { pageId: string; apiKey: string }, origin?: string) => fetchSavedResponses({ ...input, origin }) },
+  statuspage: { label: 'Statuspage', read: (files: SavedFile[], input: SourceInput) => isPublicFeedCapture('statuspage', files) ? readPublicFeeds('statuspage', files, input) : readSavedResponses(files, input.pageId), fetch: (input: { pageId: string; apiKey: string }, origin?: string) => fetchSavedResponses({ ...input, origin }) },
   instatus: { label: 'Instatus', read: (files: SavedFile[], input: SourceInput) => isPublicFeedCapture('instatus', files) ? readPublicFeeds('instatus', files, input) : readInstatusResponses(files, input), fetch: (input: { pageId: string; apiKey: string }) => fetchInstatusResponses(input) },
   betterstack: { label: 'Better Stack', read: (files: SavedFile[], input: SourceInput) => isPublicFeedCapture('betterstack', files) ? readPublicFeeds('betterstack', files, input) : readBetterStack(files, input), fetch: (input: { pageId: string; apiKey: string }) => fetchBetterStack(input) },
 };
