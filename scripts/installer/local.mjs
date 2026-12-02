@@ -13,6 +13,7 @@ import {coreMigrationPrefix,pageInitializer} from '../platform-ledger.mjs';
 import {nativeOwner} from './bootstrap.mjs';
 import {localSignIn} from './signin.mjs';
 import {lampDeploy} from './deploy.mjs';
+import {installerDefaults} from './defaults.mjs';
 import {savedSetupAnswers} from '@runeditrun/rer/internal/cli/setup-answers.mjs';
 import {pageProfileFields} from './first-run.mjs';
 import {validateAnswers} from './validation.mjs';
@@ -58,8 +59,10 @@ export const adapter=localInstaller({
   // Keep one saved authority; auth derives its local origin from that binding.
   const saved=await readSettings(context.root,{file:'.dev.vars'});
   const profileKeys = [...pageProfileFields, 'SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME'];
-  const previous = await savedSetupAnswers(context, { safeKeys: profileKeys }) ?? saved.values;
-  context.previousProfile = Object.fromEntries(profileKeys.map(key => [key, previous[key]]));
+  // rer omits answers that matched the checkout's defaults at setup. The
+  // old runtime bindings still hold the actual installed values for those fields.
+  const previous = await savedSetupAnswers(context, { safeKeys: profileKeys });
+  context.previousProfile = Object.fromEntries(profileKeys.map(key => [key, previous?.[key] ?? saved.values[key]]));
   if(Object.hasOwn(saved.values,'AUTH_ORIGIN')){
    const text=saved.text.replace(/^[\t ]*(?:export[\t ]+)?AUTH_ORIGIN[\t ]*=[^\r\n]*(?:\r?\n|$)/gm,'');
    const cleaned=parseEnv(text);
@@ -112,7 +115,7 @@ export const commandAdapter=createCommandAdapter(adapter,{
  portability:transfer,generatedOutputs:['src/routeTree.gen.ts'],
  site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},
  setup:{manifestFile:'rer-setup.json'},browserModule:'scripts/installer/ui/seed.mjs',
- input:{names:{email:'SETUP_OPERATOR_EMAIL',name:'OWNER_DISPLAY_NAME'},defaults:async()=>({target:'local',OWNER_DISPLAY_NAME:'Owner',LAMP_PAGE_NAME:'Status',LAMP_PAGE_TAGLINE:'Current service status',LAMP_PAGE_TIMEZONE:'UTC',LAMP_ACCENT_COLOR:'#2563eb'})},
+ input:{names:{email:'SETUP_OPERATOR_EMAIL',name:'OWNER_DISPLAY_NAME'},defaults:installerDefaults},
 });
 
 // rer's installation key rotation (and retired-key reopen) re-keys the Worker its deploy

@@ -38,6 +38,21 @@ test('The native deploy hook takes the saved company answers across to hosted se
   await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { ...input, unrelated: 'unused' } });
   for (const [name, value] of Object.entries(input)) assert.equal(projected[name], env[name] ?? value);
   assert.equal(Object.hasOwn(projected, 'unrelated'), false);
+
+  // rer omits every answer equal to the checkout default from saved setup.
+  const sparse = { SETUP_OPERATOR_EMAIL: input.SETUP_OPERATOR_EMAIL };
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: sparse });
+  assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
+  assert.equal(projected.LAMP_PAGE_TAGLINE, 'Current service status');
+  assert.equal(projected.LAMP_PAGE_TIMEZONE, 'UTC');
+  assert.equal(projected.LAMP_ACCENT_COLOR, '#2563eb');
+  // A direct deploy can receive a name from Base without having run setup.
+  // Its env still needs the required profile, even if it specifies an owner.
+  env.SETUP_OPERATOR_EMAIL = sparse.SETUP_OPERATOR_EMAIL;
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Owner' } });
+  assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
+  assert.equal(projected.SETUP_OPERATOR_EMAIL, sparse.SETUP_OPERATOR_EMAIL);
+  assert.equal(projected.LAMP_PAGE_TAGLINE, undefined);
 });
 
 test('Native deploy confirms publication after the owner claim and honors a staged review', async t => {

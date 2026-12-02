@@ -16,7 +16,9 @@ async function postAuth(context, path, body) {
   await response.body?.cancel();
   if (response.status !== 303) throw Error(`Lamp setup could not complete ${path} (HTTP ${response.status}).`);
   // The installer has finished using this session. The owner gets a separate entry.
-  await retireOwnerClaimSession(fetch, response, context.origin);
+  await retireOwnerClaimSession(fetch, response, context.origin, () => {
+    throw Error('Lamp setup could not sign out its temporary installer session.');
+  });
 }
 
 export async function nativeOwner(context) {

@@ -12,6 +12,8 @@ import { cloudflareEdge } from '../helpers/cloudflare-edge.mjs';
 import { reachBuiltWorkerOptions } from '../e2e/helpers/reach-built-worker.mjs';
 import { assertMigrationObservation, schemaProbeClock } from '../e2e/helpers/health-schema-proof.mjs';
 import { platformLedgerRows } from '../../scripts/platform-ledger.mjs';
+import { rememberSetupAnswers } from '@runeditrun/rer/internal/cli/setup-answers.mjs';
+import { adapter, commandAdapter } from '../../scripts/installer/local.mjs';
 import { adoptTrialOwnerName, adoptUnfinishedPage, parseFirstRun } from '../../scripts/installer/first-run.mjs';
 import { setupPageSettingsStatement } from '../../scripts/ops-config.mjs';
 import { unstable_readConfig } from 'wrangler';
@@ -88,6 +90,26 @@ test('setup accepts an empty public page, an ordered layout, or an explicit requ
       assert.equal(db.prepare('SELECT COUNT(*) AS n FROM oa_bootstrap').get().n, 0);
     } finally { db.close(); }
   }
+});
+
+test('setup recovers the previous trial profile when rer saves only the nondefault answers', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-trial-profile-'));
+  try {
+    const { target, ...defaults } = await commandAdapter.input.defaults(directory);
+    const previous = { ...defaults, SETUP_OPERATOR_EMAIL: 'owner@trial.test', LAMP_PAGE_TAGLINE: 'Original draft' };
+    const project = { root: directory, adapter: commandAdapter, setupSeed: { model: { safeKeys: Object.keys(previous) } } };
+    await rememberSetupAnswers(project, previous);
+    const sparse = JSON.parse(await readFile(join(directory, '.seed/installer/setup-answers.json'), 'utf8'));
+    assert.deepEqual(sparse, { SETUP_OPERATOR_EMAIL: previous.SETUP_OPERATOR_EMAIL, LAMP_PAGE_TAGLINE: 'Original draft' });
+    // Base has already moved the trial email to the new owner's address in .dev.vars.
+    const companyEmail = 'pat@example.test';
+    const bindings = { ...previous, SETUP_OPERATOR_EMAIL: companyEmail };
+    const dotenv = Object.entries(bindings).map(([key, value]) => key + '=' + JSON.stringify(value)).join('\n');
+    await writeFile(join(directory, '.dev.vars'), dotenv, { mode: 0o600 });
+    const context = { root: directory, input: { ...bindings, target, LAMP_PAGE_NAME: 'Company status', OWNER_DISPLAY_NAME: 'Pat' } };
+    await adapter.hooks.prepare(context);
+    assert.deepEqual(context.previousProfile, previous);
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
 test('company answers adopt an unfinished trial profile and preserve edited, completed and restored pages', async () => {

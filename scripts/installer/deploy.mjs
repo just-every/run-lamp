@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {deploymentConfig} from '../ops-config.mjs';
 import {claimDeploymentOwner} from './deploy-owner.mjs';
+import {pageDefaults} from './defaults.mjs';
 
 // Lamp serves two hostnames (the operator app and the public page), and on
 // workers.dev that is two Workers. Base deploy-kit deploys one Worker with one
@@ -11,10 +12,11 @@ export function lampDeploy(){
  return async({root,options,store,signal,operationToken,input={}})=>{
   // rer passes the saved manifest answers to its deploy hook. Only these
   // product fields travel from local setup into the hosted initialization.
-  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', 'LAMP_PAGE_NAME', 'LAMP_PAGE_TAGLINE',
-   'LAMP_PAGE_TIMEZONE', 'LAMP_ACCENT_COLOR', 'LAMP_FIRST_RUN'];
+  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN'];
   const answers = Object.fromEntries(fields.filter(name => typeof input[name] === 'string').map(name => [name, input[name]]));
-  const env = {...answers,...process.env};
+  // Setup always saves its owner email. A deploy without saved setup still
+  // needs explicit page settings; a configured checkout can recover defaults.
+  const env = {...(answers.SETUP_OPERATOR_EMAIL ? pageDefaults : {}), ...answers, ...process.env};
   const environment=options.environment??'production';
   if(!options.dryRun && process.env.LAMP_RESOURCE_PREFIX?.trim() && process.env.LAMP_RESOURCE_PREFIX.trim()!==`lamp-${environment}`)throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const temporary=await mkdtemp(join(tmpdir(),'lamp-deploy-'));
