@@ -48,5 +48,6 @@ export async function rewordPublishedUpdate(
   // of imported wording and records the exact text replaced by this revision.
   const [result] = await db.batch([change, audit]);
   if (result.results.length !== 1) return { status: "stale" };
-  return { status: "saved", update: { ...current, ...next, updatedAt }, changed: true };
+  // The new revision supersedes the source wording and its historical edit clock.
+  return { status: "saved", update: { ...row.update, ...next, updatedAt }, changed: true };
 }
