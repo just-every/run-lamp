@@ -8016,7 +8016,7 @@
       "executable": false
     },
     "src/editor/visual-edits.json": {
-      "sha256": "dc0f122fbd01e213e74f07ab9f05381ca5406296c68163850456fd8181d78c0d",
+      "sha256": "ea22cbab26d5d294b50f1f878e58f265224bd62f81d9db2f2e413323eed84bbb",
       "executable": false
     },
     "src/editor/visual-style.ts": {
