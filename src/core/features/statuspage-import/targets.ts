@@ -140,7 +140,13 @@ export const statuspageTargets: D1TargetAdapter = {
       if (columns.some((key) => !/^\w+$/u.test(key)) || records.some((record) => Object.keys(record).length !== columns.length || columns.some((key) => !(key in record)))) throw new Error("Invalid native columns.");
       const inserts = insertJsonRows(table, columns, records);
       if (table === owner) for (const statement of inserts) {
-        const suffix = ` WHERE true ON CONFLICT(id) DO UPDATE SET ${columns.filter((column) => column !== "id").map((column) => `${column}=excluded.${column}`).join(",")}`;
+        // Custody regards an erased operator as absent. Preserve the native
+        // tombstone when the installation has no surviving import journal.
+        const before = table === "oa_operators"
+          ? "NOT EXISTS(SELECT 1 FROM operators o WHERE o.id=json_extract(value,'$.id') AND o.email='deleted-'||lower(o.id)||'@operator.invalid')"
+          : "true";
+        const after = table === "oa_operators" ? " WHERE oa_operators.email<>'deleted-'||lower(oa_operators.id)||'@operator.invalid'" : "";
+        const suffix = ` WHERE ${before} ON CONFLICT(id) DO UPDATE SET ${columns.filter((column) => column !== "id").map((column) => `${column}=excluded.${column}`).join(",")}${after}`;
         statement.sql += suffix;
         // Retained-value transport rebuilds SQL from these same parts.
         if (statement.retainedValues) statement.retainedValues.parts[statement.retainedValues.parts.length - 1] += suffix;

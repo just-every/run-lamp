@@ -180,7 +180,20 @@ export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; li
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
   plan = moveInPlan(plan);
-  const items = plan.entries.flatMap((entry) => entry.erased ? [] : ((entry.source.payload as { accounting?: Accounting[] }).accounting ?? []));
+  const items = plan.entries.flatMap((entry): Accounting[] => {
+    if (entry.erased) return [];
+    const accounting = (entry.source.payload as { accounting?: Accounting[] }).accounting ?? [];
+    const { rejection } = entry;
+    if (plan.namespace !== "betterstack" || !rejection || accounting.some(item =>
+      item.kind === entry.source.kind && item.outcome === "rejected" && item.reason === rejection)) return accounting;
+    // Catch-up can refuse an otherwise mappable record to preserve native
+    // data. Its proposed replacement and nested updates were not applied.
+    return accounting.map(item => ({
+      ...item,
+      outcome: "rejected",
+      reason: item.kind === entry.source.kind ? rejection : `The parent report was not applied. ${rejection}`,
+    }));
+  });
   const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template", "operator"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
   for (const kind of ["postmortem", "page", "incident-update", "maintenance-update"]) {
     if ((kind === "postmortem" && plan.namespace === "statuspage") || items.some(item => item.kind === kind)) kinds.push(kind);

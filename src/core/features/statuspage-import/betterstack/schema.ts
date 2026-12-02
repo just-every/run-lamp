@@ -7,7 +7,7 @@ const attributes = <T extends z.ZodRawShape>(shape: T) => z.object(shape).passth
 const resource = <K extends string, T extends z.ZodRawShape>(type: K, shape: T) => z.object({ id, type: z.literal(type), attributes: attributes(shape) }).passthrough();
 const affected = z.array(attributes({ status_page_resource_id: id, status: z.string() }));
 export const schemas = {
-  page: resource("status_page", { company_name: text, created_at: sourceTime, subdomain: z.string(), custom_domain: z.string().nullish(), public_url: z.string().nullish(), require_sso: z.boolean().optional(), published: z.boolean(), password_enabled: z.boolean(), ip_allowlist: z.union([z.array(z.string()), z.string()]) }),
+  page: resource("status_page", { company_name: text, created_at: sourceTime, subdomain: z.string(), custom_domain: z.string().nullish(), public_url: z.string().nullish(), require_sso: z.boolean().optional(), published: z.boolean(), password_enabled: z.boolean(), ip_allowlist: z.union([z.array(z.string()), z.string()]), organization_id: id.nullish(), team_id: id.nullish() }),
   section: resource("status_page_section", { name: text.nullable(), position: z.number().int(), status_page_id: id }),
   component: resource("status_page_resource", { public_name: text, explanation: text.nullable().optional(), position: z.number().int(), status_page_section_id: id.nullable(), resource_id: id.nullable(), resource_type: z.string(), status: z.string() }),
   report: resource("status_report", { title: text, report_type: z.enum(["manual", "automatic", "maintenance"]), starts_at: sourceTime, ends_at: sourceTime.nullable(), status_page_id: id, affected_resources: affected, aggregate_state: z.string() }).extend({ relationships: attributes({ status_updates: attributes({ data: z.array(z.object({ id, type: z.literal("status_update") }).passthrough()) }) }) }),
@@ -33,7 +33,7 @@ export function continuation(value: string, path: string | readonly string[], ex
   const paths = typeof path === "string" ? [path] : path;
   const team = saved && /^\/api\/v[23]\/team-members$/u.test(url.pathname);
   const origins = team ? ["https://betterstack.com"] : saved ? [API_ORIGIN, "https://uptime.betterstack.com"] : [API_ORIGIN];
-  const parameters = team ? ["page", "per_page", "team_id", "team_name", "sort"] : ["page", "per_page"];
+  const parameters = team ? ["page", "per_page", "organization_id", "team_id", "team_name", "sort"] : ["page", "per_page"];
   if (!origins.includes(url.origin) || !paths.includes(url.pathname) || url.username || url.password || url.hash
     || [...url.searchParams.keys()].some((key) => !parameters.includes(key) || url.searchParams.getAll(key).length !== 1)
     || (url.searchParams.has("per_page") && (!/^\d+$/u.test(url.searchParams.get("per_page")!) || Number(url.searchParams.get("per_page")) < 1 || Number(url.searchParams.get("per_page")) > 250))

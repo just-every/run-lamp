@@ -88,9 +88,9 @@
     }
   ],
   "pagination": {
-    "first": "https://betterstack.com/api/v3/team-members?page=1&per_page=8",
-    "last": "https://betterstack.com/api/v3/team-members?page=2&per_page=8",
-    "prev": "https://betterstack.com/api/v3/team-members?page=1&per_page=8",
+    "first": "https://betterstack.com/api/v3/team-members?organization_id=38084&team_id=t842&page=1&per_page=8",
+    "last": "https://betterstack.com/api/v3/team-members?organization_id=38084&team_id=t842&page=2&per_page=8",
+    "prev": "https://betterstack.com/api/v3/team-members?organization_id=38084&team_id=t842&page=1&per_page=8",
     "next": null,
     "total_count": 14
   }

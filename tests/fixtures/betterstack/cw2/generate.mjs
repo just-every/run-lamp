@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 
 const pageId = 74210;
+const organizationId = "38084";
 const teamId = "t842";
 const host = "ceres-status.example.com";
 const origin = "https://incidents.betterstack.com";
@@ -14,7 +15,7 @@ const write = (name, body) => writeFileSync(new URL(`${name}.json`, import.meta.
 
 function writeList(name, url, rows, size = 50) {
   const last = Math.max(1, Math.ceil(rows.length / size));
-  const address = (page) => `${url}?page=${page}${size === 50 ? "" : `&per_page=${size}`}`;
+  const address = (page) => `${url}${url.includes("?") ? "&" : "?"}page=${page}${size === 50 ? "" : `&per_page=${size}`}`;
   for (let page = 1; page <= last; page++) {
     write(page === 1 ? name : `${name}-${page}`, {
       data: rows.slice((page - 1) * size, page * size),
@@ -71,7 +72,7 @@ const resources = resourceNames.map((public_name, index) => {
 
 write("status-page", {
   data: row("status_page", pageId, {
-    organization_id: "38084",
+    organization_id: organizationId,
     company_name: "Northstar Cérès",
     company_url: "https://ceres.example.com",
     subdomain: "northstar-ceres",
@@ -258,4 +259,4 @@ for (const [email, role] of [["esperanza.diaz@example.com", "responder"], ["tari
     invited_at: "2026-11-23T16:30:00.000Z", team_id: teamId,
   }));
 }
-writeList("team-members", teamPath, team, 8);
+writeList("team-members", `${teamPath}?organization_id=${organizationId}&team_id=${teamId}`, team, 8);

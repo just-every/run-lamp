@@ -32,14 +32,14 @@ export async function rewordPublishedUpdate(
   const at = nowIso();
   // A second edit in the same millisecond must still invalidate the earlier revision.
   const updatedAt = new Date(Math.max(Date.parse(at), Date.parse(current.updatedAt) + 1)).toISOString();
-  // The native column stays within its historical limit. The revision
-  // carries the full public wording when it does not fit in that column.
+  // Keep the short field within its historical limit and carry overflow
+  // with the update through page-data exports.
   const boundedImpact = Array.from(next.customerImpact).slice(0, 250).join("");
   const fullCustomerImpact = boundedImpact === next.customerImpact ? null : next.customerImpact;
-  const change = db.prepare(`UPDATE incident_updates SET affected_audience = ?, customer_impact = ?, what_still_works = ?, details = ?, updated_at = ?
+  const change = db.prepare(`UPDATE incident_updates SET affected_audience = ?, customer_impact = ?, full_customer_impact = ?, what_still_works = ?, details = ?, updated_at = ?
     WHERE id = ? AND incident_id = ? AND updated_at = ?
     AND EXISTS (SELECT 1 FROM incidents WHERE id = ? AND deleted_at IS NULL) RETURNING id`)
-    .bind(next.affectedAudience, boundedImpact, next.whatStillWorks, next.details, updatedAt, updateId, incidentId, expectedVersion, incidentId);
+    .bind(next.affectedAudience, boundedImpact, fullCustomerImpact, next.whatStillWorks, next.details, updatedAt, updateId, incidentId, expectedVersion, incidentId);
   const audit = db.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, payload_json, created_at, updated_at)
     SELECT ?, 'incident-update', ?, 'reworded', ?, ?, ?, ? WHERE changes() = 1`)
     .bind(createUlid(), updateId, operatorId, JSON.stringify({ incidentId, publishedAt: current.publishedAt, previous, revision: updatedAt, fullCustomerImpact }), at, at);

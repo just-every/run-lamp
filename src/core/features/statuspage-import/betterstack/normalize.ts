@@ -8,6 +8,8 @@ const state = (value: string) => Object.hasOwn(states, value.toLowerCase())
   ? states[value.toLowerCase()] as SourceData["components"][number]["status"] : undefined;
 const order = <T extends { id: string; attributes: { position: number } }>(a: T, b: T) =>
   a.attributes.position - b.attributes.position || a.id.localeCompare(b.id);
+const channelLabel = (mode: unknown) => typeof mode === "string" && ["email", "sms", "phone", "slack", "webhook", "teams"].includes(mode)
+  ? subscriberChannel(mode === "phone" ? "sms" : mode) : "Unsupported channel";
 
 /** Normalize displayed records. Underlying monitor and page configuration stays in the saved responses. */
 export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof schemas.section>[], components: z.infer<typeof schemas.component>[], reports: BetterReport[], updates: Map<string, BetterUpdate[]>, subscribers: BetterSubscriber[]): { data: SourceData; accounting: Accounting[] } {
@@ -124,7 +126,10 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
     const address = a.email?.trim().toLowerCase();
     if (!reason && address && conflicts.has(address)) reason = "Duplicate email addresses disagree on resource preferences; none of the conflicting subscriptions was activated.";
     if (!reason && address && carried.has(address)) reason = "A confirmed row with the same email and preferences was already carried.";
-    if (reason) accounting.push({ kind: "subscriber", sourceId: row.id, name: "Email subscriber", outcome: "skipped", reason, channels: [subscriberChannel(String(channel ?? (unsupportedDestination ? unsupportedDestination.replace(/_.*$/u, "") : "email")))] });
+    if (reason) {
+      const mode = channel !== undefined && channel !== "email" ? channel : unsupportedDestination?.split("_")[0] ?? "email";
+      accounting.push({ kind: "subscriber", sourceId: row.id, name: "Email subscriber", outcome: "skipped", reason, channels: [channelLabel(mode)] });
+    }
     else {
       if (address) carried.add(address);
       data.subscribers.push({ id: row.id, mode: "email", email: a.email, components: a.status_page_resource_ids ? [...new Set(a.status_page_resource_ids)] : a.status_page_resource_ids, created_at: a.created_at });

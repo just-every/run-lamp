@@ -132,7 +132,8 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
 
   for (const incident of [...data.incidents].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
     const betterStack = namespace === "betterstack" && data.publicFeed !== true;
-    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, betterStack || (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || betterStack || data.publicFeed === true, betterStack || data.publicFeed === true, ["betterstack", "statuspage", "sorry"].includes(namespace));
+    const wording = betterStack ? "native" : ["betterstack", "statuspage", "sorry"].includes(namespace) ? "journal" : "bounded";
+    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, betterStack || (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || betterStack || data.publicFeed === true, betterStack || data.publicFeed === true, wording);
     attachPostmortem(mapped, incident, operatorId, asOf, identify);
     results.push(mapped);
   }
@@ -181,7 +182,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   return [...results, ...componentResults, ...templates, ...subscriberResults, ...operators].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
-function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt?: string | null, allowUnattached = false, independentImpact = false, namesListed = false, wholeSourceText = false): Mapped {
+function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt: string | null | undefined, allowUnattached: boolean, independentImpact: boolean, namesListed: boolean, wording: "native" | "journal" | "bounded"): Mapped {
   const name = incident.name;
   const updates = [...incident.incident_updates].sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
   if (!updates.length) return { kind: "incident", sourceId: incident.id, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: "rejected", reason: "No published updates to carry." }] };
@@ -219,8 +220,9 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     }
     if (lifecycle === "Resolved") resolvedAt = publishedAt;
     const body = (update.body ?? "").trim() || name, points = Array.from(body);
-    // Native wording stays bounded, while the journal retains the whole source
-    // message for the read projection. Overflow is never Additional details.
+    // Keep one message in the read projection. A native full body survives
+    // the retirement of its source bundle and travels with page-data backups.
+    const wholeSourceText = wording !== "bounded";
     const prefix = points.slice(0, 250).join("");
     const boundary = body.length > prefix.length && !/\s/u.test(body[prefix.length] ?? "") ? prefix.search(/\s+\S*$/u) : prefix.length;
     const impact = wholeSourceText ? boundary > 0 ? prefix.slice(0, boundary).trimEnd() : "Imported update" : clip(body, 250);
@@ -229,7 +231,7 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     if (!wholeSourceText && points.length > 749) notes.add("long update text was shortened to Lamp's update fields");
     const stated = [...current.keys()].map((code) => components.get(code)!.name);
     const names = stated.length ? stated : listedNames;
-    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1, created_at: asOf, updated_at: asOf });
+    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, ...(wording === "native" ? { full_customer_impact: update.body ?? body } : {}), what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1, created_at: asOf, updated_at: asOf });
   }
   if (reopenedByLateUpdate) { lifecycle = "Resolved"; resolvedAt = sourceResolvedAt; }
   if (claimEndsAt) for (const code of current.keys()) claims.push({ componentId: components.get(code)!.id, causeType: "incident", causeId: id, state: null, changedAt: claimEndsAt });

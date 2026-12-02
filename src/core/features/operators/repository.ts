@@ -1,4 +1,5 @@
 import type { D1Sql } from '../../../../modules/import-kit/src/d1/index';
+import { targetIdentity } from '../../../../modules/import-kit/src/d1/erasure-index';
 import { retirePersonCustody, subjectsInCustody } from '../statuspage-import/custody';
 import { createOperatorRolesRepository } from './roles.repository';
 import { sessionAuthority } from '../../platform/auth/authority';
@@ -14,12 +15,20 @@ export function createOperatorRepository(db: D1Database) {
     async initialized() { return Boolean(await db.prepare('SELECT 1 FROM oa_bootstrap').first()); },
     async importSnapshot() {
       const { results } = await db.prepare(`SELECT o.id, o.email, (m.id IS NOT NULL) AS imported,
+        (o.email='deleted-'||lower(o.id)||'@operator.invalid') AS erased,
         CASE WHEN o.role='member' THEN COALESCE(r.role,'viewer') ELSE o.role END AS role
         FROM oa_operators o LEFT JOIN statuspage_import_operator_targets m ON m.id=o.id
         LEFT JOIN operator_roles r ON r.operator_id=o.id
-        WHERE o.email<>'deleted-'||lower(o.id)||'@operator.invalid' ORDER BY o.id`)
-        .all<{ id: string; email: string; imported: number; role: string }>();
-      return results.map(row => ({ ...row, imported: row.imported === 1 }));
+        ORDER BY o.id`)
+        .all<{ id: string; email: string; imported: number; erased: number; role: string }>();
+      const erased = new Map(results.filter(row => row.erased === 1).map(row => [row.id, targetIdentity('lamp', 'operator', row.id)]));
+      const retained = erased.size ? (await db.prepare(`SELECT identity FROM ik_d1_erased_targets WHERE destination='lamp'
+        AND identity IN (SELECT value FROM json_each(?))`).bind(JSON.stringify([...erased.values()])).all<{ identity: string }>()).results : [];
+      const retainedIdentities = new Set(retained.map(row => row.identity));
+      // Let the kit reject and withdraw a bundle when it still has the target
+      // tombstone. After archive restore, the native tombstone prevents replay.
+      return results.filter(row => !retainedIdentities.has(erased.get(row.id) ?? ''))
+        .map(row => ({ ...row, imported: row.imported === 1, erased: row.erased === 1 }));
     },
     async listOperators(): Promise<StoredOperator[]> {
       return (await db.prepare("SELECT o.id,o.email,o.display_name AS displayName,CASE WHEN b.claim_id=o.id THEN 1 ELSE 0 END AS isSetupOperator,CASE WHEN o.role IN ('owner','admin') THEN o.role ELSE COALESCE((SELECT role FROM operator_roles WHERE operator_id=o.id),'viewer') END AS role FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.singleton=1 WHERE o.status='active' ORDER BY o.email").all<StoredOperator>()).results;

@@ -33,6 +33,11 @@ emails, deleted records and non-email subscription destinations are absent
 from these list responses. The team contains a built-in Member, a Billing
 admin, a custom role, and two pending invitations, one to a custom role.
 Team member `u84201` is the fictional company owner used in the local setup.
+The team member pagination links include the documented organization and team
+query filters. The v5 status page response names its organization only, so
+these saved responses establish organization-wide Admin access but leave
+team-specific role assignments unverified. The operator lifecycle test adds
+explicit page-team evidence to exercise team-specific admission and undo.
 
 Regenerate with `node tests/fixtures/betterstack/cw2/generate.mjs`.
 

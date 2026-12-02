@@ -51,20 +51,23 @@ function retainedBodies(namespace: string, sourceId: string, raw: Record<string,
  * message can exceed the native column's limit, just as an imported one can. */
 export async function projectIncidentUpdateWording<T extends UpdateWording>(db: D1Database, updates: T[], readPlans = readPublicPlans): Promise<T[]> {
   if (!updates.length) return updates;
-  const editRows = (await db.prepare(`SELECT a.entity_id, json_extract(a.payload_json, '$.fullCustomerImpact') AS full
+  const wordingRows = (await db.prepare(`SELECT u.id, COALESCE(u.full_customer_impact, json_extract(a.payload_json, '$.fullCustomerImpact')) AS full
     FROM json_each(?) revision
-    JOIN audit_entries a ON a.entity_type = 'incident-update' AND a.entity_id = json_extract(revision.value, '$[0]')
-      AND a.action = 'reworded' AND json_extract(a.payload_json, '$.revision') = json_extract(revision.value, '$[1]')`)
+    JOIN incident_updates u ON u.id = json_extract(revision.value, '$[0]')
+      AND u.updated_at = json_extract(revision.value, '$[1]')
+    LEFT JOIN audit_entries a ON a.entity_type = 'incident-update' AND a.entity_id = u.id
+      AND a.action = 'reworded' AND json_extract(a.payload_json, '$.revision') = u.updated_at
+    WHERE u.full_customer_impact IS NOT NULL OR a.id IS NOT NULL`)
     .bind(JSON.stringify(updates.map(update => [update.id, update.updatedAt])))
-    .all<{ entity_id: string; full: string | null }>()).results;
-  const edits = new Map(editRows.map(row => [row.entity_id, row.full]));
+    .all<{ id: string; full: string | null }>()).results;
+  const stored = new Map(wordingRows.map(row => [row.id, row.full]));
   const current = updates.map(update => {
-    const full = edits.get(update.id);
+    const full = stored.get(update.id);
     return full == null ? update : { ...update, customerImpact: full };
   });
   // Import journals supply full bodies only for updates the owner has not
   // edited. A reword to the original bounded value still supersedes the journal.
-  const ids = [...new Set(current.filter(update => update.isRetroactive && !edits.has(update.id)).map(update => update.incidentId))];
+  const ids = [...new Set(current.filter(update => update.isRetroactive && !stored.has(update.id)).map(update => update.incidentId))];
   if (!ids.length) return current;
   const applied = (await db.prepare(`SELECT p.job_id,p.ordinal,p.target_id
     FROM ik_provenance p
@@ -90,7 +93,7 @@ export async function projectIncidentUpdateWording<T extends UpdateWording>(db: 
     }
   }
   return current.map(update => {
-    if (edits.has(update.id)) return update;
+    if (stored.has(update.id)) return update;
     const source = bodies.get(update.id);
     const unchanged = source && ([
       ["customerImpact", "customer_impact"], ["affectedAudience", "affected_audience"], ["whatStillWorks", "what_still_works"], ["details", "details"],

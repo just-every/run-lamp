@@ -2,7 +2,7 @@ import { AuthError, normalizeEmail } from "@runeditrun/rer/modules/operator-auth
 import type { Mapped } from "./rows";
 import type { SourceOperator } from "./source";
 
-type ExistingOperator = { id: string; email: string; imported: boolean; role: string };
+type ExistingOperator = { id: string; email: string; imported: boolean; erased: boolean; role: string };
 export type OperatorSnapshot = ExistingOperator[];
 
 function signInEmail(value: string) {
@@ -30,7 +30,8 @@ export function mapOperators(operators: SourceOperator[], snapshot: OperatorSnap
     // addresses Better Stack may subsequently correct.
     const id = identify(`operator:${sourceId}`, "1970-01-01T00:00:00.000Z");
     const row = existingById.get(id), ownerOfAddress = email ? existingByEmail.get(email) : undefined;
-    const note = !email ? "Source email cannot be used to sign in to Lamp."
+    const note = row?.erased ? "This membership’s Lamp account was erased and cannot be re-admitted by an import."
+      : !email ? "Source email cannot be used to sign in to Lamp."
       : (occurrences.get(email) ?? 0) > 1 ? "More than one source member uses this email; no account was admitted from these rows."
       : ownerOfAddress && (!row?.imported || ownerOfAddress.id !== id) ? "This email already has an account in Lamp; its profile and access were preserved."
       : row && (!row.imported || row.email !== email || row.role !== role) ? "This member's identity or role conflicts with the Lamp account; existing access was preserved."

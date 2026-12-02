@@ -3,6 +3,8 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { excludedTable } from '@runeditrun/rer/modules/portability';
+import archivePolicy from '../../scripts/installer/archive-policy.mjs';
 import { incidentSnapshot } from '../helpers/incident-snapshot.mjs';
 import { importedRecordInventory, moveInDoor, notificationInventory, publicAliasInventory } from '../helpers/import-notifications.mjs';
 import { completeRoute } from './helpers/complete-route.mjs';
@@ -174,10 +176,10 @@ function checkReceipt(receipt, records, ownerEmail) {
   for (const row of records.operator.filter(row => row.type === 'team_member')) {
     const item = find('operator', row.id), role = roleMap[row.attributes.role];
     if (row.attributes.email === ownerEmail) assert.match(item.reason, /already|existing/iu);
-    else if (role) assert.ok(['imported', 'changed'].includes(item.outcome), `operator ${row.id} carries with its reviewed role`);
+    else if (role === 'admin') assert.ok(['imported', 'changed'].includes(item.outcome), `operator ${row.id} carries with its reviewed role`);
     else {
       assert.equal(item.outcome, 'skipped');
-      assert.match(item.reason, /role|access/iu);
+      assert.match(item.reason, role === 'responder' ? /page’s team/u : /role|access/iu);
     }
   }
   assert.equal(items.filter(item => item.kind === 'operator' && item.outcome === 'skipped' && /invit/iu.test(item.reason)).length, 2);
@@ -308,8 +310,8 @@ test('documented Better Stack export reconciles a silent Business move in and id
     assert.ok(native.subscribers.every(row => row.state === 'active'));
     for (const row of records.operator) {
       const nativeOperator = native.operators.find(operator => operator.email === row.attributes.email);
-      const role = row.type === 'team_member' ? roleMap[row.attributes.role] : undefined;
-      if (!role) assert.equal(nativeOperator, undefined, 'a pending or unmappable membership gains no access');
+      const role = row.type === 'team_member' && row.attributes.role === 'admin' ? 'admin' : undefined;
+      if (!role) assert.equal(nativeOperator, undefined, 'a pending, unmappable or unverified membership gains no access');
       else {
         assert.equal(nativeOperator.role, row.attributes.email === setupOwner.email ? 'owner' : role);
         assert.equal(nativeOperator.displayName, [row.attributes.first_name, row.attributes.last_name].filter(Boolean).join(' '));
@@ -357,7 +359,7 @@ test('documented Better Stack export reconciles a silent Business move in and id
     assert.equal(subscriber.createdAt, iso(sourceSubscriber.created_at));
     assert.deepEqual(subscriber.componentSelections.map(row => row.name).sort(),
       sourceSubscriber.status_page_resource_ids.map(id => records.component.find(row => row.id === String(id)).attributes.public_name).sort());
-    const operatorSource = records.operator.find(row => row.id === 'u84204').attributes;
+    const operatorSource = records.operator.find(row => row.id === 'u84202').attributes;
     await customerSpotChecks(runtime, component, group, incident, maintenance, [sourceSubscriber.email, operatorSource.email, [operatorSource.first_name, operatorSource.last_name].join(' ')]);
 
     const aliases = await publicAliasInventory(runtime);
@@ -372,6 +374,28 @@ test('documented Better Stack export reconciles a silent Business move in and id
     await assertInventory(runtime, maintained, 'identical repeat does not modify any imported row, operator, preference or identity');
     assert.deepEqual(await publicAliasInventory(runtime), aliases);
     await assertQuiet(runtime, quiet, 'identical repeat creates no delivery, attempt or invitation');
+
+    const backup = await runtime.json('/api/app/page-data');
+    const restored = await openStatusJourney({ ownerEmail: setupOwner.email, ownerName });
+    try {
+      await restored.json('/api/app/page-data/restore', 'POST', backup);
+      const afterRestore = await restored.read(incident.id);
+      for (const original of incident.updates) {
+        const recovered = afterRestore.updates.find(update => update.id === original.id);
+        assert.equal(recovered?.customerImpact, original.customerImpact, 'page-data restore preserves the full imported message');
+      }
+      const longUpdate = afterRestore.updates.find(update => update.customerImpact.length > 250);
+      const correction = 'Export queues have recovered.';
+      const edit = await restored.api(`/api/app/incidents/${incident.id}/updates/${longUpdate.id}`, {
+        method: 'PATCH',
+        headers: { 'If-Match': `"${longUpdate.updatedAt}"` },
+        body: JSON.stringify({ customerImpact: correction }),
+      });
+      assert.equal(edit.status, 200);
+      assert.equal((await restored.read(incident.id)).updates.find(update => update.id === longUpdate.id).customerImpact, correction);
+      await restored.visible(`/incidents/${incident.reference}`, correction);
+    } finally { await restored.close(); }
+
     const elapsed = (from, to) => Math.round(to - from);
     t.diagnostic(JSON.stringify({
       timingMs: { start: elapsed(started, ready), dryRun: elapsed(planStart, reviewed), applyAndPublish: elapsed(applyStart, published), repeat: elapsed(repeatStart, repeatDone) },
@@ -381,7 +405,7 @@ test('documented Better Stack export reconciles a silent Business move in and id
           reportedNotCarried: plan.report.counts[kind].skipped + plan.report.counts[kind].rejected,
           ...(alreadyPresent ? { alreadyPresent } : {}) }];
       })),
-      checkedSourceIds: ['74210100', '74210500', '74210524', '74210801', 'u84204'],
+      checkedSourceIds: ['74210100', '74210500', '74210524', '74210801', 'u84202'],
       unexplainedDifferences: verification.unexplainedDifferences,
     }));
   } finally { await runtime.close(); }
@@ -392,7 +416,12 @@ test('Better Stack operator revocation, guarded undo and erasure preserve local 
   const teamFile = 'team-members.json';
   const baseFiles = ['status-page.json', 'sections.json', 'resources.json', 'status-reports.json', 'subscribers.json', teamFile];
   const bundle = ids => files.filter(file => baseFiles.includes(file.name)).map(file => {
-    if (file.name === 'status-page.json') return file;
+    if (file.name === 'status-page.json') {
+      // Supply explicit page-team evidence for this operator lifecycle test.
+      const envelope = JSON.parse(file.text);
+      envelope.data.attributes.team_id = records.operator[0].attributes.team_id;
+      return { ...file, text: JSON.stringify(envelope) };
+    }
     const { pagination } = JSON.parse(file.text);
     const data = file.name === teamFile ? records.operator.filter(record => ids.includes(record.id)) : [];
     return {
@@ -460,5 +489,78 @@ test('Better Stack operator revocation, guarded undo and erasure preserve local 
     const retired = await ownerMove.preview(original);
     assert.equal(retired.status, 409);
     assert.equal(retired.body.error, 'source_erased');
+
+    // The standalone archive carries the native account tombstone only. Restore
+    // that row into a fresh installation without its old import job or erasure index.
+    assert.equal(excludedTable('oa_operators', archivePolicy), false);
+    assert.equal(excludedTable('ik_d1_erased_targets', archivePolicy), true);
+    assert.equal(excludedTable('ik_d1_erased_sources', archivePolicy), true);
+    const archived = await runtime.db.prepare('SELECT email, display_name, role, status, version, created_at FROM oa_operators WHERE id=?').bind(revoked.id).first();
+    const restored = await openStatusJourney({ ownerEmail: setupOwner.email });
+    try {
+      await restored.db.prepare('INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,?,?,?,?)')
+        .bind(revoked.id, archived.email, archived.display_name, archived.role, archived.status, archived.version, archived.created_at).run();
+      const restoredMove = moveInDoor((path, json, headers) => restored.api(path, json === undefined
+        ? { headers } : { method: 'POST', headers, body: JSON.stringify(json) }));
+      const replay = await restoredMove.preview(original);
+      assert.equal(replay.status, 200, replay.body.error);
+      assert.equal(replay.body.report.items.find(item => item.kind === 'operator' && item.sourceId === 'u84202').outcome, 'skipped',
+        'an old export cannot re-admit an erased account after restore');
+      const reapplied = await restoredMove.apply(replay.body);
+      assert.equal(reapplied.status, 200, reapplied.body.error);
+      assert.deepEqual(await restored.db.prepare('SELECT status, email, display_name FROM oa_operators WHERE id=?').bind(revoked.id).first(), erased);
+      assert.ok(!(await restored.json('/api/app/operators')).operators.some(operator => operator.email === revokedSource.email));
+    } finally { await restored.close(); }
+  } finally { await runtime.close(); }
+});
+
+test('Better Stack operator admission requires proof of organization and team scope', { timeout: 120_000 }, async () => {
+  const { page, records } = readFixture();
+  const operatorRows = records.operator.filter(row => ['u84202', 'u84205'].includes(row.id));
+  const bundle = (organization, team) => {
+    const teamPage = new URL('https://betterstack.com/api/v3/team-members?page=1');
+    if (organization) teamPage.searchParams.set('organization_id', organization);
+    if (team) teamPage.searchParams.set('team_id', team);
+    return {
+      source, pageId: page.id, publicAccessAcknowledged: true,
+      files: [
+        { name: 'status-page.json', text: JSON.stringify({ data: page }) },
+        ...['sections', 'resources', 'status-reports', 'subscribers'].map(stem => ({
+          name: stem + '.json', text: JSON.stringify({ data: [], pagination: { next: null, total_count: 0 } }),
+        })),
+        { name: 'team-members.json', text: JSON.stringify({
+          data: operatorRows, pagination: { first: teamPage.href, last: teamPage.href, next: null, total_count: operatorRows.length },
+        }) },
+      ],
+    };
+  };
+  const runtime = await openStatusJourney();
+  const move = moveInDoor((path, json, headers) => runtime.api(path, json === undefined
+    ? { headers } : { method: 'POST', headers, body: JSON.stringify(json) }));
+  try {
+    const before = (await runtime.json('/api/app/operators')).operators;
+    const unscoped = await move.preview(bundle());
+    assert.equal(unscoped.status, 200, unscoped.body.error);
+    assert.deepEqual(unscoped.body.report.items.filter(item => item.kind === 'operator').map(item => [item.sourceId, item.outcome]), [
+      ['u84202', 'skipped'], ['u84205', 'skipped'],
+    ], 'unscoped team pages cannot authorize active accounts');
+    const applied = await move.apply(unscoped.body);
+    assert.equal(applied.status, 200, applied.body.error);
+    assert.deepEqual((await runtime.json('/api/app/operators')).operators, before);
+
+    const team = operatorRows[0].attributes.team_id;
+    assert.equal((await move.preview(bundle('38085', team))).status, 400, 'a different organization is refused');
+    assert.equal((await move.preview(bundle(page.attributes.organization_id, 't999'))).status, 400, 'a different team than the listed members is refused');
+    assert.deepEqual((await runtime.json('/api/app/operators')).operators, before);
+
+    const sameOrganization = await move.preview(bundle(page.attributes.organization_id, team));
+    assert.equal(sameOrganization.status, 200, sameOrganization.body.error);
+    assert.deepEqual(sameOrganization.body.report.items.filter(item => item.kind === 'operator').map(item => [item.sourceId, item.outcome]), [
+      ['u84202', 'changed'], ['u84205', 'skipped'],
+    ], 'organization scope proves the organization-wide role only');
+    const authorized = await move.apply(sameOrganization.body);
+    assert.equal(authorized.status, 200, authorized.body.error);
+    const added = (await runtime.json('/api/app/operators')).operators.filter(operator => !before.some(row => row.id === operator.id));
+    assert.deepEqual(added.map(operator => [operator.email, operator.role]), [[operatorRows[0].attributes.email, 'admin']]);
   } finally { await runtime.close(); }
 });

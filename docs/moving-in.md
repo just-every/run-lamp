@@ -576,12 +576,14 @@ Save each Better Stack response unchanged under these names.
 | `status-updates-REPORTID.json` | `/api/v2/status-pages/{id}/status-reports/{report}/status-updates` |
 | `status-report-REPORTID.json` | `/api/v2/status-pages/{id}/status-reports/{report}` with complete `included` updates, in place of the update list |
 | `subscribers.json` | `/api/v2/status-pages/{id}/subscribers` |
-| `team-members.json` (optional) | `/api/v3/team-members` on `betterstack.com`, scoped to the page's owning team |
+| `team-members.json` (optional) | `/api/v3/team-members?organization_id=ORG&team_id=TEAM` on `betterstack.com` |
 
 For each list include every page in order, numbering later files with `-2`,
-`-3` and so on. Lamp checks the sequence, declared totals where present and
-each report's related update IDs. Identical representations count as one
-source record. Older saved v2 page and resource responses still work. An
+`-3` and so on. Lamp checks the selected page ID when supplied, pagination,
+declared totals and the updates linked by the listed or detailed reports. A
+list that repeats a record is refused. Identical updates from separate
+responses count as one source record. Older saved v2 page and resource
+responses still work. An
 optional original `webhook-ID.json` payload may supply its exact
 documented incident or maintenance shortlink. REST reports alone have no
 documented public address, so those old report links are unavailable and Lamp
@@ -601,7 +603,8 @@ source provenance. Lamp keeps the destination page settings and reports the
 source settings that require separate setup, including logo assets, navigation
 and timezone.
 
-Reports retain their published messages and times, including long messages.
+Reports retain their published messages and times. Full incident messages
+remain with their published updates through a page-data export and restore.
 For a resolved incident with a null end time, Lamp uses the last resolved
 update, or the last published update when none lists resolved resources.
 Maintenance needs both a start and an end. Its original messages appear on
@@ -617,13 +620,21 @@ choices are reported without activating either row. Unsubscribed rows and
 non-email subscribers absent from Better Stack's read API are outside the counts.
 
 An approved team import provisions active Lamp accounts without sending
-invitations or requiring acceptance. Source Admin maps to Lamp Admin. Team
-lead and Responder map to Lamp Responder, which can draft updates. The
-receipt reports the narrower role, pending invitations, roles without a safe
-equivalent and existing accounts preserved in place. Imported operators use
-the installation's existing sign-in method. Source credentials and on-call
+invitations or requiring acceptance. Lamp maps the organization-wide Admin
+role when the saved member response's pagination URLs select the page's
+`organization_id`, or when the member and page both identify the same team.
+Team lead and Responder require an explicit matching page and membership
+`team_id`. Better Stack's documented v5 page response identifies only its
+organization, so a standard v5 response leaves those team-specific roles
+unverified and the receipt reports them as skipped. A verified Team lead
+or Responder maps to Lamp Responder, which can draft updates.
+
+The receipt reports the narrower role, pending invitations, roles without a
+safe equivalent and existing accounts preserved in place. Imported operators
+use the installation's existing sign-in method. Source credentials and on-call
 contact settings stay at the source. A Business catch-up under a standing
-approval requires a new proposal for changes to operator access.
+approval requires a new proposal for changes to operator access. Importing the
+same source after a local archive restore leaves erased accounts inactive.
 
 The source hostname stays with its owner. Cutover shows only exact supplied
 links, the `/feed.atom` feed and the unsupported `/feed.rss` and `/index.json`

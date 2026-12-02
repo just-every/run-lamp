@@ -3,7 +3,7 @@ import { completeRoute } from './helpers/complete-route.mjs';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, createHmac, createHash, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -20,6 +20,7 @@ import { operatorHydrated } from './helpers/operator-hydrated.mjs';
 import { newIncidentForm } from './helpers/incident-composer.mjs';
 import { hostedOwnerReturn } from './helpers/hosted-owner-return.mjs';
 import { inspectEmailPreviewAccessibility } from './helpers/email-preview-accessibility.mjs';
+import { migrate } from '../reference-storage/runtime.mjs';
 
 const require = createRequire(import.meta.url), workerRequire = createRequire(require.resolve('wrangler'));
 const { Miniflare, convertV4MiniflareOptions } = workerRequire('miniflare');
@@ -131,7 +132,7 @@ test('BASE-ACCESS-001 BASE-ACCESS-002 SUB-001 SUB-002 SUB-003 SUB-005 SUB-006 SU
       }, ...externalWorkers] }));
       const db = await runtime.getD1Database('DB');
       const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
-      for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
+      await migrate(db);
       await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001','${owner}','Owner','owner','active',${Date.now()});
         INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000001',${Date.now()});
         INSERT INTO page_settings(id,page_name,tagline,accent_color,timezone,hostname,feed_id,mail_from_address,created_at,updated_at) VALUES('default','Lamp mail journey','Updates','#16794C','UTC','status.example.test','mail-journey','status@example.test','2026-10-01','2026-10-01');
@@ -513,7 +514,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
     try {
       const db = await runtime.getD1Database('DB');
       const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
-      for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
+      await migrate(db);
       const now = Date.now();
       await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001','${owner}','Owner','owner','active',${now});
         INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000001',${now});
@@ -742,7 +743,7 @@ test('Mail-off keeps email unavailable, operator alerts pending and status work 
   try {
     const db = await runtime.getD1Database('DB');
     const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
-    for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
+    await migrate(db);
     const now = Date.now();
     await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001','${owner}','Owner','owner','active',${now});
       INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000001',${now});
@@ -853,9 +854,7 @@ test('The built hosted mail-off owner signs in, finishes native first-run after 
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       try {
         const db = await runtime.getD1Database('DB');
-        for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) {
-          await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core', name), 'utf8')).map(statement => db.prepare(statement)));
-        }
+        await migrate(db);
         const now = Date.now(), session = randomBytes(32).toString('base64url');
         await db.batch([
           db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('01J00000000000000000000001',?,'Owner','owner','active',?)").bind(owner, now),
