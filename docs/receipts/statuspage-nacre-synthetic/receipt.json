@@ -1,419 +1,84 @@
 {
-  "source": "Atlassian Statuspage management API, synthetic Nacre fixture",
-  "environment": "Local rer dev, 2 December 2026",
-  "applicationRevision": "0a0b198630ecb0b56c0c34b1b41087686dcdedb4",
+  "source": "Fictional Nacre Signal Works, saved Atlassian Statuspage management responses",
+  "date": "2026-12-02",
+  "applicationRevision": "375d46a792d5ffc04e1108c085ed376609efdae3",
   "fixtureDirectory": "tests/fixtures/statuspage/nacre",
+  "environment": "Local rer dev, Node 22.20.0 and pnpm 10.12.4. Restored owner-ready installation. No external accounts or delivery providers.",
+  "setupSeconds": {
+    "rer install": 8.99,
+    "rer export (owner-ready restore point)": 41.4,
+    "rer import (isolated restore)": 244.2,
+    "rer setup (restored installation)": 73.94,
+    "rer dev": 142.75
+  },
+  "moveSeconds": {
+    "dryRunIncludingBrowser": 21.28,
+    "approvedImportIncludingBrowser": 26.08,
+    "reviewThroughPublication": 47.36,
+    "applyClickThroughPublication": 12.04,
+    "repeat": 14.84,
+    "ownerAndCustomerWalk": 32.56
+  },
   "commands": [
-    "rer install",
-    "rer setup",
-    "rer export",
-    "rer dev",
     "node scripts/move-in-statuspage.mjs --responses tests/fixtures/statuspage/nacre",
     "node scripts/move-in-statuspage.mjs --responses tests/fixtures/statuspage/nacre --apply <reviewed fingerprint>",
-    "repeat the approved command",
+    "Repeat the approved command",
     "node tests/e2e/helpers/walk-statuspage-company.mjs"
   ],
-  "sourceFiles": 36,
-  "rawSubscriberAppearances": 158,
-  "operatorAndPublicReads": {
+  "savedResponseFiles": 36,
+  "sourceAndVerifiedNativeCounts": {
     "page": 1,
     "groups": 3,
     "components": 12,
-    "uptimePeriods": 24,
     "incidents": 15,
     "incidentUpdates": 58,
-    "maintenance": 4,
+    "maintenanceWindows": 4,
     "maintenanceUpdates": 13,
-    "subscribers": 157,
-    "subscriberStates": {
-      "active": 129,
-      "pending": 11,
-      "deactivated": 17
-    },
-    "sampledIds": [
-      "nacrepage001",
-      "nc0000000012",
-      "ni0000000001",
-      "nm0000000002",
-      "ns0000000101",
-      "ns0000000141",
-      "ns0000000148"
-    ],
-    "visibleSubscriberRows": 157
+    "uptimeRanges": 24,
+    "subscribers": 157
   },
-  "counts": {
-    "page": {
-      "read": 1,
-      "imported": 0,
-      "changed": 1,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
+  "subscribers": {
+    "appearancesInSource": 158,
+    "visibleOwnerRows": 157,
+    "active": 129,
+    "pending": 11,
+    "deactivated": 17,
+    "activeByChannel": {
+      "email": 99,
+      "sms": 18,
+      "webhook": 12
     },
-    "group": {
-      "read": 3,
-      "imported": 3,
-      "changed": 0,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
-    },
-    "component": {
-      "read": 12,
-      "imported": 12,
-      "changed": 0,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
-    },
-    "incident": {
-      "read": 15,
-      "imported": 14,
-      "changed": 1,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
-    },
-    "maintenance": {
-      "read": 4,
-      "imported": 0,
-      "changed": 4,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
-    },
-    "template": {
-      "read": 0,
-      "imported": 0,
-      "changed": 0,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
-    },
-    "subscriber": {
-      "read": 157,
-      "imported": 156,
-      "changed": 1,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
-    },
-    "postmortem": {
-      "read": 1,
-      "imported": 1,
-      "changed": 0,
-      "skipped": 0,
-      "rejected": 0,
-      "kept-private": 0
+    "inactiveBySourceState": {
+      "unconfirmed": 11,
+      "quarantined": 7,
+      "unsubscribed": 10
     }
   },
-  "childCounts": {
-    "uptimeRanges": {
-      "read": 24,
-      "carried": 24
-    },
-    "incidentUpdates": {
-      "read": 58,
-      "carried": 58
-    },
-    "maintenanceUpdates": {
-      "read": 13,
-      "carried": 13
-    }
-  },
-  "subscriberChannels": [
-    {
-      "channel": "Email",
-      "read": 114,
-      "carried": 99,
-      "notCarried": 0,
-      "inactive": 15
-    },
-    {
-      "channel": "SMS / phone",
-      "read": 26,
-      "carried": 18,
-      "notCarried": 0,
-      "inactive": 8
-    },
-    {
-      "channel": "Webhook",
-      "read": 17,
-      "carried": 12,
-      "notCarried": 0,
-      "inactive": 5
-    }
+  "checkedSourceIds": [
+    "nacrepage001",
+    "nc0000000012",
+    "ni0000000001",
+    "nm0000000002",
+    "ns0000000101",
+    "ns0000000120",
+    "ns0000000130",
+    "ns0000000141",
+    "ns0000000148"
   ],
-  "exceptions": [
-    {
-      "kind": "page",
-      "sourceId": "nacrepage001",
-      "outcome": "changed",
-      "reason": "Page presentation carried into Settings. Source identity and timestamps stay with the reviewed page. source-only settings (allow_email_subscribers, allow_incident_subscribers, allow_page_subscribers, allow_rss_atom_feeds, allow_sms_subscribers, allow_webhook_subscribers, branding, domain, favicon_logo, headline, notifications_from_email, subdomain): no matching presentation field, or controlled by this installation's hosting, sender or channel configuration"
+  "checks": {
+    "repeatReturnedSameJob": true,
+    "capacityLimits": 0,
+    "ownerAndPublicWalk": "Passed",
+    "anonymousDirectoryAccess": "Refused",
+    "publicSearchDirective": "noindex",
+    "publicOctoberCorrection": {
+      "componentId": "nc0000000012",
+      "percent": 99.8637,
+      "majorOutageSeconds": 3651,
+      "partialOutageSeconds": 0
     },
-    {
-      "kind": "incident",
-      "sourceId": "ni0000000001",
-      "outcome": "changed",
-      "reason": "4 updates at their original times, notifying no one; metadata is retained in the source journal only; external attachments are not copied; long update text is retained in full with its imported history."
-    },
-    {
-      "kind": "maintenance",
-      "sourceId": "nm0000000001",
-      "outcome": "changed",
-      "reason": "Completed window with 4 source updates. No notice is sent. Lamp applies its own reminder, notice and component policies; these per-window choices are journal-only: scheduled_remind_prior, auto_transition_deliver_notifications_at_start, auto_transition_deliver_notifications_at_end, auto_transition_to_maintenance_state, auto_transition_to_operational_state 1 identical extra source row counted once under ID nm0000000001."
-    },
-    {
-      "kind": "maintenance",
-      "sourceId": "nm0000000002",
-      "outcome": "changed",
-      "reason": "Completed window with 4 source updates. No notice is sent. Lamp applies its own reminder, notice and component policies; these per-window choices are journal-only: scheduled_remind_prior, auto_transition_deliver_notifications_at_start, auto_transition_deliver_notifications_at_end, auto_transition_to_maintenance_state, auto_transition_to_operational_state 1 identical extra source row counted once under ID nm0000000002."
-    },
-    {
-      "kind": "maintenance",
-      "sourceId": "nm0000000003",
-      "outcome": "changed",
-      "reason": "Completed window with 4 source updates. No notice is sent. Lamp applies its own reminder, notice and component policies; these per-window choices are journal-only: scheduled_remind_prior, auto_transition_deliver_notifications_at_start, auto_transition_deliver_notifications_at_end, auto_transition_to_maintenance_state, auto_transition_to_operational_state 1 identical extra source row counted once under ID nm0000000003."
-    },
-    {
-      "kind": "maintenance",
-      "sourceId": "nm0000000004",
-      "outcome": "changed",
-      "reason": "Scheduled window with 1 source updates. No notice is sent. Lamp applies its own reminder, notice and component policies; these per-window choices are journal-only: scheduled_remind_prior, auto_transition_deliver_notifications_at_start, auto_transition_deliver_notifications_at_end, auto_transition_to_maintenance_state, auto_transition_to_operational_state 1 identical extra source row counted once under ID nm0000000004."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000100",
-      "outcome": "changed",
-      "subscriberState": "active",
-      "reason": "Carried as subscribed with the same scope. Import sends nothing. 1 identical extra source row counted once under ID ns0000000100."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000141",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000142",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000143",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000144",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000145",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000146",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000147",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Quarantined at Statuspage. Retained as deactivated. The source purge deadline is retained as history; Lamp does not schedule that deletion."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000130",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000131",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000132",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000133",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000134",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000135",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000136",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000137",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000138",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000139",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000140",
-      "outcome": "imported",
-      "subscriberState": "pending",
-      "reason": "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000148",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000149",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000150",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000151",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000152",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000153",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000154",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000155",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000156",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    },
-    {
-      "kind": "subscriber",
-      "sourceId": "ns0000000157",
-      "outcome": "imported",
-      "subscriberState": "deactivated",
-      "reason": "Unsubscribed at Statuspage. Retained as deactivated."
-    }
-  ],
-  "capacityLimits": [],
-  "fingerprint": "66ec6693af3b5ba48e6c1294e1ee08fcb2776a9e7ff4055ba0ee6f751a9006f0",
-  "jobId": "ce676dc2-b070-4495-b4b8-3557fdb14a5b",
-  "repeat": {
-    "state": "already imported",
-    "sameJob": true
-  },
-  "notificationWork": {
-    "before": 0,
-    "after": 0,
-    "includes": [
-      "outbox",
-      "deliveries",
-      "invitations",
-      "subscriber tokens",
-      "SMS consents and deliveries",
-      "mail ledger"
-    ]
-  },
-  "elapsedSeconds": {
-    "install": 34.9,
-    "setup": 242.7,
-    "restorePoint": 123,
-    "devStartup": 120.1,
-    "reviewCommand": 9.28,
-    "applyCommandIncludingReviewAndPublication": 27.64,
-    "applyAndPublicationOnly": 16.75,
-    "repeatCommand": 9.06,
-    "browserWalk": 23.26
-  },
-  "clock": "Successful commands measured independently; development retries and verification are outside these timings."
+    "notificationInvitationAndTokenTablesChecked": 18,
+    "rowsBefore": 0,
+    "rowsAfter": 0
+  }
 }
