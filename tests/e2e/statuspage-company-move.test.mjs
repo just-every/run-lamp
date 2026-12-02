@@ -28,7 +28,12 @@ test('MOVE-001 MOVE-002 MOVE-003 — a company carries complete Statuspage respo
     const load = await move.apply(review.body);
     assert.equal(load.status, 200, load.body?.error);
     assert.equal(load.body.job.state, 'completed');
-    for (const { cutover } of [review.body.report, load.body.report]) {
+    for (const { cutover, childCounts } of [review.body.report, load.body.report]) {
+      assert.deepEqual(childCounts, {
+        uptimeRanges: { read: 24, carried: 24 },
+        incidentUpdates: { read: 58, carried: 58 },
+        maintenanceUpdates: { read: 13, carried: 13 },
+      });
       assert.equal(cutover.subscribers, source.subscribers.length);
       assert.equal(cutover.inactiveSubscribers, source.subscribers.filter(row => row.expectedState !== 'active').length);
     }

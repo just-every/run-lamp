@@ -724,7 +724,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "a09ece3859dd5b7c6de5840d2d70b7ace4ca6d6bfaca884c40633439c2afd84d",
+      "sha256": "40050c8ad1b89d96eacaa64115a858ecea3c73b9bbe5c6aae5097166408d2c6a",
       "executable": false
     },
     "LICENSE": {
@@ -3352,7 +3352,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "4e0c4e671878567f456181dfc604736847f4bfdfb7fe7c324387ca8070ed8360",
+      "sha256": "7d9bf7fca4906c504adcb1492991b716e3b4fa613897eb918bf7b46eee826a4f",
       "executable": false
     },
     "schema/business-field-inputs.mjs": {
@@ -4356,7 +4356,7 @@
       "executable": false
     },
     "scripts/move-in-statuspage.mjs": {
-      "sha256": "769967cec2012ee5f1ceb11a972b94242daf028c0203f6e33fe29a9b06f6f7cc",
+      "sha256": "7c0bb709846fc9da7e78cb7437e10ea24cbcf6f574e647ec0d7aaccf0c6e73e3",
       "executable": false
     },
     "scripts/native-public-worker.mjs": {
@@ -7084,7 +7084,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/planning.ts": {
-      "sha256": "d0ee8bd6adc8b2e5196f4fe86d944c67669795f5abb00c7bf82e5ba786d81705",
+      "sha256": "2597109fb5354f20352c73a5b2dd21a8023f1139c3c3939336018cb3800ca1d7",
       "executable": false
     },
     "src/core/features/statuspage-import/postmortems.ts": {
@@ -7136,7 +7136,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/rows.ts": {
-      "sha256": "b2cb0bfad3aa3bc6cb517a6c819cc0f182c44ebaf9fc57024c1506206c0065eb",
+      "sha256": "c0213d15eef7c7643dedd912131d9ae25a6cc2dc67192181b25ed0340552cf12",
       "executable": false
     },
     "src/core/features/statuspage-import/service.ts": {
@@ -7188,7 +7188,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/statuspage-subscribers.ts": {
-      "sha256": "4eec38f28647a7d089cc375071d93cc1e626e5b9261e3c149911a5e341c9e1f2",
+      "sha256": "5e9d9651d6c097222d58a49164fa07b9fc6f3507d3e8e8d5163e0ecc83d23aba",
       "executable": false
     },
     "src/core/features/statuspage-import/target-digest.ts": {
@@ -7196,7 +7196,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/targets.ts": {
-      "sha256": "22a5b2c395f073d9cb7288e05a8c010ce72bf35df1918867cb619f011f05a54e",
+      "sha256": "27a668ba0887759fcca6f8ad64ebf9d511517188de8449a2afc1b253c3b0f6e7",
       "executable": false
     },
     "src/core/features/statuspage-import/templates.ts": {
@@ -8744,7 +8744,7 @@
       "executable": false
     },
     "src/site/run.ts": {
-      "sha256": "0d9371aa76d4a744ec8ea4aa324330ecd3faca16ca111b3f81525821c456bac4",
+      "sha256": "ab3de95866469c37531f11bd20d1f6c75f6072882a617f2098688c4ffbf29a2a",
       "executable": false
     },
     "test-budget.json": {
@@ -8792,7 +8792,7 @@
       "executable": false
     },
     "tests/auth-adoption/setup-migrations.test.mjs": {
-      "sha256": "f8f48a71348e103275b4481ec621cd9ae9dbbb6478481edcc6b8805d2c436165",
+      "sha256": "4e39e286d64a62bfd7c6908930c1d1c9e1f505aa399717a5b69f12c8ee2d9872",
       "executable": false
     },
     "tests/auth-adoption/sign-in-providers.test.mjs": {
@@ -9680,11 +9680,11 @@
       "executable": false
     },
     "tests/e2e/statuspage-company-move.test.mjs": {
-      "sha256": "8866076b28f4abec357a670bd4b018167e383a0f6fcc556ee19bfca30f99010d",
+      "sha256": "0ca90e8b6b9d1f0bca937a95bf7311a104cebaeec85d3a6199a4086bf93648fa",
       "executable": false
     },
     "tests/e2e/statuspage-import.test.mjs": {
-      "sha256": "c05f82d602c477a16fdf7d1f5e838ef9b8c2bdd1b5a4e20b92e8822aa63b4db6",
+      "sha256": "57584b8b6f5789c4f3ffaae5f46aa53d2a8b9f24817d99b4d0541f58f3be85eb",
       "executable": false
     },
     "tests/e2e/subscriber-audit-helper.mjs": {
@@ -11080,7 +11080,7 @@
       "executable": false
     },
     "tests/helpers/fake-wrangler.mjs": {
-      "sha256": "621065b7af95d7371722bf936587e49c8f73d8f63e3988903bd884910ff0a860",
+      "sha256": "e2087438469a31e803b0f7922862747ed726e2dc2572bbaac092516640119754",
       "executable": false
     },
     "tests/helpers/import-notifications.mjs": {

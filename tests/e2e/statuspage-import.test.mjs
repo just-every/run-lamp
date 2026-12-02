@@ -520,7 +520,7 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
         const { differences } = caught.body;
         assert.deepEqual([differences.conflicts, differences.additions], [[key('component', owned.id)], [key('component', control.id)]]);
         assert.ok(differences.replacements.includes(key('incident', corrected.id)), 'the record corrected at source is replaced');
-        assert.deepEqual(differences.unchanged.toSorted(), [...parsed(files, 'components.json').slice(1).map(row => key('component', row.id)), ...sourceIncidents.filter(row => row.id !== corrected.id).map(row => key('incident', row.id)),
+        assert.deepEqual(differences.unchanged.toSorted(), [key('page', parsed(files, 'page.json').id), ...parsed(files, 'components.json').slice(1).map(row => key('component', row.id)), ...sourceIncidents.filter(row => row.id !== corrected.id).map(row => key('incident', row.id)),
           ...parsed(files, 'subscribers.json').map(row => key('subscriber', row.id))].toSorted(), 'every other owned record is unchanged');
         assert.deepEqual(await importedRecordInventory(runtime), records, 'the catch-up review writes nothing');
         const applied = await moveIn.apply(caught.body);

@@ -21,6 +21,11 @@ export const run: RunData = checkRunData({
 });
 
 export async function publishedLampTag(): Promise<string> {
+  const suppliedTag = process.env.LAMP_SITE_PUBLISHED_RELEASE_TAG;
+  if (suppliedTag !== undefined) {
+    if (!/^v\d+\.\d+\.\d+$/.test(suppliedTag)) throw new Error("LAMP_SITE_PUBLISHED_RELEASE_TAG must name a published vMAJOR.MINOR.PATCH release.");
+    return suppliedTag;
+  }
   const response = await fetch(latestRelease, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) });
   const location = response.headers.get('location');
   const prefix = `${repository}/releases/tag/`;

@@ -13,7 +13,7 @@ export type Row = Record<string, string | number | null>;
 export type EntityKind = "page" | "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
 export interface NativeValue { tables: Record<string, Row[]> }
 /** `channels`: on a subscriber, every channel the source row had (Email, SMS / phone, Slack and so on), so the report counts
- * by channel what was carried and what was not. Lamp carries Email; every other channel is counted, never dropped silently. */
+ * by channel what arrived subscribed, stayed inactive or could not be represented. */
 export interface Accounting { kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string; channels?: string[]; subscriberState?: "active" | "pending" | "deactivated" }
 /** A source subscriber mode as the report's channel label. */
 export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS / phone", webhook: "Webhook", slack: "Slack", teams: "Microsoft Teams" } as Record<string, string>)[mode] ?? mode;
