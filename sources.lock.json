@@ -9612,7 +9612,7 @@
       "executable": false
     },
     "tests/e2e/sorry-import.test.mjs": {
-      "sha256": "5c716b8947d96a4117fed110e4e22192da8e953d5dd93619d922dcfe3cb9aa04",
+      "sha256": "d455bab37898556a477b13d1d2240195fe4f075dee6bbfacbf7987ee574a9a0c",
       "executable": false
     },
     "tests/e2e/sorry-reconciliation.test.mjs": {

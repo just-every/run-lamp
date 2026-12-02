@@ -186,7 +186,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     for (const path of ['/notices/zq0ab12cd34ef56g-we-have-moved', '/history/2026/december/zq0ab12cd34ef56g-we-have-moved', '/subscriber/email/new', '/audience/sign_in']) {
       const moved = await fetch(publicOrigin + path, { redirect: 'manual' }), page = await moved.text();
       assert.equal(moved.status, 200, path); assert.match(page, /action="\/subscribe"/, path);
-      assert.doesNotMatch(page, /still do/, 'a page moved without its subscribers never tells anyone they are still subscribed');
+      assert.doesNotMatch(page, /still get updates/, 'a page moved without its subscribers never tells anyone they are still subscribed');
     }
     assert.equal((await apply(publicFiles)).job.id, publicImport.job.id);
     await repeat(publicFiles, publicImport);
@@ -203,7 +203,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.ok(channels['SMS / phone'] && channels.Slack, 'every channel the export had is counted');
     assert.ok(moved.maintenance.every(row => row.notices.length === 0), 'old maintenance sends no new notice');
     const landing = await (await fetch(publicOrigin + '/subscriber/email/new', { redirect: 'manual' })).text();
-    assert.match(landing, /still do/, 'Sorry\'s old subscriber links say carried subscribers are still subscribed');
+    assert.match(landing, /still get updates/, 'Sorry\'s old subscriber links say carried subscribers are still subscribed');
     assert.doesNotMatch(landing, /ended/, 'nobody is told their updates ended');
     const status = await cutover();
     assert.equal(status.subscribers.active, moved.subscribers.length);
