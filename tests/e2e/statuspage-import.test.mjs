@@ -1136,3 +1136,49 @@ test('SUB-013 MOVE-002 MOVE-003 — Statuspage SMS checks the source number and 
     await assertNoNewNotificationWork(runtime, quiet, 'review, import and catch-up send no text or other notification');
   } finally { await runtime.close(); }
 });
+
+test('MOVE-002 — explicitly page-wide public Statuspage incidents retain their empty component scope', async () => {
+  const runtime = await openStatusJourney();
+  try {
+    const move = moveInDoor((path, body, headers) => runtime.api(path, { method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body) }));
+    const files = fixtures('statuspage').filter(file => ['page.json', 'page-access-groups.json', 'components.json', 'component-groups.json', 'incidents.json'].includes(file.name));
+    const original = parsed(files, 'incidents.json')[0];
+    const notice = (id, name, components = []) => ({ ...original, id, name, components, shortlink: undefined,
+      incident_updates: original.incident_updates.map((update, index) => ({ ...update, id: id + index, incident_id: id, affected_components: [] })),
+    });
+    const general = notice('publicwide01', 'Service-wide billing notice');
+    const unknown = notice('unknowncomp1', 'Incomplete component export', [{ id: 'missingservice' }]);
+    const incomplete = notice('missingscope', 'No evidence of scope');
+    delete incomplete.components;
+    const partlyKnown = notice('partialscope', 'A historical service is missing', original.components);
+    partlyKnown.incident_updates[0].affected_components = [{ code: 'missingservice', new_status: 'operational' }];
+    files.find(file => file.name === 'incidents.json').text = JSON.stringify([general, unknown, incomplete, partlyKnown]);
+    const reviewed = await move.preview({ source: 'statuspage', files });
+    assert.equal(reviewed.status, 200, reviewed.body.error);
+    const reported = id => reviewed.body.report.items.find(row => row.sourceId === id && row.kind === 'incident');
+    assert.equal(reported(general.id).outcome, 'imported');
+    for (const record of [unknown, partlyKnown, incomplete]) assert.equal(reported(record.id).outcome, 'rejected');
+    assert.match(reported(unknown.id).reason, /missingservice/);
+    assert.match(reported(partlyKnown.id).reason, /missingservice/);
+    const completed = await move.apply(reviewed.body);
+    assert.equal(completed.status, 200, completed.body.error);
+    await move.waitForPublication();
+    const owner = (await runtime.json('/api/app/incidents')).incidents;
+    assert.deepEqual(owner.map(row => row.title), [general.name]);
+    const detail = await runtime.read(owner[0].id);
+    assert.deepEqual(detail.components, []);
+    assert.equal(detail.updates.length, general.incident_updates.length);
+    const customer = await (await runtime.publicResponse('/api/public/v1/incidents.json')).json();
+    assert.deepEqual(customer.data.map(row => [row.title, row.components]), [[general.name, []]]);
+    const compatible = await (await runtime.publicResponse('/api/v2/incidents.json')).json();
+    assert.deepEqual(compatible.incidents.map(row => [row.name, row.components]), [[general.name, []]]);
+    for (const path of ['/incidents/' + detail.reference, '/history/2026-01']) {
+      assert.ok((await runtime.publicText(path)).includes(general.name), 'public page shows the general incident at ' + path);
+    }
+    const catalogue = await runtime.json('/api/app/components');
+    await runtime.json('/api/app/status-pages', 'POST', { path: 'dispatch', kind: 'audience', pageName: 'Dispatch', tagline: 'Dispatch updates', accentColor: '#17293A', timezone: 'UTC', componentIds: [catalogue.components[0].id], footerCreditEnabled: true }, 201);
+    const scoped = await runtime.api('/status-pages/dispatch/api/public/v1/incidents.json');
+    assert.equal(scoped.status, 200, scoped.text);
+    assert.deepEqual(scoped.body.data, [], 'an unrelated audience has no publication of the general incident');
+  } finally { await runtime.close(); }
+});

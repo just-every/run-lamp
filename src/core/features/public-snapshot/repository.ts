@@ -1,3 +1,4 @@
+import { publicPageWideSql } from "../subscribers/incident-visibility";
 import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from "../subscribers/public-subscription-channels";
 import { publicPeakImpactSql } from "./public-impact";
 import { publicWithdrawals } from "./withdrawals";
@@ -110,7 +111,7 @@ export interface PublicSnapshotSource {
   claims: Array<{ componentId: string; state: typeof componentStandingClaims.$inferSelect.state }>;
   history: Array<typeof componentStateHistory.$inferSelect>;
   corrections: Array<typeof componentStateCorrections.$inferSelect>;
-  incidents: Array<typeof incidents.$inferSelect>;
+  incidents: Array<typeof incidents.$inferSelect & { pageWide?: number }>;
   incidentComponents: Array<typeof incidentComponents.$inferSelect>;
   updates: Array<typeof incidentUpdates.$inferSelect & { sourceStatuspage?: import("../statuspage-import/imported-update.repository").StatuspageUpdateFields }>;
   maintenance: Array<typeof maintenance.$inferSelect & { autoStart?: number; autoComplete?: number }>;
@@ -201,6 +202,7 @@ export function createSnapshotRepository(
       // Select the visible incident window once. Links, updates and reports use
       // the same IDs without repeating the history and visibility seeks.
       const incidentRowsWithImpact = await database.select({ ...getTableColumns(incidents),
+        pageWide: sql<number>`${sql.raw(publicPageWideSql("incidents"))}`,
         peakImpact: sql<typeof componentStandingClaims.$inferSelect.state | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}`,
       }).from(incidents).where(inArray(incidents.id, sql.raw(`(${recentIncidentQuery})`))).orderBy(desc(incidents.openedAt)).all();
       const incidentIds = JSON.stringify(incidentRowsWithImpact.map(row => row.id));

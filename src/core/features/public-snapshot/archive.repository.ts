@@ -1,3 +1,4 @@
+import { publicIncidentSubscriptionSql, publicPageWideSql } from "../subscribers/incident-visibility";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from "drizzle-orm";
 import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import { readPublicPlans } from "../statuspage-import/public-plan-reader";
@@ -19,9 +20,7 @@ export const publicMaintenanceColumns = {
 
 type RecordKey = { id: string; at: string; kind: "incident" | "maintenance" };
 type EventKey = { id: string; at: string; recordId: string; kind: "incident-update" | "maintenance-notice" };
-// Only records with a published public attachment can enter the archive. Keep
-// detached public names while excluding deleted, private and draft-only rows.
-export const publicIncident = `i.public_hidden=0 AND i.deleted_at IS NULL AND EXISTS(SELECT 1 FROM incident_updates u WHERE u.incident_id=i.id) AND EXISTS(SELECT 1 FROM incident_components a LEFT JOIN components c ON c.id=a.component_id WHERE a.incident_id=i.id AND a.published_at IS NOT NULL AND ((a.component_id IS NULL AND a.detached_internal=0) OR c.internal=0))`;
+export const publicIncident = publicIncidentSubscriptionSql("i");
 export const publicMaintenance = `m.public_hidden=0 AND EXISTS(SELECT 1 FROM maintenance_components a LEFT JOIN components c ON c.id=a.component_id WHERE a.maintenance_id=m.id AND ((a.component_id IS NULL AND a.detached_internal=0) OR c.internal=0))`;
 const compare = (a: { at: string; id: string; kind: string }, b: { at: string; id: string; kind: string }) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id) || b.kind.localeCompare(a.kind);
 function seek(column: string, id: string, kind: string, cursor: ArchiveCursor | null, values: unknown[]) {
@@ -138,7 +137,7 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
   }
   const [[incidentRows, maintenanceRows, attachments, maintenanceAttachments, updates], notices, reports, importedUpdates] = await Promise.all([
     database.batch([
-      database.select({ ...getTableColumns(incidents), retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}` }).from(incidents).where(and(inArray(incidents.id, incidentIds), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
+      database.select({ ...getTableColumns(incidents), pageWide: sql<number>`${sql.raw(publicPageWideSql("incidents"))}`, retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}` }).from(incidents).where(and(inArray(incidents.id, incidentIds), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
       database.select(publicMaintenanceColumns).from(maintenance).where(inArray(maintenance.id, maintenanceIds)).orderBy(asc(maintenance.startsAt), asc(maintenance.id)),
       database.select(getTableColumns(incidentComponents)).from(incidentComponents).leftJoin(components, eq(incidentComponents.componentId, components.id)).where(and(inArray(incidentComponents.incidentId, incidentIds), sql`incident_components.published_at IS NOT NULL`, scope ? inArray(incidentComponents.componentId, selected) : or(and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal=0`), eq(components.internal, false)))),
       database.select(getTableColumns(maintenanceComponents)).from(maintenanceComponents).leftJoin(components, eq(maintenanceComponents.componentId, components.id)).where(and(inArray(maintenanceComponents.maintenanceId, maintenanceIds), scope ? inArray(maintenanceComponents.componentId, selected) : or(and(isNull(maintenanceComponents.componentId), sql`maintenance_components.detached_internal=0`), eq(components.internal, false)))),

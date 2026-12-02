@@ -122,7 +122,7 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
     components: attachedByIncident.get(incident.id) ?? [],
     updates: updatesByIncident.get(incident.id) ?? [],
     report: reportsByIncident.get(incident.id) ?? null,
-  })).filter((incident) => incident.updates.length > 0 && (source.protectedPage || attachedIncidentIds.has(incident.id)));
+  })).filter((incident) => incident.updates.length > 0 && (source.protectedPage || incident.pageWide === 1 || attachedIncidentIds.has(incident.id)));
   const attachedByMaintenance = new Map<string, string[]>();
   for (const component of source.maintenanceComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId)).sort(inComponentOrder)) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
   const noticesByMaintenance = new Map<string, PublicMaintenance["notices"]>();

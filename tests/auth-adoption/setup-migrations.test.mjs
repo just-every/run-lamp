@@ -93,6 +93,8 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     const ownerFiles = (await readdir(join(root, 'migrations/ext'))).filter(name => name.endsWith('.sql')).sort();
     const ownerLedger = await db.prepare('SELECT name FROM lamp_ext_migrations ORDER BY name').all();
     assert.deepEqual(ownerLedger.results.map(row => row.name), ownerFiles, 'the owner migrations committed in their own ledger');
+    const incidentColumns = await db.prepare('PRAGMA table_info(incidents)').all();
+    assert.ok(incidentColumns.results.some(row => row.name === 'statuspage_page_wide'));
     const componentColumns = await db.prepare('PRAGMA table_info(components)').all();
     assert.ok(componentColumns.results.some(row => row.name === 'statuspage_uptime_json'));
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
