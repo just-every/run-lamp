@@ -6,8 +6,6 @@
   "environment": "Local rer dev, Node 22.20.0 and pnpm 10.12.4. Restored owner-ready installation. No external accounts or delivery providers.",
   "setupSeconds": {
     "rer install": 8.99,
-    "rer export (owner-ready restore point)": 41.4,
-    "rer import (isolated restore)": 244.2,
     "rer setup (restored installation)": 73.94,
     "rer dev": 142.75
   },
@@ -80,5 +78,9 @@
     "notificationInvitationAndTokenTablesChecked": 18,
     "rowsBefore": 0,
     "rowsAfter": 0
+  },
+  "backupAndRestoreMinutes": {
+    "ownerReadyExport": 0.69,
+    "isolatedRestore": 4.07
   }
 }
