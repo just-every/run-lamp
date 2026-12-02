@@ -25,10 +25,11 @@ export async function migrate(db, predicate) {
   for (const name of predicate ? core.filter(predicate) : core) {
     await executeSql(db, await readFile(join('migrations/core', name), 'utf8'));
   }
-  if (!predicate) {
-    for (const name of await ownerMigrationFiles()) {
-      await executeSql(db, await readFile(join('migrations/ext', name), 'utf8'));
-    }
+  if (!predicate) await migrateOwner(db);
+}
+export async function migrateOwner(db) {
+  for (const name of await ownerMigrationFiles()) {
+    await executeSql(db, await readFile(join('migrations/ext', name), 'utf8'));
   }
 }
 export async function loadTypescript(path) {

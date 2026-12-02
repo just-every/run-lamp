@@ -8808,7 +8808,7 @@
       "executable": false
     },
     "tests/chat-desk/runtime.mjs": {
-      "sha256": "9827bff2144261411d1d207f49d514170e00fbcba6e7fd14659d01b8defef6f6",
+      "sha256": "288fa217411b3179cc8c8529fa54b02c2ccb261f809b9e04b33af49375af876f",
       "executable": false
     },
     "tests/chat-desk/settings-browser-flow.mjs": {
@@ -9232,7 +9232,7 @@
       "executable": false
     },
     "tests/e2e/helpers/pagerduty-flow.mjs": {
-      "sha256": "f37e671c738b1dcf8cea9eb551479e099df3c282b39e230e85bf56cdacca2b21",
+      "sha256": "f283279534455f0f81eed16431139a87ff6e207aab0b20ad026a8d9b4c7c910d",
       "executable": false
     },
     "tests/e2e/helpers/per-update-channels-flow.mjs": {
@@ -11144,7 +11144,7 @@
       "executable": false
     },
     "tests/reference-storage/runtime.mjs": {
-      "sha256": "4a33e57fab94f31b517e70572cbb225b44a64d2dd1d3ad5f3cd2835af9c947d5",
+      "sha256": "8c00402897ee77d31ba3750011000bcd558f904a9ca296ca29b80353090e5d6d",
       "executable": false
     },
     "tests/release/installation-browser.mjs": {

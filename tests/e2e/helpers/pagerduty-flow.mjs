@@ -13,6 +13,7 @@ import { localWranglerConfig } from '../../helpers/wrangler-config.mjs';
 import { withDraftVersion } from '../draft-version-helper.mjs';
 import { requestHeaders } from '../../helpers/request-headers.mjs';
 import { retainedPublicSnapshot } from './preset-recovery-flow.mjs';
+import { migrateOwner } from '../../reference-storage/runtime.mjs';
 
 const require = createRequire(import.meta.url), workerRequire = createRequire(require.resolve('wrangler'));
 const { Miniflare, convertV4MiniflareOptions } = workerRequire('miniflare');
@@ -103,6 +104,7 @@ export async function pagerDutyFlow({ runtime: nativeRuntime, t }) {
     ]);
     const preserved = await Promise.all(['operators', 'page_settings', 'alert_sources', 'alert_receipts'].map(async table => ({ table, rows: (await db.prepare(`SELECT * FROM ${table} ORDER BY id`).all()).results })));
     await applyMigration(migrations.at(-1));
+    await migrateOwner(db);
     for (const { table, rows } of preserved) {
       const columns = Object.keys(rows[0]).map(name => `"${name}"`).join(',');
       assert.deepEqual((await db.prepare(`SELECT ${columns} FROM ${table} ORDER BY id`).all()).results, rows, `responder migration preserves existing ${table}`);
