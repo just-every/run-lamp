@@ -324,7 +324,9 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
       const priorIds = new Set((await api('/api/app/subscribers?limit=100')).body.subscribers.map(row => row.id));
       // Finish the preceding source's native publication work before measuring this independent silent import.
       await runtime.tick(Date.now());
-      const files = fixtures(source), input = { source, files, pageId: 'synthpage01', publicAccessAcknowledged: true };
+      const files = fixtures(source);
+      const pageId = source === 'betterstack' ? String(parsed(files, 'status-page.json').data.id) : 'synthpage01';
+      const input = { source, files, pageId, publicAccessAcknowledged: true };
       const continuityIncident = source === 'statuspage' ? enrichStatuspageCapture(files) : null;
       const before = await counts(), quiet = await notificationActivity(runtime);
       const firstStatuspageReview = source === 'statuspage';

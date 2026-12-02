@@ -9656,7 +9656,7 @@
       "executable": false
     },
     "tests/e2e/statuspage-import.test.mjs": {
-      "sha256": "79b14d49449878aa0c34d714a42a8701197f86dd8f59555f6a6aaacf6ac54cc8",
+      "sha256": "6bdc5d71c21950d3ce7694e1b10b2f57d1c70b1dce8320cd2d2dc96239f5d1b3",
       "executable": false
     },
     "tests/e2e/subscriber-audit-helper.mjs": {
