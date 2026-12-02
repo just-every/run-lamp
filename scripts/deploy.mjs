@@ -13,6 +13,7 @@ import { deployFingerprint, deploySource, identityVars, reportsIdentity } from "
 import { deploymentOwnership } from './deployment-ownership.mjs';
 import { configuredWorkerCpuLimit } from './deployment-cpu-limit.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
+import { inZonePageRoute } from './page-host-zone.mjs';
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: "inherit", ...options });
@@ -109,12 +110,16 @@ async function main() {
     await claimed.body?.cancel();
     if (![303,409].includes(claimed.status)) throw new Error('Owner bootstrap failed after deployment. Inspect the auth configuration.');
   }
-  const page = await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
+  // An in-zone page host on a zone route whose record is still DNS-only reaches the record's origin, not Lamp.
+  const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(ownership.api, config.pageHost) : undefined;
+  const page = zoneRoute?.proxied === false ? { state: "not-proxied" } : await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
+  if (page.state === "not-proxied") console.log(`Page host ${config.pageHost} is the Workers route ${config.pageHost}/* on ${zoneRoute.zone}, but its DNS record is not proxied: skipped.`);
   if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment, origin: `https://${config.appHost}` }) + '\n', { mode: 0o600, flag: 'wx' });
   console.log(`Deployment smoke check passed for ${config.appHost}.`);
   const closing = {
     detached: `Sign in at https://${config.appHost} (page host ${config.pageHost} is detached).`,
     "not-pointed": `Sign in at https://${config.appHost} (page host ${config.pageHost} does not point at ${config.pageHostRoute?.target} yet).`,
+    "not-proxied": `Sign in at https://${config.appHost} (page host ${config.pageHost} reaches Lamp once its DNS record in ${zoneRoute?.zone} is proxied).`,
   }[page.state] ?? `Your public status page: https://${config.pageHost} · sign in at https://${config.appHost}`;
   console.log(closing);
 }

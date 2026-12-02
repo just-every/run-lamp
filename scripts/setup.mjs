@@ -7,6 +7,7 @@ import { readArchive } from "./archive-validation.mjs";
 import { assertMailDns } from "./mail-dns.mjs";
 import { deploymentOwnership } from "./deployment-ownership.mjs";
 import { nativeWorkerCpuLimit } from "./deployment-cpu-limit.mjs";
+import { assertNoZoneRoutes, inZonePageRoute } from "./page-host-zone.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { assertMigrationsApplied, coreLedgerQuery, ledgerNames, observationLedgerSql, shippedMigrations } from "./setup-migrations.mjs";
@@ -72,6 +73,12 @@ async function provision(config, names, recordPath, restoreFrom) {
   if (config.hosting === "workers-dev") {
     const registered = await api.request("/workers/subdomain");
     if (!registered?.subdomain || config.appHost !== `${names.worker}.${registered.subdomain}.workers.dev`) throw new Error("The configured workers.dev hostname does not match this Cloudflare account. Enable its Workers subdomain in Cloudflare, then update LAMP_APP_HOST and LAMP_PAGE_HOST.");
+    await assertNoZoneRoutes(api, [names.worker, names.publicWorker]);
+  }
+  const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(api, config.pageHost) : undefined;
+  if (zoneRoute) {
+    console.log(`Page host ${config.pageHost} already has its own DNS record in ${zoneRoute.zone}, where Cloudflare refuses a custom domain: Lamp attaches it as the Workers route ${config.pageHost}/* on ${zoneRoute.zone}.`);
+    config = { ...config, pageHostRoute: { zone: zoneRoute.zone } };
   }
   await ownership.checkWorkers();
   const databaseId = await ensureD1(ownership, names);

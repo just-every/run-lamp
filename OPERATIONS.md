@@ -231,7 +231,11 @@ address. See [Cloudflare's custom-domain documentation](https://developers.cloud
    account, such as `status.example.com` for the public page and `ops.example.com` for
    the app. Resolve any current service or DNS record using either exact hostname as
    part of your planned migration before setup attaches the Worker. The deployment
-   token needs custom-domain access to both zones when they are separate.
+   token needs custom-domain access to both zones when they are separate. A page host
+   that keeps its own CNAME, A or AAAA record (an existing status address moving to
+   Lamp) is attached as a Workers route on its zone instead of a custom domain, and
+   serves Lamp once that record is proxied (`docs/domains.md`, "A page host that already
+   has its own DNS record").
 3. Set `LAMP_PAGE_HOST` and `LAMP_APP_HOST` to those hostnames in the private owner
    inputs described above. Run `rer deploy`.
 4. After deployment, open `https://<LAMP_PAGE_HOST>/` and check

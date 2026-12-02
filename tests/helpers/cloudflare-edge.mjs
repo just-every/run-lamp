@@ -123,6 +123,8 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
 
   async function handle(request) {
     const url = new URL(request.url), prefix = `/client/v4/accounts/${accountId}/`;
+    // The account holds no zones: every hostname setup sees is outside them.
+    if (url.hostname === 'api.cloudflare.com' && url.pathname === '/client/v4/zones' && request.method === 'GET') return request.headers.get('authorization') === `Bearer ${token}` ? ok([]) : fail(403, 'Authentication error');
     if (url.hostname === 'api.cloudflare.com') return url.pathname.startsWith(prefix) ? api(request, url.pathname.slice(prefix.length - 1), url) : fail(403, 'Unknown account.');
     const version = url.hostname === workerHost.host && live(workerHost.name);
     return version ? app(version, request) : new Response('error code: 1042', { status: 404 });

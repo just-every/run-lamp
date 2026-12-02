@@ -18,6 +18,26 @@ distinct names, then follow [Deploy Lamp](deploy.md). Cloudflare provisions the
 Worker custom domains and TLS certificates. After deployment, open the public
 page and check `/health` on the app host.
 
+### A page host that already has its own DNS record
+
+Cloudflare will not put a custom domain on a name that already has its own CNAME, A or AAAA record
+(error 100117), proxied or not. That is the usual case when you move an existing status address, such as
+`status.example.com` with a CNAME to your previous provider and CAA records beside it, to Lamp. Lamp reads
+this from your account: when the page host is in a zone the account holds, has its own address record and is
+not already a Workers custom domain, `rer deploy` attaches it as the Workers route `status.example.com/*` on
+that zone instead. The record, its CAA rows and the zone's existing certificate serve the page; no certificate
+is issued and no record is changed. There is no setting for this.
+
+- Visitors reach Lamp once the record is **proxied** (orange cloud). While it is DNS-only, the deploy still
+  completes, logs `its DNS record is not proxied: skipped` and skips the page check; proxy the record to move
+  visitors, and unproxy it to move them back.
+- The deploy token needs DNS read and Workers Routes edit on that zone. Without DNS read, Lamp keeps the
+  custom-domain path.
+- A page host with no record of its own still gets a custom domain, which creates its record and certificate.
+- While such a route sends the page host to Lamp's Worker, a deploy with `LAMP_HOSTING=workers-dev` is refused:
+  that Worker would then answer only its workers.dev name, and the page would answer 404. Unproxy the record
+  and delete the route first.
+
 For `workers.dev` hostnames, see the [deployment
 reference's hostname lookup and examples](deployment-reference.md#find-your-workersdev-hostnames).
 Both hostname inputs are still required and must match the Worker names under

@@ -29,7 +29,9 @@ export async function removalEdge({accountId, token, names, lag = 2}) {
     let answer;
     const path = url.pathname.slice(prefix.length), method = request.method;
     try {
-      if (!url.pathname.startsWith(prefix) || request.headers.authorization !== `Bearer ${token}`) answer = fail(403, 'Wrong account or credentials');
+      // The account holds no zones, so it has no zone routes.
+      if (url.pathname === '/__edge/api.cloudflare.com/client/v4/zones' && method === 'GET' && request.headers.authorization === `Bearer ${token}`) answer = ok([]);
+      else if (!url.pathname.startsWith(prefix) || request.headers.authorization !== `Bearer ${token}`) answer = fail(403, 'Wrong account or credentials');
       else {
         if (method !== 'GET') writes.push({method, path});
         let match;
