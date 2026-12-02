@@ -252,6 +252,25 @@ test('documented Better Stack export reconciles a silent Business move in and id
     assert.equal(incomplete.status, 400, 'an export missing a subscriber page is refused');
     assert.match(incomplete.body.error, /subscribers-3\.json/u);
     await assertInventory(runtime, before, 'an incomplete source cannot change Lamp');
+    const changeResponse = (filename, change) => files.map(file => {
+      if (file.name !== filename) return file;
+      const envelope = JSON.parse(file.text);
+      change(envelope);
+      return { ...file, text: JSON.stringify(envelope) };
+    });
+    const truncated = await ownerMove.preview({
+      source, pageId: page.id, publicAccessAcknowledged: true,
+      files: changeResponse('subscribers-3.json', envelope => envelope.data.pop()),
+    });
+    assert.equal(truncated.status, 400, 'a nominally complete export with a missing subscriber row is refused');
+    assert.match(truncated.body.error, /expected 104 Better Stack records/u);
+    const sso = await ownerMove.preview({
+      source, pageId: page.id, publicAccessAcknowledged: true,
+      files: changeResponse('status-page.json', envelope => { envelope.data.attributes.require_sso = true; }),
+    });
+    assert.equal(sso.status, 400, 'an SSO-protected export cannot move into a public page');
+    assert.match(sso.body.error, /SSO-enabled/u);
+    await assertInventory(runtime, before, 'truncated and SSO-protected exports cannot change Lamp');
     const planStart = performance.now();
     const plan = await businessAgent.review(files, page.id);
     const reviewed = performance.now();

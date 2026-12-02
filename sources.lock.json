@@ -1143,6 +1143,10 @@
       "sha256": "37100cb3486763ca9ce9bedb0e3350b998a9061a7bc58aae5d82f0e3f028aa18",
       "executable": false
     },
+    "migrations/ext/0001_better_stack_operator_import.sql": {
+      "sha256": "af7029f1396477802edc90c0f2ce168c59df8c18d4a31f4f88c27e698b7b3af5",
+      "executable": false
+    },
     "migrations/README.md": {
       "sha256": "d9fb1146bd0db2c55943adf296b74692999ff189f959bbbbdcceabdb81aff68d",
       "executable": false
@@ -5947,6 +5951,10 @@
       "sha256": "545c28b38174730803149d3de2f47e03766fcca4bdd8414fa2a5b8c6a62b50b2",
       "executable": false
     },
+    "src/core/features/operators/import-usage.repository.ts": {
+      "sha256": "63a736cd4fc822febf9b04166dc55deb1e2664df9400baa220e6b31d81c1999c",
+      "executable": false
+    },
     "src/core/features/operators/permissions.ts": {
       "sha256": "9d6ec5e18b92719ea6d8f11edfbb3575209c9b0e0e094b33b81504a37152b2a3",
       "executable": false
@@ -7041,6 +7049,10 @@
     },
     "src/core/features/statuspage-import/operating-notes.ts": {
       "sha256": "572fd4e4a8173c5e3bbc472723bfdf87d46ae66b495690f36ccaa5442c04fbf4",
+      "executable": false
+    },
+    "src/core/features/statuspage-import/operator-rows.ts": {
+      "sha256": "e780ca01b5c4d788334dd4ce92ca2de1fac613647e5f833a424f5de0bfd41447",
       "executable": false
     },
     "src/core/features/statuspage-import/ownership.repository.ts": {
@@ -8831,6 +8843,10 @@
       "sha256": "77de4902e78a410cfbf7e7340363f2163a16a7d0f9a12be9fe94e51b640783e2",
       "executable": false
     },
+    "tests/e2e/betterstack-documented-export.test.mjs": {
+      "sha256": "e1cc64b313b4e7381e5a06ef246d28ca1bd5ebc7bca861b8362dc54336867b10",
+      "executable": false
+    },
     "tests/e2e/channels-and-presets.test.mjs": {
       "sha256": "6764c0f9109c211af1ac60739a540e534e06449da01bc71c7aa496b10f8e56a2",
       "executable": false
@@ -9665,6 +9681,174 @@
     },
     "tests/fixtures/base/provider-edge.mjs": {
       "sha256": "19904b94d1c82c8661f30513ebe57175f1755afbde46e979589ddeedc865cd32",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/generate.mjs": {
+      "sha256": "24da123317e7e0f3d6101460e2719c20d863edd4ac9627ee9ea32fe4e2a0501e",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/README.md": {
+      "sha256": "42d99ab9f105b5f5726fa0531ae32798ec7cbf8fa7538a21fe1b476e2eb61cd1",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/resources-2.json": {
+      "sha256": "92228cf3e51731cc123fb8dda00b501eaac5faaced4704c45807b2a35811de8e",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/resources.json": {
+      "sha256": "ffffde661333c726363bafec2b04878cea8d9d260ac2501bb3918f19c7b5771c",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/sections.json": {
+      "sha256": "fe3843444fcf1c9d5d89d773057dba686aa24cbe1da3bb4a43ef08e3d80b0bfc",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-page.json": {
+      "sha256": "ea803820d742877a6b3d9abb2ffb5049de32866f35b1c47e9a05cc25ea2af344",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210500.json": {
+      "sha256": "5ae096030a6d45ccee1268729cd43062ba07c0dbab48a86ee78cc1b2e1e9e140",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210501.json": {
+      "sha256": "0f8613a822288b0f983f88a207fa0900d4afdf40a3561df8d2d0cf6aea33978c",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210502.json": {
+      "sha256": "9a6d874277fd7d7cbf52ba42cc59c045a615785d4e1d2aae8e7d7a46260b8b02",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210503.json": {
+      "sha256": "6a5684bfbe3e38e720b2765fbadfd8943f1f1a0b29afb19268761bfba9ad4e40",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210504.json": {
+      "sha256": "65929f5e1e3fdb9f2756c08a7969a69a8133fd12c21d5c9b9a7f09da59749e0f",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210505.json": {
+      "sha256": "3428830746d1e120e92b427da011df790725ae8c500f7611208659b275a2c547",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210506.json": {
+      "sha256": "4bfdd4d41097775caa6ecc22e5a6e1934ab3ba3acf3c99220cb846b42825909c",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210507.json": {
+      "sha256": "3d857e88e5c5490b772bca8b8de910e19b92b37ea65571dc466e310c5920c9c1",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210508.json": {
+      "sha256": "5b96acf4af345d2e9c683dcb775967d79ebddfb368b43d16a69e0a52c3241519",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210509.json": {
+      "sha256": "e856bf795a8bd679184412b665d84c3b1085d21cdfe982ba73c5aa17df2b4389",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210510.json": {
+      "sha256": "d346371e5aed9da085962369702f0bfdaba0952143ae1d9d4826a187868811db",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210511.json": {
+      "sha256": "100f543a1955a1db0f3d0664c6f42d49d7725ea01e17897ea57b3a275c3cdafd",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210512.json": {
+      "sha256": "c1494d5f15e8b72910ec89b6d7664d44f326e4cfa409b4abe08203f4c60f558e",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210513.json": {
+      "sha256": "01f6e4ba023a4db5653e2fd1ec22786571eca95a859d4d5c9d5239e211be88fb",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210514.json": {
+      "sha256": "2b2757c539fb8ccf46955642ebe9e7a248b30fcdff3b332b59935a989cede887",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210515.json": {
+      "sha256": "df033cfb4137682e62ad4357bf5a65d6cd8b1bc62da310192da8d71a73b3432a",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210516.json": {
+      "sha256": "c220652ffaeedc198cb7f1cdf45b0b17850f1f61ebf96ced2990903e72c61a2b",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210517.json": {
+      "sha256": "e8861ed1e70550f7df07d2aa463e7106a0a420469a3cf1584ab2cf47b7fa5942",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210518.json": {
+      "sha256": "55b3f7a97c110e17b52c2146625b48e4b5d58e1c3380fe2ecb852f1bc0a0e8fe",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210519.json": {
+      "sha256": "1e22ae0e80d4346c7fece0a5350187cc9a5b0bf143229ed575bdda57cc35b48e",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210520.json": {
+      "sha256": "331d66c6dff16d8f3eb386b1191a09d598d7af98cf09dd7c450a5f9bc4c488a6",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210521.json": {
+      "sha256": "5b9aee6145ecd6d39d4fc04e23ba4b49444680dee0b591e11697b980cded4a86",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210522.json": {
+      "sha256": "113fe2cfcc8690ad12bc472da1bc999f898e54843f5f282a3a1899c74353597f",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210523.json": {
+      "sha256": "151ba5235bca7806543f4f69fec35093c91eff017cade137a610e9b5daa1fc63",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210525.json": {
+      "sha256": "1c9b22b279a37882fac1a2c447afc816a086d195b9188af05738dd362215ca90",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-report-74210526.json": {
+      "sha256": "2c5870b0d25c0d1c3c57f7046d7bf624a3c26b6dfb19a65f292a7eaf5aff3355",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-reports-2.json": {
+      "sha256": "5a59197ff2cbf313290ba41292fc0159b18b9bea3734117db12282c6a19256c1",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-reports.json": {
+      "sha256": "7652ddb86a57314210524949ba132544e97902807c365719d73ffd0588f7eebc",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-updates-74210500.json": {
+      "sha256": "34ccbd871a11654b38bbf10ee6b2fc1ce41182bdd12744dbc7edee724e1c7667",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-updates-74210524-2.json": {
+      "sha256": "c7ff9fbec0995a96731e0795605cb4074bede886c60ed283e374636c234232b2",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/status-updates-74210524.json": {
+      "sha256": "bd60a164d54458f2f8d375210f8a8ebdda2878afbf26a8fd4117f9fffc74a3d8",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/subscribers-2.json": {
+      "sha256": "e3de289efb1dd9bee01c18b13c5d0d7314d04b08886f522eb4cda6f5d358bd21",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/subscribers-3.json": {
+      "sha256": "2779d425dda061e46ab552981f4c0a1d3736c04808709eb59033c8ec80c03289",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/subscribers.json": {
+      "sha256": "dda9ca778ada44294ad0a570f10c5fd29dd004097897b61a60752d010ebb710d",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/team-members-2.json": {
+      "sha256": "a4683009c37783faf2ae03f2e3e22e835d219cf71362ea47d1159ad284c3cd2a",
+      "executable": false
+    },
+    "tests/fixtures/betterstack/cw2/team-members.json": {
+      "sha256": "5a30bc2f8cc9865f37e6ff94fdabc116c2ee8665f68ffb25982d2851a78fccc3",
       "executable": false
     },
     "tests/fixtures/betterstack/generate.mjs": {
