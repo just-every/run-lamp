@@ -1,0 +1,412 @@
+[
+  {
+    "id": "nm0000000004",
+    "page_id": "nacrepage001",
+    "name": "East route certificate renewal",
+    "status": "scheduled",
+    "impact": "maintenance",
+    "created_at": "2026-12-05T22:00:00-05:00",
+    "updated_at": "2026-12-05T22:00:11-05:00",
+    "resolved_at": null,
+    "scheduled_for": "2026-12-09T22:00:00-05:00",
+    "scheduled_until": "2026-12-09T23:45:00-05:00",
+    "scheduled_auto_in_progress": true,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000004",
+    "components": [
+      {
+        "id": "nc0000000001",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Broker ingress",
+        "description": "Accepts dispatch batches from regional agents.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000002",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Delivery routing",
+        "description": "Finds the next reachable destination on a route.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000004001",
+        "incident_id": "nm0000000004",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-12-05T22:00:00-05:00",
+        "created_at": "2026-12-05T22:00:08-05:00",
+        "updated_at": "2026-12-05T22:00:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "nm0000000003",
+    "page_id": "nacrepage001",
+    "name": "Archival reader refresh",
+    "status": "completed",
+    "impact": "maintenance",
+    "created_at": "2026-11-16T01:00:00-05:00",
+    "updated_at": "2026-11-20T02:45:11-05:00",
+    "resolved_at": "2026-11-20T02:45:00-05:00",
+    "scheduled_for": "2026-11-20T01:00:00-05:00",
+    "scheduled_until": "2026-11-20T02:45:00-05:00",
+    "scheduled_auto_in_progress": false,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000003",
+    "components": [
+      {
+        "id": "nc0000000008",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Bulk archives",
+        "description": "Cold storage for completed delivery runs.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000010",
+        "page_id": "nacrepage001",
+        "group_id": null,
+        "group": false,
+        "name": "Recherche Montréal",
+        "description": "Rider and route search, including French and Arabic aliases.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000003004",
+        "incident_id": "nm0000000003",
+        "status": "completed",
+        "body": "All checks passed and the dispatch desk has closed the window.",
+        "display_at": "2026-11-20T02:45:00-05:00",
+        "created_at": "2026-11-20T02:45:08-05:00",
+        "updated_at": "2026-11-20T02:45:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000010",
+            "name": "Recherche Montréal",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          }
+        ]
+      },
+      {
+        "id": "nv0000003003",
+        "incident_id": "nm0000000003",
+        "status": "verifying",
+        "body": "The change is complete. The desk is checking the affected routes.",
+        "display_at": "2026-11-20T02:15:00-05:00",
+        "created_at": "2026-11-20T02:15:08-05:00",
+        "updated_at": "2026-11-20T02:15:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      },
+      {
+        "id": "nv0000003002",
+        "incident_id": "nm0000000003",
+        "status": "in_progress",
+        "body": "Operators have started the published work.",
+        "display_at": "2026-11-20T01:00:00-05:00",
+        "created_at": "2026-11-20T01:00:08-05:00",
+        "updated_at": "2026-11-20T01:00:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          },
+          {
+            "code": "nc0000000010",
+            "name": "Recherche Montréal",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          }
+        ]
+      },
+      {
+        "id": "nv0000003001",
+        "incident_id": "nm0000000003",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-11-16T01:00:00-05:00",
+        "created_at": "2026-11-16T01:00:08-05:00",
+        "updated_at": "2026-11-16T01:00:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "nm0000000002",
+    "page_id": "nacrepage001",
+    "name": "November clock change rehearsal",
+    "status": "completed",
+    "impact": "maintenance",
+    "created_at": "2026-10-28T00:50:00-04:00",
+    "updated_at": "2026-11-01T01:35:11-05:00",
+    "resolved_at": "2026-11-01T01:35:00-05:00",
+    "scheduled_for": "2026-11-01T00:50:00-04:00",
+    "scheduled_until": "2026-11-01T01:35:00-05:00",
+    "scheduled_auto_in_progress": true,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000002",
+    "components": [
+      {
+        "id": "nc0000000005",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Identité / SSO",
+        "description": "Sign-in and access checks for dispatch operators.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000002004",
+        "incident_id": "nm0000000002",
+        "status": "completed",
+        "body": "All checks passed and the dispatch desk has closed the window.",
+        "display_at": "2026-11-01T01:35:00-05:00",
+        "created_at": "2026-11-01T01:35:08-05:00",
+        "updated_at": "2026-11-01T01:35:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          }
+        ]
+      },
+      {
+        "id": "nv0000002003",
+        "incident_id": "nm0000000002",
+        "status": "verifying",
+        "body": "The change is complete. The desk is checking the affected routes.",
+        "display_at": "2026-11-01T01:05:00-05:00",
+        "created_at": "2026-11-01T01:05:08-05:00",
+        "updated_at": "2026-11-01T01:05:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      },
+      {
+        "id": "nv0000002002",
+        "incident_id": "nm0000000002",
+        "status": "in_progress",
+        "body": "Operators have started the published work.",
+        "display_at": "2026-11-01T00:50:00-04:00",
+        "created_at": "2026-11-01T00:50:08-04:00",
+        "updated_at": "2026-11-01T00:50:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          }
+        ]
+      },
+      {
+        "id": "nv0000002001",
+        "incident_id": "nm0000000002",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-10-28T00:50:00-04:00",
+        "created_at": "2026-10-28T00:50:08-04:00",
+        "updated_at": "2026-10-28T00:50:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "nm0000000001",
+    "page_id": "nacrepage001",
+    "name": "Ledger partition rotation",
+    "status": "completed",
+    "impact": "maintenance",
+    "created_at": "2026-10-08T01:30:00-04:00",
+    "updated_at": "2026-10-12T03:15:11-04:00",
+    "resolved_at": "2026-10-12T03:15:00-04:00",
+    "scheduled_for": "2026-10-12T01:30:00-04:00",
+    "scheduled_until": "2026-10-12T03:15:00-04:00",
+    "scheduled_auto_in_progress": true,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000001",
+    "components": [
+      {
+        "id": "nc0000000003",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Receipt ledger",
+        "description": "Customer delivery receipts and acknowledgements.",
+        "position": 3,
+        "status": "partial_outage",
+        "showcase": true,
+        "only_show_if_degraded": true,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000007",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Billing exports",
+        "description": "Itemized usage reports for fleet owners.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000001004",
+        "incident_id": "nm0000000001",
+        "status": "completed",
+        "body": "All checks passed and the dispatch desk has closed the window.",
+        "display_at": "2026-10-12T03:15:00-04:00",
+        "created_at": "2026-10-12T03:15:08-04:00",
+        "updated_at": "2026-10-12T03:15:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          }
+        ]
+      },
+      {
+        "id": "nv0000001003",
+        "incident_id": "nm0000000001",
+        "status": "verifying",
+        "body": "The change is complete. The desk is checking the affected routes.",
+        "display_at": "2026-10-12T02:45:00-04:00",
+        "created_at": "2026-10-12T02:45:08-04:00",
+        "updated_at": "2026-10-12T02:45:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      },
+      {
+        "id": "nv0000001002",
+        "incident_id": "nm0000000001",
+        "status": "in_progress",
+        "body": "Operators have started the published work.",
+        "display_at": "2026-10-12T01:30:00-04:00",
+        "created_at": "2026-10-12T01:30:08-04:00",
+        "updated_at": "2026-10-12T01:30:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          },
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          }
+        ]
+      },
+      {
+        "id": "nv0000001001",
+        "incident_id": "nm0000000001",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-10-08T01:30:00-04:00",
+        "created_at": "2026-10-08T01:30:08-04:00",
+        "updated_at": "2026-10-08T01:30:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  }
+]

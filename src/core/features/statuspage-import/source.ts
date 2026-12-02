@@ -1,4 +1,7 @@
+import { completeStatuspageGroups } from "./statuspage-groups";
+import { readComponentUptime, uptimeFilename, type StatuspageUptime } from "./component-uptime";
 import { z } from "zod";
+import { captureIdentities, type CaptureOverlap } from "./capture-identities";
 import { readVisibility, visibilityFiles } from "./visibility";
 import { readFileSource } from "../../../../modules/import-kit/src/readers/index.ts";
 import type { SourceArtifact, SourceRecord } from "../../../../modules/import-kit/src/types.ts";
@@ -20,12 +23,16 @@ const incidentStatus = z.enum(["investigating", "identified", "monitoring", "res
 
 const shapes = {
   group: { id, name: text, description: text.nullable().optional(), components: z.array(id), position: z.coerce.number().int(), created_at: time, updated_at: time.optional() },
-  component: { id, name: text, description: text.nullable().optional(), group_id: id.nullable().optional(), group: z.boolean().optional(), position: z.number().int(), status: componentStatus, showcase: z.boolean().optional(), only_show_if_degraded: z.boolean().optional(), created_at: time, updated_at: time.optional() },
-  update: { id, status: incidentStatus, body: text.nullable(), created_at: time, display_at: time.nullable().optional(), affected_components: z.array(z.object({ code: id, name: text.optional(), old_status: componentStatus.optional(), new_status: componentStatus })).nullable().optional() },
-  incident: { id, name: text, status: incidentStatus, impact: z.string().optional(), created_at: time, resolved_at: time.nullable().optional(), scheduled_for: time.nullable().optional(), scheduled_until: time.nullable().optional(), scheduled_auto_in_progress: z.boolean().nullish(), scheduled_auto_completed: z.boolean().nullish(), postmortem_body: z.unknown().optional(), postmortem_published_at: z.unknown().optional(), components: z.array(z.object({ id })).optional(), incident_updates: z.array(z.unknown()) },
+  component: { id, name: text, description: text.nullable().optional(), group_id: id.nullable().optional(), group: z.boolean().optional(), start_date: z.iso.date().nullish(), position: z.number().int(), status: componentStatus, showcase: z.boolean().optional(), only_show_if_degraded: z.boolean().optional(), created_at: time, updated_at: time.optional() },
+  update: { id, status: incidentStatus, body: text.nullable(), created_at: time, updated_at: time.optional(), display_at: time.nullable().optional(), affected_components: z.array(z.object({ code: id, name: text.optional(), old_status: componentStatus.optional(), new_status: componentStatus })).nullable().optional() },
+  incident: { id, name: text, status: incidentStatus, impact: z.string().optional(), created_at: time, started_at: time.nullish(), updated_at: time.optional(), metadata: z.unknown().optional(), resolved_at: time.nullable().optional(), scheduled_for: time.nullable().optional(), scheduled_until: time.nullable().optional(), scheduled_auto_in_progress: z.boolean().nullish(), scheduled_auto_completed: z.boolean().nullish(),
+    scheduled_remind_prior: z.boolean().nullish(), auto_transition_deliver_notifications_at_start: z.boolean().nullish(), auto_transition_deliver_notifications_at_end: z.boolean().nullish(),
+    auto_transition_to_maintenance_state: z.boolean().nullish(), auto_transition_to_operational_state: z.boolean().nullish(), postmortem_body: z.unknown().optional(), postmortem_published_at: z.unknown().optional(), components: z.array(z.object({ id })).optional(), incident_updates: z.array(z.unknown()) },
   template: { id, name: z.string(), title: z.string(), body: z.string(), group_id: id.nullable().optional(), group: z.object({ id, name: z.string() }).nullable().optional(), update_status: z.string(), should_send_notifications: z.boolean().nullable().optional(), components: z.array(z.object({ id, status: z.string() }).passthrough()), created_at: time.optional() },
   templateGroup: { id, name: z.string() },
-  subscriber: { id, incident_id: id.nullable().optional(), mode: z.string(), email: z.string().max(320).nullable().optional(), quarantined_at: time.nullable().optional(), components: z.array(id).nullable().optional(), created_at: time.optional() },
+  subscriber: { id, incident_id: id.nullable().optional(), mode: z.string(), email: z.string().max(320).nullish(),
+    endpoint: z.string().max(2048).nullish(), phone_number: z.string().max(100).nullish(), phone_country: z.string().max(10).nullish(),
+    display_phone_number: z.string().max(100).nullish(), page_access_user_id: id.nullish(), purge_at: time.nullish(), quarantined_at: time.nullable().optional(), components: z.array(id).nullable().optional(), created_at: time.optional() },
 };
 // Undocumented fields pass through to the retained source; only these are read.
 export const sourceSchemas = {
@@ -46,7 +53,8 @@ export type SourceUpdate = z.infer<z.ZodObject<typeof shapes.update>> & {
   authored_status?: null;
 };
 export type SourceIncident = Omit<z.infer<z.ZodObject<typeof shapes.incident>>, "incident_updates" | "status"> & { status: z.infer<z.ZodObject<typeof shapes.incident>>["status"] | "cancelled"; incident_updates: SourceUpdate[] };
-export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>>;
+export type SubscriberCohort = "active" | "unconfirmed" | "quarantined" | "unsubscribed";
+export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>> & { sourceCohort?: SubscriberCohort };
 export type SourceTemplate = z.infer<z.ZodObject<typeof shapes.template>>;
 export type SourceTemplateGroup = z.infer<z.ZodObject<typeof shapes.templateGroup>>;
 export interface SorrySourceTemplate {
@@ -54,6 +62,8 @@ export interface SorrySourceTemplate {
   component_id?: string | null; created_at: string; updated_at?: string;
 }
 export interface SourceData {
+  statuspageUptime?: Record<string, StatuspageUptime[]>;
+  page?: Record<string, unknown>;
   sorryTemplates?: SorrySourceTemplate[];
   templates?: SourceTemplate[]; templateGroups?: SourceTemplateGroup[]; groups: SourceGroup[]; components: SourceComponent[]; incidents: SourceIncident[]; maintenance: SourceIncident[]; subscribers: SourceSubscriber[];
   /** Group headings and ungrouped components use a shared position on the source page. */
@@ -63,13 +73,20 @@ export interface SourceData {
    * with an empty created_at began, as far as Lamp knows, with the import. */
   publicFeed?: true;
 }
-export interface ReadSource { namespace?: string; accounting?: import("./rows").Accounting[]; publicAddresses?: Record<string, string[]>; sourceInfo?: { label: string; pageId: string; publicUrl: string }; records: SourceRecord[]; artifacts: SourceArtifact[]; data: SourceData; origins: Map<string, SourceArtifact> }
+export interface ReadSource { overlaps?: Map<string, CaptureOverlap>; namespace?: string; accounting?: import("./rows").Accounting[]; publicAddresses?: Record<string, string[]>; sourceInfo?: { label: string; pageId: string; publicUrl: string }; records: SourceRecord[]; artifacts: SourceArtifact[]; data: SourceData; origins: Map<string, SourceArtifact> }
 
+const cohortFile = /^subscribers-(active|unconfirmed|quarantined|unsubscribed)(?:-\d{1,3})?\.json$/u;
+/** Statuspage returns the same Subscriber shape for every state. Only the
+ * filtered request that supplied the file establishes confirmation. Its
+ * default listing contains active subscriptions. */
+export function subscriberCohort(file: string): SubscriberCohort {
+  return (cohortFile.exec(file)?.[1] ?? "active") as SubscriberCohort;
+}
 const incidentSubscriberFile = /^incident-subscribers-([A-Za-z0-9_-]{1,64})\.json$/u;
 const fileName = /^(component-groups|components|incidents-scheduled|incidents|subscribers|incident-templates|incident-template-groups)(?:-(\d{1,3}))?\.json$/u;
 
 function resourceOf(name: string): Resource {
-  if (incidentSubscriberFile.test(name)) return "subscribers";
+  if (incidentSubscriberFile.test(name) || cohortFile.test(name)) return "subscribers";
   const match = fileName.exec(name);
   if (!match) throw new Error(`${name}: name each saved response <resource>.json or <resource>-<page>.json, where resource is one of ${resources.join(", ")}.`);
   return match[1] as Resource;
@@ -92,15 +109,18 @@ export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource
     size += new TextEncoder().encode(file.text).length;
   }
   if (size > importLimits.maxBytes) throw new Error("Saved responses exceed the 8 MiB total limit.");
-  const visibility = await readVisibility(files);
-  const dataFiles = files.filter(file => !visibilityFiles.has(file.name));
+  const { artifacts: visibility, pageRecord } = await readVisibility(files);
+  const dataFiles = files.filter(file => !visibilityFiles.has(file.name) && !uptimeFilename.test(file.name));
   if (!dataFiles.some((file) => resourceOf(file.name) === "components")) throw new Error("Include components.json: every import starts from the page's components.");
 
   const data: SourceData = { templates: [], templateGroups: [], groups: [], components: [], incidents: [], maintenance: [], subscribers: [], sharedComponentPositions: true };
-  const records: SourceRecord[] = [];
+  data.page = pageRecord.payload as Record<string, unknown>;
+  const records: SourceRecord[] = [pageRecord];
   const artifacts: SourceArtifact[] = [...visibility];
   const origins = new Map<string, SourceArtifact>();
-  const seen = new Set<string>();
+  origins.set(`page:${pageRecord.sourceId}`, visibility[0]);
+  const identities = captureIdentities(pageRecord.sourceId);
+  const headings: Array<{ record: SourceRecord; artifact: SourceArtifact }> = [];
   for (const file of [...dataFiles].sort((a, b) => a.name.localeCompare(b.name))) {
     const resource = resourceOf(file.name);
     const followedIncident = incidentSubscriberFile.exec(file.name)?.[1];
@@ -129,11 +149,12 @@ export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource
     const artifact = read.artifacts[0];
     artifacts.push(artifact);
     for (const record of read.records) {
-      if (record.kind === "group-component") continue;
+      if (!identities.include(record, file.name, record.kind === "subscriber" ? subscriberCohort(file.name) : undefined)) continue;
+      if (record.kind === "group-component") {
+        headings.push({ record, artifact });
+        continue;
+      }
       const key = `${record.kind}:${record.sourceId}`;
-      // The incidents list and the scheduled list can both carry one maintenance.
-      if (seen.has(key)) continue;
-      seen.add(key);
       origins.set(key, artifact);
       records.push(record);
       const raw = record.payload as Record<string, unknown>;
@@ -143,18 +164,29 @@ export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource
       else if (record.kind === "component") data.components.push(sourceSchemas.component.parse(raw));
       else if (record.kind === "subscriber") {
         const subscriber = sourceSchemas.subscriber.parse(raw);
-        data.subscribers.push({ ...subscriber, ...(followedIncident ? { incident_id: followedIncident } : {}) });
+        data.subscribers.push({ ...subscriber, sourceCohort: subscriberCohort(file.name), ...(followedIncident ? { incident_id: followedIncident } : {}) });
       }
       else {
         const incident = sourceSchemas.incident.parse(raw);
-        const parsed = { ...incident, incident_updates: incident.incident_updates.map((update) => sourceSchemas.update.parse(update)) } as SourceIncident;
+        const updates = incident.incident_updates.flatMap(rawUpdate => {
+          const update = sourceSchemas.update.parse(rawUpdate);
+          return identities.includeUpdate(update, rawUpdate, record, file.name) ? [update] : [];
+        });
+        const parsed = { ...incident, incident_updates: updates } as SourceIncident;
         (record.kind === "maintenance" ? data.maintenance : data.incidents).push(parsed);
       }
     }
   }
+  completeStatuspageGroups(data, headings, records, origins);
+  const uptimeFiles = files.filter(file => uptimeFilename.test(file.name));
+  if (uptimeFiles.length) {
+    const uptime = await readComponentUptime(uptimeFiles, new Set(data.components.map(component => component.id)));
+    data.statuspageUptime = uptime.byComponent;
+    artifacts.push(...uptime.artifacts);
+  }
   if(data.subscribers.length>importLimits.maxSubscriberRecords)throw new Error(`Import limit: ${importLimits.maxSubscriberRecords} subscriber records.`);
   if(records.length-data.subscribers.length>importLimits.maxOtherRecords)throw new Error(`Import limit: ${importLimits.maxOtherRecords} other source records.`);
-  return { records, artifacts, data, origins };
+  return { records, artifacts, data, origins, overlaps: identities.overlaps };
 }
 
 /** The API-key path: GET only, from Statuspage's fixed API origin, following
@@ -175,16 +207,15 @@ export async function fetchSavedResponses(input: { pageId: string; apiKey: strin
   }
   await readVisibility(files);
   const perPage = 100;
-  const paths: Partial<Record<Resource, string>> = { "incident-templates": "incident_templates", "component-groups": "component-groups", components: "components", incidents: "incidents", "incidents-scheduled": "incidents/scheduled", subscribers: "subscribers" };
+  const paths: Partial<Record<Resource, string>> = { "incident-templates": "incident_templates", "component-groups": "component-groups", components: "components", incidents: "incidents", "incidents-scheduled": "incidents/scheduled" };
   // The management API exposes templates but no documented template-group read.
   // Group names can accompany saved responses or an embedded source group.
-  for (const resource of resources.filter((resource) => resource !== "incident-template-groups")) {
-    const subscribers:unknown[]=[];
-    const maxPages=Math.floor((resource==="subscribers"?importLimits.maxSubscriberRecords:importLimits.maxOtherRecords)/perPage)+1;
+  for (const resource of resources.filter((resource) => resource !== "incident-template-groups" && resource !== "subscribers")) {
+    const maxPages=Math.floor(importLimits.maxOtherRecords/perPage)+1;
     for (let page = 1; page <= maxPages; page += 1) {
       const url = new URL(`/v1/pages/${input.pageId}/${paths[resource]}`, origin);
       url.searchParams.set("page", String(page));
-      url.searchParams.set(resource === "incidents" || resource === "subscribers" ? "limit" : "per_page", String(perPage));
+      url.searchParams.set(resource === "incidents" ? "limit" : "per_page", String(perPage));
       const response = await fetcher(url, { method: "GET", redirect: "manual", headers: { Authorization: `OAuth ${input.apiKey}`, Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
       if (response.status === 401 || response.status === 403) throw new Error("Statuspage refused the API key. Check the key and the page ID.");
       if (!response.ok) throw new Error(`Statuspage answered ${response.status} for ${resource}.`);
@@ -195,17 +226,36 @@ export async function fetchSavedResponses(input: { pageId: string; apiKey: strin
         const row = sourceSchemas.incident.parse(raw);
         if (!isMaintenance(row) && !["resolved", "postmortem"].includes(row.status)) unresolved.add(row.id);
       }
-      if(resource==="subscribers")subscribers.push(...rows);
-      else files.push({ name: page === 1 ? `${resource}.json` : `${resource}-${page}.json`, text: body });
+      files.push({ name: page === 1 ? `${resource}.json` : `${resource}-${page}.json`, text: body });
       if (rows.length < perPage) break;
       if(page===maxPages)throw new Error(`Statuspage ${resource} exceeds the import limit; nothing was truncated.`);
     }
-    if(resource==="subscribers")files.push({name:"subscribers.json",text:JSON.stringify(subscribers)});
+  }
+  let subscriberCount = 0;
+  for (const cohort of ["active", "unconfirmed", "quarantined", "unsubscribed"] as const) {
+    const unsubscribed = cohort === "unsubscribed";
+    const subscribers: unknown[] = [];
+    // The subscriber search uses zero-based page offsets; the historical
+    // unsubscribed endpoint uses the common page/per_page collection.
+    for (let page = unsubscribed ? 1 : 0; ; page++) {
+      const url = new URL(`/v1/pages/${input.pageId}/subscribers${unsubscribed ? "/unsubscribed" : ""}`, origin);
+      if (!unsubscribed) url.searchParams.set("state", cohort);
+      url.searchParams.set("page", String(page));
+      url.searchParams.set(unsubscribed ? "per_page" : "limit", String(perPage));
+      const response = await fetcher(url, { method: "GET", redirect: "manual", headers: { Authorization: `OAuth ${input.apiKey}`, Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error(`Statuspage answered ${response.status} for ${cohort} subscribers.`);
+      const rows: unknown = JSON.parse(bounded(await response.text()));
+      if (!Array.isArray(rows)) throw new Error(`Statuspage returned an undocumented ${cohort} subscriber response.`);
+      subscriberCount += rows.length;
+      if (subscriberCount > importLimits.maxSubscriberRecords) throw new Error("Statuspage subscribers exceed the import limit; nothing was truncated.");
+      subscribers.push(...rows);
+      if (rows.length < perPage) break;
+    }
+    files.push({ name: cohort === "active" ? "subscribers.json" : `subscribers-${cohort}.json`, text: JSON.stringify(subscribers) });
   }
   // Incident followers have their own Statuspage resource. Only unresolved
   // incidents can still produce live updates after the move; resolved history
   // never resurrects a subscriber or sends a replay notification.
-  let incidentSubscriberCount = 0;
   for (const incidentId of unresolved) {
     if (!/^[A-Za-z0-9_-]{1,64}$/u.test(incidentId)) throw new Error("Statuspage returned an unsupported incident identity.");
     const subscribers: unknown[] = [];
@@ -219,8 +269,8 @@ export async function fetchSavedResponses(input: { pageId: string; apiKey: strin
       const rows = JSON.parse(bounded(await response.text())) as unknown;
       if (!Array.isArray(rows)) throw new Error("Statuspage returned an undocumented incident-subscriber response.");
       subscribers.push(...rows);
-      incidentSubscriberCount += rows.length;
-      if (incidentSubscriberCount > importLimits.maxSubscriberRecords) throw new Error("Statuspage incident subscribers exceed the import limit; nothing was truncated.");
+      subscriberCount += rows.length;
+      if (subscriberCount > importLimits.maxSubscriberRecords) throw new Error("Statuspage incident subscribers exceed the import limit; nothing was truncated.");
       if (rows.length < perPage) break;
       if (page === maxPages) throw new Error("Statuspage incident subscribers exceed the import limit; nothing was truncated.");
     }

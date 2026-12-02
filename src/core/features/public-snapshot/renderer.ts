@@ -1,3 +1,4 @@
+import type { UptimeFigures } from "../statuspage-import/component-uptime";
 import { statusPagePrefix } from "../page-settings/page-selection";
 import { componentStateLabel } from "../../shared/component-state-label";
 import { themeSchema } from "../../shared/page-theme";
@@ -62,6 +63,8 @@ interface PublicComponent {
   region?: string | null;
   onlyShowIfDegraded?: boolean;
   uptimeStartDate?: string | null;
+  statuspageUptime?: UptimeFigures[];
+  groupDescription?: string;
   note: string;
   hideUptime?: boolean;
   groupId: string | null;
@@ -86,7 +89,7 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
     // COMP-006 fixes individual component derivation. The rollup policy is
     // deliberately only for the single overall page status.
     state: mostSevereState(claims.get(component.id) ?? []),
-    hideUptime: theme.hiddenUptimeComponentIds.includes(component.id),
+    hideUptime: component.showcase === false || theme.hiddenUptimeComponentIds.includes(component.id),
     uptime: includeUptime ? computeUptime(source, component.id, now, source.settings.timezone, policies, component.uptimeStartDate, uptimeWindow, calendar) : { percentage: null, trackingSince: null, coverageDays: 0, coverageMinutes: 0, marks: [] },
   }));
   if (theme.historyDays !== REPORTING_DAYS) for (const component of components) component.uptime.marks = component.uptime.marks.slice(-theme.historyDays);
@@ -161,7 +164,7 @@ function pageShell(title: string, body: string, model: ReturnType<typeof toPubli
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
   const websiteLink = website ? `<a href="${escapeHtml(website.href)}">← ${escapeHtml(website.hostname)}</a>` : "";
   const meta = `<p class="page-meta">${websiteLink}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}">Times shown in ${escapeHtml(pageZoneName(settings.timezone))}</span></p>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body class="lamp-public"><main class="page${current === "root" ? " root-page" : ""}">${themeChrome(model.theme, "header")}${masthead}${slotMarkup(slots, "status-page.header.after.v1", model)}${body}${meta}<footer data-lamp-footer>${themeChrome(model.theme, "footer")}${slotMarkup(slots, "status-page.footer.before.v1", model)}${publicSupportBlock(model.theme.publicFooter)}${footerResources(model)}${footerSignIn(model.theme.publicFooter?.showOperatorSignIn, signIn ?? "/signin")}${settings.footerCreditEnabled ? `${model.theme.publicFooter?.showOperatorSignIn !== false ? " · " : ""}Powered by Lamp` : ""}</footer></main><script src="/assets/status-page.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${model.theme.hideFromSearch ? '<meta name="robots" content="noindex">' : ""}<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/status-page.css"></head><body class="lamp-public"><main class="page${current === "root" ? " root-page" : ""}">${themeChrome(model.theme, "header")}${masthead}${slotMarkup(slots, "status-page.header.after.v1", model)}${body}${meta}<footer data-lamp-footer>${themeChrome(model.theme, "footer")}${slotMarkup(slots, "status-page.footer.before.v1", model)}${publicSupportBlock(model.theme.publicFooter)}${footerResources(model)}${footerSignIn(model.theme.publicFooter?.showOperatorSignIn, signIn ?? "/signin")}${settings.footerCreditEnabled ? `${model.theme.publicFooter?.showOperatorSignIn !== false ? " · " : ""}Powered by Lamp` : ""}</footer></main><script src="/assets/status-page.js" defer></script></body></html>`;
 }
 
 function timelineEntry(kind: "incident" | "maintenance" | "resolved", body: string) {

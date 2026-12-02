@@ -77,6 +77,15 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     const portableIncidentSubscribers=await preparePortableIncidentSubscribers({db,codec,now});
     const portableMetrics=await preparePortableMetrics({env:current.env,native,cookie:oldCookie});
     const portableRules = await preparePortableAlertRules({ env: current.env, native, cookie: oldCookie });
+    // A reviewed Move in owns the settings before-image on this installation.
+    // The current presentation is product data and travels without that authority.
+    await db.batch([
+      db.prepare(`INSERT INTO statuspage_import_page_baselines(id,before_json)
+        SELECT id,json_object('id',id,'page_name',page_name,'tagline',tagline,'timezone',timezone,
+          'accent_color',accent_color,'theme',theme,'email_branding',email_branding) FROM page_settings WHERE id='default'`),
+      db.prepare("INSERT INTO statuspage_import_page_targets(id,revision) VALUES('default','portable-page-revision')"),
+      db.prepare("UPDATE page_settings SET page_name='Moved status page' WHERE id='default'"),
+    ]);
     const sourceHistory = await captureArchiveHistory(current.env);
     await db.prepare("UPDATE oa_auth_settings SET idp_sign_in=1,required_provider='google' WHERE singleton=1").run();
     await current.dispose(); current = null;
@@ -86,6 +95,9 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assertArchiveHistory(sourceHistory, firstExport);
     for await (const record of fileRecords(join(directory, 'installation.rer'))) {
       if (record.kind !== 'manifest') continue;
+      for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets']) {
+        assert.ok(!record.tables.some(row => row.name === table), table + ' stays with local import custody');
+      }
       assert.equal(record.tables.find(table => table.name === 'incident_subscriptions')?.count, 2);
       assert.equal(record.tables.find(table => table.name === 'incident_follow_settings')?.count, 1);
       assert.equal(record.tables.find(table => table.name === 'report_notification_deliveries')?.count, 1);
@@ -128,6 +140,10 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assert.deepEqual(await archivedProduct(join(directory, 'restored.rer')), firstExport, 'clean restore and re-export preserve every archived entity and original object byte');
     current = await proxy(target);
     const restored = current.env.DB, fresh = authFixture(restored);
+    assert.equal(await restored.prepare("SELECT page_name FROM page_settings WHERE id='default'").first('page_name'), 'Moved status page');
+    for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets']) {
+      assert.equal(await restored.prepare(`SELECT count(*) AS n FROM ${table}`).first('n'), 0, table + ' is empty after restoring');
+    }
     assert.equal((await fresh.handle(fresh.request('/auth/bootstrap', { method: 'POST', body: { token: setupToken, displayName: 'Replacement' } }))).status, 409);
     assert.equal(await fresh.auth.getSession(fresh.request('/auth/session', { cookie: oldCookie })), null);
     const cookie = await fresh.signIn();

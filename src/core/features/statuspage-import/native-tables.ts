@@ -9,13 +9,14 @@ export const tablesOf = (kind: string): Record<string, string> => {
   if (kind === "source") return sourceTables;
   const tables = entityTables[kind as keyof typeof entityTables];
   if (!tables) throw new Error("Unsupported import native kind.");
+  if (kind === "subscriber") return { ...tables, sms_subscriptions: "subscriber_id" };
   if (kind === "component") return { ...tables, component_standing_claims: "component_id" };
   if (kind === "maintenance") return { ...tables, import_maintenance_updates: "maintenance_id", maintenance_automation: "maintenance_id" };
   return tables;
 };
 // A missing child keeps the value hash of a journal that did not seal it.
 export const optionalNativeTables = new Set([
-  "import_maintenance_updates", "maintenance_automation", "component_standing_claims", "incident_reports", "incident_subscriptions",
+  "import_maintenance_updates", "maintenance_automation", "component_standing_claims", "incident_reports", "incident_subscriptions", "sms_subscriptions",
 ]);
 
 // Keep both automation fields in every fence, even for a sidecar-free journal.
@@ -25,7 +26,7 @@ export const fixedNativeColumns: Record<string, string[] | undefined> = {
 
 export const nativeKinds = [...Object.keys(entityTables), "source"];
 /** Kinds newer than the shared marker table's kind check keep their own. */
-const ownMarkers: Record<string, string> = { template: "statuspage_import_template_targets", "update-template": "statuspage_import_update_template_targets", source: "statuspage_import_source_targets" };
+const ownMarkers: Record<string, string> = { page: "statuspage_import_page_targets", template: "statuspage_import_template_targets", "update-template": "statuspage_import_update_template_targets", source: "statuspage_import_source_targets" };
 export const markerTable = (kind: string) => ownMarkers[kind] ?? "statuspage_import_targets";
 export const markerWhere = (kind: string) => kind in ownMarkers ? { sql: "id=?", params: [] as string[] } : { sql: "kind=? AND id=?", params: [kind] };
 /** Every import marker as (kind, id, revision). */
@@ -34,7 +35,8 @@ export const allMarkers = ["SELECT kind,id,revision FROM statuspage_import_targe
 /** Defaults added after old import journals were sealed do not constitute an
  * owner edit: a native value equal to its default reads as absent. */
 export const sealedDefaults: Record<string, Row> = {
-  components: { only_show_if_degraded: 0, uptime_start_date: null, region: null, page_order: null },
+  component_groups: { description: null },
+  components: { statuspage_uptime_json: null, statuspage_showcase: null, only_show_if_degraded: 0, uptime_start_date: null, region: null, page_order: null },
   // Nullable vendor attribution leaves sealed component history unchanged.
   // An actual attributed source remains an edit protected by custody and undo.
   component_state_history: { source_name: null, source_url: null },

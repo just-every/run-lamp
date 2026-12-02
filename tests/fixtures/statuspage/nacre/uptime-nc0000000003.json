@@ -1,0 +1,10 @@
+{
+  "id": "nc0000000003",
+  "name": "Receipt ledger",
+  "range_start": "2026-11-01",
+  "range_end": "2026-11-30",
+  "uptime_percentage": 100.0,
+  "major_outage": 0,
+  "partial_outage": 0,
+  "warnings": []
+}

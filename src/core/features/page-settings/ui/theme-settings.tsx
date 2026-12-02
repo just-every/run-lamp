@@ -1,13 +1,9 @@
 import { componentStateLabel } from "../../../shared/component-state-label";
-import type { PageTheme } from "../../../shared/page-theme";
+import { initialPalette, type PageTheme } from "../../../shared/page-theme";
 import type { PageSettingsView } from "../service";
 import { ThemeLinks } from "./theme-links";
 import { ThemeAsset } from "./theme-assets";
 
-const initialPalette: NonNullable<PageTheme["palette"]> = {
-  background: "#f8f6f0", surface: "#ffffff", text: "#182d24", link: "#165b3e",
-  operational: "#166744", degraded: "#805600", partial: "#985100", major: "#a12b20", maintenance: "#37588b",
-};
 const colors: Array<[keyof NonNullable<PageTheme["palette"]>, string]> = [
   ["background", "Background"], ["surface", "Surface"], ["text", "Text"], ["link", "Links"],
   ["operational", componentStateLabel("Operational")], ["degraded", componentStateLabel("Degraded performance")],
@@ -28,6 +24,7 @@ export function ThemeSettings({ value, saved, components, onChange, onSettings, 
     {Boolean(saved.themeRemovals?.length) && <div className="capability-note" role="status"><div>
       <p>Removed from your saved theme:</p><ul>{saved.themeRemovals!.map((removal, index) => <li key={index}>{removal}</li>)}</ul>
     </div></div>}
+    <label className="checkbox-label"><input type="checkbox" checked={value.hideFromSearch ?? false} onChange={event => edit("hideFromSearch", event.target.checked)} />Ask search engines to leave this page out of their results</label>
     <details className="brand-upload">
       <summary>Colours</summary>
       <div className="page-stack">

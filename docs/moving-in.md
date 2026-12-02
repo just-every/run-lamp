@@ -1,9 +1,8 @@
 # Move in from another status page
 
-Lamp can bring components, incident history, scheduled maintenance and email
-subscribers into your page. Your email subscribers come across as they were:
-subscribed, with the same component choices. Nobody is asked to confirm again
-and the move sends them nothing.
+Lamp can bring components, incident history, scheduled maintenance and subscribers
+into your page. Active Statuspage email, SMS and webhook subscriptions keep their
+component choices. The move sends nothing and requires no new confirmation.
 
 After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture --key-file /private/test.pem --out /new/output` (reading the request metadata from `/unchanged/capture.metadata.json`) verifies a public capture in a disposable test installation and signs its receipt; reviewed receipts live in `docs/receipts/` and their public keys belong only in the consumer's test trust store.
 
@@ -24,7 +23,7 @@ After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture -
 5. Open **Settings → Cutover** (`/app/cutover`). Before import it shows proposed
    destinations; after import it shows surviving records. Review the first 25 old
    public addresses, the total address count, unavailable links, reader gaps and
-   how many email subscribers came across subscribed.
+   how many subscribers came across and how many remain inactive.
 6. Point a hostname you control to Lamp using [the custom-domain guide](domains.md),
    or keep the deployment's default public address. Select that public origin in
    Cutover. Selecting it records your choice; it does not check DNS.
@@ -119,8 +118,10 @@ Subject to the selected source's documented fields and the dry-run report:
 | Component groups and components | Native groups and components; supported names, descriptions, ordering and relationships are retained. |
 | Incidents and supplied updates | Native incident history at the source times the reader supports; notifications are not replayed. |
 | Scheduled maintenance | Native maintenance windows and source-specific history where supported; a window already over is imported as completed. |
-| Email subscribers | Subscribed in Lamp, as they were, with their component choices. No confirmation is asked and nothing is sent at import; every later update has an unsubscribe link. |
-| Other subscriber channels (SMS, Slack, Microsoft Teams, Google Chat, webhooks and the like) | Not carried. The dry run and the import count every source subscriber by channel: how many came across subscribed and how many could not, so none is dropped silently. |
+| Email subscribers | Eligible subscribers keep their component choices and receive later email updates with an unsubscribe link. |
+| Statuspage SMS and webhooks | SMS uses the international phone number. Webhooks use the public HTTPS endpoint, contact email and Statuspage payload format. |
+| Statuspage subscriber states | The source listing establishes active, unconfirmed, quarantined or unsubscribed status. Lamp shows active, pending or deactivated, with a reason for deactivation. |
+| Other channels | The report identifies each unsupported source row and its channel. |
 
 The sources do not expose identical fields. Each source section and the dry run
 name omitted, changed, skipped or refused records; relevant source-specific
@@ -130,11 +131,10 @@ Dry runs, import, **Continue**, job reads, re-running an import, undo and Cutove
 checks send no mail or trigger customer notices for imported history. Imported
 history appears on the public page. The move itself sends no mail.
 Email subscribers arrive subscribed and get your next update like any other
-subscriber, with a working unsubscribe link in every email. Unconfirmed or
-unsubscribed source rows are skipped where the source provides those states; the
-reader differences are described below. The **Subscribers by channel** table in
+subscriber, with a working unsubscribe link in every email. The Statuspage reader also retains unconfirmed and former subscribers as inactive
+records. Other providers have their own consent rules, detailed below. The **Subscribers by channel** table in
 the dry run and the import names, for each channel the source rows had, how many
-were read, how many came across subscribed and how many were not carried. A
+were read, came across subscribed, stayed inactive or could not be carried. A
 Business import's dry run answers the same counts as `subscriberChannels`.
 
 On Managed hosting the platform's mail relay sends subscriber updates and holds
@@ -182,6 +182,23 @@ empty-destination requirements.
 
 ## Statuspage
 
+An agent with saved responses can use the local owner's Move in screen from a
+terminal. From the checkout, stop the local server with `rer dev --stop`, make
+a restore point with `rer export --output exports/before-statuspage.rer`, and
+start Lamp again with `rer dev`. Then run:
+
+```sh
+node scripts/move-in-statuspage.mjs --responses /path/to/responses
+node scripts/move-in-statuspage.mjs --responses /path/to/responses --apply "$reviewed_fingerprint"
+```
+
+Use the fingerprint printed by the first command after reviewing its counts and
+exceptions. The script signs in through this checkout’s private local owner
+entry, opens Move in, uploads the files and waits for the reviewed job. On a
+fresh installation it completes the manual first-run screen. The same files on
+a completed job return that job. A fixture and a field-by-field walkthrough
+are in [the synthetic Statuspage trial](../tools/statuspage-move-in.md).
+
 Choose **Statuspage**. In that account, open the avatar menu and choose **API
 info**; enter the displayed **page ID** and **API key**. Lamp makes bounded `GET`
 requests to `https://api.statuspage.io` and uses the key only in those requests.
@@ -195,11 +212,25 @@ as `page-access-groups.json`. Also upload the unchanged JSON arrays named:
 `component-groups.json`, `components.json`, `incidents.json`,
 `incidents-scheduled.json`, `subscribers.json` and `incident-templates.json`.
 For an unresolved incident, also include its unchanged incident-subscriber array
-as `incident-subscribers-<incident_id>.json`. Lamp imports supported email
+as `incident-subscribers-<incident_id>.json`. Lamp imports supported email, SMS and webhook
 followers as distinct subscriptions to that incident, even when the
 address already holds a page subscription. Resolved incidents, quarantined
 addresses and unsupported channels are named and skipped. Followers arrive
 following that incident, as at the source, and import sends them nothing.
+
+For each showcased component, save the response from
+`GET /v1/pages/{page_id}/components/{component_id}/uptime?start=YYYY-MM-DD&end=YYYY-MM-DD`
+as `uptime-{component_id}.json`. For additional periods, use
+`uptime-{component_id}-{range_start_date}.json`. A Statuspage range covers
+up to six calendar months. Repeat for the history the company wants to keep.
+The saved component ID and date must match the file name. A missing component
+or a duplicate range refuses the dry run. Lamp carries the returned inclusive
+range, exact percentage, and seconds of partial and major outage. Customers
+can read these periods on the page and in `/api/public/v1/components.json`;
+operators can also read the warnings and related incident IDs in the component
+history API. These source-calculated periods can include manual adjustments.
+Lamp builds its own daily bars from dated state changes. It cannot locate the
+individual outage minutes within a supplied aggregate.
 
 An optional `incident-template-groups.json` array of group IDs and names supplies
 template folder names; embedded template groups also supply names. The documented
@@ -207,30 +238,44 @@ management API exposes no group-list read. Without a group name, its source ID
 is retained as the folder and the dry run names that change. Include later pages as
 `<resource>-2.json`, `<resource>-3.json` and so on. The incidents and scheduled
 incidents collections may both contain a maintenance; duplicates are carried
-once. Statuspage maintenance windows carry over, but their update messages do
-not enter Lamp's maintenance history; the unchanged responses remain in raw
-source provenance. API reads use pages of 100 and stop after 50 pages per
-resource. In saved-file mode, `components.json` is required, but the reader
+once. Maintenance messages appear on the window at their source publication times.
+Save each component uptime range as `uptime-<component_id>-<YYYY-MM-DD>.json`,
+using the range start date. These are Statuspage’s measured ranges and can include
+manual adjustments. The incident timeline supplies the individual state changes.
+API reads stop on a short page or refuse the import when a bound is exceeded. In saved-file mode, `components.json` is required, but the reader
 cannot establish that the files cover every source page or form a complete page
 sequence. Include the unchanged pages from one export set. The reader checks
-response shapes and its input limits of 8 MiB total, 5,000 records, 512 KiB per
-record and 200 files. It cannot prove that no further source pages exist past
+response shapes and its input limits of 8 MiB total, 5,000 non-subscriber records,
+25,000 subscribers, 512 KiB per record and 200 files. It cannot prove that no further source pages exist past
 its configured page limit. The other resource files may be omitted.
 
-The subscriber API defaults to `state=active`; Lamp does not request
-`state=all`, the `unconfirmed` state or the separate
-`/subscribers/unsubscribed` endpoint. For a saved-file import, provide the
-default active collection. The saved-row reader cannot reliably reclassify a
-hand-picked all-state export, so do not upload one. Non-email and quarantined
-rows are skipped. Eligible email rows arrive subscribed.
+The Statuspage Subscriber response omits its confirmation state. Preserve the
+request that produced each listing using these names. An export produced with
+`state=all` loses the difference between active and unconfirmed rows and cannot
+be used safely. The importer also accepts numbered pages such as
+`subscribers-unconfirmed-2.json`.
+
+| Source request under `/v1/pages/{page_id}` | Saved file | Native state |
+| --- | --- | --- |
+| `/subscribers?state=active` (the default) | `subscribers.json` or `subscribers-active.json` | Active |
+| `/subscribers?state=unconfirmed` | `subscribers-unconfirmed.json` | Pending |
+| `/subscribers?state=quarantined` | `subscribers-quarantined.json` | Deactivated, quarantined |
+| `/subscribers/unsubscribed` | `subscribers-unsubscribed.json` | Deactivated, unsubscribed |
+
+Page-wide subscriptions use an empty `components` array. Every selected component
+must exist. The importer refuses missing choices, inaccessible audiences, incomplete
+phone numbers and unsafe webhook endpoints. A quarantine timestamp also prevents
+activation. The retained source keeps the original creation time. Pending rows
+use the review time for the start of Lamp’s 72-hour pending window. The source
+purge date is historical information. Lamp does not create a provider account,
+send a confirmation or schedule the original deletion.
 
 The reader refuses team-member-only pages, IP restrictions and nonempty page-access
 groups. Missing or unreadable visibility also refuses the import with a plain
 notice. Lamp cannot yet preserve private or audience access; no such source is
 imported into its public page. Unsupported subscriber
 channels do not move. Components marked `only_show_if_degraded` retain their
-conditional visibility in Lamp. The source's `showcase` flag does not set a Lamp
-visibility rule.
+conditional visibility in Lamp. The source's `showcase` flag controls its uptime chart. It leaves component visibility independent.
 
 Postmortems with a valid `postmortem_published_at` become published incident
 reports at that original time. Bodies with no publication time stay private,
@@ -271,10 +316,8 @@ Statuspage JSON readers use `/api/v2/` on the moved hostname. The old
 origin in Settings. [Public resources](public-resources.md) documents the
 read APIs, native pagination and remaining maintenance compatibility gaps.
 
-Statuspage-format webhook bodies and per-component automation email addresses
-are not available yet, and Cutover says so. Until they are, keep webhook
-receivers and email-wired monitors pointed at Statuspage, or move them to Lamp's
-signed webhooks and [alert intake](alerts-from-monitoring-tools.md).
+Imported HTTPS webhook receivers keep the Statuspage body format. Per-component
+automation email addresses require new wiring. See the [alert intake guide](alerts-from-monitoring-tools.md).
 
 ### Operating Lamp after Statuspage
 
@@ -805,7 +848,6 @@ and right-to-left text; half of a surrogate pair with no partner reads as U+FFFD
 For reconcile, catch-up and undo, Lamp reads its imported records with one
 query per table, not one per record.
 
-Subscribers arriving through Business come across subscribed, as they do through
-Move in, and Business's dry run (`plan`) answers `subscriberChannels`: for each
-channel the source rows had, `read`, `carried` and `notCarried` counts, never an
-address. Imported history never queues notices.
+Business applies the same subscription states as Move in. Its dry run returns
+`subscriberChannels` with `read`, `carried`, `notCarried` and an `inactive` count
+when it retained pending or deactivated subscriptions. Imported history never queues notices.

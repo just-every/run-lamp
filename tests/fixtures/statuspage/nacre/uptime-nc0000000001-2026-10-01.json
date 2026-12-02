@@ -1,0 +1,10 @@
+{
+  "id": "nc0000000001",
+  "name": "Broker ingress",
+  "range_start": "2026-10-01",
+  "range_end": "2026-10-31",
+  "uptime_percentage": 99.9171,
+  "major_outage": 2220,
+  "partial_outage": 0,
+  "warnings": []
+}

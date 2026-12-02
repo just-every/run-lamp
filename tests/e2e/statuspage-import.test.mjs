@@ -243,6 +243,12 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
     const selectedFiles = incidentSubscriberProbe ? incidentSubscriberFiles(sourceFiles) : sourceFiles;
     if (incidentSubscribers) return new Response(selectedFiles.find(row => row.name === `incident-subscribers-${incidentSubscribers[1]}.json`)?.text ?? '[]', { headers: { 'Content-Type': 'application/json' } });
     const resource = url.pathname.replace('/v1/pages/synthpage01', '').replace(/^\//, '').replaceAll('_', '-').replace('/', '-');
+    if (resource === 'subscribers') {
+      const state = url.searchParams.get('state') ?? 'active';
+      const offset = Number(url.searchParams.get('page') ?? 0);
+      const file = `subscribers${state === 'active' ? '' : '-' + state}${offset ? '-' + (offset + 1) : ''}.json`;
+      return new Response(selectedFiles.find(row => row.name === file)?.text ?? '[]', { headers: { 'Content-Type': 'application/json' } });
+    }
     const page = Number(url.searchParams.get('page') ?? 1);
     const name = resource ? `${resource}${page > 1 ? `-${page}` : ''}.json` : 'page.json';
     return new Response(selectedFiles.find(file => file.name === name)?.text ?? '[]', { headers: { 'Content-Type': 'application/json' } });
@@ -288,8 +294,32 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
     const fetched = await moveIn.preview({ pageId: 'synthpage01', apiKey });
     assert.equal(fetched.status, 200, JSON.stringify(fetched.body));
     assert.ok(requests.length && requests.every(row => row.method === 'GET' && row.authorization === `OAuth ${apiKey}`));
+    const searches = requests.map(row => new URL(row.url)).filter(url => url.pathname.endsWith('/synthpage01/subscribers'));
+    assert.deepEqual(searches.map(url => [url.searchParams.get('state'), url.searchParams.get('page'), url.searchParams.get('limit')]), [
+      ['active','0','100'], ['unconfirmed','0','100'], ['quarantined','0','100'],
+    ], 'the reader preserves state and starts at the documented first subscriber offset');
+    assert.ok(requests.some(row => row.path.endsWith('/subscribers/unsubscribed')), 'the reader includes former subscribers');
     assert.ok(!JSON.stringify(fetched.body).includes(apiKey), 'source authority is never returned in the saved plan');
     assert.equal((await moveIn.preview({ pageId: 'synthpage01', apiKey: 'wrong-source-key' })).status, 400);
+    const subscriberFiles = sourceFiles.filter(file => !file.name.startsWith('subscribers'));
+    const email = { id: 'duplicate-active', mode: 'email', email: 'duplicate@example.org', components: [] };
+    const states = await moveIn.preview({ files: [...subscriberFiles,
+      { name: 'subscribers.json', text: JSON.stringify([email]) },
+      { name: 'subscribers-unsubscribed.json', text: JSON.stringify([{ ...email, id: 'duplicate-former' }]) },
+    ] });
+    assert.equal(states.status, 400);
+    assert.match(JSON.stringify(states.body), /disagree on state, scope or contact/, 'conflicting subscriber IDs cannot silently resubscribe someone');
+    const incomplete = await moveIn.preview({ files: [...subscriberFiles, { name: 'subscribers.json', text: JSON.stringify([
+      { id: 'missing-selection', mode: 'email', email: 'missing@example.org' },
+      { id: 'unsafe-webhook', mode: 'webhook', email: 'receiver@example.org', endpoint: 'http://receiver.example.org/hook', components: [] },
+      { id: 'ambiguous-sms', mode: 'sms', phone_number: '555-0100', phone_country: 'US', components: [] },
+    ]) }] });
+    assert.equal(incomplete.status, 200);
+    const skipped = incomplete.body.report.items.filter(item => item.kind === 'subscriber');
+    assert.deepEqual(skipped.map(item => item.outcome), ['skipped','skipped','skipped']);
+    assert.match(skipped.find(item => item.sourceId === 'missing-selection').reason, /component choices/);
+    assert.match(skipped.find(item => item.sourceId === 'unsafe-webhook').reason, /HTTPS/);
+    assert.match(skipped.find(item => item.sourceId === 'ambiguous-sms').reason, /international phone/);
     const privateFiles = fixtures('statuspage');
     privateFiles.find(file => file.name === 'page.json').text = readFileSync('tests/fixtures/statuspage/private/page.json', 'utf8');
     assert.equal((await moveIn.preview({ files: privateFiles })).status, 400, 'private source history cannot become public');
@@ -424,7 +454,7 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
           assert.deepEqual(report.feeds, ['/history.atom']);
           const readers = report.readerGaps.join(' ');
           for (const served of [/Statuspage \/api\/v2\/ read endpoints.*are served/, /\/history\.rss.*are served/, /\/history\.atom.*are served/, /\/embed\/script\.js tags serve Lamp’s floating notice on the moved hostname/]) assert.match(readers, served);
-          for (const unavailable of [/Per-window switches and Verifying are unavailable/, /Webhook body compatibility and component automation email addresses remain unavailable/]) assert.match(readers, unavailable);
+          for (const detail of [/Scheduled start and completion switches carry across/, /Verifying appears as In progress in Lamp, with its original update label/, /Imported webhooks use the Statuspage body format/, /Component automation email addresses remain unavailable/]) assert.match(readers, detail);
         }
         const rss = await (await fetch(publicOrigin + '/history.rss')).text();
         assert.equal(rss, await (await fetch(publicOrigin + '/feed.rss')).text(), 'the old RSS address serves the native RSS feed');
@@ -818,6 +848,148 @@ test('Imported incident wording stays whole beyond native field limits', { timeo
       await eventually(() => runtime.publicText(`/incidents/${incident.reference}`),
         html => html.includes(longReplacement) && !html.includes(body), `${source} permalink contains the complete edited message`);
       await assertNoNewNotifications(runtime, quiet);
+    }
+  } finally { await runtime.close(); }
+});
+
+test('MOVE-001 MOVE-012 — Statuspage captures reconcile overlapping IDs and refuse conflicting or cross-page records in review', async () => {
+  const runtime = await openStatusJourney();
+  try {
+    const moveIn = moveInDoor((path, body, headers) => runtime.api(path, {
+      method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+    }));
+    const files = fixtures('statuspage');
+    const incident = parsed(files, 'incidents.json')[0];
+    const component = parsed(files, 'components.json')[0];
+    const subscriber = parsed(files, 'subscribers.json')[0];
+    const withRows = (name, rows) => [...files.filter(file => file.name !== name), { name, text: JSON.stringify(rows) }];
+    const unchanged = await importedRecordInventory(runtime);
+    for (const [name, rows, issue] of [
+      ['components-2.json', [{ ...component, page_id: 'otherpage' }], /different Statuspage page/],
+      ['incidents.json', [{ ...incident, components: [{ id: component.id, page_id: 'otherpage' }] }], /different Statuspage page/],
+      ['components-2.json', [{ ...component, name: 'Conflicting source name' }], /conflicting copies of component/],
+      ['subscribers-unconfirmed.json', [subscriber], /conflicting copies of subscriber/],
+      ['incidents.json', [{ ...incident, incident_updates: [{ ...incident.incident_updates[0], incident_id: 'another-incident' }] }], /belongs to a different incident/],
+      ['incidents.json', [{ ...incident, incident_updates: [...incident.incident_updates, { ...incident.incident_updates[0], body: 'A different account of the same event.' }] }], /conflicting copies of update/],
+    ]) {
+      const refused = await moveIn.preview({ files: withRows(name, rows) });
+      assert.equal(refused.status, 400, name);
+      assert.match(refused.body.error, issue);
+    }
+    assert.deepEqual(await importedRecordInventory(runtime), unchanged);
+    const repeated = { ...incident, incident_updates: [...incident.incident_updates, incident.incident_updates[0]] };
+    const input = { files: [...withRows('incidents.json', [repeated]), { name: 'incidents-2.json', text: JSON.stringify([repeated]) }] };
+    const reviewed = await moveIn.preview(input);
+    assert.equal(reviewed.status, 200, reviewed.body.error);
+    assert.equal(reviewed.body.report.counts.incident.read, 1);
+    const reason = reviewed.body.report.items.find(item => item.sourceId === incident.id && item.kind === 'incident').reason;
+    assert.match(reason, /1 identical extra source row/);
+    assert.ok(reason.includes(incident.incident_updates[0].id));
+    const finished = await moveIn.apply(reviewed.body);
+    assert.equal(finished.status, 200, finished.body.error);
+    const list = (await runtime.json('/api/app/incidents')).incidents;
+    assert.equal(list.length, 1);
+    assert.equal((await runtime.read(list[0].id)).updates.length, incident.incident_updates.length);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test('MOVE-002 — Nacre incident and maintenance timelines keep update identity, wording, components and all three source clocks', { timeout: 120_000 }, async () => {
+  const journey = await openStatusJourney();
+  try {
+    const directory = 'tests/fixtures/statuspage/nacre/';
+    const files = ['page.json', 'page-access-groups.json', 'component-groups.json', 'components.json', 'incidents.json', 'incidents-scheduled.json']
+      .map(name => ({ name, text: readFileSync(directory + name, 'utf8') }));
+    const records = parsed(files, 'incidents.json');
+    const incident = records.find(record => record.id === 'ni0000000001');
+    const maintenance = records.find(record => record.id === 'nm0000000002');
+    const api = async (path, body, headers, method = body === undefined ? 'GET' : 'POST') => {
+      const response = await journey.request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }), headers });
+      return { status: response.status, body: await response.json() };
+    };
+    const door = moveInDoor(api);
+    const quiet = await undoNotificationInventory(journey);
+    const review = await door.preview({ source: 'statuspage', pageId: incident.page_id, files, publicAccessAcknowledged: true });
+    assert.equal(review.status, 200, JSON.stringify(review.body));
+    assert.match(review.body.report.items.find(row => row.sourceId === incident.id && row.kind === 'incident').reason, /external attachments are not copied/);
+    const applied = await door.apply(review.body);
+    assert.equal(applied.status, 200, JSON.stringify(applied.body));
+    assert.equal(applied.body.job.state, 'completed');
+
+    const operator = (await incidentSnapshot(api)).find(row => row.title === incident.name);
+    const window = (await api('/api/app/maintenance')).body.maintenance.find(row => row.title === maintenance.name);
+    assert.equal(operator.updates.length, incident.incident_updates.length);
+    assert.equal(window.importedUpdates.length, maintenance.incident_updates.length);
+    const iso = value => new Date(value).toISOString();
+    const published = update => iso(update.display_at ?? update.created_at);
+    for (const source of incident.incident_updates) {
+      const update = operator.updates.find(row => row.publishedAt === published(source));
+      assert.deepEqual([update.lifecycle.toLowerCase(), update.customerImpact, update.createdAt, update.updatedAt],
+        [source.status, source.body, iso(source.created_at), iso(source.updated_at)]);
+      assert.deepEqual(update.componentChanges.map(change => change.name), source.affected_components.map(change => change.name));
+    }
+    for (const [record, resource, collection] of [[incident, 'incidents', 'incidents'], [maintenance, 'scheduled-maintenances', 'scheduled_maintenances']]) {
+      const found = await eventually(async () => (await (await journey.publicResponse('/api/v2/' + resource + '.json')).json())[collection].find(row => row.id === record.id),
+        row => row?.incident_updates.length === record.incident_updates.length, 'source record ' + record.id + ' reaches the public status API');
+      assert.deepEqual([found.name, found.status, found.impact, found.created_at, found.updated_at, found.resolved_at],
+        [record.name, record.status, record.impact, iso(record.created_at), iso(record.updated_at), iso(record.resolved_at)]);
+      if (record === maintenance) {
+        assert.deepEqual([found.scheduled_for, found.scheduled_until, found.scheduled_auto_in_progress, found.scheduled_auto_completed],
+          [iso(record.scheduled_for), iso(record.scheduled_until), record.scheduled_auto_in_progress, record.scheduled_auto_completed]);
+      }
+      for (const source of record.incident_updates) {
+        const update = found.incident_updates.find(row => row.id === source.id);
+        assert.ok(update, 'same public update ID ' + source.id);
+        assert.deepEqual([update.incident_id, update.status, update.body, update.affected_components, update.created_at, update.updated_at, update.display_at],
+          [record.id, source.status, source.body, source.affected_components, iso(source.created_at), iso(source.updated_at), published(source)]);
+      }
+    }
+    const html = await journey.visible('/maintenance/' + window.reference, 'Verifying');
+    assert.ok(visibleText(html).includes(maintenance.incident_updates.find(update => update.status === 'verifying').body));
+    assert.ok(visibleText(html).includes('Identité / SSO: operational → under maintenance'));
+    await assertNoNewNotificationWork(journey, quiet, 'Nacre migration leaves notification transports and queues silent');
+  } finally { await journey.close(); }
+});
+
+test('MOVE-004 — undo restores the previous page presentation and preserves a later owner edit', async () => {
+  const runtime = await openStatusJourney();
+  try {
+    const door = moveInDoor((path, body, headers) => runtime.api(path, {
+      method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+    }));
+    const folder = 'tests/fixtures/statuspage/nacre';
+    const files = ['page.json', 'page-access-groups.json'].map(name => ({ name, text: readFileSync(folder + '/' + name, 'utf8') }));
+    files.push({ name: 'components.json', text: '[]' });
+    const input = { source: 'statuspage', files };
+    const settings = async () => (await runtime.json('/api/app/page-settings')).settings;
+    const presentation = ({ pageName, tagline, accentColor, timezone, hostname, mailFromAddress, theme, emailBranding }) =>
+      ({ pageName, tagline, accentColor, timezone, hostname, mailFromAddress, theme, emailBranding });
+    const initial = presentation(await settings());
+    for (const edit of [false, true]) {
+      const preview = await door.preview(input);
+      assert.equal(preview.status, 200, preview.body.error);
+      assert.deepEqual(presentation(await settings()), initial);
+      const result = await door.apply(preview.body);
+      assert.equal(result.status, 200, result.body.error);
+      const imported = await settings();
+      const source = JSON.parse(files[0].text);
+      assert.deepEqual([imported.pageName, imported.tagline, imported.timezone, imported.accentColor],
+        [source.name, source.page_description, source.time_zone, source.css_link_color]);
+      assert.equal(imported.theme.hideFromSearch, true);
+      assert.equal(imported.theme.palette.background, source.css_body_background_color);
+      assert.equal(imported.theme.publicFooter.contactUrl, source.support_url);
+      assert.equal(imported.emailBranding.footer, source.notifications_email_footer);
+      assert.equal(imported.hostname, initial.hostname);
+      assert.equal(imported.mailFromAddress, initial.mailFromAddress);
+      if (edit) {
+        await runtime.json('/api/app/page-settings', 'PUT', { ...presentation(imported),
+          pageName: 'Owner changed this after the move', footerCreditEnabled: imported.footerCreditEnabled });
+      }
+      const undone = await door.undo(result.body.door);
+      assert.equal(undone.status, 200, undone.body.error);
+      if (edit) assert.equal((await settings()).pageName, 'Owner changed this after the move');
+      else assert.deepEqual(presentation(await settings()), initial);
     }
   } finally { await runtime.close(); }
 });

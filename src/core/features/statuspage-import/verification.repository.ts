@@ -9,7 +9,7 @@ import { moveInPlan } from './door-plan';
 
 /** The policy describes the real version-1 mapping; its implementation is bound
  * separately by the candidate revision in the signed receipt. */
-const mappingPolicy = 'Lamp Move in mapping v1: Sorry groups and components retain order and source identity; notice messages and publication times map to native incident or maintenance history. Source lifecycle and field transformations are named by the reviewed accounting report. Public captures have no subscribers. Every mapped source entity is one atomic native target with retained source/artifact provenance; import sends no notifications.';
+const sorryMappingPolicy = 'Lamp Move in mapping v1: Sorry groups and components retain order and source identity; notice messages and publication times map to native incident or maintenance history. Source lifecycle and field transformations are named by the reviewed accounting report. Public captures have no subscribers. Every mapped source entity is one atomic native target with retained source/artifact provenance; import sends no notifications.';
 
 const digest = (value: unknown) => sha256(canonicalJson(value));
 const key = (kind: string, id: string) => canonicalJson([kind, id]);
@@ -36,15 +36,17 @@ function comparison(source: string[], target: string[]) {
   return { sourceCount: source.length, targetCount: target.length, sourceManifestSha256: digest(source), targetManifestSha256: digest(target) };
 }
 
-function entityCounts(rows: Array<Pick<TargetRow, 'targetKind' | 'value'>>) {
+function entityCounts(rows: Array<Pick<TargetRow, 'targetKind' | 'value'>>, namespace: string) {
   const counts = { group: 0, component: 0, incident: 0, maintenance: 0, updates: 0 };
+  const statuspage = { page: 0, subscriber: 0 };
   for (const row of rows) {
+    if (row.targetKind === 'page' || row.targetKind === 'subscriber') statuspage[row.targetKind]++;
     if (row.targetKind === 'group' || row.targetKind === 'component' || row.targetKind === 'incident' || row.targetKind === 'maintenance') counts[row.targetKind]++;
     const tables = (row.value as unknown as NativeValue).tables;
     if (row.targetKind === 'incident') counts.updates += tables.incident_updates?.length ?? 0;
     if (row.targetKind === 'maintenance') counts.updates += tables.import_maintenance_updates?.length ?? 0;
   }
-  return counts;
+  return namespace === 'statuspage' ? { ...counts, ...statuspage } : counts;
 }
 
 /** Read-only receipt evidence. Stored plan, provenance and actual native values
@@ -87,10 +89,16 @@ export async function readImportVerification(id: string, context: D1ImportContex
     },
   };
   const items = plan.entries.filter(entry => entry.unmapped.length).map(entry => ({ sourceIdentitySha256: entry.identity, sourceKind: entry.source.kind, fields: [...new Set(entry.unmapped.map(item => item.field ?? 'record'))].sort() })).sort((a, b) => a.sourceIdentitySha256.localeCompare(b.sourceIdentitySha256));
-  const revisions = actualProvenance.filter(provenance => {
-    const rows = actualRows.filter(row => row.targetKind === provenance.targetKind && row.targetId === provenance.targetId);
-    return rows.length !== 1 || rows[0].revision !== provenance.appliedRevision;
-  }).length;
+  const revisionsByTarget = new Map<string, string | null>();
+  for (const row of actualRows) {
+    const identity = key(row.targetKind, row.targetId);
+    // Two native rows sharing one identity are a discrepancy even if their revisions match.
+    revisionsByTarget.set(identity, revisionsByTarget.has(identity) ? null : row.revision);
+  }
+  const revisions = actualProvenance.filter(row => revisionsByTarget.get(key(row.targetKind, row.targetId)) !== row.appliedRevision).length;
+  const sourcePlan = moveInPlan(plan);
+  const mappingPolicy = sourcePlan.namespace === 'sorry' ? sorryMappingPolicy
+    : `Lamp Move in mapping v1 (${sourcePlan.namespace}): the reviewed plan identifies each source record, the fields transformed or omitted, and its native targets. Historical updates retain their publication times. Import does not notify subscribers.`;
   const differences = { rows: difference(manifests.rows.source, manifests.rows.target), provenance: difference(manifests.provenance.source, manifests.provenance.target), attachments: difference(manifests.attachments.source, manifests.attachments.target), revisions };
   return {
     job: { id: after.id, state: after.state, fingerprint: after.fingerprint },
@@ -98,9 +106,9 @@ export async function readImportVerification(id: string, context: D1ImportContex
     mapping: { version: plan.mappingVersion, policy: mappingPolicy, policySha256: sha256(mappingPolicy) },
     reconciliation: { rows: comparison(manifests.rows.source, manifests.rows.target), provenance: comparison(manifests.provenance.source, manifests.provenance.target), attachments: comparison(manifests.attachments.source, manifests.attachments.target) },
     ...(plan.entries.some(entry => (entry.source.payload as { fieldLedger?: unknown }).fieldLedger) ? { fieldLedger: reportFromPlan(plan).fieldLedger } : {}),
-    rowReconciliation: sorryRowReconciliation(moveInPlan(plan)) ?? null,
+    rowReconciliation: sorryRowReconciliation(sourcePlan) ?? null,
     unmapped: { count: items.length, itemManifestSha256: digest(items), items },
-    sourceCounts: entityCounts(expectedRows), nativeCounts: entityCounts(actualRows), manifests, differences, notifications,
+    sourceCounts: entityCounts(expectedRows, sourcePlan.namespace), nativeCounts: entityCounts(actualRows, sourcePlan.namespace), manifests, differences, notifications,
     unexplainedDifferences: Object.values(differences).reduce((total, count) => total + count, 0),
   };
 }
