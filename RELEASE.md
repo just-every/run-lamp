@@ -1,7 +1,7 @@
 # Lamp 1.11.65
 
 - The app host’s `/health` reports the deployment identity of the Worker serving the request as soon as the new version starts serving.
-- Updated the bundled rer CLI to 0.2.178, which gives custom domains three minutes to become ready.
+- Updated the bundled rer CLI to 0.2.180. Custom domains get three minutes to become ready. A backup restore now marks restored teammates who are waiting for a fresh invite as deactivated, so they no longer receive operator alert email.
 
 ### Upgrading from 1.11.64
 

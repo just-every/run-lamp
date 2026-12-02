@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4683de61fa0668c9aa4c32914b710ad02401be38670e8413051386aec8955aea",
+      "sha256": "c5f08b811e69c999f88e3e3b20744ba280266bd7a613d1be2c38116430f18663",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2680,7 +2680,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "4f73f420c2f516c838e11a6b980f315f1a1b2abe805aba826ca03eae0aeb6cb9",
+      "sha256": "4ceaa473c7c20f3ea9f7cffb711ac9aa7979b038bbb91b8c18aaf28245a0270b",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -2688,7 +2688,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "8880b81e067abed69bb0253eb1322ca240a1ea7a8f4cbd0b02265545fcb01eba",
+      "sha256": "96b8a66335fd929438d2e095fb6077b51857f81e696aa73427d8164347f28fff",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -3332,11 +3332,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e76a37b6cdeaa0bdca0e0c60dd582224768b81eb217d1170adc1beb298a192d8",
+      "sha256": "7305e686e0b1677b53b60d24688e00ffc8a9abc54af2f569c7095b2e6a76d545",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "882d0ed88cae2228be04690fdef8ce8847f0bfee07a65ef5c1c46e33e5896598",
+      "sha256": "73a281bd912e84dee35050ba69f3a32a45938c4a0f8a82b63177aa3e15245748",
       "executable": false
     },
     "rer-packaging.json": {
@@ -9444,7 +9444,7 @@
       "executable": false
     },
     "tests/e2e/helpers/theme-browser-flow.mjs": {
-      "sha256": "3128e986655dfceb440ef29ebdc1f4c7f69ab105dcb812cc80e603ca478cd36d",
+      "sha256": "ff1a0427ec3bb45d46adb6eb02980fb145d203cc1abba6cc3f74de86fb9f2625",
       "executable": false
     },
     "tests/e2e/helpers/theme-fixture.mjs": {

@@ -132,8 +132,9 @@ export async function themeBrowserFlow({ appUrl, pageUrl, sessionId, cookieName,
       await page.screenshot({ path: `${directory}/settings-navigation-failed.png`, fullPage: true }).catch(() => {});
       throw cause;
     }
-    await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
+    // Settings shows the #look pane once it hydrates; a slow machine takes longer than expect's 5 s to get there.
     await operatorHydrated(page);
+    await expect(page.getByRole("heading", { name: "Theme", exact: true })).toBeVisible();
     await page.waitForFunction(() => {
       const form = document.querySelector(".settings-page");
       return form && !form.inert;
