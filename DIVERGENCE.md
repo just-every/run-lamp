@@ -2121,3 +2121,11 @@ Settings → Page controls public support contacts, the optional operator
 sign-in link and the accessibility report address. By default the public footer
 links the current Lamp report on the status host, and the operator documentation
 continues to serve it on the app host. Companies can set their own report address.
+
+## Undelivered operator invitations
+
+When invitation mail fails definitively, Lamp keeps the operator pending so the
+owner can retry. Both Settings and the native invitation endpoint return
+`mail_unavailable` (HTTP 503) and revoke the undelivered link. This preserves
+Lamp’s invitation behavior with rer 0.2.176, which offers the owner a link to
+hand over after a failed send.

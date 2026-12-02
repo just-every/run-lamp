@@ -25,6 +25,10 @@ export function createOperatorRepository(db: D1Database) {
       return [[`INSERT INTO operator_roles(operator_id,role) VALUES(?,?)
         ON CONFLICT(operator_id) DO UPDATE SET role=excluded.role`, [event.subjectId, role]]];
     },
+    async revokeInvitationToken(hash: string) {
+      await db.prepare("UPDATE oa_tokens SET revoked_at=? WHERE kind='invite' AND token_hash=? AND revoked_at IS NULL AND consumed_at IS NULL")
+        .bind(Date.now(), hash).run();
+    },
     async recordInvitation(email: string, actor: string) {
       const now=nowIso();
       await db.prepare("INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at) SELECT ?,'operator',id,'invited',?,'{}',?,? FROM oa_operators WHERE email=? AND status='invited'").bind(createUlid(),actor,now,now,email.trim().toLowerCase()).run();

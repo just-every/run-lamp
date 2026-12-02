@@ -1,4 +1,5 @@
 import { AuthError, createOperatorAuth, normalizeEmail, type AuthConfig } from '@runeditrun/rer/modules/operator-auth';
+import { hashToken } from '@runeditrun/rer/internal/modules/operator-auth/crypto.mjs';
 import type { AppBindings } from '../../app/types';
 import type { MailSender } from '../mail';
 import { createOperatorRepository } from '../../features/operators/repository';
@@ -48,6 +49,21 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
     await createOperatorRolesRepository(env.DB).change(session,target,role);
     return { ...target, role: role === 'owner' || role === 'admin' ? role : 'member' as const };
   }
+  async function inviteOperator(accounts: typeof auth, request: Request, input: Parameters<typeof auth.invite>[1]) {
+    // An erased operator's address is retained only for attribution.
+    if (normalizeEmail(input.email).endsWith('@operator.invalid')) throw new AuthError('email_not_allowed', 403);
+    // rer 0.2.176 also returns an owner-only link on a definite mail failure.
+    // Lamp keeps the pending operator but revokes that undelivered link.
+    const result = await accounts.invite(request, input) as Awaited<ReturnType<typeof auth.invite>>
+      | { delivery: 'failed'; inviteUrl: string };
+    if (result.delivery === 'failed') {
+      const token = new URL(result.inviteUrl).searchParams.get('token');
+      if (!token) throw new Error('Missing token in the failed invitation result.');
+      await repository.revokeInvitationToken(await hashToken(config.SESSION_SECRET, 'link', token));
+      throw new AuthError('mail_unavailable', 503);
+    }
+    return result;
+  }
   const profile = ownerProfile(env, auth, mail);
   return Object.freeze({
     ...auth,
@@ -60,20 +76,16 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
     setProductRole,
     async inviteWithRole(request: Request, input: { email: string; displayName: string; role: OperatorRole }) {
       if (!OPERATOR_ROLES.includes(input.role)) throw new AuthError('invalid_role', 400);
-      if (normalizeEmail(input.email).endsWith('@operator.invalid')) throw new AuthError('email_not_allowed', 403);
       const role = input.role === 'owner' || input.role === 'admin' ? input.role : 'member';
       // The product role joins the native invitation transaction before any mail
       // is sent, so accepting the link immediately keeps the chosen authority.
-      return nativeAuth(input.role).invite(request, { ...input, role });
+      return inviteOperator(nativeAuth(input.role), request, { ...input, role });
     },
     async setRole(request: Request, id: string, role: Parameters<typeof auth.setRole>[2]) {
       return setProductRole(request,id,role === 'member' ? 'viewer' : role);
     },
     async invite(request: Request, input: Parameters<typeof auth.invite>[1]) {
-      // The retained anonymous address is an attribution marker. Neither Base's
-      // invitation door nor Lamp's Settings door may reopen it as an identity.
-      if (normalizeEmail(input.email).endsWith('@operator.invalid')) throw new AuthError('email_not_allowed', 403);
-      return auth.invite(request, input);
+      return inviteOperator(auth, request, input);
     },
   });
 }

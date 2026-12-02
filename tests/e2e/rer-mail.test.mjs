@@ -774,6 +774,13 @@ test('Mail-off keeps email unavailable, operator alerts pending and status work 
       assert.equal(invitation.status, 503); invitations.push(await invitation.json());
     }
     assert.deepEqual(invitations[0], invitations[1]); assert.equal(invitations[0].error, 'mail_unavailable');
+    const nativeInvitation = await call('/auth/invite', { email: 'native-invite@example.test', displayName: 'Native invite' });
+    assert.equal(nativeInvitation.status, 503);
+    assert.deepEqual(await nativeInvitation.json(), { error: 'mail_unavailable' });
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM oa_operators WHERE status='invited'").first('n'), 2,
+      'both invitation routes preserve the pending operator');
+    assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM oa_tokens WHERE kind='invite' AND revoked_at IS NULL AND consumed_at IS NULL").first('n'), 0,
+      'an undelivered invitation leaves no usable sign-in link');
     assert.equal((await raw('/api/app/incidents')).status, 401);
     for (const path of ['/__dev/owner','/__dev/sign-in','/__dev/outbox','/auth/local-entry']) {
       const refused = await raw(path, { headers: { 'x-rer-dev-key': 'synthetic-lamp-dev-key' } });

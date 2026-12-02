@@ -544,7 +544,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "d2ec67dedd8e0f398634269506323452fba173959fb816abf8d1760e4a8b8ac7",
+      "sha256": "159ea1673a6b65ef4b400a563be00522e56631ec8c0fee6f6f1f2d5662d3631d",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -5952,7 +5952,7 @@
       "executable": false
     },
     "src/core/features/operators/repository.ts": {
-      "sha256": "6a7826d49c89b522a9ad0469c3fdeed981df062e2e225e25c34db7fbce0aefb2",
+      "sha256": "682ab1c996e12aa504c32f53ead71da83b1e8b9e4a818e277c378e18cab45431",
       "executable": false
     },
     "src/core/features/operators/roles.repository.ts": {
@@ -7540,7 +7540,7 @@
       "executable": false
     },
     "src/core/platform/auth/index.ts": {
-      "sha256": "e6eefbdc4b9ce0b02830fe974c0b5187ed691d5d878ce7f2cc6f65ae84bd4d71",
+      "sha256": "4922df34240f8e798a7e60ae3eaec874d2abb823fc0827fa4c0c10a1931fc4ac",
       "executable": false
     },
     "src/core/platform/auth/installation-presentation.ts": {
@@ -9592,7 +9592,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "ad79139727a5a0ef3786fb16a33ec6be3d0ef13771fc3fb44da07b870399829d",
+      "sha256": "09b579c94a7908f14224463b5caad6a9a87b53b90057bc4b291951d3ad1defa2",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {
