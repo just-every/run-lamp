@@ -1,0 +1,115 @@
+diff --git a/cli/deploy-inputs.mjs b/cli/deploy-inputs.mjs
+index 6baac1fe76f9a3810d9ece5cc3988cc287acc94e..5ebded9582f63623c421d71b03c687985d98221f 100644
+--- a/cli/deploy-inputs.mjs
++++ b/cli/deploy-inputs.mjs
+@@ -20,7 +20,7 @@ export async function deployEnvironment({ root, options, declaration, setupManif
+   try { values = await readDeployEnvFile(root, options.envFile, localOnlyKeys); }
+   catch (error) { throw invalid(`The --env-file ${options.envFile} could not be used: ${error.code === 'ENOENT' ? 'no such file' : error.message}.`); }
+   const providerKey = refuseProviderKeys && Object.keys(values).find(key => /^(CLOUDFLARE_|CF_)/.test(key));
+-  if (providerKey) throw refuse(`The --env-file ${options.envFile} contains ${providerKey}, which is refused while CLOUDFLARE_API_TOKEN is set in the environment. Remove all CLOUDFLARE_* and CF_* keys from the file and run the same command again.`);
++  if (providerKey) throw refuse(`The --env-file ${options.envFile} contains ${providerKey}, which is refused while CLOUDFLARE_API_TOKEN is set in the environment. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN together in the environment (with no CLOUDFLARE_* or CF_* keys in the file), or put both in the private --env-file and unset the environment token.`);
+   Object.assign(env, values);
+  }
+  await applyPublicAssignments(env, options, declaration, setupManifest);
+diff --git a/modules/owner-claim/page.mjs b/modules/owner-claim/page.mjs
+index 780728a661e206a88f7e5dbd8db19cfd712bd061..70388ad59ac0ab563dce15c78a5312b8f7da4772 100644
+--- a/modules/owner-claim/page.mjs
++++ b/modules/owner-claim/page.mjs
+@@ -1,5 +1,6 @@
+ import { iconHead } from '../operator-auth/icon-head.mjs';
+-import { escapeHtml, securityHeaders } from '../operator-auth/http.mjs';
++import { securityHeaders } from '../operator-auth/http.mjs';
++// The page answers anyone holding the address. The owner's email is shown only after the signed claim verifies.
+ export function confirmationPage(config, head = false) {
+   const nonce = btoa(crypto.randomUUID());
+   const issuer = JSON.stringify(config.issuer).replaceAll('<', '\\u003c');
+@@ -8,5 +9,5 @@ window.addEventListener('message',event=>{if(received||!source||event.source!==s
+ if(source)source.postMessage({type:'rer-owner-claim-ready'},issuer);else message.textContent='Open this confirmation from your installation in Run Edit Run.';`;
+   const headers = { ...securityHeaders(), 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'strict-origin',
+     'Content-Security-Policy': `default-src 'none'; img-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` };
+-  return new Response(head ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claim your workspace</title>${iconHead}<style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;background:#f5f7fb;color:#182130}main{max-width:32rem;margin:8vh auto;padding:2rem}label{display:block;margin:1rem 0 .3rem}input,button{width:100%;font:inherit;padding:.7rem;border:1px solid #687385;border-radius:.4rem}button{margin-top:1.5rem;background:#183dad;color:white}button:disabled{background:#566274}h1{font-size:2rem;line-height:1.2}p{overflow-wrap:anywhere}</style></head><body><main><h1>Claim your workspace</h1><p>Confirm to create your owner account and sign in.</p><form method="post" action="/auth/owner-claim"><label for="email">Owner email</label><input id="email" type="email" value="${escapeHtml(config.expectedEmail)}" readonly><label for="name">Your name</label><input id="name" name="displayName" autocomplete="name" maxlength="100" value="Owner" required><input type="hidden" name="token"><button disabled>Claim your workspace</button></form><p role="status">Waiting for your secure claim.</p></main><script nonce="${nonce}">${script}</script></body></html>`, { headers });
++  return new Response(head ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claim your workspace</title>${iconHead}<style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;background:#f5f7fb;color:#182130}main{max-width:32rem;margin:8vh auto;padding:2rem}label{display:block;margin:1rem 0 .3rem}input,button{width:100%;font:inherit;padding:.7rem;border:1px solid #687385;border-radius:.4rem}button{margin-top:1.5rem;background:#183dad;color:white}button:disabled{background:#566274}h1{font-size:2rem;line-height:1.2}p{overflow-wrap:anywhere}</style></head><body><main><h1>Claim your workspace</h1><p>Confirm to create your owner account and sign in.</p><form method="post" action="/auth/owner-claim"><label for="name">Your name</label><input id="name" name="displayName" autocomplete="name" maxlength="100" value="Owner" required><input type="hidden" name="token"><button disabled>Claim your workspace</button></form><p role="status">Waiting for your secure claim.</p></main><script nonce="${nonce}">${script}</script></body></html>`, { headers });
+ }
+diff --git a/modules/first-run/index.d.mts b/modules/first-run/index.d.mts
+new file mode 100644
+index 0000000000000000000000000000000000000000..084707927bbb70c8298e74432f29717e2662b2e7
+--- /dev/null
++++ b/modules/first-run/index.d.mts
+@@ -0,0 +1,12 @@
++/** The company's first content setup wrote to src/first-run.json ("content"). */
++export type FirstRunContent = Record<string, unknown>;
++export interface FirstRunOptions<Env> {
++  /** src/first-run.json's "content"; nothing happens while it is absent. */
++  content: FirstRunContent | undefined;
++  /** Writes the seed's first content as the installer: idempotent, and never over what the owner changed. */
++  apply: (env: Env, content: FirstRunContent) => Promise<void>;
++  /** The D1 binding for the applied marker (default DB). */
++  binding?: string;
++}
++/** Applies the company's first content once per database before the Worker serves. */
++export function withFirstRun<Env, Handler extends { fetch?: (request: never, env: Env, execution: never) => unknown }>(worker: Handler, options: FirstRunOptions<Env>): Handler;
+diff --git a/modules/first-run/index.mjs b/modules/first-run/index.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..81f9225322319fd8a3c1babffecd6b417f864cb4
+--- /dev/null
++++ b/modules/first-run/index.mjs
+@@ -0,0 +1,44 @@
++// A seed's first-run hook: the company's first content, applied once.
++// `rer setup --answers FILE` with a `company` object writes src/first-run.json's
++// "content" (cli/company-files.mjs); the seed's Worker entry bundles that file and
++// hands its content here with one small `apply`:
++//
++//   import firstRun from './first-run.json'
++//   export default withDemo(withFirstRun(worker, { content: firstRun.content, apply: applyFirstRun }), ...)
++//
++// `apply(env, content)` writes the seed's own rows (services, people, pages) as the
++// installer, and must be idempotent and leave anything the owner already changed:
++// another isolate may run it at the same moment, and a later setup with new content
++// runs it again. Each distinct content runs once per database (rer_first_run).
++// A demo (RER_DEMO=1) seeds its own data, so it never applies first content.
++// An error is not swallowed: the request that ran the hook fails, and the next one
++// tries again, so a broken hook shows up at rer setup's own first start.
++
++const table = 'CREATE TABLE IF NOT EXISTS rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)';
++
++async function digest(text) {
++ const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
++ return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
++}
++
++export function withFirstRun(worker, { content, apply, binding = 'DB' }) {
++ if (!content || typeof content !== 'object') return worker;
++ let applied = false, running;
++ async function once(env) {
++  if (applied || env.RER_DEMO === '1') return;
++  const db = env[binding], hash = await digest(JSON.stringify(content));
++  await db.prepare(table).run();
++  if (!await db.prepare('SELECT 1 FROM rer_first_run WHERE hash = ?').bind(hash).first()) {
++   await apply(env, content);
++   await db.prepare('INSERT OR IGNORE INTO rer_first_run(hash, applied_at) VALUES (?, ?)').bind(hash, new Date().toISOString()).run();
++  }
++  applied = true;
++ }
++ const ready = env => running ??= once(env).finally(() => { running = undefined; });
++ return {
++  ...worker,
++  async fetch(request, env, execution) { await ready(env); return worker.fetch(request, env, execution); },
++  ...(worker.scheduled ? { async scheduled(controller, env, execution) { await ready(env); return worker.scheduled(controller, env, execution); } } : {}),
++  ...(worker.queue ? { async queue(batch, env, execution) { await ready(env); return worker.queue(batch, env, execution); } } : {}),
++ };
++}
+diff --git a/package.json b/package.json
+index 9d35c902b5266809e0f8d37ef1a1f5d5d415b384..edd9270d2b40e0ed87ab48cf6bb0f9519384d24a 100644
+--- a/package.json
++++ b/package.json
+@@ -68,6 +68,10 @@
+     "./installer-server": "./onboarding/server.mjs",
+     "./server-resources": "./cli/server-resources.mjs",
+     "./operations": "./operations/operations.mjs",
++    "./modules/first-run": {
++      "types": "./modules/first-run/index.d.mts",
++      "default": "./modules/first-run/index.mjs"
++    },
+     "./modules/portability": "./modules/portability/index.mjs",
+     "./modules/portability/catalogue": "./modules/portability/catalogue.mjs",
+     "./modules/portability/cli": "./modules/portability/cli.mjs",
