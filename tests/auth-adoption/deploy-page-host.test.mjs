@@ -46,6 +46,10 @@ test('The native deploy hook takes the saved company answers across to hosted se
   assert.equal(projected.LAMP_PAGE_TAGLINE, 'Current service status');
   assert.equal(projected.LAMP_PAGE_TIMEZONE, 'UTC');
   assert.equal(projected.LAMP_ACCENT_COLOR, '#2563eb');
+  env.OWNER_DISPLAY_NAME = 'Stale environment name';
+  await hook({ root: process.cwd(), options: { dryRun: true, ownerName: input.OWNER_DISPLAY_NAME }, store, input });
+  assert.equal(projected.OWNER_DISPLAY_NAME, input.OWNER_DISPLAY_NAME, 'the explicit owner name wins');
+  delete env.OWNER_DISPLAY_NAME;
   // A direct deploy can receive a name from Base without having run setup.
   // Its env still needs the required profile, even if it specifies an owner.
   env.SETUP_OPERATOR_EMAIL = sparse.SETUP_OPERATOR_EMAIL;
@@ -87,6 +91,28 @@ test('Native deploy confirms publication after the owner claim and honors a stag
   error = 'claim_unavailable';
   await assert.rejects(claimDeploymentOwner(origin, config, true), /HTTP 409/);
   assert.equal(stateReads, 3, 'only a successful owner claim leads to a publication check');
+});
+
+test('native deploy retries a pending publication after a dead publisher’s lease expires', async t => {
+  const origin = 'https://app.synthetic.example';
+  const config = { setupToken: hex(), setupOperatorDisplayName: 'Acme owner' };
+  let now = 1000, resumes = 0, stateReads = 0;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.origin, origin);
+    if (url.pathname === '/auth/bootstrap') {
+      resumes++;
+      return Response.json({ error: 'already_initialized' }, { status: 409 });
+    }
+    assert.equal(url.pathname, '/setup/state');
+    if (stateReads++ === 0) {
+      now += 5 * 60_000;
+      return Response.json({ state: 'unclaimed' });
+    }
+    assert.equal(resumes, 2, 'the deployer must authenticate again after the lease expires');
+    return Response.json({ state: 'claimed' });
+  });
+  assert.equal(await claimDeploymentOwner(origin, config, false), 'kept');
 });
 
 // The network edge is the only fake: fetch answers, and time does not pass.

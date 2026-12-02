@@ -30,7 +30,10 @@ If setup stops after claiming the owner, rerun it with the same answers.
 The installer can resume publication even on a hosted preview with schedules
 disabled. A native deploy client repeats its authenticated `POST /auth/bootstrap`
 with the header `X-Lamp-Resume-First-Run: 1`. For an existing owner the response
-is `409 already_initialized`. Check that `GET /setup/state` returns
+is `409 already_initialized`. A verified signed Business claim can also
+repeat `POST /auth/owner-claim` with that header while the setup binding
+remains active. A retry keeps the layout once publication has started.
+Check that `GET /setup/state` returns
 `{"state":"claimed"}` before handing over the page.
 
 ## Review the page interactively

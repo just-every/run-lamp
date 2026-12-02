@@ -92,6 +92,12 @@ test('setup accepts an empty public page, an ordered layout, or an explicit requ
   }
 });
 
+test('setup rejects layouts that cannot fit in a deployment SQL statement', () => {
+  const components = Array.from({ length: 200 }, (_, index) => `${index} ${"O'Brien ".repeat(14)}`);
+  const groups = Array.from({ length: 6 }, (_, index) => ({ name: `Group ${index}`, components }));
+  assert.throws(() => parseFirstRun(JSON.stringify({ groups })), /LAMP_FIRST_RUN.*too large/);
+});
+
 test('setup recovers the previous trial profile when rer saves only the nondefault answers', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-trial-profile-'));
   try {

@@ -3,6 +3,14 @@
 import { z } from "zod";
 
 const nameLimit = 120;
+// D1 limits a single SQL statement to 100 KB. Leave room for the staging SQL.
+const stagedLayoutLimit = 95_000;
+export const firstRunLeaseMs = 5 * 60_000;
+
+function quotedLayout(layout: z.infer<typeof firstRunSchema> | null) {
+  const answer = layout === null ? "review" : JSON.stringify(layout);
+  return "'" + answer.replaceAll("'", "''") + "'";
+}
 const componentNames = z.array(z.string().trim()).max(200).superRefine((names, context) => {
   const firstOccurrence = new Map<string, number>();
   for (const [index, name] of names.entries()) {
@@ -47,16 +55,17 @@ export function parseFirstRun(value?: unknown) {
   }
   const layout = firstRunSchema.safeParse(input);
   if (!layout.success) throw Error(`LAMP_FIRST_RUN: ${firstRunError(layout.error)}`);
+  if (new TextEncoder().encode(quotedLayout(layout.data)).byteLength > stagedLayoutLimit) {
+    throw Error('LAMP_FIRST_RUN is too large to stage. Supply a smaller first component layout.');
+  }
   return layout.data;
 }
 
 // Only the installer writes these answers. An omitted answer preserves a company's
 // pending choice. Publication holds the same lease as the interactive first run.
 export function stageFirstRunStatement(layout: z.infer<typeof firstRunSchema> | null, explicit = false) {
-  const answer = layout === null ? "review" : JSON.stringify(layout);
-  const quoted = "'" + answer.replaceAll("'", "''") + "'";
   return `INSERT INTO setup_readiness(step,evidence_key,checked_at)
-    SELECT 'first-run-answers', ${quoted}, strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step IN ('first-run','first-run-publishing'))
+    SELECT 'first-run-answers', ${quotedLayout(layout)}, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step IN ('first-run','first-run-publishing','first-run-started'))
     ON CONFLICT(step) DO ${explicit ? "UPDATE SET evidence_key=excluded.evidence_key, checked_at=excluded.checked_at WHERE evidence_key<>excluded.evidence_key" : "NOTHING"};`;
 }

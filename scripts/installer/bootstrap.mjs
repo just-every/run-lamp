@@ -4,7 +4,6 @@ import { firstRunReviewQuery, setupPageSettingsStatement, stageFirstRunStatement
 import { sqlDatabase, wranglerDatabase } from '../signin-link/database.mjs';
 import { awaitFirstRunPublication, readFirstRunState } from './first-run-publication.mjs';
 import { adoptTrialOwnerName, adoptUnfinishedPage, parseFirstRun } from './first-run.mjs';
-import { localSignIn } from './signin.mjs';
 import { retireOwnerClaimSession } from '@runeditrun/rer/internal/cli/deploy-claim-session.mjs';
 
 async function postAuth(context, path, body) {
@@ -13,6 +12,7 @@ async function postAuth(context, path, body) {
     headers: { Origin: context.origin, 'Content-Type': 'application/json', 'X-Lamp-Resume-First-Run': '1' },
     body: JSON.stringify(body),
   });
+  if (path === '/auth/bootstrap' && response.status === 409 && (await response.json()).error === 'already_initialized') return;
   await response.body?.cancel();
   if (response.status !== 303) throw Error(`Lamp setup could not complete ${path} (HTTP ${response.status}).`);
   // The installer has finished using this session. The owner gets a separate entry.
@@ -68,14 +68,10 @@ export async function nativeOwner(context) {
   // checkout having saved its setup answers. Honor the persisted decision.
   const db = sqlDatabase(wranglerDatabase({ config: configFile, remote: false, persistence }));
   const review = trial || Boolean((await db.prepare(firstRunReviewQuery).first()).review);
-  if (status.status === 409) {
-    await postAuth(context, '/auth/bootstrap', { token: vars.SETUP_TOKEN, displayName: input.OWNER_DISPLAY_NAME, returnTo: '/app' });
-  } else if (!review) {
-    // A prior setup or restore may already have claimed this owner. Resume
-    // with a fresh, single-use local entry, private to this installer run.
-    const link = new URL(await localSignIn({ ...context, signInEmail: input.SETUP_OPERATOR_EMAIL }));
-    await postAuth(context, '/auth/confirm', { token: link.searchParams.get('token') });
-  }
-  if (!review) await awaitFirstRunPublication(origin, signal);
+  const resume = bounded => postAuth({ ...context, signal: bounded }, '/auth/bootstrap', {
+    token: vars.SETUP_TOKEN, displayName: input.OWNER_DISPLAY_NAME, returnTo: '/app',
+  });
+  if (status.status === 409 || !review) await resume(signal);
+  if (!review) await awaitFirstRunPublication(origin, signal, resume);
   await store.step(!review ? 'Owner and published status page are ready' : 'Owner and page are ready for first-run review');
 }

@@ -44,7 +44,9 @@ export function createOverviewService(
       if (await live.firstRunComplete()) return;
       const [existing, groups] = await Promise.all([componentsService.list(), componentsService.listGroups()]);
       const key = (groupId: string | null, name: string) => `${groupId ?? ""}\n${name.trim().toLowerCase()}`;
-      const taken = new Set(existing.map((component) => key(component.groupId, component.name)));
+      const taken = new Set(existing
+        .filter(component => operatorId !== null || (!component.internal && !component.onlyShowIfDegraded))
+        .map(component => key(component.groupId, component.name)));
       let displayOrder = existing.length, groupOrder = Math.max(-1, ...groups.map((group) => group.displayOrder)) + 1;
       const add = async (names: string[], groupId: string | null, groupName?: string) => {
         for (const name of names.map((value) => value.trim()).filter(Boolean)) {

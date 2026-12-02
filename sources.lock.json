@@ -640,7 +640,7 @@
       "executable": false
     },
     "docs/first-run.md": {
-      "sha256": "f99c83da55d3fc5b556f6cf8a07ba0482f433c3201f5f09b7f4ee599d8c1c12e",
+      "sha256": "76672d04244348a1a3eb6b458cd9a5787596927efc1fca31b1b51d135fb03a48",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -736,7 +736,7 @@
       "executable": false
     },
     "management/integration/first-run.ts": {
-      "sha256": "d64a8d19e06904af472cf337fadfb4f070fdc21f3456fbd048755515232255c1",
+      "sha256": "9f7972df0ddc9acadb82c8e939f0b3c7136cdf6ded0893aab0f39935e7907fb6",
       "executable": false
     },
     "management/integration/index.ts": {
@@ -4276,7 +4276,7 @@
       "executable": false
     },
     "scripts/installer/bootstrap.mjs": {
-      "sha256": "517243e6b41c937a71fca2ce80a18d28b10675d5fc04aba8323608e4f02c5cdd",
+      "sha256": "453a8c65da7333fd84a2427f666ee4a3cdbd411a22d0bb8ad1c0e60f4d3b5425",
       "executable": false
     },
     "scripts/installer/defaults.mjs": {
@@ -4284,19 +4284,19 @@
       "executable": false
     },
     "scripts/installer/deploy-owner.mjs": {
-      "sha256": "2413599abbbdda9480a97d20a3cb24c04506ecc19339760571cea4867e4f5774",
+      "sha256": "2619b14d97cbf5c6deff8131edd33d9f0a5a47a52a9b5622157070a2d9416e84",
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "d8493717458962b3866cfca6c615ee1da4ac2fa7977dac062e4efda5251d8f83",
+      "sha256": "93ab25c84df1e87f7293dc95515e9e7ad04a6fd3007f47bd5cc557e6c1b04eb8",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
-      "sha256": "df747f197e795fa1817e53f22debbb4740a70ed6152fc92df75bb85114912df9",
+      "sha256": "9204f43b6663d2bf02f8ff5ab2de4f8693e6e03eb6e8a6a36c0133ca4047f5a5",
       "executable": false
     },
     "scripts/installer/first-run.mjs": {
-      "sha256": "c44d687844370b319e2e67be8891acd0fe877d47542ee11a2eb0a5a06114836f",
+      "sha256": "c422f7163d1faf3c728aa2db423ec4d78b1df6eaecbc8c2cfc79e0aa917e3ba5",
       "executable": false
     },
     "scripts/installer/hosting.mjs": {
@@ -6072,7 +6072,7 @@
       "executable": false
     },
     "src/core/features/overview/repository.ts": {
-      "sha256": "b911ed3fef01a5091650299e9bc5567da4cb8cdcd928e8f7d650b348dc2c915e",
+      "sha256": "16e71854c88c76cc1b448074fb93fc07ec587b384df4e9e496524628b69bf7b3",
       "executable": false
     },
     "src/core/features/overview/routes.ts": {
@@ -6084,7 +6084,7 @@
       "executable": false
     },
     "src/core/features/overview/service.ts": {
-      "sha256": "72f5ac922ab3951ea7d40d65c2f535160c5926599fd6f6bf683668d048313f88",
+      "sha256": "d265f8b38f8755224f9acf800a0bbc7d14db87979f3cad6fcdfb616d0762602a",
       "executable": false
     },
     "src/core/features/overview/ui/follow-ups.tsx": {
@@ -6808,11 +6808,11 @@
       "executable": false
     },
     "src/core/features/setup/installer-first-run.ts": {
-      "sha256": "b48f7de91c6ccd6facb65d6ba7bd4230b3f6262858c984d86af8d79321fd51b3",
+      "sha256": "ee1dbeb30b35b70d53dc25d820c0835d35b979bb3111b6426650a95957b491c9",
       "executable": false
     },
     "src/core/features/setup/repository.ts": {
-      "sha256": "11c823b52f0456f91e311f565f4b7b81b2c9080ddec65156d02441fb1f625708",
+      "sha256": "adc75bd82f8914106b62cfe6c80236cb4098aa109ef02e3f772704c119c4d302",
       "executable": false
     },
     "src/core/features/setup/routes.ts": {
@@ -7552,7 +7552,7 @@
       "executable": false
     },
     "src/core/platform/auth/http.ts": {
-      "sha256": "fe73ea8f01788a5f3248328a211d30d7ada29b0fa3234b95a4782c7c2e7d67b7",
+      "sha256": "d1f3c573955a0275e5bf9421a1a6738a0b0eb4b5f1cd193cb47fec2481efd178",
       "executable": false
     },
     "src/core/platform/auth/identity-provider-guides.ts": {
@@ -8760,7 +8760,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "61e103dd4bed64fd41ddc1b4c054887130bb974881b9eaa45797359025c78a92",
+      "sha256": "c525a27b33dbc3b27f19f7b7b68b8b29ba06dcdbb7dbc174e69b071ffa044edc",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
@@ -8788,7 +8788,7 @@
       "executable": false
     },
     "tests/auth-adoption/setup-migrations.test.mjs": {
-      "sha256": "847656218f845c5a7bbf14e2feeb0fed97e94a46ab49229f8da0075b4c8b4a07",
+      "sha256": "f5ce8e3ba98c7d05a9eed01614017cf6e6a92723e9e93df0553a00129826a29b",
       "executable": false
     },
     "tests/auth-adoption/sign-in-providers.test.mjs": {
@@ -8848,7 +8848,7 @@
       "executable": false
     },
     "tests/demo/owner-claim.test.mjs": {
-      "sha256": "f6caa9a162027c6f53a2425928a9ba82bb54424035dd393bcaaaa0a2c52bca4c",
+      "sha256": "d4979545c385f5fb1c5d5f5f19b06bafc94fade208ba2ad050832fc961e5d61f",
       "executable": false
     },
     "tests/dev-ingress/runtime.mjs": {

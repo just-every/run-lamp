@@ -17,6 +17,7 @@ export function lampDeploy(){
   // Setup always saves its owner email. A deploy without saved setup still
   // needs explicit page settings; a configured checkout can recover defaults.
   const env = {...(answers.SETUP_OPERATOR_EMAIL ? pageDefaults : {}), ...answers, ...process.env};
+  if (options.ownerName !== undefined) env.OWNER_DISPLAY_NAME = input.OWNER_DISPLAY_NAME;
   const environment=options.environment??'production';
   if(!options.dryRun && process.env.LAMP_RESOURCE_PREFIX?.trim() && process.env.LAMP_RESOURCE_PREFIX.trim()!==`lamp-${environment}`)throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const temporary=await mkdtemp(join(tmpdir(),'lamp-deploy-'));

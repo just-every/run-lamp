@@ -18,7 +18,9 @@ export async function finishInstallerFirstRun(db: D1Database, overview: Overview
     // the installer may have revised the pending answers, while we waited.
     const current = await setup.pendingFirstRun();
     if (current?.ownerId === pending.ownerId) {
-      await overview.finishFirstRun(attempt, null, firstRunSchema.parse(JSON.parse(current.layout)));
+      const layout = firstRunSchema.parse(JSON.parse(current.layout));
+      // Once writes can begin, a retry must keep the same answers after the lease is released.
+      if (await setup.markFirstRunStarted(attempt)) await overview.finishFirstRun(attempt, null, layout);
     }
   } finally {
     await repository.releaseFirstRun(attempt);

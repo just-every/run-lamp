@@ -9,7 +9,7 @@ import { database, load } from '../operator-readiness/runtime.mjs';
 import { openSnapshotCacheRuntime } from '../e2e/snapshot-cache-runtime.mjs';
 import { claimKeys, signClaim } from '@runeditrun/rer/internal/modules/demo-host/claim.mjs';
 
-test('host-configured signed owner claim creates a native Lamp session and refuses replay; a Business install opens its import door at the first bootstrap claim', async () => {
+test('host-configured signed owner claim creates a native Lamp session and refuses replay; a Business install opens its import door at the first bootstrap claim', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-demo-claim-'));
   const storage = await database(directory);
   const cache = await openSnapshotCacheRuntime(directory);
@@ -55,7 +55,7 @@ test('host-configured signed owner claim creates a native Lamp session and refus
     const demoBindings = { ...providerBindings, RER_DEMO: '1' }, demo = createApp(demoBindings).app;
     assert.equal((await (await demo.fetch(authorized('/api/app/ai/status'), demoBindings)).json()).configured, true, 'demo offers suggestions through its demo effect');
 
-    await businessDoorAtFirstClaim(createApp);
+    await businessDoorAtFirstClaim(createApp, t);
 
   } finally { await cache.dispose(); await storage.runtime.dispose(); await rm(directory, { recursive: true, force: true }); }
 });
@@ -66,7 +66,7 @@ const keyPair = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
 
 /** A Business-provisioned install opens its import door at the first bootstrap claim, and only there.
  * Once the platform retires SETUP_TOKEN, with the trust still bound, sign-in and the door keep answering. */
-async function businessDoorAtFirstClaim(createApp) {
+async function businessDoorAtFirstClaim(createApp, t) {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-door-claim-'));
   const rer = keyPair(), stranger = keyPair();
   const installs = [];
@@ -153,6 +153,48 @@ async function businessDoorAtFirstClaim(createApp) {
     await selfHost.choose(true);
     assert.equal((await selfHost.upload()).status, 200, 'its trust is read for door grants once the owner opts in');
 
+    await t.test('a verified Business retry resumes publication without issuing another session', async () => {
+      const installation = await install('on');
+      const { storage: { db } } = installation;
+      await stageCompanyFirstRun(installation, { components: ['Ticketing'] });
+      await db.prepare("CREATE TRIGGER hold_ticketing BEFORE INSERT ON components BEGIN SELECT RAISE(ABORT,'test interruption'); END").run();
+      const post = token => installation.call('/auth/owner-claim', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lamp-Resume-First-Run': '1' },
+        body: JSON.stringify({ token }),
+      });
+      const first = await post(installation.signedClaim());
+      assert.equal(first.status, 503);
+      assert.equal(first.headers.has('Set-Cookie'), false);
+      assert.equal((await db.prepare('SELECT COUNT(*) AS active FROM oa_sessions WHERE revoked_at IS NULL').first()).active, 0,
+        'the session from the committed claim was never returned and must be revoked');
+      await db.prepare('DROP TRIGGER hold_ticketing').run();
+      assert.equal((await post('invalid-claim')).status, 403);
+      assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM components').first()).n, 0);
+      const retried = await post(installation.signedClaim());
+      assert.equal(retried.status, 409);
+      assert.equal(retried.headers.has('Set-Cookie'), false);
+      assert.equal((await db.prepare("SELECT evidence_key FROM setup_readiness WHERE step='first-run'").first())?.evidence_key, 'installer');
+      assert.deepEqual((await db.prepare('SELECT name FROM components').all()).results, [{ name: 'Ticketing' }]);
+      assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM oa_sessions').first()).n, 1);
+    });
+
+    await t.test('the installer publishes supplied components even when a private component has the same name', async () => {
+      const installation = await install('on');
+      await stageCompanyFirstRun(installation, { components: ['Ticketing'] });
+      const runtime = createApp(installation.env);
+      const hidden = await runtime.services.components.create({
+        groupId: null, name: 'Ticketing', description: 'Private reference', internal: true, displayOrder: 0, note: '',
+      }, null);
+      assert.equal((await installation.claim(installation.setupToken)).status, 303);
+      assert.deepEqual((await runtime.services.components.list()).map(({ name, internal }) => [name, internal]), [
+        ['Ticketing', true], ['Ticketing', false],
+      ]);
+      assert.equal((await runtime.services.components.get(hidden.id)).description, 'Private reference');
+      const page = new TextDecoder().decode((await runtime.services.publicSnapshots.readArtifact('page.html')).bytes);
+      assert.match(page, /Ticketing/);
+      assert.doesNotMatch(page, /Private reference/);
+    });
+
     // An older unfinished installation can have transferred ownership since its original claim.
     // Base's remaining active owner can still receive the page and sign in.
     const successor = randomUUID();
@@ -189,6 +231,15 @@ async function businessDoorAtFirstClaim(createApp) {
   }
 }
 
+async function stageCompanyFirstRun(installation, layout) {
+  const { storage: { db }, env } = installation;
+  await db.batch([
+    db.prepare(setupPageSettingsStatement({ pageName: 'Kept company', pageTagline: 'Public services',
+      pageAccentColor: '#223344', pageTimezone: 'UTC', pageHost: env.LAMP_PAGE_HOST, mailFromAddress: env.MAIL_FROM_ADDRESS })),
+    db.prepare(stageFirstRunStatement(layout, true)),
+  ]);
+}
+
 // A previous agent claimed this owner before it could finish publishing. The
 // retained company answers resume on Lamp's schedule without a person signing in.
 async function recoverFirstRun(installation) {
@@ -223,6 +274,10 @@ async function recoverFirstRun(installation) {
   assert.equal(await runtime.services.overview.live.firstRunComplete(), false);
   assert.deepEqual((await runtime.services.components.list()).map(c => c.name), ['Store']);
   await db.prepare('DROP TRIGGER hold_checkout').run();
+  await stage({ components: ['Unrequested replacement'] }, true);
+  await stage(null, true);
+  const accepted = await db.prepare("SELECT evidence_key FROM setup_readiness WHERE step='first-run-answers'").first();
+  assert.deepEqual(JSON.parse(accepted.evidence_key), layout, 'a retry must preserve the layout that already committed rows');
   await runDue();
   assert.equal(await runtime.services.overview.live.firstRunComplete(), true);
   assert.deepEqual((await runtime.services.components.list()).map(c => c.name), ['Store', 'Checkout']);

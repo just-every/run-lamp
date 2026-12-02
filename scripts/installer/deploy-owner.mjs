@@ -2,7 +2,7 @@ import { awaitFirstRunPublication } from './first-run-publication.mjs';
 
 // rer observes this native exchange in the hook process to link dependencies
 // and retire the claim session. Standalone deploy uses the same outcome.
-export async function claimDeploymentOwner(origin, config, firstRunReview, signal) {
+async function bootstrap(origin, config, signal) {
   const response = await fetch(new URL('/auth/bootstrap', origin), {
     method: 'POST', redirect: 'manual', signal,
     headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Lamp-Resume-First-Run': '1' },
@@ -17,6 +17,11 @@ export async function claimDeploymentOwner(origin, config, firstRunReview, signa
     await response.body?.cancel();
     if (response.status !== 303) throw new Error(`Owner bootstrap failed after deployment (HTTP ${response.status}).`);
   }
-  if (!firstRunReview) await awaitFirstRunPublication(origin, signal);
   return response.status === 303 ? 'claimed' : 'kept';
+}
+
+export async function claimDeploymentOwner(origin, config, firstRunReview, signal) {
+  const owner = await bootstrap(origin, config, signal);
+  if (!firstRunReview) await awaitFirstRunPublication(origin, signal, bounded => bootstrap(origin, config, bounded));
+  return owner;
 }
