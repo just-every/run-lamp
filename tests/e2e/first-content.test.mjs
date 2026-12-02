@@ -117,6 +117,17 @@ test('A contact-only setup leaves the wizard open and a later website supplies a
   assert.throws(() => companyContent({ website: 'ftp://example.com' }));
 });
 
+test('Company setup publishes a support mailbox with valid punctuation', async t => {
+  const { db, apply } = await installation(t);
+  const email = 'status!team%ops@example.com';
+  await apply({ ...content, email });
+  const { publicFooter } = JSON.parse((await page(db)).theme);
+  assert.equal(publicFooter.supportEmail, email);
+  const { publicSupportBlock } = await load('src/core/features/public-snapshot/public-footer.ts');
+  assert.ok(publicSupportBlock(publicFooter).includes('href="mailto:status!team%25ops@example.com"'));
+  assert.equal(await count(db, 'setup_readiness'), 1);
+});
+
 test('First content respects the owner’s catalogue and individual footer settings, including a completed empty page', async t => {
   const { db, execute, apply } = await installation(t);
   const theme = { publicFooter: { supportEmail: 'desk@example.com', showOperatorSignIn: false } };

@@ -10,8 +10,11 @@ const publicUrl = z.string().trim().max(2048).refine(value => {
   }
 }, "Enter an HTTPS link.").or(z.literal(""));
 
+// The shared setup accepts plain mailboxes with ! and % in the local part.
+const supportMailbox = /^[A-Za-z0-9_+'!%\-]+(?:\.[A-Za-z0-9_+'!%\-]+)*@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+
 export const publicFooterSchema = z.object({
-  supportEmail: z.string().trim().max(254).pipe(z.email().or(z.literal(""))).default(""),
+  supportEmail: z.string().trim().max(254).pipe(z.email({ pattern: supportMailbox }).or(z.literal(""))).default(""),
   contactUrl: publicUrl.default(""),
   twitterUrl: publicUrl.default(""),
   facebookUrl: publicUrl.default(""),

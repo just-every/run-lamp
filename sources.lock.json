@@ -7900,7 +7900,7 @@
       "executable": false
     },
     "src/core/shared/public-footer.ts": {
-      "sha256": "5cf14790087ee7569c6b4edb2b2ea4872955e40243b3346159ea7c1c938024ba",
+      "sha256": "07c7fd419beb3609831f647fb620f63fbd910f67a744ddf748bf55d852515b96",
       "executable": false
     },
     "src/core/shared/references/repository.ts": {
@@ -8872,7 +8872,7 @@
       "executable": false
     },
     "tests/e2e/first-content.test.mjs": {
-      "sha256": "bc7b5629b6a05a1cd4e13704e7097df10e27bb606d1b779a679f15ca3abb6568",
+      "sha256": "c17bfb8d9a35460269813bdda3cb3a05965825409be0f393418296734b9ec41d",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {
