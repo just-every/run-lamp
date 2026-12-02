@@ -215,12 +215,26 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
 function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, namespace: string, publicFeed: boolean): Mapped {
   const statuspage = namespace === "statuspage";
   const independentImpact = statuspage || publicFeed;
-  const allowUnattached = publicFeed || (namespace === "sorry" && incident.impact === "none");
+  // The management API can publish a general notice with no component. A
+  // missing list or a referenced component absent from this capture is not
+  // evidence that an incident was page-wide.
+  const pageWide = statuspage && !publicFeed && incident.components?.length === 0 &&
+    incident.incident_updates.every(update => !update.affected_components?.length);
+  const allowUnattached = pageWide || publicFeed || (namespace === "sorry" && incident.impact === "none");
   const wholeSourceText = statuspage || namespace === "sorry";
   const sourceEndedAt = ["betterstack", "sorry"].includes(namespace) || (statuspage && incident.status === "resolved") ? incident.resolved_at : null;
   const name = incident.name;
   const updates = [...incident.incident_updates].sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
   if (!updates.length) return { kind: "incident", sourceId: incident.id, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: "rejected", reason: "No published updates to carry." }] };
+  if (statuspage && !publicFeed) {
+    const referenced = [...(incident.components ?? []).map(component => component.id),
+      ...updates.flatMap(update => (update.affected_components ?? []).map(component => component.code))];
+    const missing = [...new Set(referenced.filter(id => !components.has(id)))];
+    if (missing.length) return { kind: "incident", sourceId: incident.id, accounting: [{
+      kind: "incident", sourceId: incident.id, name, outcome: "rejected",
+      reason: `Its component scope cannot be preserved. Missing from components.json: ${missing.join(", ")}.`,
+    }] };
+  }
   const id = identify(`incident:${incident.id}`, incident.created_at);
   // The source's resolved state outranks the order of its update times: an update stamped after the resolution
   // cannot reopen the incident, so the resolution ends its component claims and its lifecycle stays Resolved.
@@ -296,7 +310,7 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
   const title = clip(name, 250);
   if (title !== name) notes.add("the title was shortened to 250 characters");
   return { kind: "incident", sourceId: incident.id, value: { tables: {
-    incidents: [{ id, reference: reference(id), title, lifecycle, opened_at: iso(incident.started_at ?? incident.created_at), resolved_at: lifecycle === "Resolved" ? (incident.resolved_at ? iso(incident.resolved_at) : resolvedAt) : null, created_by_operator_id: operatorId, deleted_at: null, deletion_reason: null, created_at: statuspage ? iso(incident.created_at) : asOf, updated_at: statuspage ? iso(incident.updated_at ?? incident.created_at) : asOf, peak_impact: mostSevereState(peak), ...(independentImpact && ["none", "minor", "major", "critical"].includes(incident.impact ?? "") ? { impact_override: incident.impact! } : {}) }],
+    incidents: [{ id, reference: reference(id), title, lifecycle, ...(pageWide ? { statuspage_page_wide: 1 } : {}), opened_at: iso(incident.started_at ?? incident.created_at), resolved_at: lifecycle === "Resolved" ? (incident.resolved_at ? iso(incident.resolved_at) : resolvedAt) : null, created_by_operator_id: operatorId, deleted_at: null, deletion_reason: null, created_at: statuspage ? iso(incident.created_at) : asOf, updated_at: statuspage ? iso(incident.updated_at ?? incident.created_at) : asOf, peak_impact: mostSevereState(peak), ...(independentImpact && ["none", "minor", "major", "critical"].includes(incident.impact ?? "") ? { impact_override: incident.impact! } : {}) }],
     incident_components: attached,
     incident_updates: rows,
   } }, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: notes.size ? "changed" : "imported", reason: `${updates.length} update${updates.length === 1 ? "" : "s"} at their original times, notifying no one${notes.size ? `; ${[...notes].join("; ")}` : ""}.` }] };

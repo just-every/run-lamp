@@ -241,7 +241,11 @@ management API exposes no group-list read. Without a group name, its source ID
 is retained as the folder and the dry run names that change. Include later pages as
 `<resource>-2.json`, `<resource>-3.json` and so on. The incidents and scheduled
 incidents collections may both contain a maintenance; duplicates are carried
-once. Maintenance messages appear on the window at their source publication times.
+once. A public Statuspage incident with an explicitly empty component list and
+no affected component in its updates stays on the public page as a general
+notice. Its scope never adds a component to an unrelated audience page.
+An incident referencing an absent component is refused in review.
+Maintenance messages appear on the window at their source publication times.
 API reads stop on a short page or refuse the import when a bound is exceeded. In saved-file mode, `components.json` is required, but the reader
 cannot establish that the files cover every source page or form a complete page
 sequence. Include the unchanged pages from one export set. The reader checks
