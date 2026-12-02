@@ -120,11 +120,17 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     const key = `${entry.kind}:${entry.sourceId}`;
     const origin = read.origins.get(key)!;
     const uptime = entry.kind === "component" ? read.data.statuspageUptime?.[entry.sourceId] : undefined;
-    const payload = json({ raw: raw.get(key), ...(uptime ? { statuspageUptime: uptime } : {}), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
+    const payload = json({ raw: raw.get(key), ...(entry.historyHash ? { historyHash: entry.historyHash } : {}), ...(uptime ? { statuspageUptime: uptime } : {}), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
     records.push({ namespace, kind: entry.kind, sourceId: entry.sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
     if (entry.value) {
       const owner = Object.keys(entityTables[entry.kind])[0];
-      effects.set(key, { targetKind: entry.kind, targetId: String(entry.value.tables[owner][0].id), value: json(entry.value) });
+      const row = entry.value.tables[owner][0];
+      if (namespace === "statuspage" && (entry.kind === "group" || entry.kind === "component" || entry.kind === "incident" || entry.kind === "maintenance")) {
+        row.statuspage_id = entry.sourceId;
+        const shortlink = (raw.get(key) as { shortlink?: unknown } | undefined)?.shortlink;
+        if ((entry.kind === "incident" || entry.kind === "maintenance") && typeof shortlink === "string" && shortlink) row.statuspage_shortlink = shortlink;
+      }
+      effects.set(key, { targetKind: entry.kind, targetId: String(row.id), value: json(entry.value) });
     }
   }
   // The review instant and the source's file identities, so a report can be rebuilt from the plan alone.
@@ -191,7 +197,9 @@ function statuspageChildCounts(plan: ImportPlan) {
       const { tables } = effect.value as unknown as NativeValue;
       if (effect.targetKind === "component") {
         for (const component of tables.components) {
-          if (typeof component.statuspage_uptime_json === "string") counts.uptimeRanges.carried += JSON.parse(component.statuspage_uptime_json).length;
+          if (typeof component.statuspage_uptime_json !== "string") continue;
+          const stored = new Set((JSON.parse(component.statuspage_uptime_json) as Json[]).map(canonicalJson));
+          counts.uptimeRanges.carried += (payload.statuspageUptime ?? []).filter(row => stored.has(canonicalJson(row as Json))).length;
         }
       } else if (effect.targetKind === "incident") counts.incidentUpdates.carried += tables.incident_updates.length;
       else if (effect.targetKind === "maintenance") counts.maintenanceUpdates.carried += tables.import_maintenance_updates?.length ?? 0;
@@ -205,7 +213,18 @@ export interface MoveInReport { childCounts?: ReturnType<typeof statuspageChildC
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
   plan = moveInPlan(plan);
-  const items = plan.entries.flatMap((entry) => entry.erased ? [] : ((entry.source.payload as { accounting?: Accounting[] }).accounting ?? []));
+  const items = plan.entries.flatMap(entry => {
+    if (entry.erased) return [];
+    const items = (entry.source.payload as { accounting?: Accounting[] }).accounting ?? [];
+    // Catch-up can refuse a replacement after the source mapper described it.
+    // Its final decision also applies to children owned by the refused target.
+    const reason = entry.rejection;
+    if (plan.namespace === "statuspage" && reason) {
+      return items.map(item => item.outcome === "rejected" || item.outcome === "skipped" ? item
+        : { ...item, outcome: "rejected" as const, reason });
+    }
+    return items;
+  });
   const kinds = Object.keys(entityTables).filter(kind => !["page", "template", "update-template"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
   if (plan.namespace === "statuspage" || items.some(item => item.kind === "postmortem")) kinds.push("postmortem");
   const counts = Object.fromEntries((kinds as CountKind[]).map((kind) => [kind, { read: 0, imported: 0, changed: 0, skipped: 0, rejected: 0, "kept-private": 0 }])) as Counts;

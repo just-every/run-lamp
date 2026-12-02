@@ -261,6 +261,11 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner r
         await page.getByRole('button', { name: 'Run dry run', exact: true }).click();
         const reviewed = await reviewing; assert.equal(reviewed.status(), 200, await reviewed.text());
         await page.getByRole('heading', { name: 'Dry run', exact: true }).waitFor();
+        if (source === 'statuspage') {
+          const dashboard = page.locator('.move-in-items li').filter({ has: page.getByText('Dashboard', { exact: true }) });
+          assert.ok((await dashboard.allTextContents()).some(text => text.includes('automation_email')),
+            'the owner review names the source-only field even when the component itself imported unchanged');
+        }
         if (source === 'sorry') {
           const ledger = page.locator('.move-in-field-ledger');
           await ledger.locator('summary').click();

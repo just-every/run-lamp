@@ -93,7 +93,7 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
       state: mostSevereState(claims.get(component.id) ?? []),
       hideUptime,
       statuspageUptime: hideUptime ? undefined : component.statuspageUptime,
-      uptime: includeUptime ? computeUptime(source, component.id, now, source.settings.timezone, policies, component.uptimeStartDate, uptimeWindow, calendar) : { percentage: null, trackingSince: null, coverageDays: 0, coverageMinutes: 0, marks: [] },
+      uptime: includeUptime && component.showcase !== false ? computeUptime(source, component.id, now, source.settings.timezone, policies, component.uptimeStartDate, uptimeWindow, calendar) : { percentage: null, trackingSince: null, coverageDays: 0, coverageMinutes: 0, marks: [] },
     };
   });
   if (theme.historyDays !== REPORTING_DAYS) for (const component of components) component.uptime.marks = component.uptime.marks.slice(-theme.historyDays);
@@ -102,19 +102,19 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   // in from an earlier page: no figure or mark speaks for time before that.
   const recordStart = Math.min(Date.parse(source.settings.createdAt), source.oldestRecordAt ? Date.parse(source.oldestRecordAt) : Infinity);
   const reliability = includeUptime
-    ? computeReliability(source.reliabilityHistory ?? {}, source.components, now, source.settings.timezone, policies, recordStart)
+    ? computeReliability(source.reliabilityHistory ?? {}, source.components.filter(component => component.showcase !== false), now, source.settings.timezone, policies, recordStart)
     : { components: new Map(), groups: new Map(), page: null };
   const marks: MarkContext = { timezone: source.settings.timezone, now, notices: source.reliabilityNotices ?? [] };
-  const hiddenIds = new Set(components.filter(component => !isPublicComponentShown(component)).map(component => component.id));
+  const visibleNativeIds = new Set(visibleComponents.map(component => component.id));
   const attachedIncidentIds = new Set(source.incidentComponents.map(component => component.incidentId));
   const attachedMaintenanceIds = new Set(source.maintenanceComponents.map(component => component.maintenanceId));
   const byPublicOrder = new Map(components.map(({ id }, index) => [id, index]));
   const inComponentOrder = (left: { componentId: string | null }, right: { componentId: string | null }) =>
     (byPublicOrder.get(left.componentId ?? "") ?? components.length) - (byPublicOrder.get(right.componentId ?? "") ?? components.length);
   const attachedByIncident = new Map<string, string[]>();
-  for (const component of source.incidentComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId)).sort(inComponentOrder)) attachedByIncident.set(component.incidentId, [...(attachedByIncident.get(component.incidentId) ?? []), component.componentName]);
+  for (const component of source.incidentComponents.filter(component => !component.componentId || visibleNativeIds.has(component.componentId)).sort(inComponentOrder)) attachedByIncident.set(component.incidentId, [...(attachedByIncident.get(component.incidentId) ?? []), component.componentName]);
   const updatesByIncident = new Map<string, PublicIncident["updates"]>();
-  for (const update of source.updates) updatesByIncident.set(update.incidentId, [...(updatesByIncident.get(update.incidentId) ?? []), publicUpdate(source, update)]);
+  for (const update of source.updates) updatesByIncident.set(update.incidentId, [...(updatesByIncident.get(update.incidentId) ?? []), publicUpdate(source, update, visibleNativeIds)]);
   const reportsByIncident = new Map(source.reports.map((report) => [report.incidentId, report]));
   const incidents: PublicIncident[] = source.incidents.map((incident) => ({
     ...incident,
@@ -124,10 +124,9 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
     report: reportsByIncident.get(incident.id) ?? null,
   })).filter((incident) => incident.updates.length > 0 && (source.protectedPage || incident.pageWide === 1 || attachedIncidentIds.has(incident.id)));
   const attachedByMaintenance = new Map<string, string[]>();
-  for (const component of source.maintenanceComponents.filter(component => !component.componentId || !hiddenIds.has(component.componentId)).sort(inComponentOrder)) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
+  for (const component of source.maintenanceComponents.filter(component => !component.componentId || visibleNativeIds.has(component.componentId)).sort(inComponentOrder)) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
   const noticesByMaintenance = new Map<string, PublicMaintenance["notices"]>();
   for (const notice of source.maintenanceNotices) noticesByMaintenance.set(notice.maintenanceId, [...(noticesByMaintenance.get(notice.maintenanceId) ?? []), notice]);
-  const visibleNativeIds = new Set(visibleComponents.map(component => component.id));
   const visibleSourceIds = new Set(visibleComponents.map(component => source.publicApiIds?.[component.id] ?? component.id));
   const maintenance = source.maintenance
     .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], notices: noticesByMaintenance.get(item.id) ?? [], importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id).map(update => publicMaintenanceUpdate(update, visibleNativeIds, visibleSourceIds)) }))

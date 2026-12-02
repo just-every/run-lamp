@@ -17,6 +17,18 @@ export type StatuspageUptime = z.infer<typeof uptimeSchema>;
 export type UptimeFigures = Pick<StatuspageUptime, "range_start" | "range_end" | "uptime_percentage" | "major_outage" | "partial_outage">;
 export const uptimeFilename = /^uptime(?:-([a-z0-9]+)(?:-(\d{4}-\d\d-\d\d))?)?\.json$/u;
 
+const rangeKey = (range: StatuspageUptime) => JSON.stringify([range.id, range.range_start, range.range_end]);
+const byDate = (a: StatuspageUptime, b: StatuspageUptime) =>
+  Date.parse(a.range_start) - Date.parse(b.range_start) || Date.parse(a.range_end) - Date.parse(b.range_end);
+
+/** A later response corrects just its inclusive range. Other measurements
+ * have independent identities, even when they were saved in the same file. */
+export function mergeComponentUptime(saved: StatuspageUptime[], incoming: StatuspageUptime[]) {
+  const ranges = new Map(saved.map(row => [rangeKey(row), row]));
+  for (const row of incoming) ranges.set(rangeKey(row), row);
+  return [...ranges.values()].sort(byDate);
+}
+
 /** The management API returns an inclusive range aggregate, not transitions.
  * Keep each response so a manually adjusted percentage is still exactly the source's. */
 export async function readComponentUptime(files: SavedFile[], components: Set<string>, limits: ReaderLimits) {
@@ -49,13 +61,13 @@ export async function readComponentUptime(files: SavedFile[], components: Set<st
       if ((componentId && row.id !== componentId) || (start && start !== row.range_start.slice(0, 10))) {
         throw new Error(`${file.name}: uptime identity or start date differs from the file name.`);
       }
-      const identity = JSON.stringify([row.id, row.range_start, row.range_end]);
+      const identity = rangeKey(row);
       if (identities.has(identity)) throw new Error(`${file.name}: duplicate uptime range for component ${row.id} (${row.range_start} to ${row.range_end}).`);
       identities.add(identity);
       (byComponent[row.id] ??= []).push(row);
     }
     artifacts.push(...read.artifacts);
   }
-  for (const ranges of Object.values(byComponent)) ranges.sort((a,b) => Date.parse(a.range_start) - Date.parse(b.range_start) || Date.parse(a.range_end) - Date.parse(b.range_end));
+  for (const ranges of Object.values(byComponent)) ranges.sort(byDate);
   return { byComponent, artifacts, count: identities.size };
 }

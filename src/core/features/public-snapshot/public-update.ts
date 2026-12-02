@@ -2,12 +2,17 @@ import type { PublicSnapshotSource } from "./repository";
 import type { PublicIncident } from "./record-markup";
 
 /** Project the immutable update into public fields before any surface renders it. */
-export function publicUpdate(source: PublicSnapshotSource, update: PublicSnapshotSource["updates"][number]): PublicIncident["updates"][number] {
+export function publicUpdate(source: PublicSnapshotSource, update: PublicSnapshotSource["updates"][number], visibleComponentIds: ReadonlySet<string>): PublicIncident["updates"][number] {
   const attachments = source.incidentComponents.filter(row => row.incidentId === update.incidentId);
   const componentChanges = (update.componentChanges ?? []).filter(change => (source.protectedPage || !change.internal) && attachments.some(row =>
-    row.componentId === change.componentId || (row.componentId === null && row.componentName === change.name)));
+    row.componentId ? row.componentId === change.componentId && visibleComponentIds.has(row.componentId) :
+      row.componentName === change.name && (!change.componentId || !source.components.some(component => component.id === change.componentId))));
+  // Statuspage has no authored audience field. Its generated list of names is
+  // valid only on pages that can display the entire imported component scope.
+  const affectedAudience = update.importedAudienceComponentIds === null || update.importedAudienceComponentIds?.some(id => !visibleComponentIds.has(id))
+    ? "Affected customers" : update.affectedAudience;
   return {
-    id: update.id, correctsUpdateId: update.correctsUpdateId, lifecycle: update.lifecycle, affectedAudience: update.affectedAudience,
+    id: update.id, correctsUpdateId: update.correctsUpdateId, lifecycle: update.lifecycle, affectedAudience,
     customerImpact: update.customerImpact, whatStillWorks: update.whatStillWorks, details: update.details,
     nextUpdateAt: update.nextUpdateAt, publishedAt: update.publishedAt, componentChanges,
   };
