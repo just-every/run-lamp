@@ -154,7 +154,9 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
     snapshot.differences.gone.push(key);
     snapshot.records.push({...old,explanation:'Absent from source snapshot; retained in the seed. No deletion proposed.'});
   }
-  if (request.access.catchup === 'bounded') assertBounded(snapshot,previous!);
+  if (request.access.catchup === 'bounded') {
+    assertBounded(snapshot, previous!, options.fullSizeCatchupNamespaces?.includes(request.access.namespace));
+  }
   await refuseErased(request,upload,snapshot.plan);
   if (retired) await retire(request,retired,snapshot.plan);
   await saveSnapshot(request,snapshot,upload,retainedFrom,stepped);
@@ -243,10 +245,10 @@ async function screen(request: DoorRequest, upload: UploadRow): Promise<boolean>
   await refuseErased(request,upload,await draftD1Import(source,mapping,kitContext(request,{id,kitNamespace,plan:{mappingVersion:mapping.version} as ImportPlan})));
   return withheldCredentials(source);
 }
-export function assertBounded(snapshot: DoorSnapshot, previous: DoorSnapshot): void {
+export function assertBounded(snapshot: DoorSnapshot, previous: DoorSnapshot, fullSizeCatchup = false): void {
   const d = snapshot.differences, changed = d.additions.length + d.replacements.length;
   const refused = !previous.sourceCount ? 'empty_baseline' : d.gone.length ? 'source_records_gone' : d.conflicts.length ? 'native_or_mapping_conflict'
     : snapshot.plan.counts.rejected || snapshot.records.some(r=>!r.targets.length && !d.unchanged.includes(recordKey(r))) ? 'rejected_or_unmapped_records'
-    : changed * 100 >= previous.sourceCount * 5 ? 'change_must_be_under_five_percent' : null;
+    : !fullSizeCatchup && changed * 100 >= previous.sourceCount * 5 ? 'change_must_be_under_five_percent' : null;
   if (refused) throw new DoorError('catchup_requires_proposal:' + refused,409);
 }

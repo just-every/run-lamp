@@ -809,9 +809,12 @@ templates that namespace already brought in. A changed record is replaced in
 place, keeping its id, public reference and display order, unless you edited it
 in Lamp: then it is kept and listed as a conflict. Each catch-up also replaces
 the namespace's source record, which names the saved responses and review time
-it came from. Under a standing (bounded) Business approval, a catch-up is
-admitted only when it adds or replaces unedited records and changes under 5% of
-the previous snapshot; anything else needs a separate owner review.
+it came from. For Statuspage, the same standing Business approval covers additions
+and corrections to any share of the original page, within the signed grant’s
+quotas. Every apply uses its own dry-run fingerprint. A missing source record,
+a conflict with an edit in Lamp, or a rejected or newly unmapped record still
+stops a standing catch-up. Other sources also require the changes to affect
+less than 5% of the previous snapshot.
 
 When a move is done, Business keeps the old tool's final export with the door's
 `archive` action (in this installation's database, as `business-archive/<tool>/<time>`)

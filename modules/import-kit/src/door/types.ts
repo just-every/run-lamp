@@ -37,6 +37,9 @@ export interface ImportDoorRuntimeOptions extends ImportDoorSource {
   destination: string;
   format: 'json' | 'ndjson';
   limits?: ReaderLimits;
+  /** Sources whose standing approval covers additions and replacements up to
+   * the signed grant quotas, regardless of the percentage of the baseline. */
+  fullSizeCatchupNamespaces?: readonly string[];
   /** Override the undo policy for new jobs. By default an adapter declaring
    * `preparePreservedUndo` selects 'preserve-conflicts'; other adapters select
    * 'strict'. Existing jobs always keep the policy they were created with. */
