@@ -1,0 +1,143 @@
+{
+  "data": [
+    {
+      "id": "u84201",
+      "type": "team_member",
+      "attributes": {
+        "email": "ines.varela@example.com",
+        "first_name": "Inés",
+        "last_name": "Varela",
+        "role": "admin",
+        "role_id": "101",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-01T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84202",
+      "type": "team_member",
+      "attributes": {
+        "email": "luca.bianchi@example.com",
+        "first_name": "Luca",
+        "last_name": "Bianchi",
+        "role": "admin",
+        "role_id": "101",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-02T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84203",
+      "type": "team_member",
+      "attributes": {
+        "email": "sofia.lind@example.com",
+        "first_name": "Sofia",
+        "last_name": "Lind",
+        "role": "team_lead",
+        "role_id": "103",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-03T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84204",
+      "type": "team_member",
+      "attributes": {
+        "email": "hana.sato@example.com",
+        "first_name": "花",
+        "last_name": "佐藤",
+        "role": "team_lead",
+        "role_id": "103",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-04T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84205",
+      "type": "team_member",
+      "attributes": {
+        "email": "chioma.okafor@example.com",
+        "first_name": "Chioma",
+        "last_name": "Okafor",
+        "role": "responder",
+        "role_id": "104",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-05T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84206",
+      "type": "team_member",
+      "attributes": {
+        "email": "emile.roy@example.com",
+        "first_name": "Émile",
+        "last_name": "Roy",
+        "role": "responder",
+        "role_id": "104",
+        "mobile_app_platforms": [
+          "ios"
+        ],
+        "phone_numbers": [
+          "+12025550142"
+        ],
+        "invited_at": null,
+        "created_at": "2025-06-06T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84207",
+      "type": "team_member",
+      "attributes": {
+        "email": "rahul.sen@example.com",
+        "first_name": "Rahul",
+        "last_name": "Sen",
+        "role": "responder",
+        "role_id": "104",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-07T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84208",
+      "type": "team_member",
+      "attributes": {
+        "email": "lina.alnajjar@example.com",
+        "first_name": "لينا",
+        "last_name": "النجار",
+        "role": "responder",
+        "role_id": "104",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-08T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://betterstack.com/api/v3/team-members?page=1&per_page=8",
+    "last": "https://betterstack.com/api/v3/team-members?page=2&per_page=8",
+    "prev": null,
+    "next": "https://betterstack.com/api/v3/team-members?page=2&per_page=8",
+    "total_count": 14
+  }
+}

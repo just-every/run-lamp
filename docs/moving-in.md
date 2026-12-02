@@ -556,7 +556,7 @@ status pages that token can read, with each page's name, address and ID; choose
 Better Stack's [List status pages](https://betterstack.com/docs/uptime/api/list-all-existing-status-pages/)
 API.) The page ID is not a monitor ID or the public hostname.
 Enter that page ID and **API token**, or upload the saved original JSON files. Lamp reads from
-`https://incidents.betterstack.com/api/v2` using Bearer authentication and `GET`
+`https://incidents.betterstack.com` using Bearer authentication and `GET`
 only; the token is not saved, redirects are refused, and requests stay within
 the selected page and report. See the [official status-page API reference](https://betterstack.com/docs/uptime/api/list-all-existing-status-pages/).
 Every section, resource, report and subscriber page must be present. Each
@@ -565,45 +565,65 @@ matching report detail response. The reader refuses collections over 8 MiB,
 5,000 records, 200 files or 50 pages per list rather than importing a truncated
 source.
 
-Use these unchanged saved envelopes: `status-page.json`, `sections.json`,
-`resources.json`, `status-reports.json`, `subscribers.json` and
-`status-updates-REPORTID.json`. Number later list pages for each list as
-`sections-2.json`, `resources-2.json`, `status-reports-2.json`,
-`subscribers-2.json` and `status-updates-REPORTID-2.json`. An unchanged
-`status-report-REPORTID.json` detail response may supply the complete `included`
-update relationship instead; duplicate included and list updates are carried
-once. An optional original `webhook-ID.json` payload may supply its exact
+Save each Better Stack response unchanged under these names.
+
+| File | Better Stack GET path |
+| --- | --- |
+| `status-page.json` | `/api/v5/status-pages/{id}` |
+| `sections.json` | `/api/v2/status-pages/{id}/sections` |
+| `resources.json` | `/api/v4/status-pages/{id}/resources` |
+| `status-reports.json` | `/api/v2/status-pages/{id}/status-reports` |
+| `status-updates-REPORTID.json` | `/api/v2/status-pages/{id}/status-reports/{report}/status-updates` |
+| `status-report-REPORTID.json` | `/api/v2/status-pages/{id}/status-reports/{report}` with complete `included` updates, in place of the update list |
+| `subscribers.json` | `/api/v2/status-pages/{id}/subscribers` |
+| `team-members.json` (optional) | `/api/v3/team-members` on `betterstack.com`, scoped to the page's owning team |
+
+For each list include every page in order, numbering later files with `-2`,
+`-3` and so on. Lamp checks the sequence, declared totals where present and
+each report's related update IDs. Identical representations count as one
+source record. Older saved v2 page and resource responses still work. An
+optional original `webhook-ID.json` payload may supply its exact
 documented incident or maintenance shortlink. REST reports alone have no
 documented public address, so those old report links are unavailable and Lamp
 does not invent `/incident/<REST-id>`.
 
 The page response must explicitly include `published`, `password_enabled` and
-`ip_allowlist`. Lamp refuses unpublished, password-protected, IP-restricted or
-declared audience pages. Confirm that the page is public and unrestricted,
-including that it has no visitor SSO. The REST contract does not document an SSO
-read flag, so Lamp cannot detect visitor SSO. Missing visibility fields are
-refused.
+`ip_allowlist`. Lamp refuses unpublished, SSO-enabled, password-protected,
+IP-restricted or audience-restricted pages. Confirm the page is public and
+unrestricted. Older page responses predate the `require_sso` flag.
 
-Sections become groups. Displayed resource IDs identify components; underlying
-monitor IDs do not. Known operational, degraded, downtime and maintenance
-states map to Lamp; paused `not_monitored` or unknown states are refused.
-Current non-operational resource states become standing claims at review time.
-Historical daily availability aggregates, monitor integrations and widgets
-remain source provenance, not invented incidents. Reports retain their
-messages, publication times and affected resource states. Because the source
-REST report has no investigation lifecycle, Lamp projects Investigating for
-affected updates and Resolved for all-resolved updates or the final update of an
-ended report. That projection is not a claim about the source lifecycle.
-Maintenance windows need a valid end; supplied history appears on the owner
-record and public maintenance page without native lifecycle notices, feed
-notices or notification jobs.
+Named sections become groups. Components from a section with a hidden heading
+keep their order without a heading. Displayed resource IDs identify components,
+including components that share a name. Paused and unrepresentable states are
+reported as skipped. Current non-operational states become standing claims.
+Monitoring integrations, daily availability aggregates and widgets stay in
+source provenance. Lamp keeps the destination page settings and reports the
+source settings that require separate setup, including logo assets, navigation
+and timezone.
+
+Reports retain their published messages and times, including long messages.
+For a resolved incident with a null end time, Lamp uses the last resolved
+update, or the last published update when none lists resolved resources.
+Maintenance needs both a start and an end. Its original messages appear on
+the owner record and customer page without replaying notifications. Attachment
+references remain in the original wording without fetching external content.
 
 Only email rows with a valid source confirmation time come across, subscribed. Unconfirmed, missing or invalid confirmation, declared
 unsubscribed and unsupported channel rows are skipped with reasons. Missing
 preferences or unresolved selected resource IDs are never broadened to all
 components; an empty explicit selection means all. Existing subscriptions and
-suppressions are preserved. The endpoint does not export a complete unsubscribe
-ledger, so the dry run cannot account for rows absent from that API response.
+suppressions are preserved. Duplicate email rows with conflicting resource
+choices are reported without activating either row. Unsubscribed rows and
+non-email subscribers absent from Better Stack's read API are outside the counts.
+
+An approved team import provisions active Lamp accounts without sending
+invitations or requiring acceptance. Source Admin maps to Lamp Admin. Team
+lead and Responder map to Lamp Responder, which can draft updates. The
+receipt reports the narrower role, pending invitations, roles without a safe
+equivalent and existing accounts preserved in place. Imported operators use
+the installation's existing sign-in method. Source credentials and on-call
+contact settings stay at the source. A Business catch-up under a standing
+approval requires a new proposal for changes to operator access.
 
 The source hostname stays with its owner. Cutover shows only exact supplied
 links, the `/feed.atom` feed and the unsupported `/feed.rss` and `/index.json`
@@ -742,6 +762,14 @@ upload, answer 409 "This dry run has expired. Run the dry run again." (the plan
 refusal names the expired `planId`) and store nothing; undo that plan, then plan
 the upload again. A request too large for one
 request's D1 reads answers 413 `import_door_too_large` and writes nothing.
+
+Better Stack plans, completed applies and reconciliation reads return a
+`report` with counts and per-record dispositions by source ID. For each kind,
+add `imported` and `changed` to get carried records, and `skipped` and
+`rejected` to get those left out. The Business receipt omits names, email
+addresses and old URLs. The owner's saved report shows old link details.
+See the [synthetic documented-format fixture](../tests/fixtures/betterstack/cw2/README.md)
+for matching source files.
 
 The door calls Lamp's existing readers, native mapping and target adapter. A
 plan makes no native changes. Applying requires the exact reviewed fingerprint

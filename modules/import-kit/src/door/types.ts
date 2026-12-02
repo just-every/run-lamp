@@ -41,6 +41,8 @@ export interface ImportDoorRuntimeOptions extends ImportDoorSource {
    * `preparePreservedUndo` selects 'preserve-conflicts'; other adapters select
    * 'strict'. Existing jobs always keep the policy they were created with. */
   reversalPolicy?: D1ReversalPolicy;
+  /** Target kinds whose writes require review of the exact import plan. */
+  boundedReviewTargetKinds?: readonly string[];
 }
 export type ImportDoorRawRuntimeOptions = Omit<ImportDoorRuntimeOptions, 'format' | 'parse' | 'intake'> & ImportDoorRawSource;
 export type ImportDoorRuntime = ImportDoorRuntimeOptions | ImportDoorRawRuntimeOptions;

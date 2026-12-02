@@ -1,0 +1,70 @@
+{
+  "data": {
+    "id": "74210500",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Échecs intermittents à l’export — 東京",
+      "report_type": "manual",
+      "starts_at": "2026-11-01T08:55:00.000Z",
+      "ends_at": null,
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210100",
+          "status": "resolved"
+        }
+      ],
+      "aggregate_state": "resolved"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105000",
+            "type": "status_update"
+          },
+          {
+            "id": "742105001",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105000",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210500,
+        "message": "Des exports échouent pour certains clients après la bascule de capacité.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nÀ 01 h 55, l’équipe a observé que les requêtes partitionnées reprenaient sur la file secondaire. Les accusés de réception continuaient, mais certaines demandes ont expiré après trois tentatives.\n\nLe [relevé historique](https://archive.example.com/retired/export-74210500.pdf) appartient à l’ancien dossier d’incident.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "downtime"
+          }
+        ],
+        "published_at": "2026-11-01T08:55:00.000Z",
+        "published_at_timezone": "Pacific Time (US & Canada)",
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105001",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210500,
+        "message": "Rétabli à 01 h 12 (heure standard du Pacifique) — 東京 fonctionne normalement.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "resolved"
+          }
+        ],
+        "published_at": "2026-11-01T09:12:00.000Z",
+        "published_at_timezone": "Pacific Time (US & Canada)",
+        "notify_subscribers": false
+      }
+    }
+  ]
+}

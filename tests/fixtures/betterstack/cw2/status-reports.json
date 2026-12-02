@@ -1,0 +1,495 @@
+{
+  "data": [
+    {
+      "id": "74210500",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Échecs intermittents à l’export — 東京",
+        "report_type": "manual",
+        "starts_at": "2026-11-01T08:55:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105000",
+              "type": "status_update"
+            },
+            {
+              "id": "742105001",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210501",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Customer API latency",
+        "report_type": "manual",
+        "starts_at": "2026-11-02T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210101",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105010",
+              "type": "status_update"
+            },
+            {
+              "id": "742105011",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210502",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Customer API latency",
+        "report_type": "manual",
+        "starts_at": "2026-11-03T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210102",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105020",
+              "type": "status_update"
+            },
+            {
+              "id": "742105021",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210503",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Webhook retry backlog",
+        "report_type": "manual",
+        "starts_at": "2026-11-04T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210104",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105030",
+              "type": "status_update"
+            },
+            {
+              "id": "742105031",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210504",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Interruption des exports",
+        "report_type": "manual",
+        "starts_at": "2026-11-05T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210105",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105040",
+              "type": "status_update"
+            },
+            {
+              "id": "742105041",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210505",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Late availability notifications",
+        "report_type": "automatic",
+        "starts_at": "2026-11-06T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210106",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105050",
+              "type": "status_update"
+            },
+            {
+              "id": "742105051",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210506",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Authentication errors in Montréal",
+        "report_type": "manual",
+        "starts_at": "2026-11-07T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210108",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105060",
+              "type": "status_update"
+            },
+            {
+              "id": "742105061",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210507",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Slow object storage reads",
+        "report_type": "manual",
+        "starts_at": "2026-11-08T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210109",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105070",
+              "type": "status_update"
+            },
+            {
+              "id": "742105071",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210524",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Rotation des clés — Reykjavík",
+        "report_type": "maintenance",
+        "starts_at": "2026-11-09T02:30:00.000Z",
+        "ends_at": "2026-11-09T04:00:00.000Z",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "maintenance"
+          }
+        ],
+        "aggregate_state": "maintenance"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105240",
+              "type": "status_update"
+            },
+            {
+              "id": "742105241",
+              "type": "status_update"
+            },
+            {
+              "id": "742105242",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210508",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Échecs intermittents à l’export — 東京",
+        "report_type": "manual",
+        "starts_at": "2026-11-09T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210110",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105080",
+              "type": "status_update"
+            },
+            {
+              "id": "742105081",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210509",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Customer API latency",
+        "report_type": "manual",
+        "starts_at": "2026-11-10T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210112",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105090",
+              "type": "status_update"
+            },
+            {
+              "id": "742105091",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210510",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Customer API latency",
+        "report_type": "automatic",
+        "starts_at": "2026-11-11T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210113",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105100",
+              "type": "status_update"
+            },
+            {
+              "id": "742105101",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210511",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Webhook retry backlog",
+        "report_type": "manual",
+        "starts_at": "2026-11-12T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210114",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105110",
+              "type": "status_update"
+            },
+            {
+              "id": "742105111",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210512",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Interruption des exports",
+        "report_type": "manual",
+        "starts_at": "2026-11-13T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105120",
+              "type": "status_update"
+            },
+            {
+              "id": "742105121",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210513",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Late availability notifications",
+        "report_type": "manual",
+        "starts_at": "2026-11-14T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210101",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105130",
+              "type": "status_update"
+            },
+            {
+              "id": "742105131",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports?page=1&per_page=15",
+    "last": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports?page=2&per_page=15",
+    "prev": null,
+    "next": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports?page=2&per_page=15",
+    "total_count": 27
+  }
+}

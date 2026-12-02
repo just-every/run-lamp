@@ -1,0 +1,395 @@
+{
+  "data": [
+    {
+      "id": "74210514",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Authentication errors in Montréal",
+        "report_type": "manual",
+        "starts_at": "2026-11-15T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210102",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105140",
+              "type": "status_update"
+            },
+            {
+              "id": "742105141",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210515",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Slow object storage reads",
+        "report_type": "automatic",
+        "starts_at": "2026-11-16T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210104",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105150",
+              "type": "status_update"
+            },
+            {
+              "id": "742105151",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210516",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Échecs intermittents à l’export — 東京",
+        "report_type": "manual",
+        "starts_at": "2026-11-17T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210105",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105160",
+              "type": "status_update"
+            },
+            {
+              "id": "742105161",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210517",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Customer API latency",
+        "report_type": "manual",
+        "starts_at": "2026-11-18T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210106",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105170",
+              "type": "status_update"
+            },
+            {
+              "id": "742105171",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210518",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Customer API latency",
+        "report_type": "manual",
+        "starts_at": "2026-11-19T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210108",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105180",
+              "type": "status_update"
+            },
+            {
+              "id": "742105181",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210519",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Webhook retry backlog",
+        "report_type": "manual",
+        "starts_at": "2026-11-20T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210109",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105190",
+              "type": "status_update"
+            },
+            {
+              "id": "742105191",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210525",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Object storage metadata maintenance",
+        "report_type": "maintenance",
+        "starts_at": "2026-11-21T03:30:00.000Z",
+        "ends_at": "2026-11-21T05:00:00.000Z",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210101",
+            "status": "maintenance"
+          }
+        ],
+        "aggregate_state": "maintenance"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105250",
+              "type": "status_update"
+            },
+            {
+              "id": "742105251",
+              "type": "status_update"
+            },
+            {
+              "id": "742105252",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210520",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Interruption des exports",
+        "report_type": "automatic",
+        "starts_at": "2026-11-21T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210110",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105200",
+              "type": "status_update"
+            },
+            {
+              "id": "742105201",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210521",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Late availability notifications",
+        "report_type": "manual",
+        "starts_at": "2026-11-22T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210112",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105210",
+              "type": "status_update"
+            },
+            {
+              "id": "742105211",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210522",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Authentication errors in Montréal",
+        "report_type": "manual",
+        "starts_at": "2026-11-23T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210113",
+            "status": "resolved"
+          }
+        ],
+        "aggregate_state": "resolved"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105220",
+              "type": "status_update"
+            },
+            {
+              "id": "742105221",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210523",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Degraded response times for API publique",
+        "report_type": "manual",
+        "starts_at": "2026-11-24T17:00:00.000Z",
+        "ends_at": null,
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "degraded"
+          }
+        ],
+        "aggregate_state": "degraded"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105230",
+              "type": "status_update"
+            },
+            {
+              "id": "742105231",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "74210526",
+      "type": "status_report",
+      "attributes": {
+        "status_page_id": 74210,
+        "title": "Maintenance planifiée — décembre",
+        "report_type": "maintenance",
+        "starts_at": "2026-12-22T01:15:00.000Z",
+        "ends_at": "2026-12-22T03:00:00.000Z",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210102",
+            "status": "maintenance"
+          }
+        ],
+        "aggregate_state": "maintenance"
+      },
+      "relationships": {
+        "status_updates": {
+          "data": [
+            {
+              "id": "742105260",
+              "type": "status_update"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports?page=1&per_page=15",
+    "last": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports?page=2&per_page=15",
+    "prev": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports?page=1&per_page=15",
+    "next": null,
+    "total_count": 27
+  }
+}

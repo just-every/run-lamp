@@ -25,7 +25,7 @@ export const fixedNativeColumns: Record<string, string[] | undefined> = {
 
 export const nativeKinds = [...Object.keys(entityTables), "source"];
 /** Kinds newer than the shared marker table's kind check keep their own. */
-const ownMarkers: Record<string, string> = { template: "statuspage_import_template_targets", "update-template": "statuspage_import_update_template_targets", source: "statuspage_import_source_targets" };
+const ownMarkers: Record<string, string> = { template: "statuspage_import_template_targets", "update-template": "statuspage_import_update_template_targets", source: "statuspage_import_source_targets", operator: "statuspage_import_operator_targets" };
 export const markerTable = (kind: string) => ownMarkers[kind] ?? "statuspage_import_targets";
 export const markerWhere = (kind: string) => kind in ownMarkers ? { sql: "id=?", params: [] as string[] } : { sql: "kind=? AND id=?", params: [kind] };
 /** Every import marker as (kind, id, revision). */

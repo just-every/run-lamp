@@ -1,0 +1,311 @@
+{
+  "data": {
+    "id": "74210",
+    "type": "status_page",
+    "attributes": {
+      "organization_id": "38084",
+      "company_name": "Northstar Cérès",
+      "company_url": "https://ceres.example.com",
+      "subdomain": "northstar-ceres",
+      "timezone": "Pacific Time (US & Canada)",
+      "custom_domain": "ceres-status.example.com",
+      "contact_url": "https://support.example.com/ceres",
+      "logo_url": "https://archive.example.com/brand/ceres-logo.png",
+      "logo_remote_url": "https://archive.example.com/brand/ceres-logo.png",
+      "dark_logo_url": null,
+      "dark_logo_remote_url": null,
+      "favicon_url": null,
+      "favicon_remote_url": null,
+      "custom_css": null,
+      "custom_javascript": null,
+      "google_analytics_id": null,
+      "min_incident_length": 180,
+      "subscribable": true,
+      "hide_from_search_engines": false,
+      "password_enabled": false,
+      "require_sso": false,
+      "published": true,
+      "history": 90,
+      "treat_not_monitored_as_operational": false,
+      "design": "v1",
+      "theme": "light",
+      "layout": "vertical",
+      "automatic_reports": false,
+      "status_page_group_id": null,
+      "whitelabeled": false,
+      "announcement": null,
+      "announcement_embed_visible": false,
+      "announcement_embed_link": null,
+      "announcement_embed_css": null,
+      "navigation_links": [
+        {
+          "text": "Aide / Help",
+          "href": "https://support.example.com/ceres"
+        }
+      ],
+      "ip_allowlist": [],
+      "sections": [
+        {
+          "id": "74211",
+          "name": "Plateforme européenne",
+          "resources": [
+            {
+              "id": "74210100",
+              "resource_type": "Monitor",
+              "resource_id": "930700",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "API publique",
+              "explanation": "Point d’entrée des intégrations européennes — de Paris à Montréal.",
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210101",
+              "resource_type": "Heartbeat",
+              "resource_id": "930701",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Tableau de bord",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210102",
+              "resource_type": "MonitorGroup",
+              "resource_id": "930702",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Connecteurs",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "incident_matching_metadata",
+              "mark_as_down_metadata_rule": {
+                "key": "On-call owner",
+                "values": [
+                  {
+                    "type": "User",
+                    "item_id": null
+                  }
+                ]
+              },
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210103",
+              "resource_type": "ManuallyTrackedItem",
+              "resource_id": "930703",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Webhooks",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "no_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            }
+          ]
+        },
+        {
+          "id": "74212",
+          "name": "Americas",
+          "resources": [
+            {
+              "id": "74210104",
+              "resource_type": "Monitor",
+              "resource_id": "930704",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Customer API",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210105",
+              "resource_type": "Heartbeat",
+              "resource_id": "930705",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Dashboard",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210106",
+              "resource_type": "MonitorGroup",
+              "resource_id": "930706",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Data delivery",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210107",
+              "resource_type": "ManuallyTrackedItem",
+              "resource_id": "930707",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Authentication",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "no_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            }
+          ]
+        },
+        {
+          "id": "74213",
+          "name": "アジア太平洋",
+          "resources": [
+            {
+              "id": "74210108",
+              "resource_type": "Monitor",
+              "resource_id": "930708",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "API publique",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210109",
+              "resource_type": "Heartbeat",
+              "resource_id": "930709",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "ダッシュボード",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210110",
+              "resource_type": "MonitorGroup",
+              "resource_id": "930710",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Object storage",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210111",
+              "resource_type": "ManuallyTrackedItem",
+              "resource_id": "930711",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Scheduled jobs",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "no_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            }
+          ]
+        },
+        {
+          "id": "74214",
+          "name": null,
+          "resources": [
+            {
+              "id": "74210112",
+              "resource_type": "Monitor",
+              "resource_id": "930712",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Support centre",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210113",
+              "resource_type": "Heartbeat",
+              "resource_id": "930713",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Documentation",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210114",
+              "resource_type": "MonitorGroup",
+              "resource_id": "930714",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Web console",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "any_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            },
+            {
+              "id": "74210115",
+              "resource_type": "ManuallyTrackedItem",
+              "resource_id": "930715",
+              "catalog_reference": null,
+              "chart_id": null,
+              "public_name": "Batch exchange",
+              "explanation": null,
+              "widget_type": "history",
+              "mark_as_down_for": "no_incident",
+              "mark_as_down_metadata_rule": null,
+              "mark_as_degraded_for": "no_incident",
+              "mark_as_degraded_metadata_rule": null
+            }
+          ]
+        }
+      ],
+      "aggregate_state": "degraded",
+      "public_url": "https://ceres-status.example.com/",
+      "created_at": "2025-06-05T16:30:00.000Z",
+      "updated_at": "2026-11-30T17:25:00.000Z"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "data": {
+    "id": "74210525",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Object storage metadata maintenance",
+      "report_type": "maintenance",
+      "starts_at": "2026-11-21T03:30:00.000Z",
+      "ends_at": "2026-11-21T05:00:00.000Z",
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210101",
+          "status": "maintenance"
+        }
+      ],
+      "aggregate_state": "maintenance"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105250",
+            "type": "status_update"
+          },
+          {
+            "id": "742105251",
+            "type": "status_update"
+          },
+          {
+            "id": "742105252",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105250",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210525,
+        "message": "We will rotate the gateway keys during the planned window.",
+        "affected_resources": [],
+        "published_at": "2026-11-19T17:04:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105251",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210525,
+        "message": "Key rollout is underway.",
+        "affected_resources": [],
+        "published_at": "2026-11-21T03:30:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": false
+      }
+    },
+    {
+      "id": "742105252",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210525,
+        "message": "Rotation completed. All synthetic probes are passing.",
+        "affected_resources": [],
+        "published_at": "2026-11-21T05:03:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": false
+      }
+    }
+  ]
+}

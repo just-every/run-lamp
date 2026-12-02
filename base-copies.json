@@ -2170,7 +2170,8 @@
         "modules/import-kit/src/door/authority.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/jobs.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/planning.ts": "3637852064bf6ddadd15418518964d99d615cc46",
-        "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+        "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/types.ts": "3637852064bf6ddadd15418518964d99d615cc46"
       },
       "acknowledged": {
         "modules/import-kit/src/door/authority.ts": {
@@ -2182,11 +2183,15 @@
           "mode": "100644"
         },
         "modules/import-kit/src/door/planning.ts": {
-          "sha256": "7a7e2bae56b972d4244d568464b096674f950006612d4c3c06d564cfe5c47e50",
+          "sha256": "6f34632c1c2f5713bc92ced9c214784ddfcf55dc13fb909bde9fdd09b15072f9",
           "mode": "100644"
         },
         "modules/import-kit/src/door/store.ts": {
           "sha256": "8fe43de6ee74f6cc893168b10411faf0cfa61359e93e10cfde3cc2730ba2d539",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/types.ts": {
+          "sha256": "29907a30aeaffc84f6f2f031adf6b33f4691f991409c5416aa302c68b4a8a3b5",
           "mode": "100644"
         }
       }
@@ -3632,7 +3637,16 @@
       },
       "originFiles": [
         "deployment/owner-migrations.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/deployment/owner-migrations.mjs": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "scripts/deployment/owner-migrations.mjs": {
+          "sha256": "4227456ce2c375648076490f6e18f07b3f366001423ec3c282ee94bf0055877b",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/edition-authoring",

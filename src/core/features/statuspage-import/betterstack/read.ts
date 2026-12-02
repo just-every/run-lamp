@@ -9,6 +9,7 @@ import { normalizeBetterStack } from "./normalize";
 export interface BetterStackRead extends ReadSource {
   namespace: "betterstack";
   accounting: Accounting[];
+  duplicateUpdates: ReadonlySet<string>;
   publicAddresses: Record<string, string[]>;
   sourceInfo: { label: string; pageId: string; publicUrl: string };
 }
@@ -25,7 +26,7 @@ export async function readBetterStack(files: SavedFile[], options: { publicAcces
   const artifacts: SourceArtifact[] = [];
   let count = 0;
   for (const file of files) {
-    if (!/^(status-page|sections(?:-\d+)?|resources(?:-\d+)?|status-reports(?:-\d+)?|status-report-[A-Za-z0-9_-]+|status-updates-[A-Za-z0-9_-]+(?:-\d+)?|subscribers(?:-\d+)?|webhook-[A-Za-z0-9_-]+)\.json$/u.test(file.name)) throw new Error(`${file.name}: unsupported Better Stack saved response filename.`);
+    if (!/^(status-page|sections(?:-\d+)?|resources(?:-\d+)?|status-reports(?:-\d+)?|status-report-[A-Za-z0-9_-]+|status-updates-[A-Za-z0-9_-]+(?:-\d+)?|subscribers(?:-\d+)?|team-members(?:-\d+)?|webhook-[A-Za-z0-9_-]+)\.json$/u.test(file.name)) throw new Error(`${file.name}: unsupported Better Stack saved response filename.`);
     try {
       const saved = await readFileSource({ namespace: "betterstack", name: file.name, bytes: new TextEncoder().encode(file.text), format: "json", parse: (raw) => ({ kind: "response", sourceId: file.name, payload: raw }) }, { ...limits, maxRecordBytes: limits.maxBytes });
       const raw = saved.records[0].payload;
@@ -47,45 +48,75 @@ export async function readBetterStack(files: SavedFile[], options: { publicAcces
   catch { throw new Error("status-page.json: include the original page response with published, password_enabled and ip_allowlist visibility evidence."); }
   const access = page.attributes;
   const allowlist = (Array.isArray(access.ip_allowlist) ? access.ip_allowlist : access.ip_allowlist.split(/\r?\n/u)).filter((line) => line.trim() && !line.trim().startsWith("#"));
-  if (!access.published || access.password_enabled || allowlist.length || access.private === true || access.access_mode && !["public", "unrestricted"].includes(String(access.access_mode)) || Array.isArray(access.audiences) && access.audiences.length) throw new Error("Better Stack private, password-protected, IP-restricted or audience-specific pages cannot become a public Lamp page.");
-  if (!options.publicAccessAcknowledged) throw new Error("Confirm that this Better Stack page is public and unrestricted, including no visitor SSO; its REST response has no documented SSO flag.");
+  if (!access.published || access.password_enabled || access.require_sso || allowlist.length || access.private === true || access.access_mode && !["public", "unrestricted"].includes(String(access.access_mode)) || Array.isArray(access.audiences) && access.audiences.length) throw new Error("Better Stack private, password-protected, SSO-enabled, IP-restricted or audience-specific pages cannot become a public Lamp page.");
+  if (!options.publicAccessAcknowledged) throw new Error("Confirm that this Better Stack page is public and unrestricted, including no visitor SSO.");
   const base = `/api/v2/status-pages/${page.id}`;
   const used = new Set(["status-page.json"]);
   const origins = new Map<string, SourceArtifact>();
   const records: SourceRecord[] = [];
   const seen = new Map<string, string>();
+  const duplicates = new Set<string>();
   function retain(kind: string, sourceId: string, raw: unknown, name: string) {
     const key = `${kind}:${sourceId}`, body = canonicalJson(raw as Json);
-    if (seen.has(key)) { if (seen.get(key) !== body) throw new Error(`Better Stack ${key}: conflicting duplicate identity.`); return; }
+    if (seen.has(key)) {
+      if (seen.get(key) !== body) throw new Error(`Better Stack ${key}: conflicting duplicate identity.`);
+      duplicates.add(key);
+      return false;
+    }
     seen.set(key, body);
     const artifact = artifacts.find((entry) => entry.name === name)!;
     origins.set(key, artifact); records.push({ namespace: "betterstack", kind, sourceId, payload: raw as Json, payloadHash: sha256(body), artifactHash: artifact.sha256, location: { artifact: name } });
+    return true;
   }
-  function list(stem: string, path: string): Array<{ raw: unknown; name: string }> {
+  retain("page", page.id, parsed.get("status-page.json")!.data, "status-page.json");
+  function list(stem: string, path: string | readonly string[]): Array<{ raw: unknown; name: string }> {
     const rows: Array<{ raw: unknown; name: string }> = [];
+    let total: number | undefined;
+    let collection: string | undefined;
     for (let number = 1; number <= limits.pages; number += 1) {
       const name = `${stem}${number === 1 ? "" : `-${number}`}.json`;
       const response = parsed.get(name);
       if (!response || !Array.isArray(response.data) || !response.pagination) throw new Error(`${name}: missing complete paginated Better Stack list response.`);
       used.add(name);
-      for (const [field, url] of Object.entries(response.pagination)) if (["first", "last", "prev", "next"].includes(field) && typeof url === "string") continuation(url, path, field === "next" ? number + 1 : field === "prev" ? number - 1 : field === "first" ? 1 : undefined);
+      for (const [field, url] of Object.entries(response.pagination)) if (["first", "last", "prev", "next"].includes(field) && typeof url === "string") {
+        continuation(url, path, field === "next" ? number + 1 : field === "prev" ? number - 1 : field === "first" ? 1 : undefined, true);
+        const scope = new URL(url);
+        scope.searchParams.delete("page");
+        scope.searchParams.sort();
+        if (collection !== undefined && collection !== scope.href) throw new Error(`${name}: pagination changes the Better Stack collection or filters.`);
+        collection = scope.href;
+      }
+      const responseTotal = response.pagination.total_count;
+      if (responseTotal !== undefined) {
+        if (total !== undefined && responseTotal !== total) throw new Error(`${name}: pagination changed the total number of records.`);
+        total = responseTotal;
+      }
       rows.push(...response.data.map((raw) => ({ raw, name })));
-      if (typeof response.pagination.last === "string") { const last = continuation(response.pagination.last, path); if (last < number || (!response.pagination.next && last !== number)) throw new Error(`${name}: pagination ended before its declared last page.`); }
-      if (!response.pagination.next) return rows;
+      if (typeof response.pagination.last === "string") { const last = continuation(response.pagination.last, path, undefined, true); if (last < number || (!response.pagination.next && last !== number)) throw new Error(`${name}: pagination ended before its declared last page.`); }
+      if (!response.pagination.next) {
+        if (total !== undefined && rows.length !== total) throw new Error(`${name}: expected ${total} Better Stack records across the supplied pages, received ${rows.length}.`);
+        return rows;
+      }
     }
     throw new Error("Better Stack pagination limit exceeded; no partial import was made.");
   }
   function validate<T>(schema: { parse(raw: unknown): T }, raw: unknown, name: string): T {
     try { return schema.parse(raw); } catch { throw new Error(`${name}: invalid Better Stack resource shape.`); }
   }
-  const sections = list("sections", `${base}/sections`).map(({ raw, name }) => {
-    const row = validate(schemas.section, raw, name); if (row.attributes.status_page_id !== page.id) throw new Error(`${name}: section belongs to another page.`); retain("group", row.id, raw, name); return row;
+  const sections = list("sections", `${base}/sections`).flatMap(({ raw, name }) => {
+    const row = validate(schemas.section, raw, name);
+    if (row.attributes.status_page_id !== page.id) throw new Error(`${name}: section belongs to another page.`);
+    return retain("group", row.id, raw, name) ? [row] : [];
   });
-  const components = list("resources", `${base}/resources`).map(({ raw, name }) => {
-    const row = validate(schemas.component, raw, name); if (row.attributes.status_page_id !== undefined && String(row.attributes.status_page_id) !== page.id) throw new Error(`${name}: resource belongs to another page.`); retain("component", row.id, raw, name); return row;
+  const components = list("resources", [`${base}/resources`, `/api/v4/status-pages/${page.id}/resources`]).flatMap(({ raw, name }) => {
+    const row = validate(schemas.component, raw, name);
+    if (row.attributes.status_page_id !== undefined && String(row.attributes.status_page_id) !== page.id) throw new Error(`${name}: resource belongs to another page.`);
+    return retain("component", row.id, raw, name) ? [row] : [];
   });
-  const reports = list("status-reports", `${base}/status-reports`).map(({ raw, name }) => {
-    const row = validate(schemas.report, raw, name); if (row.attributes.status_page_id !== page.id) throw new Error(`${name}: report belongs to another page.`); retain(row.attributes.report_type === "maintenance" ? "maintenance" : "incident", row.id, raw, name); return row;
+  const reports = list("status-reports", `${base}/status-reports`).flatMap(({ raw, name }) => {
+    const row = validate(schemas.report, raw, name);
+    if (row.attributes.status_page_id !== page.id) throw new Error(`${name}: report belongs to another page.`);
+    return retain(row.attributes.report_type === "maintenance" ? "maintenance" : "incident", row.id, raw, name) ? [row] : [];
   });
   const updates = new Map<string, BetterUpdate[]>();
   for (const report of reports) {
@@ -108,23 +139,67 @@ export async function readBetterStack(files: SavedFile[], options: { publicAcces
       const content = (row: BetterUpdate) => canonicalJson({ id: row.id, message: row.attributes.message, published_at: row.attributes.published_at, status_report_id: row.attributes.status_report_id, affected_resources: row.attributes.affected_resources } as Json);
       if (prior && content(prior) !== content(update)) throw new Error(`${name}: conflicting duplicate update.`);
       if (!prior) unique.set(update.id, update);
+      else duplicates.add(`${report.attributes.report_type === "maintenance" ? "maintenance-update" : "incident-update"}:${report.id}:${update.id}`);
     }
     if (report.relationships.status_updates.data.some((ref) => !unique.has(ref.id))) throw new Error(`Report ${report.id}: missing related status updates; supply every update page.`);
     if (!parsed.has(`${stem}.json`) && unique.size !== report.relationships.status_updates.data.length) throw new Error(`Report ${report.id}: incomplete update timeline.`);
     updates.set(report.id, [...unique.values()]);
   }
-  const subscribers = list("subscribers", `${base}/subscribers`).map(({ raw, name }) => {
-    const row = validate(schemas.subscriber, raw, name); if (row.attributes.status_page_id !== page.id) throw new Error(`${name}: subscriber belongs to another page.`); retain("subscriber", row.id, raw, name); return row;
+  const subscribers = list("subscribers", `${base}/subscribers`).flatMap(({ raw, name }) => {
+    const row = validate(schemas.subscriber, raw, name);
+    if (row.attributes.status_page_id !== page.id) throw new Error(`${name}: subscriber belongs to another page.`);
+    return retain("subscriber", row.id, raw, name) ? [row] : [];
   });
-  for (const name of parsed.keys()) if (!used.has(name)) throw new Error(`${name}: unexpected or disconnected pagination response.`);
   const publicAddresses = webhookAddresses(originals, reports, page.id);
-  const host = access.custom_domain || `${access.subdomain}.betteruptime.com`;
+  const publicUrl = access.public_url ? URL.parse(access.public_url) : undefined;
+  if (access.public_url && (!publicUrl || publicUrl.protocol !== "https:" || publicUrl.username || publicUrl.password || publicUrl.pathname !== "/" || publicUrl.search || publicUrl.hash)) throw new Error("Better Stack status page public URL is invalid.");
+  const host = publicUrl?.host || access.custom_domain || `${access.subdomain}.betteruptime.com`;
   if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]+$/iu.test(host)) throw new Error("Better Stack status page hostname is invalid.");
   const normalized = normalizeBetterStack(page, sections, components, reports, updates, subscribers);
+  if (parsed.has("team-members.json")) {
+    const members = list("team-members", ["/api/v2/team-members", "/api/v3/team-members"]);
+    const teamIds = new Set<string>();
+    normalized.data.operators = [];
+    for (const { raw, name } of members) {
+      const type = (raw as { type?: unknown })?.type;
+      const pending = type === "invitation" || type === "team_member_invitation";
+      const row = pending ? validate(schemas.invitation, raw, name) : validate(schemas.member, raw, name);
+      if (row.attributes.team_id) teamIds.add(row.attributes.team_id);
+      const sourceId = pending ? `invitation-${sha256(row.id)}` : row.id;
+      if (!retain("operator", sourceId, raw, name)) continue;
+      const skip = (reason: string) => normalized.accounting.push({ kind: "operator", sourceId, name: "Better Stack team entry", outcome: "skipped", reason });
+      if (row.type !== "team_member") {
+        skip("Invitation was pending in Better Stack; no operator or invitation was created.");
+        continue;
+      }
+      const a = row.attributes;
+      if (!["admin", "team_lead", "responder"].includes(a.role)) {
+        skip("The source role does not establish permission to operate this status page in Lamp. No account was provisioned.");
+        continue;
+      }
+      const admin = a.role === "admin";
+      normalized.data.operators.push({ id: sourceId, email: a.email, name: [a.first_name, a.last_name].filter(Boolean).join(" "), role: admin ? "admin" : "responder", created_at: a.created_at });
+      normalized.accounting.push({ kind: "operator", sourceId, name: "Better Stack team member", outcome: "changed", reason: admin
+        ? "Active Better Stack Admin maps to Lamp Admin without assigning Owner. Source credentials and on-call contact settings stay at the source."
+        : "Active Better Stack Team lead or Responder maps to Lamp Responder for drafting. Publishing and operator management are excluded. Source credentials and on-call contact settings stay at the source." });
+    }
+    const pageTeam = access.team_id;
+    if (teamIds.size > 1 || (pageTeam != null && teamIds.size > 0 && !teamIds.has(String(pageTeam)))) throw new Error("Better Stack team members must come from the team that owns the selected page.");
+  }
+  for (const name of parsed.keys()) if (!used.has(name)) throw new Error(`${name}: unexpected or disconnected pagination response.`);
+  for (const key of duplicates) {
+    const colon = key.indexOf(":");
+    const kind = key.slice(0, colon);
+    if (kind === "incident-update" || kind === "maintenance-update") continue;
+    const sourceId = key.slice(colon + 1);
+    const item = normalized.accounting.find(item => item.kind === kind && item.sourceId === sourceId);
+    if (item) item.reason += " Identical source representations count once.";
+    else normalized.accounting.push({ kind, sourceId, name: "Better Stack record", outcome: "changed", reason: "Identical source representations count once." });
+  }
   // Updates keep their unchanged provider resources alongside the report, without
   // masquerading as REST report attributes. Original bytes also remain retained.
   for (const record of records) if (["incident", "maintenance"].includes(record.kind)) record.payload = { report: record.payload, updates: updates.get(record.sourceId) as unknown as Json };
-  return { namespace: "betterstack", ...normalized, records, artifacts, origins, publicAddresses, sourceInfo: { label: "Better Stack", pageId: page.id, publicUrl: `https://${host}` } };
+  return { namespace: "betterstack", ...normalized, duplicateUpdates: duplicates, records, artifacts, origins, publicAddresses, sourceInfo: { label: "Better Stack", pageId: page.id, publicUrl: `https://${host}` } };
 }
 
 function webhookAddresses(originals: Map<string, unknown>, reports: BetterReport[], pageId: string) {

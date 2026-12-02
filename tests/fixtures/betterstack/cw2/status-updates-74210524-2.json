@@ -1,0 +1,23 @@
+{
+  "data": [
+    {
+      "id": "742105242",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210524,
+        "message": "Rotation completed. All synthetic probes are passing.",
+        "affected_resources": [],
+        "published_at": "2026-11-09T04:05:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": false
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports/74210524/status-updates?page=1&per_page=2",
+    "last": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports/74210524/status-updates?page=2&per_page=2",
+    "prev": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports/74210524/status-updates?page=1&per_page=2",
+    "next": null,
+    "total_count": 3
+  }
+}

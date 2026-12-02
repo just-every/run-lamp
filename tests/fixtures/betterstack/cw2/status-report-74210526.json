@@ -1,0 +1,44 @@
+{
+  "data": {
+    "id": "74210526",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Maintenance planifiée — décembre",
+      "report_type": "maintenance",
+      "starts_at": "2026-12-22T01:15:00.000Z",
+      "ends_at": "2026-12-22T03:00:00.000Z",
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210102",
+          "status": "maintenance"
+        }
+      ],
+      "aggregate_state": "maintenance"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105260",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105260",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210526,
+        "message": "The maintenance window is scheduled. No customer action is needed.",
+        "affected_resources": [],
+        "published_at": "2026-11-27T17:04:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": true
+      }
+    }
+  ]
+}

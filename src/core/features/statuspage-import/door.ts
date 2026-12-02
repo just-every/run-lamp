@@ -18,7 +18,7 @@ import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
 import { reviewedPage } from './door-plan';
-import { reportFromPlan, subscriberChannelCounts } from './planning';
+import { reportFromPlan } from './planning';
 import { withCredentialNames } from '../../../../modules/import-kit/src/provenance/credential-names';
 import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/authority';
 
@@ -176,11 +176,13 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         return prepareBytes(bytes,namespace,owner,owner,authority,true);
       })();
     };
+    let grantedNamespace: string | undefined;
     const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,ownerPrincipalId:owner,destination:'lamp',
-      format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',
+      format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',boundedReviewTargetKinds:['operator'],
       // Resolved once the grant is verified and before it is recorded: a Business
       // plan or apply of a dry run past its review window is refused and writes nothing.
       source:async namespace=> {
+        grantedNamespace = namespace;
         const retained = isImportSource(namespace) && await refuseExpired(action, namespace, input);
         // The kit returns this complete, unapplied snapshot without parsing or
         // mapping. Changed bytes still prepare; expiry and grant checks still run.
@@ -189,12 +191,25 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     });
     const response = await handle(read?.request ?? c.req.raw);
     if (!response) return c.notFound();
-    if (action !== 'plan' || !response.ok) return settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
-    // Business reads what the move does to the company's subscribers from the dry run itself: by channel, how many
-    // come across subscribed and how many cannot. Counts only, never an address.
-    const planned = await response.json() as { planId?: string };
-    const saved = typeof planned.planId === 'string' ? await repository.planSnapshot(key, planned.planId) : null;
-    return c.json(saved ? { ...planned, subscriberChannels: subscriberChannelCounts(reportFromPlan(saved.plan).items) } : planned, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    const settled = await settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
+    const betterStackReceipt = grantedNamespace === 'betterstack' && ['plan', 'apply', 'reconcile'].includes(action);
+    if (!settled.ok || (action !== 'plan' && !betterStackReceipt)) return settled;
+    const answer = await settled.clone().json() as { planId?: string; job?: { state: string } };
+    if (typeof answer.planId !== 'string' || (action === 'apply' && answer.job?.state !== 'completed')) return settled;
+    const saved = await repository.planSnapshot(key, answer.planId);
+    if (!saved) return settled;
+    const { counts, items, subscriberChannels, unavailableAddresses } = reportFromPlan(saved.plan);
+    // Grant responses identify records by source ID. Keep names and supplied
+    // URLs in the owner's report, since both can contain personal details.
+    return c.json({
+      ...answer,
+      ...(action === 'plan' ? { subscriberChannels } : {}),
+      ...(betterStackReceipt ? { report: {
+        counts,
+        items: items.map(({ kind, sourceId, outcome, reason }) => ({ kind, sourceId, outcome, reason })),
+        unavailableAddressCount: unavailableAddresses.length,
+      } } : {}),
+    }, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 
   // The owner's own Move in: the current owner session, same-origin requests,

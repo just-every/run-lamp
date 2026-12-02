@@ -18,7 +18,7 @@ type DoorPlan = { planId?: string | null; fingerprint?: string | null; namespace
 type Job = DoorPlan & { approvalCaption?: string; canResume?: boolean; id: string; state: string; checkpoint: number; total: number };
 type Result = { job: Job; door: DoorPlan | null; report: MoveInReport; undo?: { dispositions: Array<{ disposition: string; targetKind?: string; reason?: string }>; expiredSubscribers: number } };
 
-const kindLabels: Record<string, string> = { group: "Component groups", component: "Components", incident: "Incidents", maintenance: "Maintenance", subscriber: "Subscribers", postmortem: "Postmortems", template: "Incident templates" };
+const kindLabels: Record<string, string> = { group: "Component groups", component: "Components", incident: "Incidents", "incident-update": "Incident updates", maintenance: "Maintenance", "maintenance-update": "Maintenance updates", subscriber: "Subscribers", operator: "Team entries", page: "Page settings", postmortem: "Postmortems", template: "Incident templates" };
 
 /** What the move does to each subscriber channel the old page had: Lamp carries Email; the rest are counted, never dropped silently. */
 function SubscriberChannels({ report }: { report: MoveInReport }) {

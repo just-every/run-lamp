@@ -1,0 +1,686 @@
+{
+  "data": [
+    {
+      "id": "74210850",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer51@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210851",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer52@example.com",
+        "status_page_resource_ids": [
+          74210103,
+          74210105
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": null,
+        "updated_at": "2026-10-15T08:25:16.000Z"
+      }
+    },
+    {
+      "id": "74210852",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer53@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210853",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer54@example.com",
+        "status_page_resource_ids": [
+          74210105,
+          74210107
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210854",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer55@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210855",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer56@example.com",
+        "status_page_resource_ids": [
+          74210107,
+          74210109
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210856",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer57@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210857",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer58@example.com",
+        "status_page_resource_ids": [
+          74210109,
+          74210111
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210858",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer59@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210859",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer60@example.com",
+        "status_page_resource_ids": [
+          74210111,
+          74210113
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210860",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer61@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210861",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer62@example.com",
+        "status_page_resource_ids": [
+          74210113,
+          74210115
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210862",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer63@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210863",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer64@example.com",
+        "status_page_resource_ids": [
+          74210115,
+          74210101
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210864",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer65@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210865",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer66@example.com",
+        "status_page_resource_ids": [
+          74210101,
+          74210103
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210866",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer67@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210867",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer68@example.com",
+        "status_page_resource_ids": [
+          74210103,
+          74210105
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210868",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer69@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210869",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer70@example.com",
+        "status_page_resource_ids": [
+          74210105,
+          74210107
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210870",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer71@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210871",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer72@example.com",
+        "status_page_resource_ids": [
+          74210107,
+          74210109
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210872",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer73@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210873",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer74@example.com",
+        "status_page_resource_ids": [
+          74210109,
+          74210111
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210874",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer75@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210875",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer76@example.com",
+        "status_page_resource_ids": [
+          74210111,
+          74210113
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210876",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer77@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210877",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer78@example.com",
+        "status_page_resource_ids": [
+          74210113,
+          74210115
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210878",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer79@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210879",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer80@example.com",
+        "status_page_resource_ids": [
+          74210115,
+          74210101
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210880",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer81@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210881",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer82@example.com",
+        "status_page_resource_ids": [
+          74210101,
+          74210103
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210882",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer83@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210883",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer84@example.com",
+        "status_page_resource_ids": [
+          74210103,
+          74210105
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210884",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer85@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210885",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer86@example.com",
+        "status_page_resource_ids": [
+          74210105,
+          74210107
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210886",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer87@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210887",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer88@example.com",
+        "status_page_resource_ids": [
+          74210107,
+          74210109
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210888",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer89@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210889",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer90@example.com",
+        "status_page_resource_ids": [
+          74210109,
+          74210111
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210890",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer91@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210891",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer92@example.com",
+        "status_page_resource_ids": [
+          74210111,
+          74210113
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210892",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer93@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210893",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer94@example.com",
+        "status_page_resource_ids": [
+          74210113,
+          74210115
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210894",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer95@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210895",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer96@example.com",
+        "status_page_resource_ids": [
+          74210115,
+          74210101
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210896",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer97@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210897",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer98@example.com",
+        "status_page_resource_ids": [
+          74210101,
+          74210103
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210898",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer99@example.com",
+        "status_page_resource_ids": [],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    },
+    {
+      "id": "74210899",
+      "type": "status_page_subscriber",
+      "attributes": {
+        "status_page_id": 74210,
+        "email": "ceres.customer100@example.com",
+        "status_page_resource_ids": [
+          74210103,
+          74210105
+        ],
+        "created_at": "2026-10-15T08:25:16.000Z",
+        "confirmed_at": "2026-10-15T08:29:41.000Z",
+        "updated_at": "2026-10-15T08:29:41.000Z"
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v2/status-pages/74210/subscribers?page=1",
+    "last": "https://incidents.betterstack.com/api/v2/status-pages/74210/subscribers?page=3",
+    "prev": "https://incidents.betterstack.com/api/v2/status-pages/74210/subscribers?page=1",
+    "next": "https://incidents.betterstack.com/api/v2/status-pages/74210/subscribers?page=3",
+    "total_count": 104
+  }
+}

@@ -1,5 +1,5 @@
 import type { SavedFile } from "../source";
-import { API_ROOT, continuation, envelope, limits, schemas } from "./schema";
+import { API_ORIGIN, continuation, envelope, limits, schemas } from "./schema";
 
 /** The key never leaves the fixed API origin or enters a retained artifact. */
 export async function fetchBetterStack(input: { pageId: string; apiKey: string; fetcher?: typeof fetch }): Promise<SavedFile[]> {
@@ -36,7 +36,7 @@ export async function fetchBetterStack(input: { pageId: string; apiKey: string; 
   }
   async function list(path: string, stem: string) {
     const all: unknown[] = [];
-    let url = `https://incidents.betterstack.com${path}`;
+    let url = `${API_ORIGIN}${path}`;
     for (let page = 1; page <= limits.pages; page += 1) {
       const response = await get(url, `${stem}${page === 1 ? "" : `-${page}`}.json`);
       if (!Array.isArray(response.data) || !response.pagination) throw new Error(`Better Stack ${stem}: expected a paginated list response.`);
@@ -50,10 +50,10 @@ export async function fetchBetterStack(input: { pageId: string; apiKey: string; 
     throw new Error("Better Stack pagination did not complete.");
   }
   const base = `/api/v2/status-pages/${input.pageId}`;
-  const page = await get(`${API_ROOT}/status-pages/${input.pageId}`, "status-page.json");
+  const page = await get(`${API_ORIGIN}/api/v5/status-pages/${input.pageId}`, "status-page.json");
   if (schemas.page.parse(page.data).id !== input.pageId) throw new Error("Better Stack returned a different status page.");
   await list(`${base}/sections`, "sections");
-  await list(`${base}/resources`, "resources");
+  await list(`/api/v4/status-pages/${input.pageId}/resources`, "resources");
   const reports = await list(`${base}/status-reports`, "status-reports");
   for (const raw of reports) { const report = schemas.report.parse(raw); await list(`${base}/status-reports/${report.id}/status-updates`, `status-updates-${report.id}`); }
   await list(`${base}/subscribers`, "subscribers");

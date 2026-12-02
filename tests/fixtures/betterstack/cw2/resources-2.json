@@ -1,0 +1,143 @@
+{
+  "data": [
+    {
+      "id": "74210110",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74213",
+        "resource_id": "930710",
+        "resource_type": "MonitorGroup",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Object storage",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 2,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210111",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74213",
+        "resource_id": "930711",
+        "resource_type": "ManuallyTrackedItem",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Scheduled jobs",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 3,
+        "mark_as_down_for": "no_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210112",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74214",
+        "resource_id": "930712",
+        "resource_type": "Monitor",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Support centre",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 0,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210113",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74214",
+        "resource_id": "930713",
+        "resource_type": "Heartbeat",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Documentation",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 1,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210114",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74214",
+        "resource_id": "930714",
+        "resource_type": "MonitorGroup",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Web console",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 2,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210115",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74214",
+        "resource_id": "930715",
+        "resource_type": "ManuallyTrackedItem",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Batch exchange",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 3,
+        "mark_as_down_for": "no_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v4/status-pages/74210/resources?page=1&per_page=10",
+    "last": "https://incidents.betterstack.com/api/v4/status-pages/74210/resources?page=2&per_page=10",
+    "prev": "https://incidents.betterstack.com/api/v4/status-pages/74210/resources?page=1&per_page=10",
+    "next": null,
+    "total_count": 16
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "data": {
+    "id": "74210515",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Slow object storage reads",
+      "report_type": "automatic",
+      "starts_at": "2026-11-16T17:00:00.000Z",
+      "ends_at": null,
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210104",
+          "status": "resolved"
+        }
+      ],
+      "aggregate_state": "resolved"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105150",
+            "type": "status_update"
+          },
+          {
+            "id": "742105151",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105150",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210515,
+        "message": "We are investigating Slow object storage reads.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210104",
+            "status": "downtime"
+          }
+        ],
+        "published_at": "2026-11-16T17:00:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105151",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210515,
+        "message": "The service has recovered and queue processing has returned to normal.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210104",
+            "status": "resolved"
+          }
+        ],
+        "published_at": "2026-11-16T17:35:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": true
+      }
+    }
+  ]
+}

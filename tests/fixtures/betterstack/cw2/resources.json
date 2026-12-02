@@ -1,0 +1,253 @@
+{
+  "data": [
+    {
+      "id": "74210100",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74211",
+        "resource_id": "930700",
+        "resource_type": "Monitor",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "API publique",
+        "explanation": "Point d’entrée des intégrations européennes — de Paris à Montréal.",
+        "history": true,
+        "widget_type": "history",
+        "position": 0,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 0.99963,
+        "status": "degraded",
+        "ongoing_incident_ids": [],
+        "status_history": [
+          {
+            "day": "2026-10-31",
+            "status": "operational",
+            "downtime_duration": 0,
+            "maintenance_duration": 0
+          },
+          {
+            "day": "2026-11-01",
+            "status": "downtime",
+            "downtime_duration": 1020,
+            "maintenance_duration": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "74210101",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74211",
+        "resource_id": "930701",
+        "resource_type": "Heartbeat",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Tableau de bord",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 1,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210102",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74211",
+        "resource_id": "930702",
+        "resource_type": "MonitorGroup",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Connecteurs",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 2,
+        "mark_as_down_for": "incident_matching_metadata",
+        "mark_as_down_metadata_rule": {
+          "key": "On-call owner",
+          "values": [
+            {
+              "type": "User",
+              "item_id": null
+            }
+          ]
+        },
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210103",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74211",
+        "resource_id": "930703",
+        "resource_type": "ManuallyTrackedItem",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Webhooks",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 3,
+        "mark_as_down_for": "no_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210104",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74212",
+        "resource_id": "930704",
+        "resource_type": "Monitor",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Customer API",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 0,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210105",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74212",
+        "resource_id": "930705",
+        "resource_type": "Heartbeat",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Dashboard",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 1,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210106",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74212",
+        "resource_id": "930706",
+        "resource_type": "MonitorGroup",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Data delivery",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 2,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210107",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74212",
+        "resource_id": "930707",
+        "resource_type": "ManuallyTrackedItem",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "Authentication",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 3,
+        "mark_as_down_for": "no_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210108",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74213",
+        "resource_id": "930708",
+        "resource_type": "Monitor",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "API publique",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 0,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    },
+    {
+      "id": "74210109",
+      "type": "status_page_resource",
+      "attributes": {
+        "status_page_section_id": "74213",
+        "resource_id": "930709",
+        "resource_type": "Heartbeat",
+        "catalog_reference": null,
+        "chart_id": null,
+        "public_name": "ダッシュボード",
+        "explanation": null,
+        "history": true,
+        "widget_type": "history",
+        "position": 1,
+        "mark_as_down_for": "any_incident",
+        "mark_as_degraded_for": "no_incident",
+        "availability": 1,
+        "status": "operational",
+        "ongoing_incident_ids": [],
+        "status_history": []
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v4/status-pages/74210/resources?page=1&per_page=10",
+    "last": "https://incidents.betterstack.com/api/v4/status-pages/74210/resources?page=2&per_page=10",
+    "prev": null,
+    "next": "https://incidents.betterstack.com/api/v4/status-pages/74210/resources?page=2&per_page=10",
+    "total_count": 16
+  }
+}

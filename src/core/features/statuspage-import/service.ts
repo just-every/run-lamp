@@ -23,6 +23,7 @@ import { attributedStatuspageTargets } from "./targets";
 import { doorMapping, moveInPlan, readDoorExport } from './door-plan';
 import { approvalCaption } from '../../../../modules/import-kit/src/door/failures';
 import { readImportVerification } from './verification.repository';
+import { createOperatorRepository } from '../operators/repository';
 
 const DESTINATION = "lamp";
 const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
@@ -31,9 +32,10 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
+  const { allocated, destinations, references, orders, pageOrders, templateNames, operators, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
+    ...(operators ? { operators } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
 }
 
@@ -113,7 +115,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     if (row?.allowed !== 1) throw new Error('NOT_AUTHORIZED');
   }
 
-  async function snapshot(context: D1ImportContext): Promise<Snapshot> {
+  async function snapshot(context: D1ImportContext, includeOperators: boolean): Promise<Snapshot> {
     await assertAuthority(context);
     const [groups, components, counters, allocated, destinations, templates, references, orders] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT coalesce(max(display_order), -1) AS value FROM component_groups"),
@@ -138,6 +140,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       pageOrders: new Map(orders.results.flatMap((row) => row.page_order === null ? [] : [[String(row.id), Number(row.page_order)] as const])),
       templateNames: new Map(templates.results.map((row) => [String(row.name), row.imported === null ? null : String(row.imported)])),
       destinations: new Map(destinations.results.map((row) => [String(row.destination), row.imported === null ? null : String(row.imported)])),
+      ...(includeOperators ? { operators: await createOperatorRepository(db).importSnapshot() } : {}),
     };
   }
 
@@ -234,7 +237,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       if (namespace!==input.source) throw new Error('The grant namespace must match the source.');
       const context = doorPreparationContext(db, principalId, input.source, authority);
       // Imported records name the operator who imported them as their author.
-      const native = await snapshot(context);
+      const native = await snapshot(context, read.records.some(record => record.kind === 'operator'));
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);
       // Only reviews saved before the destination digest used the internal
@@ -248,7 +251,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     async reviewDestination(plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql) {
       const view = moveInPlan(plan);
       const context = doorPreparationContext(db, principalId, view.namespace, authority);
-      if (pageState(await snapshot(context), operatorId) !== expected) return false;
+      if (pageState(await snapshot(context, view.entries.some(entry => entry.source.kind === 'operator')), operatorId) !== expected) return false;
       const entries = view.entries.map(entry => ({
         ...entry, identity: sourceIdentity(DESTINATION, view.namespace, entry.source.kind, entry.source.sourceId),
       }));

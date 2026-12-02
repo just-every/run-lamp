@@ -1,0 +1,70 @@
+{
+  "data": {
+    "id": "74210516",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Échecs intermittents à l’export — 東京",
+      "report_type": "manual",
+      "starts_at": "2026-11-17T17:00:00.000Z",
+      "ends_at": null,
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210105",
+          "status": "resolved"
+        }
+      ],
+      "aggregate_state": "resolved"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105160",
+            "type": "status_update"
+          },
+          {
+            "id": "742105161",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105160",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210516,
+        "message": "We are investigating Échecs intermittents à l’export — 東京.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210105",
+            "status": "downtime"
+          }
+        ],
+        "published_at": "2026-11-17T17:00:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105161",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210516,
+        "message": "The service has recovered and queue processing has returned to normal.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210105",
+            "status": "resolved"
+          }
+        ],
+        "published_at": "2026-11-17T17:35:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": false
+      }
+    }
+  ]
+}

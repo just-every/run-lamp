@@ -49,11 +49,19 @@ export type SourceIncident = Omit<z.infer<z.ZodObject<typeof shapes.incident>>, 
 export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>>;
 export type SourceTemplate = z.infer<z.ZodObject<typeof shapes.template>>;
 export type SourceTemplateGroup = z.infer<z.ZodObject<typeof shapes.templateGroup>>;
+export interface SourceOperator {
+  id: string;
+  email: string;
+  name: string;
+  role: "admin" | "responder";
+  created_at: string;
+}
 export interface SorrySourceTemplate {
   id: string; kind: "notice" | "update"; name: string; subject?: string; body: string;
   component_id?: string | null; created_at: string; updated_at?: string;
 }
 export interface SourceData {
+  operators?: SourceOperator[];
   sorryTemplates?: SorrySourceTemplate[];
   templates?: SourceTemplate[]; templateGroups?: SourceTemplateGroup[]; groups: SourceGroup[]; components: SourceComponent[]; incidents: SourceIncident[]; maintenance: SourceIncident[]; subscribers: SourceSubscriber[];
   /** Group headings and ungrouped components use a shared position on the source page. */

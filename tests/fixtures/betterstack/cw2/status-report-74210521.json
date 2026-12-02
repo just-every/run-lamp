@@ -1,0 +1,70 @@
+{
+  "data": {
+    "id": "74210521",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Late availability notifications",
+      "report_type": "manual",
+      "starts_at": "2026-11-22T17:00:00.000Z",
+      "ends_at": null,
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210112",
+          "status": "resolved"
+        }
+      ],
+      "aggregate_state": "resolved"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105210",
+            "type": "status_update"
+          },
+          {
+            "id": "742105211",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105210",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210521,
+        "message": "We are investigating Late availability notifications.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210112",
+            "status": "degraded"
+          }
+        ],
+        "published_at": "2026-11-22T17:00:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105211",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210521,
+        "message": "The service has recovered and queue processing has returned to normal.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210112",
+            "status": "resolved"
+          }
+        ],
+        "published_at": "2026-11-22T17:35:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": false
+      }
+    }
+  ]
+}

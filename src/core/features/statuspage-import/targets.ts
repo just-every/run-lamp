@@ -4,6 +4,7 @@ import { entityTables, type EntityKind, type NativeValue, type Row } from "./row
 import { allMarkers, fixedNativeColumns, markerTable, markerWhere, optionalNativeTables, sealedDefaults, tablesOf } from "./native-tables";
 import { createUlid, nowIso } from "../../shared/ids";
 import { matchesAll } from "./target-digest";
+import { operatorInUse } from "../operators/import-usage.repository";
 
 const kinds = Object.keys(entityTables) as EntityKind[];
 const valueOf = (row: TargetRow) => row.value as unknown as NativeValue;
@@ -35,6 +36,10 @@ function exactRows(table: string, column: string, id: string, rows: Row[]): D1Sq
 /** No subscriber row beyond the anonymised record an operator's deletion keeps
  * (destination `deleted:<id>`) for its delivery history; no import owns it. */
 const anonymisedOnly = (id: string): D1Sql => ({ sql: "NOT EXISTS(SELECT 1 FROM subscribers WHERE id=? AND destination<>'deleted:'||id)", params: [id] });
+const anonymisedOperatorOnly = (id: string): D1Sql => ({
+  sql: "NOT EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND (status<>'inactive' OR email<>'deleted-'||lower(id)||'@operator.invalid')) AND NOT EXISTS(SELECT 1 FROM operators WHERE id=? AND email<>'deleted-'||lower(id)||'@operator.invalid')",
+  params: [id, id],
+});
 
 // Archive restore changes rowids. New imported history has a stable order
 // shared with its planned value, including updates at the same instant.
@@ -110,7 +115,11 @@ export const statuspageTargets: D1TargetAdapter = {
       sql: row ? `EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql} AND revision=?)` : `NOT EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql})`,
       params: row ? [...where.params, id, row.revision] : [...where.params, id],
     }];
-    for (const [table, column] of Object.entries(tablesOf(kind))) parts.push(!row && kind === "subscriber" && table === "subscribers" ? anonymisedOnly(id) : exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
+    for (const [table, column] of Object.entries(tablesOf(kind))) {
+      if (!row && kind === "subscriber" && table === "subscribers") parts.push(anonymisedOnly(id));
+      else if (!row && kind === "operator" && table === "oa_operators") parts.push(anonymisedOperatorOnly(id));
+      else parts.push(exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
+    }
     return parts;
   },
   write(row) {
@@ -146,7 +155,12 @@ export const statuspageTargets: D1TargetAdapter = {
     // Child rows cascade from the owning row; history and claims cascade from a component.
     const [owner] = Object.keys(tablesOf(kind));
     const where = markerWhere(kind);
-    return [{ sql: `DELETE FROM ${owner} WHERE id=?`, params: [id] }, { sql: `DELETE FROM ${markerTable(kind)} WHERE ${where.sql}`, params: [...where.params, id] }];
+    return [
+      ...(kind === "operator" ? [{ sql: "DELETE FROM operator_roles WHERE operator_id=?", params: [id] }] : []),
+      { sql: `DELETE FROM ${owner} WHERE id=?`, params: [id] },
+      ...(kind === "operator" ? [{ sql: "DELETE FROM operators WHERE id=?", params: [id] }] : []),
+      { sql: `DELETE FROM ${markerTable(kind)} WHERE ${where.sql}`, params: [...where.params, id] },
+    ];
   },
   async list(db, destination) {
     return readTargets(db, destination);
@@ -158,11 +172,19 @@ export const statuspageTargets: D1TargetAdapter = {
     const observations = [], dependencies: D1UndoDependency[] = [], guards: D1Sql[] = [];
     const rows = new Map((await readTargets(db, destination, effects.map((effect) => effect.expected))).map((row) => [`${row.targetKind}:${row.targetId}`, row]));
     const citing = await readCiting(db, effects);
+    const operators = effects.filter(effect => effect.expected.targetKind === "operator").map(effect => effect.expected.targetId);
+    const inUse = new Set(operators.length ? (await db.prepare(`SELECT candidate.value AS id FROM json_each(?) candidate WHERE ${operatorInUse("candidate.value")}`)
+      .bind(JSON.stringify(operators)).all<{ id: string }>()).results.map(row => row.id) : []);
     for (const effect of effects) {
       const { targetKind: kind, targetId: id } = effect.expected;
       const current = rows.get(`${kind}:${id}`);
       observations.push({ effectId: effect.provenance.id, current: current ?? null, entity: { table: Object.keys(tablesOf(kind))[0], recordId: id } });
       guards.push(...this.matchesParts!(current ?? null, destination, kind, id));
+      if (kind === "operator") {
+        guards.push({ sql: `(SELECT (${operatorInUse("candidate.id")}) FROM (SELECT ? AS id) candidate)=?`, params: [id, Number(inUse.has(id))] });
+        if (inUse.has(id)) dependencies.push({ requiredEffectId: effect.provenance.id,
+          cause: { table: "oa_operators", recordId: id }, evidence: { reason: "This operator has used Lamp or is referenced by a native record." } });
+      }
       // An imported target stays while a native record still cites it.
       // Saving a vendor template is an owner choice, outside the import.
       for (const [table, column] of citingTables(kind)) {
@@ -195,6 +217,10 @@ export function attributedStatuspageTargets(operatorId: string): D1TargetAdapter
   function audit(kind: string, id: string, action: "replaced" | "deleted"): D1Sql {
     const [owner] = Object.keys(tablesOf(kind));
     const at = nowIso();
+    if (kind === "operator" && action === "replaced") return {
+      sql: "INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at) VALUES(?,'operator',?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=?) THEN 'replaced' ELSE 'imported' END,?,'{}',?,?)",
+      params: [createUlid(), id, id, operatorId, at, at],
+    };
     return {
       sql: `INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at) SELECT ?,?,?,?,?,'{}',?,? FROM ${owner} WHERE id=?`,
       params: [createUlid(), kind, id, action, operatorId, at, at, id],

@@ -1,0 +1,47 @@
+{
+  "data": [
+    {
+      "id": "74211",
+      "type": "status_page_section",
+      "attributes": {
+        "name": "Plateforme européenne",
+        "position": 0,
+        "status_page_id": 74210
+      }
+    },
+    {
+      "id": "74212",
+      "type": "status_page_section",
+      "attributes": {
+        "name": "Americas",
+        "position": 1,
+        "status_page_id": 74210
+      }
+    },
+    {
+      "id": "74213",
+      "type": "status_page_section",
+      "attributes": {
+        "name": "アジア太平洋",
+        "position": 2,
+        "status_page_id": 74210
+      }
+    },
+    {
+      "id": "74214",
+      "type": "status_page_section",
+      "attributes": {
+        "name": null,
+        "position": 3,
+        "status_page_id": 74210
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v2/status-pages/74210/sections?page=1",
+    "last": "https://incidents.betterstack.com/api/v2/status-pages/74210/sections?page=1",
+    "prev": null,
+    "next": null,
+    "total_count": 4
+  }
+}

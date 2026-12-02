@@ -20,6 +20,7 @@ const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('
 // this checkout's own migrations/core.
 const root = process.cwd();
 const shipped = (await readdir(join(root, 'migrations/core'))).filter(name => name.endsWith('.sql')).sort();
+const ownerMigrations = (await readdir(join(root, 'migrations/ext'))).filter(name => name.endsWith('.sql')).sort();
 
 async function setup(directory, edge, credentials, limit, interrupt = false) {
   const hex = () => randomBytes(32).toString('hex');
@@ -86,6 +87,7 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.match(complete.output, /setup is continuing with pass/);
     assert.match(complete.output, /Provisioned lamp-setup-migrations; migrations and page settings are initialized\./);
     assert.deepEqual(complete.ledger.applied, shipped);
+    assert.deepEqual(complete.ledger.ownerApplied, ownerMigrations, 'setup applies the separate owner migration ledger');
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
     const first = await observe();
     const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));
@@ -99,6 +101,7 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     workersSettings.free_tier = false;
     const repeated = await setup(directory, edge, credentials);
     assert.equal(repeated.code, 0, repeated.output);
+    assert.deepEqual(repeated.ledger.ownerApplied, ownerMigrations, 'repeated setup leaves every owner migration recorded once');
     const paid = unstable_readConfig(generatedConfig);
     const source = unstable_readConfig({ config: join(root, 'wrangler.jsonc') });
     assert.ok(paid.limits?.cpu_ms > 0);

@@ -27,6 +27,7 @@ export async function applyOwnerMigrations({ configPath, directory, binding, led
   try {
     // Keep relative asset/main paths and Wrangler's local persistence root intact.
     await writeFile(temporary, source.replace(databases[0], database), { mode: 0o600, flag: 'wx' });
-    execFileSync('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', binding, '--config', temporary, ...databaseFlags], { stdio: 'inherit', env: { ...process.env, CI: 'true' } });
+    const wrangler = resolve('node_modules', 'wrangler', 'bin', 'wrangler.js');
+    execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', binding, '--config', temporary, ...databaseFlags], { stdio: 'inherit', env: { ...process.env, CI: 'true' } });
   } finally { await rm(temporary, { force: true }); }
 }

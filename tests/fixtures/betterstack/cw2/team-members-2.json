@@ -1,0 +1,97 @@
+{
+  "data": [
+    {
+      "id": "u84209",
+      "type": "team_member",
+      "attributes": {
+        "email": "avery.north@example.com",
+        "first_name": "Avery",
+        "last_name": null,
+        "role": "responder",
+        "role_id": "104",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-09T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84210",
+      "type": "team_member",
+      "attributes": {
+        "email": "samira.farid@example.com",
+        "first_name": "Samira",
+        "last_name": "Farid",
+        "role": "member",
+        "role_id": "105",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-10T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84211",
+      "type": "team_member",
+      "attributes": {
+        "email": "jo.hall@example.com",
+        "first_name": "Jo",
+        "last_name": "Hall",
+        "role": "billing_admin",
+        "role_id": "102",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-11T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "u84212",
+      "type": "team_member",
+      "attributes": {
+        "email": "laura.vega@example.com",
+        "first_name": "Laura",
+        "last_name": "Vega",
+        "role": "custom",
+        "role_id": "206",
+        "mobile_app_platforms": [],
+        "phone_numbers": [],
+        "invited_at": null,
+        "created_at": "2025-06-12T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "esperanza.diaz@example.com",
+      "type": "invitation",
+      "attributes": {
+        "email": "esperanza.diaz@example.com",
+        "role": "responder",
+        "role_id": "104",
+        "invited_at": "2026-11-23T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    },
+    {
+      "id": "tariq.noor@example.com",
+      "type": "invitation",
+      "attributes": {
+        "email": "tariq.noor@example.com",
+        "role": null,
+        "role_id": "206",
+        "invited_at": "2026-11-23T16:30:00.000Z",
+        "team_id": "t842"
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://betterstack.com/api/v3/team-members?page=1&per_page=8",
+    "last": "https://betterstack.com/api/v3/team-members?page=2&per_page=8",
+    "prev": "https://betterstack.com/api/v3/team-members?page=1&per_page=8",
+    "next": null,
+    "total_count": 14
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "data": {
+    "id": "74210523",
+    "type": "status_report",
+    "attributes": {
+      "status_page_id": 74210,
+      "title": "Degraded response times for API publique",
+      "report_type": "manual",
+      "starts_at": "2026-11-24T17:00:00.000Z",
+      "ends_at": null,
+      "affected_resources": [
+        {
+          "status_page_resource_id": "74210100",
+          "status": "degraded"
+        }
+      ],
+      "aggregate_state": "degraded"
+    },
+    "relationships": {
+      "status_updates": {
+        "data": [
+          {
+            "id": "742105230",
+            "type": "status_update"
+          },
+          {
+            "id": "742105231",
+            "type": "status_update"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "742105230",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210523,
+        "message": "We are investigating Degraded response times for API publique.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "degraded"
+          }
+        ],
+        "published_at": "2026-11-24T17:00:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105231",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210523,
+        "message": "Mitigation is in place and the team continues to monitor elevated latency.",
+        "affected_resources": [
+          {
+            "status_page_resource_id": "74210100",
+            "status": "degraded"
+          }
+        ],
+        "published_at": "2026-11-24T17:35:00.000Z",
+        "published_at_timezone": null,
+        "notify_subscribers": false
+      }
+    }
+  ]
+}

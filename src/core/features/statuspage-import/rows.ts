@@ -2,12 +2,13 @@ import { defaultMaintenanceAutomation } from "../maintenance/automation.reposito
 import { planSubscriberCapacity, type SubscriberCounts } from "../subscribers/limits";
 import { attachPostmortem } from "./postmortems";
 import { mapTemplates } from "./templates";
+import { mapOperators, type OperatorSnapshot } from "./operator-rows";
 import { mostSevereState, type ComponentState, type IncidentLifecycle } from "../../shared/domain";
 import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
 import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
 
 export type Row = Record<string, string | number | null>;
-export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
+export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template" | "operator";
 export interface NativeValue { tables: Record<string, Row[]> }
 /** `channels`: on a subscriber, every channel the source row had (Email, SMS / phone, Slack and so on), so the report counts
  * by channel what was carried and what was not. Lamp carries Email; every other channel is counted, never dropped silently. */
@@ -31,6 +32,7 @@ export interface Snapshot {
   destinations: Map<string, string | null>;
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
+  operators?: OperatorSnapshot;
 }
 export interface Mapped { kind: EntityKind; sourceId: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
 
@@ -43,6 +45,7 @@ export const entityTables: Record<EntityKind, Record<string, string>> = {
   template: { incident_templates: "id", incident_template_components: "template_id" },
   "update-template": { incident_templates: "id", incident_template_components: "template_id" },
   subscriber: { subscribers: "id", subscriber_components: "subscriber_id", incident_subscriptions: "subscriber_id" },
+  operator: { oa_operators: "id", operator_roles: "operator_id" },
 };
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -108,6 +111,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     components.set(component.id, { id: identify(`component:${component.id}`, begins ? "1970-01-01T00:00:00.000Z" : component.created_at), name: clip(component.name, 120), created: iso(begins ? asOf : component.created_at) });
     const notes: string[] = [];
     if (component.group_id && !groupIds.has(component.group_id)) notes.push("its group was not in the saved responses, so it is ungrouped");
+    if (namespace === "betterstack" && (clip(component.name, 120) !== component.name || clip(component.description ?? "", 500) !== (component.description ?? ""))) notes.push("its displayed name or description exceeds Lamp’s length limit and was shortened");
     if (namespace === "statuspage" && component.status && component.status !== "operational") notes.push(`its current '${component.status}' status is set by open incidents and maintenance here, not carried as a manual status`);
     componentAccounting.set(component.id, [{ kind: "component", sourceId: component.id, name: component.name, outcome: notes.length ? "changed" : "imported", reason: notes.length ? `Imported; ${notes.join("; ")}.` : "Component, description and order carried over." }]);
   }
@@ -127,7 +131,8 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   const nextIncident = references("INC"), nextMaintenance = references("SCH");
 
   for (const incident of [...data.incidents].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
-    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || data.publicFeed === true, data.publicFeed === true, ["statuspage", "sorry"].includes(namespace));
+    const betterStack = namespace === "betterstack" && data.publicFeed !== true;
+    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, betterStack || (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || betterStack || data.publicFeed === true, betterStack || data.publicFeed === true, ["betterstack", "statuspage", "sorry"].includes(namespace));
     attachPostmortem(mapped, incident, operatorId, asOf, identify);
     results.push(mapped);
   }
@@ -171,8 +176,9 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     if(subscriberResults.length) subscriberResults[0].subscriberCapacity={overLimit:capacity.refused.size>0,summaries:capacity.summaries};
   }
   const templates = mapTemplates(data, components, snapshot, operatorId, asOf, identify);
-  const order: EntityKind[] = ["group", "component", "incident", "maintenance", "template", "update-template", "subscriber"];
-  return [...results, ...componentResults, ...templates, ...subscriberResults].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  const operators = mapOperators(data.operators ?? [], snapshot.operators, identify);
+  const order: EntityKind[] = ["group", "component", "incident", "maintenance", "template", "update-template", "subscriber", "operator"];
+  return [...results, ...componentResults, ...templates, ...subscriberResults, ...operators].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
 function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt?: string | null, allowUnattached = false, independentImpact = false, namesListed = false, wholeSourceText = false): Mapped {
@@ -290,8 +296,9 @@ function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { i
   snapshot.destinations.set(email, id);
   if (subscriber.components?.some((code) => !components.has(code))) return skip("A selected component is missing; preferences cannot be broadened.");
   const selected = subscriber.components ?? [];
+  const createdAt = namespace === "betterstack" && subscriber.created_at ? iso(subscriber.created_at) : asOf;
   return { kind: "subscriber", sourceId: subscriber.id, value: { tables: {
-    subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: "active", selection_mode: selected.length ? "selected" : "all", token_hash: sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
+    subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: "active", selection_mode: selected.length ? "selected" : "all", token_hash: sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: createdAt, updated_at: asOf }],
     subscriber_components: selected.map((code) => ({ id: identify(`subscriber-component:${subscriber.id}:${code}`, since), subscriber_id: id, component_id: components.get(code)!.id, created_at: asOf, updated_at: asOf })),
   } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: "Carried as subscribed, with the same component choices. Import sends them nothing; each later update has an unsubscribe link.", channels }] };
 }

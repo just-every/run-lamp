@@ -1,4 +1,6 @@
 import type { SorryRead } from "./sorry/read";
+import type { BetterStackRead } from "./betterstack/read";
+import type { BetterUpdate } from "./betterstack/schema";
 import type { SorryField } from "./sorry/schema";
 import { cutoverFromPlan, type CutoverPreview } from "./cutover";
 import { resolvePublicAddresses, sourcePublicAddresses } from "./public-addresses";
@@ -104,6 +106,22 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   for (const entry of mapped) {
     const key = `${entry.kind}:${entry.sourceId}`;
     const origin = read.origins.get(key)!;
+    const betterStack = namespace === "betterstack" ? read as BetterStackRead : undefined;
+    if (betterStack?.duplicateUpdates && (entry.kind === "incident" || entry.kind === "maintenance")) {
+      const kind = entry.kind === "incident" ? "incident-update" : "maintenance-update";
+      const updates = (raw.get(key) as { updates?: BetterUpdate[] } | undefined)?.updates ?? [];
+      for (const update of updates) {
+        const sourceId = `${entry.sourceId}:${update.id}`;
+        const duplicate = betterStack.duplicateUpdates.has(`${kind}:${sourceId}`);
+        entry.accounting.push({
+          kind, sourceId, name: "Published status update",
+          outcome: !entry.value ? "skipped" : duplicate ? "changed" : "imported",
+          reason: !entry.value ? "The parent report could not be carried." : duplicate
+            ? "The identical list and detail representations were carried as one published update."
+            : "The published message and time were carried silently.",
+        });
+      }
+    }
     const payload = json({ raw: raw.get(key), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
     records.push({ namespace, kind: entry.kind, sourceId: entry.sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
     if (entry.value) {
@@ -138,7 +156,7 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   return { namespace, source: { records, artifacts: read.artifacts, diagnostics: [] }, entries, mapping };
 }
 
-export type CountKind = EntityKind | "postmortem";
+export type CountKind = EntityKind | "postmortem" | "page" | "incident-update" | "maintenance-update";
 export type Counts = Record<CountKind, { read: number; imported: number; changed: number; skipped: number; rejected: number; "kept-private": number }>;
 /** Source subscribers by channel: how many rows had it, how many came across subscribed, how many did not. Lamp carries
  * Email; every other channel a source row had is counted here as not carried, never dropped silently. */
@@ -163,8 +181,10 @@ export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; li
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
   plan = moveInPlan(plan);
   const items = plan.entries.flatMap((entry) => entry.erased ? [] : ((entry.source.payload as { accounting?: Accounting[] }).accounting ?? []));
-  const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
-  if (plan.namespace === "statuspage" || items.some(item => item.kind === "postmortem")) kinds.push("postmortem");
+  const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template", "operator"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
+  for (const kind of ["postmortem", "page", "incident-update", "maintenance-update"]) {
+    if ((kind === "postmortem" && plan.namespace === "statuspage") || items.some(item => item.kind === kind)) kinds.push(kind);
+  }
   const counts = Object.fromEntries((kinds as CountKind[]).map((kind) => [kind, { read: 0, imported: 0, changed: 0, skipped: 0, rejected: 0, "kept-private": 0 }])) as Counts;
   for (const item of items) { counts[item.kind as CountKind].read += 1; counts[item.kind as CountKind][item.outcome] += 1; }
   // Sorry parents become groups only. Count the native records the import

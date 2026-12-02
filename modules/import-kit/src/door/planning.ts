@@ -154,7 +154,13 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
     snapshot.differences.gone.push(key);
     snapshot.records.push({...old,explanation:'Absent from source snapshot; retained in the seed. No deletion proposed.'});
   }
-  if (request.access.catchup === 'bounded') assertBounded(snapshot,previous!);
+  if (request.access.catchup === 'bounded') {
+    const review = request.options.boundedReviewTargetKinds ?? [];
+    if (review.length && snapshot.plan.entries.some(entry => entry.effects.some(effect => review.includes(effect.targetKind)))) {
+      throw new DoorError('catchup_requires_proposal:review_required_target',409);
+    }
+    assertBounded(snapshot,previous!);
+  }
   await refuseErased(request,upload,snapshot.plan);
   if (retired) await retire(request,retired,snapshot.plan);
   await saveSnapshot(request,snapshot,upload,retainedFrom,stepped);

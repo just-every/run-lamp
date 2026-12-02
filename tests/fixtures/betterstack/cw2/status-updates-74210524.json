@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "id": "742105240",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210524,
+        "message": "We will rotate the gateway keys during the planned window.",
+        "affected_resources": [],
+        "published_at": "2026-11-07T17:04:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": true
+      }
+    },
+    {
+      "id": "742105241",
+      "type": "status_update",
+      "attributes": {
+        "status_report_id": 74210524,
+        "message": "Key rollout is underway.",
+        "affected_resources": [],
+        "published_at": "2026-11-09T02:30:00.000Z",
+        "published_at_timezone": "Kathmandu",
+        "notify_subscribers": false
+      }
+    }
+  ],
+  "pagination": {
+    "first": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports/74210524/status-updates?page=1&per_page=2",
+    "last": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports/74210524/status-updates?page=2&per_page=2",
+    "prev": null,
+    "next": "https://incidents.betterstack.com/api/v2/status-pages/74210/status-reports/74210524/status-updates?page=2&per_page=2",
+    "total_count": 3
+  }
+}

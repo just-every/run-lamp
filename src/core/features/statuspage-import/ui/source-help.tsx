@@ -56,7 +56,7 @@ export function SavedResponsesHelp({ source }: { source: Source }) {
       : source === "instatus"
         ? "instatus-pages.json, instatus-components.json, instatus-incidents.json, instatus-maintenances.json, instatus-subscribers.json, instatus-audience-groups.json, and instatus-maintenance-ID.json for each maintenance. Name later pages -2, -3 and so on."
         : source === "betterstack"
-          ? "status-page.json, sections.json, resources.json, status-reports.json, subscribers.json, and status-updates-REPORTID.json for each report. Name later pages -2, -3 and so on."
+          ? "status-page.json, sections.json, resources.json, status-reports.json, subscribers.json, and status-updates-REPORTID.json or status-report-REPORTID.json for each report. Add team-members.json to bring active operators from the page’s team. Name later pages -2, -3 and so on."
           : "page.json and page-access-groups.json are required to check visibility, along with components.json. Optional: component-groups.json, incidents.json, incidents-scheduled.json, subscribers.json and incident-templates.json; optional incident-template-groups.json supplies folder names. Name later pages incidents-2.json and so on."} The <a href={`/docs/moving-in#${source === "betterstack" ? "better-stack" : source}`} {...external}>moving-in guide</a> shows how to save them. The dry run lists anything missing before you import.</p></details>
   </div>;
 }
