@@ -25,7 +25,19 @@ function retryTime(header: string | null) {
   let time: number;
   if (/^\d+$/.test(header)) time = now + Number(header) * 1000;
   else if (/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(header)) time = Date.parse(header);
-  else return undefined;
+  else if (/^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/.test(header)) time = Date.parse(`${header} GMT`);
+  else {
+    // RFC 9110 also requires accepting RFC 850 dates with a two-digit year.
+    const match = /^[A-Z][a-z]+, (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(header);
+    if (!match) return undefined;
+    const [, day, month, shortYear, clock] = match;
+    const latest = new Date(now);
+    latest.setUTCFullYear(latest.getUTCFullYear() + 50);
+    const year = latest.getUTCFullYear() - (latest.getUTCFullYear() - Number(shortYear)) % 100;
+    const date = new Date(`${day} ${month} ${year} ${clock} GMT`);
+    if (date > latest) date.setUTCFullYear(year - 100);
+    time = date.getTime();
+  }
   const date = new Date(Math.max(time, now));
   return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
 }

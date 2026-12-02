@@ -284,8 +284,7 @@ export function createSnapshotRepository(
         scope ? [] : createDependencyRepository(binding).publicRows(),
         scope ? [] : readImportedPublicRecords(binding, readPlans),
         scope ? [] : readImportedNamespaces(binding),
-        // Managed carry receipts are aggregate. The public page cannot promise that every moved subscriber is reachable.
-        scope || relayGated ? [] : readCarriedSubscriberNamespaces(binding),
+        scope ? [] : readCarriedSubscriberNamespaces(binding),
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
         relayGated ? createRelayReadinessRepository(binding).proved() : false,

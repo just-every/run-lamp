@@ -3,6 +3,7 @@ import type { Hono } from 'hono';
 import type { OperatorAuth } from '@runeditrun/rer/modules/operator-auth';
 import { createImportDoorHandler, DoorError, type ImportDoorSource } from '../../../../modules/import-kit/src/door';
 import { createImportOperatorHandler } from '../../../../modules/import-kit/src/door/operator';
+import { erasures } from '../../../../modules/import-kit/src/door/store';
 import { canonicalJson, sha256, type D1Sql } from '../../../../modules/import-kit/src/d1/index';
 import type { Json } from '../../../../modules/import-kit/src/types';
 import { businessOwnerTrust } from '../../platform/auth/claim';
@@ -181,6 +182,8 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         return prepareBytes(bytes,namespace,owner,owner,authority,true);
       })();
     };
+    let grantFence: D1Sql = { sql: '0' };
+    let erasureEpoch: number | undefined;
     const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,ownerPrincipalId:owner,destination:'lamp',
       format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',
       // Resolved once the grant is verified and before it is recorded: a Business
@@ -191,10 +194,26 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         // mapping. Changed bytes still prepare; expiry and grant checks still run.
         return importSource(namespace,isImportSource(namespace) && !retained ? preparing(namespace) : null);
       },
+    }, admitted => {
+      // The same Business grant must authorize every subsequent relay batch.
+      erasureEpoch = admitted.epoch;
+      grantFence = {
+        sql: `(${admitted.authority.sql}) AND (${authority.sql})`,
+        params: [...admitted.authority.params ?? [], ...authority.params],
+      };
     });
     const response = await handle(read?.request ?? c.req.raw);
     if (!response) return c.notFound();
-    if (action !== 'plan' || !response.ok) return settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
+    if (!response.ok) return response;
+    if (action !== 'plan') {
+      const settled = await settle(c.req.path, response, owner, grantFence, work => c.executionCtx.waitUntil(work));
+      if (action === 'apply' && !await repository.allowed(grantFence)) {
+        const erased = await erasures(bindings.DB, 'lamp') !== erasureEpoch;
+        return c.json({ error: erased ? 'erased_during_request' : 'grant_revoked_or_expired' },
+          erased ? 410 : 403, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      }
+      return settled;
+    }
     // Business reads what the move does to the company's subscribers from the dry run itself: by channel, how many
     // come across subscribed and how many cannot. Counts only, never an address.
     const planned = await response.json() as { planId?: string };

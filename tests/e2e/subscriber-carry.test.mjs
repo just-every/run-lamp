@@ -116,6 +116,50 @@ test('MOVE-013 — Move in carries locally with no mail relay configured', async
   } finally { await flow.close(); }
 });
 
+test('MOVE-013 — recovery records a local-only import interrupted before its first carry decision', async () => {
+  const flow = await openCarry({ configured: false });
+  try {
+    // Retain the durable pending row as it stands if the Worker stops just after import completion.
+    await flow.runtime.db.prepare(`CREATE TRIGGER interrupt_carry BEFORE UPDATE ON ik_door_subscriber_carry
+      BEGIN SELECT RAISE(IGNORE); END`).run();
+    const { result } = await flow.apply('statuspage', statuspageFiles(2));
+    assert.equal(result.report.subscriberCarry.retryable, true);
+    await flow.runtime.db.prepare('DROP TRIGGER interrupt_carry').run();
+    const recovered = await flow.retry(result.job.id);
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.report.subscriberCarry.message, 'No mail relay was configured for this move. 2 subscribers were carried in Lamp only.');
+    assert.equal(recovered.body.report.subscriberCarry.retryable, false);
+    assert.equal(flow.calls.length, 0);
+  } finally { await flow.close(); }
+});
+
+test('MOVE-013 — recovery keeps a sent batch outstanding when its receipt was interrupted and the relay configuration is missing', async () => {
+  const flow = await openCarry({ clock: true });
+  try {
+    await flow.runtime.db.prepare(`CREATE TRIGGER interrupt_receipt BEFORE UPDATE ON ik_door_subscriber_carry
+      WHEN OLD.lease_id IS NOT NULL AND NEW.lease_id IS NULL BEGIN SELECT RAISE(IGNORE); END`).run();
+    flow.answer(body => Response.json(counts(body.emails.length)));
+    const { result, reviewed } = await flow.apply('statuspage', statuspageFiles(2));
+    assert.match(result.report.subscriberCarry.message, /in progress/i);
+    await flow.runtime.db.prepare('DROP TRIGGER interrupt_receipt').run();
+    await flow.runtime.restart({ bindings: { MAIL_RELAY_URL: '' } });
+    const clock = await flow.runtime.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: Date.now() + 120_000 }) });
+    assert.equal(clock.status, 204);
+    const replay = await flow.door.door('statuspage', 'apply', { planId: reviewed.planId, reviewedFingerprint: reviewed.fingerprint });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.subscriberCarry.code, 'relay_url_missing');
+    assert.equal(replay.body.subscriberCarry.remaining, 2);
+    assert.equal(replay.body.subscriberCarry.retryable, true);
+    assert.equal(flow.calls.length, 1);
+    await flow.runtime.restart();
+    flow.answer(body => Response.json(counts(0, body.emails.length)));
+    const recovered = await flow.retry(result.job.id);
+    assert.equal(recovered.status, 200);
+    assert.deepEqual(recovered.body.report.subscriberCarry.counts, counts(0, 2));
+    assert.equal(recovered.body.report.subscriberCarry.remaining, 0);
+  } finally { await flow.close(); }
+});
+
 test('MOVE-013 — owner can reconcile the platform carry counts, permission, source and suspension from Move in', { timeout: 180_000 }, async t => {
   const flow = await openCarry({ builtWorker: true });
   try {
@@ -266,5 +310,48 @@ test('MOVE-013 — a quota between batches retains progress and honours Retry-Af
     assert.deepEqual(flow.calls[3].body, { list: 'updates', source: 'csv', emails: ['other-move@example.test'] });
     assert.deepEqual((await flow.report(nextDone.body, t)).counts, counts(1));
     assert.deepEqual(await flow.local(), beforeRetry);
+  } finally { await flow.close(); }
+});
+
+test('MOVE-013 — a Retry-After HTTP date keeps the owner from retrying early', async t => {
+  const flow = await openCarry({ clock: true });
+  try {
+    const first = new Date(Math.ceil(Date.now() / 1000) * 1000 + 60_000);
+    const second = new Date(first.getTime() + 60_000);
+    const [, day, month, year, time] = first.toUTCString().split(' ');
+    const fullWeekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(first);
+    const rfc850 = `${fullWeekday}, ${day}-${month}-${year.slice(-2)} ${time} GMT`;
+    const asctime = second.toUTCString().replace(/^(\w{3}), (\d{2}) (\w{3}) (\d{4}) (\S+) GMT$/, (_match, dow, dd, mon, yyyy, hhmmss) =>
+      `${dow} ${mon} ${dd.replace(/^0/, ' ')} ${hhmmss} ${yyyy}`);
+    flow.answer(() => refusal(429, 'subscriber_carry_limit', { 'Retry-After': rfc850 }));
+    const { result } = await flow.apply('csv', [{ name: 'subscribers.csv', text: 'email\ncarry-date@example.test\n' }]);
+    const limited = await flow.report(result, t);
+    assert.equal(limited.retryAt, first.toISOString(), 'the RFC 850 date sets a durable deadline');
+    await flow.retry(result.job.id);
+    assert.equal(flow.calls.length, 1);
+    assert.equal((await flow.runtime.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: first.getTime() }) })).status, 204);
+    flow.answer(() => refusal(429, 'subscriber_carry_limit', { 'Retry-After': asctime }));
+    const later = await flow.retry(result.job.id);
+    assert.equal(later.body.report.subscriberCarry.retryAt, second.toISOString(), 'the asctime date sets a new deadline');
+    await flow.retry(result.job.id);
+    assert.equal(flow.calls.length, 2);
+  } finally { await flow.close(); }
+});
+
+test("MOVE-013 — Sorry's old subscription link recognizes subscribers carried to Managed mail", async () => {
+  const flow = await openCarry();
+  try {
+    await flow.runtime.restart({ bindings: {
+      MAIL_PROVIDER: 'rer', MAIL_FROM: 'status@example.test',
+      MAIL_RECIPIENTS: 'subscribers', MAIL_SUBSCRIBE_SITE_KEY: 'local-test-site',
+    } });
+    await flow.runtime.db.prepare("INSERT OR REPLACE INTO setup_readiness(step,evidence_key,checked_at) VALUES('relay-subscribers','proved',?)")
+      .bind(new Date().toISOString()).run();
+    flow.answer(body => Response.json(counts(body.emails.length)));
+    const { result, moved } = await flow.apply('sorry', saved('sorry'));
+    assert.equal(result.report.subscriberCarry.counts.carried, moved.length);
+    const page = await flow.runtime.visible('/subscriber/email/new', 'Our status page has moved here');
+    assert.match(page, /still subscribed/, 'the old page reassures people whose subscriptions moved');
+    assert.doesNotMatch(page, /To get updates by email, subscribe below/);
   } finally { await flow.close(); }
 });

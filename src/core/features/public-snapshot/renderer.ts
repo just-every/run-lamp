@@ -241,9 +241,13 @@ function renderNotFoundPage(model: ReturnType<typeof toPublicModel>, slots: Lamp
  * everyone else. */
 function renderSorryMovedPage(model: ReturnType<typeof toPublicModel>, slots: LampServerSlots, subscribersCarried: boolean) {
   const subscribe = subscriptionMarkup(model);
-  // Only where Lamp mails them itself: a page whose email channel is off makes no promise.
   const promised = subscribersCarried && model.subscriptionChannels.email;
-  const carried = promised ? "<p><strong>We brought our email subscribers over from the previous page.</strong> If you were one, you still get updates here, with the same choices, and every email has a link to unsubscribe.</p>" : "";
+  // Managed receipts are aggregate. The old link can explain local subscription
+  // continuity without promising the relay will deliver to a particular reader.
+  const carryMessage = model.subscriptionChannels.lampEmail
+    ? "If you were one, you still get updates here, with the same choices, and every email has a link to unsubscribe."
+    : "If your email subscription was brought over, you are still subscribed here with the same choices. Every update you receive has an unsubscribe link.";
+  const carried = promised ? `<p><strong>We brought our email subscribers over from the previous page.</strong> ${carryMessage}</p>` : "";
   const offer = subscribe ? `<p>${promised ? "If no update has reached you, subscribe below." : "To get updates by email, subscribe below."}</p>` : "";
   const content = `<section class="history not-found" aria-labelledby="moved-title"><h1 id="moved-title">Our status page has moved here</h1><p>You followed a link to our previous status page. This is our status page now: the current status and every past notice are here.</p>${carried}${offer}<nav class="not-found-links" aria-label="Status navigation"><a class="text-link" href="/">Current status</a><a class="text-link" href="/history">History</a></nav></section>${subscribe}`;
   return pageShell(`Our status page has moved · ${model.settings.pageName}`, content, model, slots, "other").replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">');

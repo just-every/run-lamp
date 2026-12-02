@@ -342,7 +342,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       await assertAuthority(context);
       // A queued job can exist before the door records its job ID. Its operation
       // key and fingerprint still identify the reviewed plan for the next apply.
-      const rows = (await db.prepare(`SELECT j.id,coalesce(d.namespace,j.namespace) AS namespace,
+      const rows = (await db.prepare(`WITH history AS NOT MATERIALIZED (
+        SELECT j.rowid AS position,j.id,coalesce(d.namespace,j.namespace) AS namespace,
         j.state,j.checkpoint,j.total,d.id AS planId,d.fingerprint,a.plan_id AS approved,
         a.owner,a.approved_at,a.approval_id,a.reviewer,f.reason_code AS failure
         FROM ik_jobs j
@@ -351,10 +352,15 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         LEFT JOIN ik_door_approvals a ON a.plan_id=d.id AND a.fingerprint=d.fingerprint
         LEFT JOIN ik_door_apply_failures f ON f.plan_id=d.id
         WHERE j.destination=? AND ((d.id IS NULL AND j.principal_id=? AND j.namespace IN ${SOURCES}) OR d.namespace IN ${SOURCES})
-        ORDER BY j.rowid DESC LIMIT 30`).bind(DESTINATION, actor.operator.id).all<Record<string, unknown>>()).results;
+      ), recent AS (SELECT * FROM history ORDER BY position DESC LIMIT 30)
+      SELECT * FROM recent
+      UNION
+      SELECT h.* FROM history h JOIN ik_door_subscriber_carry c ON c.job_id=h.id
+        WHERE h.state='completed' AND c.state IN ('pending','failed')
+      ORDER BY position DESC`).bind(DESTINATION, actor.operator.id).all<Record<string, unknown>>()).results;
       await assertAuthority(context);
       // An owner's approval reads "approved by …", Business's "approved via Business by …", and a failed apply says so.
-      return rows.map(({ approved, owner, approved_at, approval_id, reviewer, failure, ...job }) => ({
+      return rows.map(({ position: _position, approved, owner, approved_at, approval_id, reviewer, failure, ...job }) => ({
         ...job,
         canResume: job.state === "applying" || (job.state === "queued" && approved !== null && failure === null),
         approver: owner ?? null,

@@ -53,6 +53,16 @@ export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<A
     const lease = crypto.randomUUID();
     const admitted = `EXISTS (SELECT 1 FROM ik_jobs WHERE id=? AND state='completed') AND (${authority.sql})`;
     const fence = [id, ...(authority.params ?? [])];
+    // An untouched receipt can finish locally in one write. A prior relay lease
+    // means the first batch may already have reached the relay, even at cursor -1.
+    if (!bindings.MAIL_RELAY_URL) {
+      const local = await db.prepare(`UPDATE ik_door_subscriber_carry SET state='local',
+        message='No mail relay was configured for this move. ' ||
+          CASE WHEN remaining=1 THEN '1 subscriber was' ELSE remaining || ' subscribers were' END || ' carried in Lamp only.',
+        remaining=0 WHERE job_id=? AND state='pending' AND cursor=-1 AND lease_id IS NULL AND ${admitted}
+        RETURNING job_id`).bind(id, ...fence).first();
+      if (local) return read(id, authority);
+    }
     const claim = await db.prepare(`UPDATE ik_door_subscriber_carry SET lease_id=?,lease_until=?
       WHERE job_id=? AND (state='pending' OR (state='failed' AND ?))
         AND (lease_until IS NULL OR lease_until<=?) AND (retry_at IS NULL OR retry_at<=?) AND ${admitted}
@@ -68,13 +78,7 @@ export function createSubscriberCarryRepository(db: D1Database, bindings: Pick<A
 
     // Losing an already-configured relay on retry is a configuration failure.
     if (!bindings.MAIL_RELAY_URL) {
-      if (claim.state === "pending" && claim.cursor === -1 && !retry) {
-        const local = claim.remaining === 1 ? "1 subscriber was" : `${claim.remaining} subscribers were`;
-        await db.prepare("UPDATE ik_door_subscriber_carry SET state='local',message=?,remaining=0,lease_id=NULL,lease_until=NULL WHERE job_id=? AND lease_id=?")
-          .bind(`No mail relay was configured for this move. ${local} carried in Lamp only.`, id, lease).run();
-      } else {
-        await failed({ ok: false, code: "relay_url_missing", message: "Restore MAIL_RELAY_URL on this installation, then retry subscriber carry in Move in." });
-      }
+      await failed({ ok: false, code: "relay_url_missing", message: "Restore MAIL_RELAY_URL on this installation, then retry subscriber carry in Move in." });
       return read(id, authority);
     }
 

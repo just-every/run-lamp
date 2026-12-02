@@ -61,6 +61,15 @@ export async function csvMoveInFlow(flow, t) {
     assert.deepEqual(flow.calls.slice(start), [{ path: '/api/managed-mail/subscribers/carry', verb: 'POST', authorized: true,
       body: { list: 'updates', source: 'csv', emails: ['csv-reader@example.test'] } }]);
 
+    // Fill the recent history while the owner is waiting for the carry grant.
+    await runtime.db.prepare(`WITH RECURSIVE later(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM later WHERE n<30)
+      INSERT INTO ik_jobs(id,destination,namespace,mapping_version,principal_id,fingerprint,operation_key,plan_json,state,total)
+      SELECT 'later-'||n,'lamp','statuspage','1',o.id,'later-'||n,'later-'||n,'{}','completed',0
+      FROM later CROSS JOIN oa_operators o WHERE o.role='owner' AND o.status='active'`).run();
+    const history = async () => (await runtime.json('/api/app/statuspage-import/jobs')).jobs;
+    const waiting = await history();
+    assert.equal(waiting.filter(job => job.id.startsWith('later-')).length, 30);
+    assert.ok(waiting.some(job => job.id === result.job.id), 'an outstanding carry stays reachable outside the 30 newest imports');
     await visit();
     await page.getByRole('listitem').filter({ hasText: result.job.id.slice(0, 12) }).getByRole('button', { name: 'View report' }).click();
     const card = page.getByRole('region', { name: 'Mail relay subscriber carry' });
@@ -76,6 +85,7 @@ export async function csvMoveInFlow(flow, t) {
     const done = (await flow.door.read(result.job.id)).body.report.subscriberCarry;
     assert.deepEqual(done.counts, counts);
     assert.equal(done.remaining, 0);
+    assert.ok(!(await history()).some(job => job.id === result.job.id), 'the older job leaves recent history once the carry is settled');
     assert.deepEqual(flow.calls.slice(start + 1), [flow.calls[start]], 'the owner retried exactly the refused batch');
   } finally { await browser.close(); }
 }

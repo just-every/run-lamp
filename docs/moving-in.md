@@ -558,8 +558,10 @@ Sorry's subscribe, subscriber and manage-subscription pages (`/subscriber/...`,
 `/subscribers/...`, `/audience/...`). When the import carried Sorry's email
 subscribers and Lamp mails them directly, the page says they were brought over
 and still get updates here, with an unsubscribe link in every email. With
-Managed subscriber mail, the owner can check relay outcomes in Move in. The
-public page offers the Subscribe form when email sign-up is enabled. A complete
+Managed subscriber mail, the page tells readers whose subscriptions were brought
+over that they stay subscribed in Lamp. The owner can check delivery eligibility
+counts in Move in. Readers who have received no update can use the Subscribe
+form when email sign-up is enabled. A complete
 undo removes this page along with the other Sorry aliases.
 
 Eligible email candidates have `notify_by_email: true` and an email address,

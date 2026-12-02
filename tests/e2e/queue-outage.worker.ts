@@ -41,6 +41,13 @@ export default {
     if (importEdge) {
       const prepare = runtime.services.statuspageImport.prepareDoor;
       runtime.services.statuspageImport.prepareDoor = async (...args) => { await fetch(`${importEdge}/prepare`); return prepare(...args); };
+      if (url.pathname === '/api/rer/import/apply') {
+        const carry = runtime.services.statuspageImport.carryAfterApply;
+        runtime.services.statuspageImport.carryAfterApply = async (...args) => {
+          await fetch(`${importEdge}/before-business-carry`);
+          return carry(...args);
+        };
+      }
       if (/^\/api\/(?:rer|operator)\/import\/(?:apply|undo)$/.test(url.pathname)) {
         const rebuild = runtime.services.publicSnapshots.rebuild;
         runtime.services.publicSnapshots.rebuild = async (...args) => {

@@ -72,7 +72,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
   const trust = { RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [kid]: publicKey.export({ format: 'jwk' }) }), RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId };
   const work = { prepares: 0, builds: 0, finished: 0 };
   const carries = [], mailKey = randomUUID();
-  let rebuildHeld, releaseRebuild, failBuild = false;
+  let beforeBusinessCarry, rebuildHeld, releaseRebuild, failBuild = false;
   const runtime = await openStatusJourney({ extraBindings: { ...trust, LAMP_TEST_IMPORT_WORK: 'https://import-work.example.test' }, providerEdge: async request => {
     const url = new URL(request.url);
     if (url.href === 'https://carry.example.test/api/managed-mail/subscribers/carry') {
@@ -83,6 +83,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
       return Response.json({ carried: body.emails.length, already_confirmed: 0, skipped_invalid: 0, skipped_left: 0, skipped_duplicate: 0 });
     }
     if (url.hostname !== 'import-work.example.test') return;
+    if (url.pathname === '/before-business-carry') await beforeBusinessCarry?.();
     if (url.pathname === '/prepare') work.prepares++;
     if (url.pathname === '/finished') work.finished++;
     if (url.pathname === '/rebuild') { work.builds++; await rebuildHeld; if (failBuild) { failBuild = false; return new Response(null, { status: 500 }); } }
@@ -280,6 +281,30 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     const approval = { fingerprint: reviewed.body.fingerprint, approvalRecordId: randomUUID(), approvedAt: new Date().toISOString() };
     assert.equal((await door('apply', 'statuspage', { planId: reviewed.body.planId, reviewedFingerprint: 'unreviewed' }, approval)).status, 403);
     assert.equal(carries.length, 0, 'planning and declining an unreviewed apply send no subscriber carry');
+    // Recheck the Business policy between committing the native import and
+    // reading the first batch of addresses for the relay.
+    beforeBusinessCarry = async () => {
+      assert.equal((await owner('/api/app/import-door/settings', { enabled: false }, 'PUT')).status, 200);
+    };
+    let closed;
+    for (let batch = 0; batch < 100; batch++) {
+      closed = await door('apply', 'statuspage', { planId: reviewed.body.planId, reviewedFingerprint: reviewed.body.fingerprint }, approval);
+      if (closed.status !== 200 || !['queued', 'applying'].includes(closed.body.job?.state)) break;
+    }
+    assert.equal(carries.length, 0, 'a disabled Business door cannot begin the relay carry');
+    assert.equal(closed.status, 403);
+    beforeBusinessCarry = undefined;
+    assert.equal((await owner('/api/app/import-door/settings', { enabled: true }, 'PUT')).status, 200);
+    // The import kit distinguishes an erasure that overtakes a request from a
+    // disabled grant. Record the unrelated erasure checkpoint at the same seam.
+    beforeBusinessCarry = () => runtime.db.prepare(`INSERT INTO ik_d1_erasure_journal
+      (id,destination,recorded_at,records_erased,jobs_retired,streams_retired,stores_json)
+      VALUES(?,'lamp',?,0,0,0,'[]')`).bind(randomUUID(), new Date().toISOString()).run();
+    const erasedDuringCarry = await door('apply', 'statuspage', { planId: reviewed.body.planId, reviewedFingerprint: reviewed.body.fingerprint }, approval);
+    assert.equal(erasedDuringCarry.status, 410);
+    assert.equal(erasedDuringCarry.body.error, 'erased_during_request');
+    assert.equal(carries.length, 0);
+    beforeBusinessCarry = undefined;
     const firstBusiness = await run('apply', reviewed.body, approval);
     const receipt = (await moveIn.read(firstBusiness.job.id)).body.report.subscriberCarry;
     assert.equal(receipt.remaining, 0);
