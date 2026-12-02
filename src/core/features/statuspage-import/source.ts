@@ -98,7 +98,7 @@ function isMaintenance(incident: { scheduled_for?: string | null; impact?: strin
   return Boolean(incident.scheduled_for) || incident.impact === "maintenance";
 }
 
-export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource> {
+export async function readSavedResponses(files: SavedFile[], expectedPageId?: string): Promise<ReadSource> {
   if (!files.length) throw new Error("Choose the saved Statuspage responses, or enter an API key.");
   if (files.length > importLimits.files) throw new Error(`Too many files (maximum ${importLimits.files}).`);
   const names = new Set<string>();
@@ -109,7 +109,7 @@ export async function readSavedResponses(files: SavedFile[]): Promise<ReadSource
     size += new TextEncoder().encode(file.text).length;
   }
   if (size > importLimits.maxBytes) throw new Error("Saved responses exceed the 8 MiB total limit.");
-  const { artifacts: visibility, pageRecord } = await readVisibility(files);
+  const { artifacts: visibility, pageRecord } = await readVisibility(files, expectedPageId);
   const dataFiles = files.filter(file => !visibilityFiles.has(file.name) && !uptimeFilename.test(file.name));
   if (!dataFiles.some((file) => resourceOf(file.name) === "components")) throw new Error("Include components.json: every import starts from the page's components.");
 
@@ -207,7 +207,7 @@ export async function fetchSavedResponses(input: { pageId: string; apiKey: strin
     if (!response.ok) throw new Error("Statuspage visibility could not be read. Check the key and page ID; the import was refused.");
     files.push({ name, text: bounded(await response.text()) });
   }
-  await readVisibility(files);
+  await readVisibility(files, input.pageId);
   const perPage = 100;
   const paths: Partial<Record<Resource, string>> = { "incident-templates": "incident_templates", "component-groups": "component-groups", components: "components", incidents: "incidents", "incidents-scheduled": "incidents/scheduled" };
   // The management API exposes templates but no documented template-group read.

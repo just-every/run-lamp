@@ -11,13 +11,13 @@ export function sourcePublicAddresses(sourceId: string, shortlink: unknown, name
     let path = shortlink;
     if (!shortlink.startsWith("/")) {
       let url: URL;
-      try { url = new URL(shortlink); } catch { throw new Error(`Source incident ${sourceId}: unsafe shortlink ${shortlink}.`); }
-      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.href !== shortlink) throw new Error(`Source incident ${sourceId}: unsafe shortlink ${shortlink}.`);
+      try { url = new URL(shortlink); } catch { throw new Error(`Source incident ${sourceId}: unsafe shortlink.`); }
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.href !== shortlink) throw new Error(`Source incident ${sourceId}: unsafe shortlink.`);
       path = url.pathname;
     }
     addresses.push({ address: shortlink, path });
   }
-  for (const item of addresses) if (!isImportAliasPath(item.path) || ["/notices", "/history", "/history/"].includes(item.path) || isSorryHistoryMonthPath(item.path) || Object.values(sourceFeedPaths).some((paths) => paths.includes(item.path))) throw new Error(`Source incident ${sourceId}: public address ${item.address} is unsafe or reserved by Lamp.`);
+  for (const item of addresses) if (!isImportAliasPath(item.path) || ["/notices", "/history", "/history/"].includes(item.path) || isSorryHistoryMonthPath(item.path) || Object.values(sourceFeedPaths).some((paths) => paths.includes(item.path))) throw new Error(`Source incident ${sourceId}: public address is unsafe or reserved by Lamp.`);
   return addresses.filter((item, index) => addresses.findIndex((other) => other.path === item.path) === index);
 }
 export const aliasArtifactKey = (path: string) => `aliases/${encodeURIComponent(path)}.json`;
