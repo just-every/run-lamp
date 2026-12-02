@@ -461,7 +461,7 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
         assert.match(rss, /<rss\b/);
         for (const incident of parsed(files, 'incidents.json')) assert.ok(rss.includes(incident.name), 'the old RSS reader retains imported incident history');
         t.diagnostic('PROBE MOVE-009 1: retained Statuspage client after native import -> moved summary parsed with Dashboard Operational and the conditional Operational component omitted; Atom continuity and RSS remain asserted');
-        t.diagnostic('PROBE MOVE-009 2: dry run, apply and saved Cutover -> API, RSS, Atom and embed served; maintenance switches, Verifying, webhook bodies and automation addresses explicitly unavailable');
+        t.diagnostic('PROBE MOVE-009 2: dry run, apply and saved Cutover -> API, RSS, Atom and embed served; scheduled switches carried, Verifying mapping and Statuspage webhook format explained, component automation addresses reported unavailable');
       }
       for (const row of sourceHistory(source, files)) {
         const incident = incidents.find(candidate => candidate.title === row.title); assert.ok(incident, row.title);
