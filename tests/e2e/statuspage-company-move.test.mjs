@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { checkRejectedCaptures } from './helpers/statuspage-company-invalid.mjs';
+import { checkCaptureFormats, packFirstUptimePeriods } from './helpers/statuspage-company-invalid.mjs';
 import { openStatusJourney } from './helpers/status-journey.mjs';
 import { importedRecordInventory, moveInDoor, notificationInventory } from '../helpers/import-notifications.mjs';
 import { captureFiles, checkCompanyRecords, checkPublicCompany, nativeInventory, sourceInventory } from './helpers/statuspage-company-records.mjs';
@@ -16,10 +16,10 @@ test('MOVE-001 MOVE-002 MOVE-003 — a company carries complete Statuspage respo
     const read = path => runtime.json(path);
     const send = (path, body, headers) => runtime.api(path, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) });
     const move = moveInDoor(send);
-    const input = { source: 'statuspage', files };
+    const input = { source: 'statuspage', files: packFirstUptimePeriods(files) };
     const before = digest(await nativeInventory(read));
     const quiet = digest(await notificationInventory(runtime));
-    await checkRejectedCaptures(move, input);
+    await checkCaptureFormats(move, input);
     const review = await move.preview(input);
     assert.equal(review.status, 200, review.body?.error);
     assert.equal(review.body.report.state, 'dry run');
