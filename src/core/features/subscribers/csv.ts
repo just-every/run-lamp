@@ -4,7 +4,7 @@ import { webhookFormatSchema } from "./webhook-format";
 
 const headersAllowed=new Set(["email","phone","webhook_url","contact_email","components","language","webhook_format"]);
 
-function records(csv:string):string[][] {
+export function subscriberCsvRecords(csv:string):string[][] {
   if(new TextEncoder().encode(csv).byteLength>importLimits.maxBytes) throw new SubscriberIntakeError("The CSV exceeds 8 MiB.",413);
   const rows:string[][]=[]; let row:string[]=[],field="",quoted=false,closed=false,recordStart=0;
   const input=csv.replace(/^\uFEFF/u,"");
@@ -30,7 +30,7 @@ function records(csv:string):string[][] {
 }
 
 export function parseSubscriberCsv(csv:string,components:readonly {id:string;name:string}[]):{valid:IntakeRow[];decisions:IntakeDecision[]} {
-  const rows=records(csv),headers=rows.shift()?.map(value=>value.trim().toLowerCase().replaceAll(" ","_"))??[];
+  const rows=subscriberCsvRecords(csv),headers=rows.shift()?.map(value=>value.trim().toLowerCase().replaceAll(" ","_"))??[];
   if(!headers.some(value=>["email","phone","webhook_url"].includes(value))||new Set(headers).size!==headers.length||headers.some(value=>!headersAllowed.has(value)))throw new SubscriberIntakeError("Use unique CSV headers: email, phone, webhook_url, contact_email, components, language, webhook_format.");
   if(!rows.length)throw new SubscriberIntakeError("Choose a CSV containing subscriber rows.");
   const identifiers=new Set(components.map(component=>component.id));

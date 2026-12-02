@@ -1,10 +1,12 @@
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
 import { createSubscriberLimitRepository } from "../subscribers/limits.repository";
 import { fetchSorryPublicResponses } from "./sorry";
+import { createSubscriberCarryRepository } from "./subscriber-carry.repository";
+import type { AppBindings } from "../../app/types";
 import { readCutover } from "./cutover.repository";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans";
 import { readImportedPublicRecords } from "./alias-repository";
-import { sourcePublicAddresses, inspectSourcePublicAddresses, resolvePublicAddresses } from "./public-addresses";
+import { sourcePublicAddresses, inspectSourcePublicAddresses } from "./public-addresses";
 import type { Session } from '@runeditrun/rer/modules/operator-auth';
 import { sessionAuthority } from '../../platform/auth/authority';
 import { canonicalJson, readD1ImportJob, readD1ImportUndoReport, resumeD1Import, sha256, undoD1Import, type D1ImportContext, type D1Sql, type ImportJob, type ImportPlan } from "../../../../modules/import-kit/src/d1/index.ts";
@@ -16,7 +18,7 @@ import { nowIso } from "../../shared/ids";
 import { draftMoveIn, reportFromPlan, type MoveInReport } from "./planning";
 import type { Accounting, Snapshot } from "./rows";
 import { ownedWithoutBaseline, type OwnedRecord } from "./ownership.repository";
-import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
+import { importSources, isImportSource, sourceAdapters, type SourceInput } from "./adapters";
 import type { SavedFile } from "./source";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
 import { attributedStatuspageTargets } from "./targets";
@@ -87,7 +89,8 @@ const artifactIdentity = (plan: ImportPlan | { artifacts: Array<{ name: string; 
   return canonicalJson(artifacts.map((artifact) => ({ name: artifact.name, sha256: artifact.sha256 })).sort((a, b) => a.name.localeCompare(b.name)));
 };
 
-export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks, options: { apiOrigin?: string; capturePublicFeeds?: (source: StatusFeedVendor, publicUrl: string) => Promise<SavedFile[]> } = {}) {
+export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks, options: { relay?: Pick<AppBindings, "MAIL_API_KEY" | "MAIL_RELAY_URL">; apiOrigin?: string; capturePublicFeeds?: (source: StatusFeedVendor, publicUrl: string) => Promise<SavedFile[]> } = {}) {
+  const carry = createSubscriberCarryRepository(db, options.relay ?? {});
   /** An import Move in made before the door (the operator's own, by its source
    * namespace) or a door import of a listed source, under the session's authority. */
   async function jobOf(id: string, actor: MoveInActor) {
@@ -209,7 +212,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const report = reportFromPlan(plan, job.state);
     report.cutover = cutover;
-    const existingAddresses = resolvePublicAddresses((await readImportedPublicRecords(db)).map((record) => ({ ...record, target: `${record.targetKind}:${record.targetId}` })));
+    const receipt = await carry.read(id);
+    if (receipt) report.subscriberCarry = { ...receipt, retryable: receipt.retryable && job.state === "completed" };
     report.unavailableAddresses = [...new Set([...report.unavailableAddresses, ...cutover.unavailable])];
     await assertAuthority(context);
     // A door import's job reads as its source, as Move in's history lists it.
@@ -217,6 +221,13 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
   }
 
   return {
+    carryAfterApply: (id: string, authority: D1Sql) => carry.run(id, authority),
+    async retryCarry(id: string, actor: MoveInActor) {
+      const context = await contextForJob(id, actor);
+      await assertAuthority(context);
+      await carry.run(id, sessionAuthority(actor), true);
+      return result(id, actor);
+    },
     /** Hash-only persisted evidence for a receipt, under the same current
      * session and retained-job authority as Move in's normal job read. */
     async verification(id: string, actor: MoveInActor) {
@@ -288,8 +299,10 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         if (!options.capturePublicFeeds) throw new Error("Lamp can't read public status pages here.");
         return options.capturePublicFeeds(input.source, input.publicUrl).catch(() => { throw new Error("That status page's public feeds could not be read."); });
       }
-      if (!input.pageId || !input.apiKey) throw new Error(`Choose saved ${sourceAdapter(input.source).label} responses, or enter a page ID and API key.`);
-      return sourceAdapter(input.source).fetch({ pageId: input.pageId, apiKey: input.apiKey }, options.apiOrigin);
+      if (input.source === "csv") throw new Error("Choose a subscriber CSV file.");
+      const adapter = sourceAdapters[input.source ?? "statuspage"];
+      if (!input.pageId || !input.apiKey) throw new Error(`Choose saved ${adapter.label} responses, or enter a page ID and API key.`);
+      return adapter.fetch({ pageId: input.pageId, apiKey: input.apiKey }, options.apiOrigin);
     },
     /** The dry-run report of a door plan, from the plan the owner reviews. A
      * plan whose import already finished reads as already imported. */
@@ -306,7 +319,10 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       const before = await readD1ImportJob(id, context);
       if (before.state === "applying" || before.state === "queued") {
         await resumeD1Import(id, context);
-        if ((await readD1ImportJob(id, context)).state === "completed") await hooks.publicDataChanged();
+        if ((await readD1ImportJob(id, context)).state === "completed") {
+          await carry.run(id, sessionAuthority(actor));
+          await hooks.publicDataChanged();
+        }
       }
       return result(id, actor);
     },

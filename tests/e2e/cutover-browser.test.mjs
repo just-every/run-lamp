@@ -292,6 +292,18 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner r
       if (source === 'sorry') await seePublication(importClick, 'Imported');
       else await importClick();
       const result = await (await applying).json(); assert.equal(result.job.state, 'completed');
+      if (source === 'statuspage') {
+        const carry = page.getByRole('region', { name: 'Mail relay subscriber carry', exact: true });
+        await carry.getByText(result.report.subscriberCarry.message, { exact: true }).waitFor();
+        const carrySummary = 'Carried 0 · Already confirmed 0 · Skipped invalid 0 · Skipped left 0 · Skipped duplicate 0 · Remaining ' + result.report.subscriberCarry.remaining;
+        await carry.getByText(carrySummary, { exact: true }).waitFor();
+        assert.equal(await carry.getByRole('button', { name: 'Retry subscriber carry' }).count(), 0);
+        await openWizard();
+        const job = page.getByRole('listitem').filter({ hasText: result.job.id.slice(0, 12) });
+        await job.getByRole('button', { name: 'View report', exact: true }).click();
+        await carry.getByText(result.report.subscriberCarry.message, { exact: true }).waitFor();
+        await carry.getByText(carrySummary, { exact: true }).waitFor();
+      }
       if (source === 'sorry') {
         await assertSorryPublic(true);
         const savedLedger = page.locator('.move-in-field-ledger');

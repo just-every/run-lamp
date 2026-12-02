@@ -210,18 +210,19 @@ answer can go into the env file as given.
   Confirm link; every visitor sees the same answer whether or not mail went;
 - Lamp keeps the address pending, and makes it an active subscriber once the
   relay says it confirmed (checked every minute);
-- published updates go only to confirmed addresses, through the relay, which
-  adds its own one-click unsubscribe. An address that unsubscribed is refused
-  by the relay and Lamp stops sending to it.
+- the relay sends published updates to addresses it confirmed through sign-up
+  or accepted from Move in. It adds its own one-click unsubscribe and refuses
+  delivery after the recipient unsubscribes.
 
 The relay takes subscribers only after the company's owner has proved its
 domain with Run Edit Run. Until then Lamp asks every five minutes and behaves
 exactly as owner-only: no email form, and a direct signup gets HTTP 409.
 
 Incident follows by email and webhook subscriptions confirm in Lamp's own mail,
-so they stay unavailable in this mode. Email subscribers Lamp already had keep
-their rows but get nothing until they subscribe again on the form and confirm
-with the relay.
+so those sign-up forms stay unavailable in this mode. Move in registers the
+existing email subscribers it carries with the relay and reports how many it
+accepted. For other addresses already in Lamp, delivery needs a confirmation
+from the public form. [Move in guide](moving-in.md#carrying-subscribers-to-the-mail-relay)
 
 ```text
 MAIL_PROVIDER=rer

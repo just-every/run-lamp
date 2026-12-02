@@ -307,6 +307,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const statuspageImport = createStatuspageImportService(bindings.DB, {
     publicDataChanged: () => publicSnapshots.rebuild(true),
   }, {
+    relay: bindings,
     apiOrigin: import.meta.env?.DEV && bindings.LAMP_DEV_STATUSPAGE_ORIGIN?.startsWith("http://127.0.0.1:") ? bindings.LAMP_DEV_STATUSPAGE_ORIGIN : undefined,
     // The status page setup found, read keyless with the website reader's guard, where reading websites is allowed.
     capturePublicFeeds: readingUnavailable ? undefined : statusFeedCapture(devSiteOrigin),

@@ -215,7 +215,7 @@
     },
     {
       "id": "move-in",
-      "description": "Owner move-in from a hosted status page: dry run, retroactive import with one subscriber invitation, idempotent re-run and undo through Base's import kit.",
+      "description": "Move in from a status page or subscriber CSV with a dry run, silent import, subscribed email carry, idempotent re-run and undo. The import reports managed relay outcomes when configured.",
       "clauses": [
         "MOVE-001",
         "MOVE-002",
@@ -254,9 +254,10 @@
     {
       "id": "mail-sender",
       "required": true,
-      "why": "Cloudflare Workers cannot deliver email to arbitrary recipients. Subscriber notification is the product's second surface, and SUB-006 and NOTIFY-008 require authenticated bulk sending with List-Unsubscribe support. Managed hosting uses the declared Run Edit Run relay with an installation credential; ordinary hosting uses Resend, SendGrid, Mailgun, Amazon SES or Postmark directly. An explicitly configured secondary receives the same frozen envelope after five minutes of retryable primary rejections; an uncertain primary submission never switches providers.",
+      "why": "Cloudflare Workers cannot deliver email to arbitrary recipients. Subscriber notification is the product's second surface, and SUB-006 and NOTIFY-008 require authenticated bulk sending with List-Unsubscribe support. When MAIL_RELAY_URL is set, MOVE-013 registers emails from the completed import with the updates list at /api/managed-mail/subscribers/carry on the relay origin, using the existing installation credential. Managed hosting also uses that relay for sending mail; ordinary hosting uses Resend, SendGrid, Mailgun, Amazon SES or Postmark directly. An explicitly configured secondary receives the same frozen envelope after five minutes of retryable primary rejections; an uncertain primary submission never switches providers.",
       "data": [
         "Subscriber email address",
+        "For subscriber carry, the updates list and source of the import",
         "The published update's fields",
         "The subscription's unsubscribe and management tokens"
       ],
@@ -533,7 +534,7 @@
       "name": "MAIL_RECIPIENTS",
       "required": false,
       "secret": false,
-      "why": "any (default) keeps ordinary mail. owner turns every product email off exactly as MAIL_PROVIDER=none does, and the selected provider sends one message only: the sign-in link the installation owner (the setup claim's active Owner account) asks for on the sign-in page. Any other address gets the same answer and no mail. subscribers (MAIL_PROVIDER=rer only) is owner plus the public email form: the platform relay checks the visitor's Turnstile token, sends its own confirmation, and carries published updates only to addresses that pressed Confirm, each with its one-click unsubscribe."
+      "why": "any (default) keeps ordinary mail. owner turns every product email off exactly as MAIL_PROVIDER=none does, and the selected provider sends one message only: the sign-in link the installation owner (the setup claim's active Owner account) asks for on the sign-in page. Any other address gets the same answer and no mail. subscribers (MAIL_PROVIDER=rer only) is owner plus the public email form: the platform relay checks the visitor's Turnstile token, sends its own confirmation, and carries published updates to addresses confirmed by the visitor or carried as subscribed through Move in, each with its one-click unsubscribe."
     },
     {
       "name": "MAIL_SUBSCRIBE_SITE_KEY",
@@ -684,13 +685,13 @@
       "name": "MAIL_RELAY_URL",
       "required": false,
       "secret": false,
-      "why": "Required when MAIL_PROVIDER is rer. HTTPS Run Edit Run managed mail endpoint; never follows redirects."
+      "why": "Required when MAIL_PROVIDER is rer. HTTPS Run Edit Run managed mail endpoint. Setting this URL also enables subscriber carry to its origin after Move in. Redirects are refused."
     },
     {
       "name": "MAIL_API_KEY",
       "required": false,
       "secret": true,
-      "why": "Required when MAIL_PROVIDER is rer. Private installation and environment credential for the managed mail relay."
+      "why": "Required when MAIL_PROVIDER is rer. Private installation and environment credential for the managed mail relay, including subscriber carry when MAIL_RELAY_URL is set."
     },
     {
       "name": "SLACK_SIGNING_SECRET",

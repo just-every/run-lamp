@@ -64,9 +64,11 @@ export function registerStatuspageImportRoutes(app: Hono<AppEnv>, service: Statu
   app.post("/api/app/statuspage-import/jobs/:id/:action", async (context) => {
     const id = jobId.safeParse(context.req.param("id"));
     const action = context.req.param("action");
-    if (!id.success || (action !== "resume" && action !== "undo")) return context.json({ error: "Import not found." }, 404);
+    if (!id.success || (action !== "resume" && action !== "undo" && action !== "retry-carry")) return context.json({ error: "Import not found." }, 404);
     const who = context.get("operatorSession");
-    try { return context.json(action === "resume" ? await service.resume(id.data, who) : await service.undo(id.data, who)); }
-    catch (cause) { return context.json({ error: refused(cause) }, 409); }
+    try {
+      if (action === "retry-carry") return context.json(await service.retryCarry(id.data, who));
+      return context.json(action === "resume" ? await service.resume(id.data, who) : await service.undo(id.data, who));
+    } catch (cause) { return context.json({ error: refused(cause) }, 409); }
   });
 }

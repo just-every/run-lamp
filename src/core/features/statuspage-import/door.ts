@@ -102,9 +102,14 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
   const settle = async (path: string, response: Response, actor: string, fence: D1Sql, after: (work: Promise<unknown>) => void): Promise<Response> => {
     if (!response.ok || !['apply', 'undo'].includes(path.slice(path.lastIndexOf('/') + 1))) return response;
     const body = await response.text();
-    const { job } = JSON.parse(body) as { job?: { id: string; state: string; total: number } };
+    const payload = JSON.parse(body);
+    const { job } = payload as { job?: { id: string; state: string; total: number } };
     if (job) {
       if (!path.endsWith('/undo')) await repository.recordApproval(job.id, actor, fence);
+      if (path.endsWith('/apply') && job.state === 'completed') {
+        const carry = await service.carryAfterApply(job.id, fence);
+        if (carry) payload.subscriberCarry = carry;
+      }
       if (job.state === 'completed' || job.state === 'undone' || job.state === 'rolled_back') {
         // Native writes record durable snapshot work. Give a multi-batch move
         // a separate invocation for its larger rebuild. One-batch moves keep
@@ -115,7 +120,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         after(publication.catch(cause => console.error('Lamp could not publish after an import; Cron retries it.', cause)));
       }
     }
-    return new Response(body, { status: response.status, headers: response.headers });
+    return Response.json(payload, { status: response.status, headers: response.headers });
   };
 
   /** Business's dry run (an unstarted plan the door holds) imports within the same

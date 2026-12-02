@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cloudflareEdge } from '../helpers/cloudflare-edge.mjs';
@@ -17,9 +17,10 @@ const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('
 
 // scripts/setup.mjs, run as `pnpm setup:cloudflare` runs it, against the fake Cloudflare edge and a stand-in
 // wrangler (../helpers/fake-wrangler.mjs). Only Cloudflare and wrangler are substituted; the migration list is
-// this checkout's own migrations/core.
+// this checkout's own migrations/core and migrations/ext.
 const root = process.cwd();
 const shipped = (await readdir(join(root, 'migrations/core'))).filter(name => name.endsWith('.sql')).sort();
+const ownerFiles = (await readdir(join(root, 'migrations/ext'))).filter(name => name.endsWith('.sql')).sort();
 
 async function setup(directory, edge, credentials, limit, interrupt = false) {
   const hex = () => randomBytes(32).toString('hex');
@@ -59,6 +60,7 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
   let db = await runtime.getD1Database('DB');
   const expected = await Promise.all(shipped.map(async name => [name, createHash('sha256').update(await readFile(join(root, 'migrations/core', name))).digest('hex')]));
   const rows = async () => (await db.prepare('SELECT name,sha256 FROM rer_migrations ORDER BY name').all()).results;
+  const ownerRows = async () => (await db.prepare('SELECT name FROM lamp_ext_migrations ORDER BY name').all()).results.map(row => row.name);
   const advance = schemaProbeClock((path, init) => runtime.dispatchFetch('https://app.example.test' + path, init));
   const observe = async () => {
     await advance();
@@ -74,7 +76,12 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
   try {
     await writeFile(join(directory, 'package.json'), JSON.stringify({ private: true, scripts: { 'setup:cloudflare': `${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, 'scripts/setup.mjs'))}` } }));
     await mkdir(join(directory, 'node_modules/wrangler/bin'), { recursive: true });
-    await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), join(directory, 'node_modules/wrangler/bin/wrangler.js'));
+    const fakeWrangler = join(directory, 'node_modules/wrangler/bin/wrangler.js');
+    await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), fakeWrangler);
+    // Core setup invokes Wrangler by file path. Owner migrations use pnpm exec.
+    await chmod(fakeWrangler, 0o700);
+    await mkdir(join(directory, 'node_modules/.bin'));
+    await symlink('../wrangler/bin/wrangler.js', join(directory, 'node_modules/.bin/wrangler'));
     await symlink(join(root, 'migrations'), join(directory, 'migrations'));
     const before = await runtime.dispatchFetch('https://app.example.test/health');
     assert.equal((await before.json()).schemaObservation.reason, 'ledger_missing');
@@ -86,6 +93,8 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.match(complete.output, /setup is continuing with pass/);
     assert.match(complete.output, /Provisioned lamp-setup-migrations; migrations and page settings are initialized\./);
     assert.deepEqual(complete.ledger.applied, shipped);
+    assert.deepEqual(await ownerRows(), ownerFiles, 'owner migration files are recorded in their own ledger');
+    assert.deepEqual((await db.prepare('SELECT job_id FROM ik_door_subscriber_carry').all()).results, [], 'fresh setup creates the subscriber carry receipt table');
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
     const first = await observe();
     const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));
@@ -104,6 +113,7 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.ok(paid.limits?.cpu_ms > 0);
     assert.equal(paid.limits.cpu_ms, source.limits?.cpu_ms);
     assert.deepEqual(await rows(), completeRows, 're-deploy/setup is idempotent');
+    assert.deepEqual(await ownerRows(), ownerFiles, 'repeat setup preserves the owner migration ledger');
     assert.equal((await observe()).inventorySha256, first.inventorySha256);
     for (const sql of ['DROP TABLE rer_migrations', 'DELETE FROM rer_migrations', 'DELETE FROM rer_migrations WHERE name IN (SELECT name FROM rer_migrations LIMIT 3)']) {
       await db.prepare(sql).run();
@@ -133,6 +143,7 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
       if (!interrupt) for (const name of missing) assert.ok(short.output.includes(name), `names ${name}`);
       const resumed = await setup(directory, edge, credentials);
       assert.equal(resumed.code, 0, resumed.output);
+      assert.deepEqual(await ownerRows(), ownerFiles);
       await observe();
       t.diagnostic(`PROBE: ${reason.source} -> stops with ${short.ledger.applied.length}/${shipped.length}, no page settings`);
     }

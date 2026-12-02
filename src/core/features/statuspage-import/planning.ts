@@ -1,3 +1,4 @@
+import type { SubscriberCarryReport } from "./subscriber-carry.repository";
 import type { SorryRead } from "./sorry/read";
 import type { SorryField } from "./sorry/schema";
 import { cutoverFromPlan, type CutoverPreview } from "./cutover";
@@ -157,7 +158,7 @@ export function subscriberChannelCounts(items: Accounting[]): SubscriberChannelC
   return [...counts.values()].sort((a, b) => Number(b.channel === "Email") - Number(a.channel === "Email") || a.channel.localeCompare(b.channel));
 }
 
-export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
+export interface MoveInReport { subscriberCarry?: SubscriberCarryReport; subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
 
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {

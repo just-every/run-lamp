@@ -40,6 +40,12 @@ A Statuspage private page (staff sign-in) or audience-specific page moves into L
 
 ## Unified import door — existing implementation status
 
+MOVE-013 supersedes the held-subscriber behavior in the original implementation
+record below. Move in now also accepts a page-wide subscriber CSV. An approved
+import carries eligible email subscribers as active and records the configured
+mail relay's counts, failures and remaining work in its saved report. Owners
+can reopen the report and retry the relay carry. [Move in guide](../moving-in.md#carrying-subscribers-to-the-mail-relay)
+
 This records the built lifecycle behind MOVE-001 to MOVE-006; it adds no acceptance points and changes no clause judgment. The signed-in owner mount (`/api/operator/import/*`) and Business grant mount (`/api/rer/import/*`) share the same importer and history for the `statuspage`, `sorry`, `betterstack` and `instatus` namespaces (`src/core/features/statuspage-import/door.ts`).
 
 | Lifecycle | Status and existing evidence |

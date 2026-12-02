@@ -271,6 +271,11 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     const approval = { fingerprint: reviewed.body.fingerprint, approvalRecordId: randomUUID(), approvedAt: new Date().toISOString() };
     assert.equal((await door('apply', 'statuspage', { planId: reviewed.body.planId, reviewedFingerprint: 'unreviewed' }, approval)).status, 403);
     const firstBusiness = await run('apply', reviewed.body, approval);
+    const receipt = (await moveIn.read(firstBusiness.job.id)).body.report.subscriberCarry;
+    assert.match(receipt.message, /no mail relay was configured/i);
+    assert.deepEqual(firstBusiness.subscriberCarry, receipt, 'Business receives the same subscriber carry outcome as the owner');
+    const repeatedApply = await run('apply', reviewed.body, approval);
+    assert.deepEqual(repeatedApply.subscriberCarry, receipt, 'a repeated Business apply preserves the receipt');
     const businessJob = (await owner('/api/app/statuspage-import/jobs')).body.jobs.find(row => row.id === firstBusiness.job.id);
     assert.equal(businessJob.approver, operator); assert.equal(businessJob.approvedAt, approval.approvedAt);
     assert.match(businessJob.approvalCaption, /approved via Business/);

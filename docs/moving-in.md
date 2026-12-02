@@ -11,7 +11,8 @@ After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture -
 
 1. Sign in and open **Settings → Move in** (`/app/move-in`). Choose the matching
    source in the **Source** menu; its source-specific instructions are below.
-2. Enter the source page ID and API key or token where supported, or upload saved provider JSON.
+2. Enter the source page ID and API key or token where supported, upload saved provider JSON,
+   or choose **Subscriber CSV** for a list of existing email subscribers.
    Credential reads use fixed provider origins and `GET` requests only. Keys are
    used for that read, are not stored, and are not forwarded through redirects.
    Sorry's authenticated export runs locally as described below; its key never
@@ -110,6 +111,20 @@ response too; do not rename or edit records inside the files. A missing file or
 page can leave history or subscribers out, so resolve dry-run refusals before
 importing.
 
+## Move in from a subscriber CSV
+
+Choose **Subscriber CSV** and upload a single `.csv` file under **Subscriber
+list**. Use this for up to 5,000 people who subscribed to updates for the whole
+page. A file with only the `email` header represents a list exported as
+currently subscribed. If the export includes inactive addresses, include the
+`state` column. Only `active`, `subscribed` and `confirmed` qualify, ignoring
+case. If two rows disagree about an address's eligibility, Lamp skips that
+address. Review the dry run for invalid and duplicate rows.
+
+The accepted columns are `email` and optional `state`. Use a provider import
+for subscribers with component preferences so Lamp can preserve their choices.
+For new contacts who still need to confirm, use CSV import under **Subscribers**.
+
 ## What carries over
 
 Subject to the selected source's documented fields and the dry-run report:
@@ -137,11 +152,32 @@ the dry run and the import names, for each channel the source rows had, how many
 were read, how many came across subscribed and how many were not carried. A
 Business import's dry run answers the same counts as `subscriberChannels`.
 
-On Managed hosting the platform's mail relay sends subscriber updates and holds
-who may be mailed. Until the relay accepts a carried list as subscribed, an
-update to a carried subscriber the relay has not confirmed is recorded as
-suppressed and goes nowhere; Lamp keeps the subscription and sends it as soon as
-the relay accepts the address.
+### Carrying subscribers to the mail relay
+
+When `MAIL_RELAY_URL` is set, Move in registers the email addresses it carried
+as active with the platform's **updates** list. The relay receives the source
+of the import and up to 1,000 addresses at a time. Lamp authenticates to the
+relay with its existing `MAIL_API_KEY`. Subscribers receive no confirmation
+request. Without a relay URL, the report records that the import carried the
+subscribers in Lamp only.
+
+Read the relay counts in the finished import or reopen **Your imports → View
+report**. **Carried** counts addresses the relay added on this move. **Already
+confirmed** counts addresses that could already receive updates. The other
+counts show addresses the relay skipped as invalid, previously unsubscribed,
+or duplicates. **Remaining** counts addresses still awaiting a relay result.
+A relay refusal leaves the imported subscriptions active in Lamp.
+
+| Reported failure | What to do |
+| --- | --- |
+| Permission refused (403) | Tick **Move data in** on the computer that issued the sender, then choose **Retry subscriber carry** in Move in. |
+| Carry limit reached (429) | Read the remaining count and retry time. Retry at or after that time. The limit is 5,000 per Business in 30 days. |
+| Subscriber carry suspended (403) | The relay suspended carrying subscribers for this Business. The saved report shows how many are waiting. |
+| Source rejected (400) | The relay rejected the source of this import. The saved report keeps the failed count visible under **Remaining**. |
+
+Older platform versions can refuse the carry endpoint. The report shows that
+failure and keeps the local import. Retrying the carry continues from the last
+successful batch. Earlier carry attempts and their remaining counts stay in the saved report.
 
 An import made by a Lamp before 1.11.63 keeps its subscribers as that version
 left them: held for cutover (deleted 30 days after that import's review time, as
@@ -520,10 +556,11 @@ a notice Lamp does not hold (such as the notice posted on Sorry after the move,
 which Sorry emails to its subscribers with a link to the moved hostname), and
 Sorry's subscribe, subscriber and manage-subscription pages (`/subscriber/...`,
 `/subscribers/...`, `/audience/...`). When the import carried Sorry's email
-subscribers and Lamp mails them itself (email is on, and the page is not on
-Managed mail, whose relay does not yet take a carried list), the page says they
-were brought over and still get updates here, with an unsubscribe link in every
-email; anyone no update has reached is offered the Subscribe form. It is part of the same snapshot and goes with a complete undo.
+subscribers and Lamp mails them directly, the page says they were brought over
+and still get updates here, with an unsubscribe link in every email. With
+Managed subscriber mail, the owner can check relay outcomes in Move in. The
+public page offers the Subscribe form when email sign-up is enabled. A complete
+undo removes this page along with the other Sorry aliases.
 
 Eligible email candidates have `notify_by_email: true` and an email address,
 even when other channels are enabled or populated. SMS / phone, Slack, Microsoft
@@ -709,8 +746,8 @@ Owner's current sign-in email. Move in keeps using the same stored owner ID afte
 an email change. It never accepts an operator cookie as an import grant.
 
 Business uploads the same UTF-8 JSON envelope as Move in: `source`
-(`statuspage`, `betterstack`, `instatus` or `sorry`), `files` (the unchanged
-saved responses as `{name,text}`), and the same optional `pageId`,
+(`statuspage`, `betterstack`, `instatus`, `sorry` or `csv`), `files` (the saved
+responses or subscriber CSV as `{name,text}`), and the same optional `pageId`,
 `publicAccessAcknowledged` and `publicUrl` fields as Lamp's move-in form. The
 grant namespace equals `source`. The saved responses must fit Lamp's 8 MiB /
 5,000 record limits; the envelope, which carries them as JSON text, may take
@@ -731,8 +768,7 @@ approval record, approval time and reviewed fingerprint on each grant. The job
 keeps its committed row position across retries. When a multi-batch import
 completes, Lamp queues the public page and feed rebuild.
 
-Lamp's door accepts the four sources Move in offers, `statuspage`,
-`betterstack`, `instatus` and `sorry`, one namespace each, on one server-owned
+Lamp's door accepts the five sources Move in offers, one namespace each, on one server-owned
 allow-list shared with the owner's Move in: a grant for any other answers 403
 `unknown_import_source` (Move in answers 400) before anything is stored. An
 apply that fails ends that plan, which says why in **Your imports**; plan the
