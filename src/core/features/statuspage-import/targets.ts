@@ -126,8 +126,10 @@ export const statuspageTargets: D1TargetAdapter = {
     for (const [table] of entries) {
       const sealed = valueOf(row).tables[table] ?? [];
       // Older journal values omit a null page order. Restoring one must also
-      // clear any explicit position from the replacement row.
+      // clear any explicit position from the replacement row. A subscriber
+      // changing channel must likewise clear a former SMS flag or format.
       const records = table === "components" ? sealed.map(record => ({ page_order: null, ...record }))
+        : table === "subscribers" ? sealed.map(record => ({ ...sealedDefaults.subscribers, ...record }))
         : table === "incident_updates" ? sealed.map(record => ({ component_changes_json: "[]", ...record })) : sealed;
       if (!records.length) continue;
       const columns = Object.keys(records[0]);
