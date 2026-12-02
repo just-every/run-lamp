@@ -1078,3 +1078,55 @@ test('MOVE-012 — saved uptime and historical maintenance changes respect publi
     assert.deepEqual([...new Set(compatible.incident_updates.flatMap(update => update.affected_components.map(change => change.code)))], [shown.id]);
   } finally { await journey.close(); }
 });
+
+test('SUB-013 MOVE-002 MOVE-003 — Statuspage SMS checks the source number and owner countries, then carries a later opt-out', { timeout: 180_000 }, async () => {
+  const runtime = await openStatusJourney();
+  try {
+    const move = moveInDoor((path, body, headers) => runtime.api(path, {
+      headers, method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
+    }));
+    const pageFiles = fixtures('statuspage').filter(({ name }) => ['page.json', 'page-access-groups.json', 'components.json', 'component-groups.json'].includes(name));
+    const sms = (id, phone_country, phone_number, display_phone_number) => ({
+      id, mode: 'sms', components: [], phone_country, phone_number, display_phone_number, created_at: '2026-10-01T12:00:00Z',
+    });
+    const uk = sms('uk-reader', 'GB', '07700 900001', '+44 7700 900001');
+    const left = { ...sms('former-uk-reader', 'GB', '07700 900002', '+44 7700 900002'), components: ['retired-service'] };
+    const invalid = [
+      sms('wrong-area-code', 'CA', '202-555-0101', '+1 (202) 555-0101'),
+      sms('wrong-display', 'GB', '07700 900004', '+44 7700 900003'),
+      sms('wrong-number', 'US', '102-555-0101', '+1 (102) 555-0101'),
+    ];
+    const input = (active, former) => ({ source: 'statuspage', files: [
+      ...pageFiles, { name: 'subscribers.json', text: JSON.stringify(active) },
+      { name: 'subscribers-unsubscribed.json', text: JSON.stringify(former) },
+    ] });
+    const quiet = await undoNotificationInventory(runtime);
+    const capture = input([uk, ...invalid], [left]);
+    const preview = await move.preview(capture);
+    assert.equal(preview.status, 200, preview.body.error);
+    const result = (review, sourceId) => review.body.report.items.find(item => item.kind === 'subscriber' && item.sourceId === sourceId);
+    assert.match(result(preview, uk.id).reason, /country is disabled/);
+    for (const row of invalid) assert.match(result(preview, row.id).reason, /No unambiguous international phone number/);
+    assert.equal(result(preview, left.id).subscriberState, 'deactivated');
+
+    await runtime.json('/api/app/sms/settings', 'PUT', { countries: ['US', 'CA', 'GB'], supportContact: 'https://help.example.org/' });
+    const reviewed = await move.preview(capture);
+    assert.equal(reviewed.status, 200, reviewed.body.error);
+    assert.equal(result(reviewed, uk.id).subscriberState, 'active');
+    const moved = await move.apply(reviewed.body);
+    assert.equal(moved.status, 200, moved.body.error);
+    const directory = async () => (await runtime.json('/api/app/subscribers?limit=100')).subscribers;
+    const current = await directory();
+    assert.deepEqual(current.map(row => [row.destination, row.state]).sort(), [['+447700900001','active'], ['+447700900002','deactivated']]);
+    // An opt-out can outlive its component selections, including when the
+    // historical endpoint returns no scope at all. It must still take effect.
+    const corrected = await move.preview(input(invalid, [left, { ...uk, components: null }]));
+    assert.equal(corrected.status, 200, corrected.body.error);
+    const catchup = await move.apply(corrected.body);
+    assert.equal(catchup.status, 200, catchup.body.error);
+    const final = await directory();
+    assert.deepEqual(final.map(row => row.id).sort(), current.map(row => row.id).sort(), 'the source opt-out changes the same native subscriber');
+    assert.ok(final.every(row => row.channel === 'sms' && row.state === 'deactivated' && row.selectionMode === 'selected' && !row.componentSelections.length));
+    await assertNoNewNotificationWork(runtime, quiet, 'review, import and catch-up send no text or other notification');
+  } finally { await runtime.close(); }
+});
