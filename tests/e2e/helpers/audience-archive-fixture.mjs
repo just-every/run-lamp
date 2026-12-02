@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, rename, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { checkout, command, proxy } from '../../helpers/native-transfer.mjs';
+import { executeSql } from '../../reference-storage/runtime.mjs';
 import { fixtureProcessEnv } from '../../helpers/worker-environment.mjs';
 import { localWranglerConfig } from '../../helpers/wrangler-config.mjs';
 
@@ -81,29 +82,30 @@ export async function openAudienceInstallations() {
     await checkout(root, source);
     await checkout(root, target);
     const core = join(source, 'migrations/core');
-    const pending = (await readdir(core)).filter(name => name.endsWith('.sql') && name >= migration);
-    if (!pending.includes(migration)) throw new Error('The audience migration is unavailable for the upgrade fixture.');
-    // This historical installation predates both the audience migration and
-    // this edition's owner migrations. Upgrade them in their shipped order.
-    const ownerMigrations = join(source, 'migrations/ext');
-    const laterOwnerMigrations = join(directory, 'later-owner-migrations');
-    await rename(ownerMigrations, laterOwnerMigrations);
-    for (const name of pending) await rename(join(core, name), join(directory, name));
+    const files = (await readdir(core)).filter(name => name.endsWith('.sql')).sort();
+    assert.ok(files.includes(migration), 'the audience migration is available for the upgrade fixture');
+    // Let Wrangler create its exact ledger. Seed the historical installation
+    // on one real D1 connection; each old migration and its marker commit together.
+    await exec('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'list', 'DB', '--local', '--persist-to', join(source, '.wrangler/state')], {
+      cwd: source, env: fixtureProcessEnv({ CI: 'true', WRANGLER_SEND_METRICS: 'false' }),
+    });
+    const prior = await proxy(source);
     let before;
     try {
-      await runMigration(source);
-      const prior = await proxy(source);
-      try {
-        const ownerLedger = await prior.env.DB.prepare("SELECT name FROM sqlite_master WHERE name='lamp_ext_migrations'").first();
-        assert.equal(ownerLedger, null, 'the historical database has no owner migration ledger');
-        await populatePriorSchema(prior.env.DB);
-        before = await priorRows(prior.env.DB);
-      } finally {
-        await prior.dispose();
+      const db = prior.env.DB;
+      const historical = files.filter(name => name < migration);
+      for (const name of historical) {
+        const sql = await readFile(join(core, name), 'utf8');
+        await executeSql(db, sql + "\n; INSERT INTO d1_migrations(name) VALUES ('" + name.replaceAll("'", "''") + "');");
       }
+      const applied = await db.prepare('SELECT name FROM d1_migrations ORDER BY id').all();
+      assert.deepEqual(applied.results.map(row => row.name), historical);
+      const ownerLedger = await db.prepare("SELECT name FROM sqlite_master WHERE name='lamp_ext_migrations'").first();
+      assert.equal(ownerLedger, null, 'the historical database has no owner migration ledger');
+      await populatePriorSchema(db);
+      before = await priorRows(db);
     } finally {
-      for (const name of pending) await rename(join(directory, name), join(core, name));
-      await rename(laterOwnerMigrations, ownerMigrations);
+      await prior.dispose();
     }
     await runMigration(source);
     const upgraded = await proxy(source);
