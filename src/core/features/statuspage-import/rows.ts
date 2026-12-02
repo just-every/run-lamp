@@ -345,11 +345,16 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
   const history = window.incident_updates.map(update => {
     const changes = (update.affected_components ?? []).map(change =>
       statuspage ? { ...change, nativeId: components.get(change.code)?.id } : change);
-    const clocks = statuspage ? { createdAt: iso(update.created_at), updatedAt: iso(update.updated_at ?? update.created_at) } : {};
+    const metadata = statuspage ? {
+      createdAt: iso(update.created_at),
+      updatedAt: update.updated_at === null ? null : iso(update.updated_at ?? update.created_at),
+      displayAt: update.display_at ? iso(update.display_at) : null,
+      ...(update.body === null ? { bodyWasNull: true } : {}),
+    } : {};
     return {
       id: identify(`maintenance-update:${update.id}`, at(update)), maintenance_id: id,
       body: update.body ?? "", published_at: at(update),
-      source_states: JSON.stringify({ status: update.authored_status === null ? null : update.status, components: changes, ...clocks }),
+      source_states: JSON.stringify({ status: update.authored_status === null ? null : update.status, components: changes, ...metadata }),
     };
   }).sort((a, b) => a.published_at.localeCompare(b.published_at) || a.id.localeCompare(b.id));
   const updated = window.updated_at ? iso(window.updated_at) : (history.at(-1)?.published_at ?? iso(window.created_at));

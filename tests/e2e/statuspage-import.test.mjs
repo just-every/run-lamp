@@ -993,3 +993,41 @@ test('MOVE-004 — undo restores the previous page presentation and preserves a 
     }
   } finally { await runtime.close(); }
 });
+
+test('MOVE-002 — compatible history preserves source-only update statuses, empty bodies and null clocks', async t => {
+  const runtime = await openStatusJourney();
+  t.after(() => runtime.close());
+  const moveIn = moveInDoor((path, body, headers) => runtime.api(path, {
+    method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+  }));
+  const files = fixtures('statuspage');
+  const incident = parsed(files, 'incidents.json')[0];
+  const [opened, resolved] = incident.incident_updates;
+  Object.assign(opened, { body: '  ', display_at: null, updated_at: null });
+  Object.assign(resolved, { body: null, status: 'postmortem' });
+  const window = {
+    id: 'maintnull001', name: 'Maintenance log with no message', status: 'completed', impact: 'maintenance',
+    created_at: opened.created_at, scheduled_for: opened.created_at, scheduled_until: resolved.created_at,
+    components: [{ id: opened.affected_components[0].code }],
+    incident_updates: [{ id: 'maintup00001', status: 'verifying', body: null, created_at: resolved.created_at,
+      updated_at: null, display_at: null }],
+  };
+  files.find(file => file.name === 'incidents.json').text = JSON.stringify([incident, window]);
+  const reviewed = await moveIn.preview({ files });
+  assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
+  const applied = await moveIn.apply(reviewed.body);
+  assert.equal(applied.status, 200, JSON.stringify(applied.body));
+  await moveIn.waitForPublication();
+  for (const [collection, original] of [['incidents', incident], ['scheduled_maintenances', window]]) {
+    const response = await runtime.publicResponse('/api/v2/' + collection.replace('_', '-') + '.json');
+    assert.equal(response.status, 200);
+    const published = (await response.json())[collection].find(row => row.name === original.name);
+    assert.ok(published, original.name);
+    assert.equal(published.incident_updates.length, original.incident_updates.length);
+    for (const item of original.incident_updates) {
+      const saved = published.incident_updates.find(update => update.created_at === item.created_at);
+      assert.ok(saved, item.id);
+      for (const field of ['body', 'status', 'display_at', 'updated_at']) assert.equal(saved[field], item[field], item.id + ' ' + field);
+    }
+  }
+});
