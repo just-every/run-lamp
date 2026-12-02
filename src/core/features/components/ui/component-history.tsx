@@ -52,6 +52,10 @@ export function ComponentHistory({ component, onSaved }: { component: ComponentV
   return <div className="component-history-part">
     {error ? <FormError>{error}</FormError> : null}
     {loading && !data ? <LoadingState /> : data ? <>
+      {data.statuspageUptime?.length ? <section aria-label="Statuspage uptime history"><h3>Statuspage uptime history</h3>
+        <table><thead><tr><th>Reported period</th><th>Uptime</th><th>Major outage (seconds)</th><th>Partial outage (seconds)</th></tr></thead>
+          <tbody>{data.statuspageUptime.map(range => <tr key={range.range_start + "/" + range.range_end}><th scope="row">{range.range_start} – {range.range_end}</th><td>{range.uptime_percentage}%</td><td>{range.major_outage}</td><td>{range.partial_outage}</td></tr>)}</tbody>
+        </table></section> : null}
       <section className="component-history" aria-label="Component state history" tabIndex={0}>{data.history.length ? data.history.map((entry) => <article key={entry.id}><strong>{componentStateLabel(entry.previousState)} → {componentStateLabel(entry.newState)}</strong><small>{entry.causeType === "standing-claim" ? "Operator status" : entry.causeType.replaceAll("-", " ")} · {formatOperatorTime(entry.changedAt)}</small></article>) : <p>No status changes yet.</p>}</section>
       <div className="drawer-actions" aria-label="History pages">
         <p>{data.history.length} changes on this page · Newest first</p>

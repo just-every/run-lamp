@@ -1,0 +1,10 @@
+{
+  "id": "nc0000000005",
+  "name": "Identité / SSO",
+  "range_start": "2026-11-01",
+  "range_end": "2026-11-30",
+  "uptime_percentage": 99.9743,
+  "major_outage": 0,
+  "partial_outage": 2220,
+  "warnings": []
+}

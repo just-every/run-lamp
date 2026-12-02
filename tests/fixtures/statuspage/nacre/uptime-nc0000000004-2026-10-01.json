@@ -1,0 +1,10 @@
+{
+  "id": "nc0000000004",
+  "name": "Control console",
+  "range_start": "2026-10-01",
+  "range_end": "2026-10-31",
+  "uptime_percentage": 99.9503,
+  "major_outage": 0,
+  "partial_outage": 4440,
+  "warnings": []
+}

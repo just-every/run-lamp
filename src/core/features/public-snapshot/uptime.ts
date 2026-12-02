@@ -1,3 +1,4 @@
+import type { UptimeFigures } from "../statuspage-import/component-uptime";
 import { componentStateLabel } from "../../shared/component-state-label";
 import type { PublicSnapshotSource } from "./repository";
 import type { PublicSnapshotPolicies } from "./policies";
@@ -124,4 +125,11 @@ export function uptimeMarkup(component: { id: string; name: string; uptime: Upti
   const days = component.uptime.marks.length;
   const label = `${Math.min(REPORTING_DAYS, days)}-day uptime record for ${component.name}`;
   return `<div class="uptime">${markBar("uptime-marks", "uptime-mark", label, marks, context.timezone, context.now)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
+}
+
+
+export function statuspageUptimeMarkup(ranges?: UptimeFigures[]) {
+  if (!ranges?.length) return "";
+  const rows = ranges.map(range => `<tr><th scope="row">${escapeHtml(range.range_start)} – ${escapeHtml(range.range_end)}</th><td>${range.uptime_percentage}%</td><td>${range.major_outage}</td><td>${range.partial_outage}</td></tr>`).join("");
+  return `<details class="component-description"><summary>Statuspage uptime history</summary><table><thead><tr><th scope="col">Reported period</th><th scope="col">Uptime</th><th scope="col">Major outage (seconds)</th><th scope="col">Partial outage (seconds)</th></tr></thead><tbody>${rows}</tbody></table></details>`;
 }

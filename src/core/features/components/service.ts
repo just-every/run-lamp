@@ -1,3 +1,4 @@
+import type { StatuspageUptime } from "../statuspage-import/component-uptime";
 import { mostSevereState, type ComponentState } from "../../shared/domain";
 import { createUlid, nowIso } from "../../shared/ids";
 import type { ComponentGroupInput, ComponentHistoryCorrectionInput, ComponentInput, ComponentUpdateInput, ComponentGroupUpdateInput } from "../../shared/schemas";
@@ -12,6 +13,7 @@ export type ComponentView = StoredComponent & {
 };
 
 export type ComponentHistoryView = {
+  statuspageUptime?: StatuspageUptime[];
   history: ComponentHistoryEntry[];
   corrections: ComponentHistoryCorrection[];
   historyPage: { limit: number; nextCursor: string | null };
@@ -102,14 +104,15 @@ export function createComponentsService(
     },
     async history(componentId, page = { limit: 50, history: null, corrections: null }) {
       if (!await repository.findComponent(componentId)) return null;
-      const [history, corrections] = await Promise.all([
+      const [history, corrections, ranges] = await Promise.all([
         repository.listHistory(componentId, { limit: page.limit, before: page.history }),
         repository.listCorrections(componentId, { limit: page.limit, before: page.corrections }),
+        repository.statuspageUptime(componentId),
       ]);
       const entries = history.slice(0, page.limit), edits = corrections.slice(0, page.limit);
       const lastEntry = entries.at(-1), lastEdit = edits.at(-1);
       return {
-        history: entries, corrections: edits,
+        history: entries, corrections: edits, ...(ranges.length ? { statuspageUptime: ranges } : {}),
         historyPage: { limit: page.limit, nextCursor: history.length > page.limit && lastEntry ? JSON.stringify([lastEntry.changedAt, lastEntry.createdAt, lastEntry.id]) : null },
         correctionsPage: { limit: page.limit, nextCursor: corrections.length > page.limit && lastEdit ? JSON.stringify([lastEdit.createdAt, lastEdit.id]) : null },
       };

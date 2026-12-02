@@ -1,0 +1,122 @@
+[
+  {
+    "id": "ns0000000130",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-08-03T10:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+130@customers.example.com"
+  },
+  {
+    "id": "ns0000000131",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-08-03T15:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+131@customers.example.com"
+  },
+  {
+    "id": "ns0000000132",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-08-03T20:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+132@customers.example.com"
+  },
+  {
+    "id": "ns0000000133",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-08-04T01:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+133@customers.example.com"
+  },
+  {
+    "id": "ns0000000134",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-08-04T06:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+134@customers.example.com"
+  },
+  {
+    "id": "ns0000000135",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-08-04T11:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+135@customers.example.com"
+  },
+  {
+    "id": "ns0000000136",
+    "mode": "sms",
+    "components": [],
+    "created_at": "2026-08-04T16:00:00-04:00",
+    "quarantined_at": null,
+    "phone_country": "US",
+    "phone_number": "202-555-0118",
+    "display_phone_number": "+1 (202) 555-0118"
+  },
+  {
+    "id": "ns0000000137",
+    "mode": "sms",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-08-04T21:00:00-04:00",
+    "quarantined_at": null,
+    "phone_country": "US",
+    "phone_number": "202-555-0119",
+    "display_phone_number": "+1 (202) 555-0119"
+  },
+  {
+    "id": "ns0000000138",
+    "mode": "sms",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-08-05T02:00:00-04:00",
+    "quarantined_at": null,
+    "phone_country": "US",
+    "phone_number": "202-555-0120",
+    "display_phone_number": "+1 (202) 555-0120"
+  },
+  {
+    "id": "ns0000000139",
+    "mode": "webhook",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-08-05T07:00:00-04:00",
+    "quarantined_at": null,
+    "endpoint": "https://dispatch-13.example.org/events/nacre",
+    "email": "callback-13@customers.example.org"
+  },
+  {
+    "id": "ns0000000140",
+    "mode": "webhook",
+    "components": [],
+    "created_at": "2026-08-05T12:00:00-04:00",
+    "quarantined_at": null,
+    "endpoint": "https://dispatch-14.example.org/events/nacre",
+    "email": "callback-14@customers.example.org"
+  }
+]

@@ -1,3 +1,6 @@
+import { mapStatuspageSubscriber } from "./statuspage-subscribers";
+import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
+import { mapPageSettings, type ImportedPageSettings } from "./page-settings";
 import { defaultMaintenanceAutomation } from "../maintenance/automation.repository";
 import { planSubscriberCapacity, type SubscriberCounts } from "../subscribers/limits";
 import { attachPostmortem } from "./postmortems";
@@ -7,14 +10,15 @@ import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
 import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
 
 export type Row = Record<string, string | number | null>;
-export type EntityKind = "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
+export type EntityKind = "page" | "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
 export interface NativeValue { tables: Record<string, Row[]> }
 /** `channels`: on a subscriber, every channel the source row had (Email, SMS / phone, Slack and so on), so the report counts
  * by channel what was carried and what was not. Lamp carries Email; every other channel is counted, never dropped silently. */
-export interface Accounting { kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string; channels?: string[] }
+export interface Accounting { kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string; channels?: string[]; subscriberState?: "active" | "pending" | "deactivated" }
 /** A source subscriber mode as the report's channel label. */
 export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS / phone", webhook: "Webhook", slack: "Slack", teams: "Microsoft Teams" } as Record<string, string>)[mode] ?? mode;
 export interface Snapshot {
+  page?: ImportedPageSettings;
   subscriberCounts: SubscriberCounts;
   incidentIncludeReport?: boolean;
   maxGroupOrder: number;
@@ -29,6 +33,7 @@ export interface Snapshot {
   pageOrders: Map<string, number>;
   /** Each subscribed address, with its subscriber when an active import created it. */
   destinations: Map<string, string | null>;
+  countedDestinations?: Set<string>;
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
 }
@@ -36,6 +41,7 @@ export interface Mapped { kind: EntityKind; sourceId: string; value?: NativeValu
 
 /** Each native table group an imported entity owns, keyed by its owning column. */
 export const entityTables: Record<EntityKind, Record<string, string>> = {
+  page: { statuspage_import_page_values: "id" },
   group: { component_groups: "id" },
   component: { components: "id", component_claim_events: "component_id", component_state_history: "component_id" },
   incident: { incidents: "id", incident_components: "incident_id", incident_updates: "incident_id", incident_reports: "incident_id" },
@@ -77,6 +83,8 @@ interface Claim { componentId: string; causeType: "standing-claim" | "incident" 
 export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: string, asOf: string, namespace = "statuspage"): Mapped[] {
   const identify = (key: string, at: string) => stableId(key, at, namespace);
   const results: Mapped[] = [];
+  if (data.page) results.push(mapPageSettings(data.page, snapshot.page));
+  const statuspage = namespace === "statuspage" && !data.publicFeed;
   const orderedGroups = [...data.groups].sort(bySourcePosition);
   const orderedComponents = [...data.components].sort(bySourcePosition);
   const groupIds = new Map(orderedGroups.map(group => [group.id, identify(`group:${group.id}`, group.created_at)]));
@@ -96,7 +104,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   for (const group of orderedGroups) {
     const id = groupIds.get(group.id)!;
     const name = clip(group.name, 120);
-    results.push({ kind: "group", sourceId: group.id, value: { tables: { component_groups: [{ id, name, display_order: snapshot.orders.get(id) ?? pageOrder.get(`group:${group.id}`)!, created_at: asOf, updated_at: asOf }] } },
+    results.push({ kind: "group", sourceId: group.id, value: { tables: { component_groups: [{ id, name, ...(statuspage && group.description != null ? { description: group.description } : {}), display_order: snapshot.orders.get(id) ?? pageOrder.get(`group:${group.id}`)!, created_at: statuspage ? iso(group.created_at) : asOf, updated_at: statuspage ? iso(group.updated_at ?? group.created_at) : asOf }] } },
       accounting: [{ kind: "group", sourceId: group.id, name: group.name, outcome: name === group.name ? "imported" : "changed", reason: name === group.name ? "Group and its order carried over." : "Group name shortened to 120 characters." }] });
   }
 
@@ -108,8 +116,10 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     components.set(component.id, { id: identify(`component:${component.id}`, begins ? "1970-01-01T00:00:00.000Z" : component.created_at), name: clip(component.name, 120), created: iso(begins ? asOf : component.created_at) });
     const notes: string[] = [];
     if (component.group_id && !groupIds.has(component.group_id)) notes.push("its group was not in the saved responses, so it is ungrouped");
-    if (namespace === "statuspage" && component.status && component.status !== "operational") notes.push(`its current '${component.status}' status is set by open incidents and maintenance here, not carried as a manual status`);
-    componentAccounting.set(component.id, [{ kind: "component", sourceId: component.id, name: component.name, outcome: notes.length ? "changed" : "imported", reason: notes.length ? `Imported; ${notes.join("; ")}.` : "Component, description and order carried over." }]);
+    if (clip(component.name, 120) !== component.name) notes.push("its name was shortened to 120 characters");
+    if (clip(component.description ?? "", 500) !== (component.description ?? "")) notes.push("its description was shortened to 500 characters");
+    const ranges = data.statuspageUptime?.[component.id];
+    componentAccounting.set(component.id, [{ kind: "component", sourceId: component.id, name: component.name, outcome: notes.length ? "changed" : "imported", reason: (notes.length ? `Imported; ${notes.join("; ")}.` : "Component, description and order carried over.") + (ranges ? ` ${ranges.length} Statuspage uptime range(s) retained with their reported percentages and outage seconds.` : "") }]);
   }
   const claims: Claim[] = [];
 
@@ -126,13 +136,13 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   };
   const nextIncident = references("INC"), nextMaintenance = references("SCH");
 
-  for (const incident of [...data.incidents].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
-    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, ["betterstack", "sorry"].includes(namespace) ? incident.resolved_at : undefined, (namespace === "sorry" && incident.impact === "none") || data.publicFeed === true, namespace === "statuspage" || data.publicFeed === true, data.publicFeed === true, ["statuspage", "sorry"].includes(namespace));
+  for (const incident of [...data.incidents].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id))) {
+    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, namespace, data.publicFeed === true);
     attachPostmortem(mapped, incident, operatorId, asOf, identify);
     results.push(mapped);
   }
   for (const window of [...data.maintenance].sort((a, b) => (a.scheduled_for ?? a.created_at).localeCompare(b.scheduled_for ?? b.created_at) || a.id.localeCompare(b.id))) {
-    results.push(mapMaintenance(window, components, claims, operatorId, asOf, nextMaintenance, identify));
+    results.push(mapMaintenance(window, components, claims, operatorId, asOf, nextMaintenance, identify, namespace === "statuspage"));
   }
 
   // Components carry their whole derived history, so they are planned after
@@ -144,26 +154,52 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     const placement = groupId === null ? (snapshot.orders.has(native.id)
       ? snapshot.pageOrders.get(native.id) : pageOrder.get(`component:${component.id}`)) : undefined;
     const own = claims.filter((claim) => claim.componentId === native.id).sort((a, b) => a.changedAt.localeCompare(b.changedAt));
-    if (namespace !== "statuspage" && component.status && component.status !== "operational") own.push({ componentId: native.id, causeType: "standing-claim", causeId: null, state: componentStates[component.status], changedAt: asOf });
+    const currentClaims = new Map<string, ComponentState>();
+    for (const claim of own) {
+      if (claim.changedAt > asOf) break;
+      const key = `${claim.causeType}:${claim.causeId}`;
+      if (claim.state) currentClaims.set(key, claim.state); else currentClaims.delete(key);
+    }
+    const claimed = mostSevereState([...currentClaims.values()]);
+    const reported = componentStates[component.status];
+    // Preserve unexplained current degradation without leaving a competing standing
+    // claim behind when an imported incident already accounts for that same state.
+    const standing = component.status && reported !== "Operational" && (namespace !== "statuspage"
+      || (statuspage && claimed !== reported && mostSevereState([reported, claimed]) === reported));
+    if (standing) own.push({ componentId: native.id, causeType: "standing-claim", causeId: null, state: reported, changedAt: asOf });
+    if (statuspage && claimed !== reported) {
+      const note = componentAccounting.get(component.id)![0];
+      note.outcome = "changed";
+      note.reason += standing ? " The current source state is a standing claim from the import instant." : " The imported open records imply a more severe state than the component response; the public page follows those records.";
+    }
     const created = [native.created, ...own.map((claim) => claim.changedAt)].sort()[0];
     const history = deriveHistory(native.id, created, own, operatorId, asOf, identify);
     componentResults.push({ kind: "component", sourceId: component.id, accounting: componentAccounting.get(component.id)!, value: { tables: {
-      components: [{ id: native.id, group_id: groupId, name: native.name, description: clip(component.description ?? "", 500), internal: 0, ...(component.only_show_if_degraded ? { only_show_if_degraded: 1 } : {}), display_order: snapshot.orders.get(native.id) ?? snapshot.maxComponentOrder + index + 1, ...(placement === undefined ? {} : { page_order: placement }), note: "", created_at: created, updated_at: asOf }],
-      ...(namespace !== "statuspage" && component.status && component.status !== "operational" ? { component_standing_claims: [{ id: identify(`standing:${component.id}`, asOf), component_id: native.id, state: componentStates[component.status], operator_id: operatorId, created_at: asOf, updated_at: asOf }] } : {}),
+      components: [{ id: native.id, group_id: groupId, name: native.name, description: clip(component.description ?? "", 500), internal: 0, ...(component.only_show_if_degraded ? { only_show_if_degraded: 1 } : {}), display_order: snapshot.orders.get(native.id) ?? snapshot.maxComponentOrder + index + 1, ...(placement === undefined ? {} : { page_order: placement }), note: "",
+        ...(statuspage && component.showcase !== undefined ? { statuspage_showcase: Number(component.showcase) } : {}),
+        ...(data.statuspageUptime?.[component.id] ? { statuspage_uptime_json: JSON.stringify(data.statuspageUptime[component.id]) } : {}),
+        ...(statuspage && component.start_date ? { uptime_start_date: component.start_date } : {}), created_at: statuspage ? native.created : created, updated_at: statuspage ? iso(component.updated_at ?? component.created_at) : asOf }],
+      ...(standing ? { component_standing_claims: [{ id: identify(`standing:${component.id}`, statuspage ? native.created : asOf), component_id: native.id, state: componentStates[component.status], operator_id: operatorId, created_at: asOf, updated_at: asOf }] } : {}),
       component_claim_events: history.events,
       component_state_history: history.history,
     } } });
   });
 
-  const existingDestinations=new Set(snapshot.destinations.keys());
-  const subscriberResults = data.subscribers.map((subscriber) => {
-    if (namespace !== "statuspage" || !subscriber.incident_id) return mapSubscriber(subscriber, components, snapshot, asOf, identify, namespace);
-    const followed = results.find(row => row.kind === "incident" && row.sourceId === subscriber.incident_id)?.value?.tables.incidents?.[0];
-    return mapIncidentSubscriber(subscriber, followed, snapshot, asOf, identify);
+  const occupiedDestinations = snapshot.countedDestinations ?? new Set(snapshot.destinations.keys());
+  const seenStatuspageDestinations = new Map<string, { sourceId: string; choices: string }>();
+  const subscriberResults = data.subscribers.map(subscriber => {
+    if (namespace !== "statuspage") return mapSubscriber(subscriber, components, snapshot, asOf, identify, namespace);
+    const incident = subscriber.incident_id ? results.find(row => row.kind === "incident" && row.sourceId === subscriber.incident_id)?.value?.tables.incidents?.[0] : undefined;
+    return mapStatuspageSubscriber(subscriber, components, snapshot, asOf, identify, seenStatuspageDestinations, incident);
   });
   {
-    const candidates=subscriberResults.filter(row=>row.value && !existingDestinations.has(String(row.value.tables.subscribers[0].destination)));
-    const capacity=planSubscriberCapacity(snapshot.subscriberCounts,candidates.map(row=>({channel:"email" as const,row})));
+    const candidates = subscriberResults.flatMap(row => {
+      const native = row.value?.tables.subscribers[0];
+      if (!native || native.state === "deactivated" || occupiedDestinations.has(String(native.destination))) return [];
+      const channel = native.sms_kind === 1 ? "sms" as const : native.channel === "webhook" ? "webhook" as const : "email" as const;
+      return [{ channel, row }];
+    });
+    const capacity = planSubscriberCapacity(snapshot.subscriberCounts, candidates);
     for(const item of capacity.refused) {
       delete item.row.value;
       item.row.accounting=[{...item.row.accounting[0],outcome:"rejected",reason:"over the subscriber limit"}];
@@ -175,7 +211,12 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   return [...results, ...componentResults, ...templates, ...subscriberResults].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
-function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, sourceEndedAt?: string | null, allowUnattached = false, independentImpact = false, namesListed = false, wholeSourceText = false): Mapped {
+function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, namespace: string, publicFeed: boolean): Mapped {
+  const statuspage = namespace === "statuspage";
+  const independentImpact = statuspage || publicFeed;
+  const allowUnattached = publicFeed || (namespace === "sorry" && incident.impact === "none");
+  const wholeSourceText = statuspage || namespace === "sorry";
+  const sourceEndedAt = ["betterstack", "sorry"].includes(namespace) || (statuspage && incident.status === "resolved") ? incident.resolved_at : null;
   const name = incident.name;
   const updates = [...incident.incident_updates].sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
   if (!updates.length) return { kind: "incident", sourceId: incident.id, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: "rejected", reason: "No published updates to carry." }] };
@@ -188,19 +229,31 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
   const sourceResolvedAt = reopenedByLateUpdate ? iso(incident.resolved_at ?? (resolvedUpdates.length ? at(resolvedUpdates[resolvedUpdates.length - 1]) : at(updates[updates.length - 1]))) : null;
   const claimEndsAt = sourceEndedAt ? iso(sourceEndedAt) : sourceResolvedAt;
   const notes = new Set<string>();
+  if (statuspage && incident.metadata && Object.keys(incident.metadata).length) notes.add("metadata is retained in the source journal only; external attachments are not copied");
   const current = new Map<string, ComponentState>();
   const peak: ComponentState[] = [];
   // Statuspage impact is the recorded incident severity, not component evidence.
   for (const listed of independentImpact ? [] : incident.components ?? []) if (components.has(listed.id)) current.set(listed.id, impactStates[incident.impact ?? "minor"] ?? "Degraded performance");
   // A public feed's incident names its components even where no update states theirs.
-  const listedNames = namesListed ? (incident.components ?? []).flatMap((entry) => components.has(entry.id) ? [components.get(entry.id)!.name] : []) : [];
+  const listedNames = independentImpact ? (incident.components ?? []).flatMap((entry) => components.has(entry.id) ? [components.get(entry.id)!.name] : []) : [];
   const rows: Row[] = [];
   let lifecycle: IncidentLifecycle = "Investigating";
   let resolvedAt: string | null = null;
   for (const update of updates) {
+    const changes: PublishedIncidentComponentChange[] = [];
     for (const affected of update.affected_components ?? []) {
-      if (components.has(affected.code)) current.set(affected.code, componentStates[affected.new_status]);
-      else notes.add("an affected component was not in the saved responses");
+      const component = components.get(affected.code);
+      if (!component) {
+        notes.add(`update ${update.id}: affected component ${affected.code} was absent from the saved components`);
+        continue;
+      }
+      const newState = componentStates[affected.new_status];
+      if (statuspage) {
+        const previousState = affected.old_status ? componentStates[affected.old_status] : current.get(affected.code);
+        if (previousState) changes.push({ componentId: component.id, name: affected.name || component.name, previousState, newState, internal: false });
+        else notes.add(`update ${update.id}: no previous state for ${affected.code}; only its resulting state can be carried`);
+      }
+      current.set(affected.code, newState);
     }
     lifecycle = lifecycles[update.status] ?? lifecycle;
     const publishedAt = at(update);
@@ -223,24 +276,32 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     if (!wholeSourceText && points.length > 749) notes.add("long update text was shortened to Lamp's update fields");
     const stated = [...current.keys()].map((code) => components.get(code)!.name);
     const names = stated.length ? stated : listedNames;
-    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1, created_at: asOf, updated_at: asOf });
+    rows.push({ id: identify(`incident-update:${update.id}`, publishedAt), incident_id: id, lifecycle, affected_audience: clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250), customer_impact: impact, what_still_works: "", details, next_update_at: null, published_at: publishedAt, author_operator_id: operatorId, corrects_update_id: null, is_retroactive: 1,
+      ...(changes.length ? { component_changes_json: JSON.stringify(changes) } : {}),
+      created_at: statuspage ? iso(update.created_at) : asOf, updated_at: statuspage ? iso(update.updated_at ?? update.created_at) : asOf });
   }
   if (reopenedByLateUpdate) { lifecycle = "Resolved"; resolvedAt = sourceResolvedAt; }
   if (claimEndsAt) for (const code of current.keys()) claims.push({ componentId: components.get(code)!.id, causeType: "incident", causeId: id, state: null, changedAt: claimEndsAt });
   if (independentImpact && incident.components?.some(component => !current.has(component.id))) notes.add("a listed component has no explicit state in the saved updates; no component claim was invented from the incident impact");
+  // Keep the listed association even if Statuspage never recorded a change.
+  // Operational is the neutral attachment value and creates no historical transition.
+  if (statuspage) for (const listed of incident.components ?? []) {
+    if (components.has(listed.id) && !current.has(listed.id)) current.set(listed.id, "Operational");
+  }
   const firstPublished = at(updates[0]);
   const attached = [...current.entries()].map(([code, state]) => ({ id: identify(`incident-component:${incident.id}:${code}`, firstPublished), incident_id: id, component_id: components.get(code)!.id, component_name: components.get(code)!.name, state, relationship: "Primary", created_at: asOf, updated_at: asOf, published_at: firstPublished }));
   if (!attached.length && !allowUnattached) return { kind: "incident", sourceId: incident.id, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: "rejected", reason: independentImpact ? "No affected component with an explicit source state resolves in the saved responses; incident impact is not component-state evidence." : "It names no component in the saved responses; Lamp incidents attach at least one." }] };
+  if (statuspage && lifecycles[incident.status]) lifecycle = lifecycles[incident.status];
   const title = clip(name, 250);
   if (title !== name) notes.add("the title was shortened to 250 characters");
   return { kind: "incident", sourceId: incident.id, value: { tables: {
-    incidents: [{ id, reference: reference(id), title, lifecycle, opened_at: iso(incident.created_at), resolved_at: lifecycle === "Resolved" ? (incident.resolved_at ? iso(incident.resolved_at) : resolvedAt) : null, created_by_operator_id: operatorId, deleted_at: null, deletion_reason: null, created_at: asOf, updated_at: asOf, peak_impact: mostSevereState(peak), ...(independentImpact && ["none", "minor", "major", "critical"].includes(incident.impact ?? "") ? { impact_override: incident.impact! } : {}) }],
+    incidents: [{ id, reference: reference(id), title, lifecycle, opened_at: iso(incident.started_at ?? incident.created_at), resolved_at: lifecycle === "Resolved" ? (incident.resolved_at ? iso(incident.resolved_at) : resolvedAt) : null, created_by_operator_id: operatorId, deleted_at: null, deletion_reason: null, created_at: statuspage ? iso(incident.created_at) : asOf, updated_at: statuspage ? iso(incident.updated_at ?? incident.created_at) : asOf, peak_impact: mostSevereState(peak), ...(independentImpact && ["none", "minor", "major", "critical"].includes(incident.impact ?? "") ? { impact_override: incident.impact! } : {}) }],
     incident_components: attached,
     incident_updates: rows,
   } }, accounting: [{ kind: "incident", sourceId: incident.id, name, outcome: notes.size ? "changed" : "imported", reason: `${updates.length} update${updates.length === 1 ? "" : "s"} at their original times, notifying no one${notes.size ? `; ${[...notes].join("; ")}` : ""}.` }] };
 }
 
-function mapMaintenance(window: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId): Mapped {
+function mapMaintenance(window: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, statuspage: boolean): Mapped {
   const name = window.name;
   const startsAt = window.scheduled_for ? iso(window.scheduled_for) : null, endsAt = window.scheduled_until ? iso(window.scheduled_until) : null;
   if (!startsAt || !endsAt || endsAt <= startsAt) return { kind: "maintenance", sourceId: window.id, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: "rejected", reason: "It has no valid scheduled window." }] };
@@ -249,7 +310,11 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
   if (!attached.length) return { kind: "maintenance", sourceId: window.id, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: "rejected", reason: "It names no component in the saved responses." }] };
   // A window already over is history, whatever its source status: importing it
   // as Scheduled would make Lamp announce its start and end now.
-  const state = window.status === "cancelled" ? "Cancelled" : endsAt <= asOf || window.status === "completed" ? "Completed" : startsAt <= asOf ? "In progress" : "Scheduled";
+  const { scheduled_auto_in_progress: autoStart, scheduled_auto_completed: autoComplete } = window;
+  const manualScheduled = window.status === "scheduled" && autoStart === false;
+  const manualRunning = ["in_progress", "verifying"].includes(window.status) && autoComplete === false;
+  const state = window.status === "cancelled" ? "Cancelled" : manualScheduled ? "Scheduled" : manualRunning ? "In progress"
+    : endsAt <= asOf || window.status === "completed" ? "Completed" : startsAt <= asOf ? "In progress" : "Scheduled";
   const completedAt = state === "Completed" ? (window.resolved_at ? iso(window.resolved_at) : endsAt) : null;
   for (const code of attached) {
     if (state === "Scheduled" || state === "Cancelled") continue;
@@ -257,7 +322,6 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
     if (completedAt) claims.push({ componentId: components.get(code)!.id, causeType: "maintenance", causeId: id, state: null, changedAt: completedAt });
   }
   const sourceState = ({ scheduled: "Scheduled", in_progress: "In progress", verifying: "In progress", completed: "Completed", cancelled: "Cancelled" } as Record<string, string>)[window.status];
-  const { scheduled_auto_in_progress: autoStart, scheduled_auto_completed: autoComplete } = window;
   // A missing pair keeps the legacy no-sidecar value. When one switch is
   // provided, the other keeps the behavior it would have without a sidecar.
   const automation = autoStart != null || autoComplete != null ? [{
@@ -265,12 +329,36 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
     auto_start: Number(autoStart ?? defaultMaintenanceAutomation.autoStart),
     auto_complete: Number(autoComplete ?? defaultMaintenanceAutomation.autoComplete),
   }] : undefined;
+  const notes: string[] = [];
+  if (sourceState !== state) notes.push(`source status ${window.status} became ${state} at the review instant`);
+  if (statuspage) {
+    const sourceOnly = (["scheduled_remind_prior", "auto_transition_deliver_notifications_at_start", "auto_transition_deliver_notifications_at_end", "auto_transition_to_maintenance_state", "auto_transition_to_operational_state"] as const)
+      .filter(field => window[field] != null);
+    if (sourceOnly.length) notes.push(`Lamp applies its own reminder, notice and component policies; these per-window choices are journal-only: ${sourceOnly.join(", ")}`);
+  }
+  if (window.status === "verifying") notes.push("Verifying is an In progress window in Lamp; updates retain their original Verifying label");
+  if (Array.from(name).length > 250) notes.push("the window title was shortened to 250 characters");
+  if (statuspage && window.metadata && Object.keys(window.metadata).length) notes.push("metadata is retained in the source journal only; external attachments are not copied");
+  for (const code of new Set([...(window.components ?? []).map(item => item.id), ...window.incident_updates.flatMap(update => (update.affected_components ?? []).map(item => item.code))])) {
+    if (!components.has(code)) notes.push(`affected component ${code} was absent from the saved components`);
+  }
+  const history = window.incident_updates.map(update => {
+    const changes = (update.affected_components ?? []).map(change =>
+      statuspage ? { ...change, nativeId: components.get(change.code)?.id } : change);
+    const clocks = statuspage ? { createdAt: iso(update.created_at), updatedAt: iso(update.updated_at ?? update.created_at) } : {};
+    return {
+      id: identify(`maintenance-update:${update.id}`, at(update)), maintenance_id: id,
+      body: update.body ?? "", published_at: at(update),
+      source_states: JSON.stringify({ status: update.authored_status === null ? null : update.status, components: changes, ...clocks }),
+    };
+  }).sort((a, b) => a.published_at.localeCompare(b.published_at) || a.id.localeCompare(b.id));
+  const updated = window.updated_at ? iso(window.updated_at) : (history.at(-1)?.published_at ?? iso(window.created_at));
   return { kind: "maintenance", sourceId: window.id, value: { tables: {
-    maintenance: [{ id, reference: reference(id), title: clip(name, 250), state, starts_at: startsAt, ends_at: endsAt, completed_at: completedAt, created_by_operator_id: operatorId, created_at: asOf, updated_at: asOf }],
+    maintenance: [{ id, reference: reference(id), title: clip(name, 250), state, starts_at: startsAt, ends_at: endsAt, completed_at: completedAt, created_by_operator_id: operatorId, created_at: statuspage ? iso(window.created_at) : asOf, updated_at: statuspage ? updated : asOf }],
     ...(automation ? { maintenance_automation: automation } : {}),
-    ...(window.incident_updates.length ? { import_maintenance_updates: window.incident_updates.map((update) => ({ id: identify(`maintenance-update:${update.id}`, at(update)), maintenance_id: id, body: update.body ?? "", published_at: at(update), source_states: JSON.stringify({ status: update.authored_status === null ? null : update.status, components: update.affected_components ?? [] }) })).sort((a, b) => a.published_at.localeCompare(b.published_at) || a.id.localeCompare(b.id)) } : {}),
+    ...(history.length ? { import_maintenance_updates: history } : {}),
     maintenance_components: attached.map((code) => ({ id: identify(`maintenance-component:${window.id}:${code}`, startsAt), maintenance_id: id, component_id: components.get(code)!.id, component_name: components.get(code)!.name, state: "Under maintenance", created_at: asOf, updated_at: asOf })),
-  } }, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: sourceState === state ? "imported" : "changed", reason: sourceState === state ? `${state} window carried over; no notice is sent for it.` : `Imported as ${state} because its window is ${state === "Completed" ? "over" : "under way"}; no notice is sent for it.` }] };
+  } }, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: notes.length ? "changed" : "imported", reason: [`${state} window with ${window.incident_updates.length} source updates. No notice is sent.`, ...notes].join(" ") }] };
 }
 
 /** A carried email subscriber arrives as it was at the source: subscribed, with its component choices, and no mail at
@@ -294,31 +382,6 @@ function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { i
     subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: "active", selection_mode: selected.length ? "selected" : "all", token_hash: sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
     subscriber_components: selected.map((code) => ({ id: identify(`subscriber-component:${subscriber.id}:${code}`, since), subscriber_id: id, component_id: components.get(code)!.id, created_at: asOf, updated_at: asOf })),
   } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: "Carried as subscribed, with the same component choices. Import sends them nothing; each later update has an unsubscribe link.", channels }] };
-}
-
-/** Incident subscriptions retain their distinct scope even when the address
- * already holds a page subscription, and arrive following that incident as they did at the source. */
-function mapIncidentSubscriber(subscriber: SourceSubscriber, incident: Row | undefined, snapshot: Snapshot, asOf: string, identify: typeof stableId): Mapped {
-  const sourceId = `incident:${subscriber.incident_id}:${subscriber.id}`;
-  const channels = [subscriberChannel(subscriber.mode)];
-  const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId, accounting: [{ kind: "subscriber", sourceId, name: "Incident email subscriber", outcome: "skipped", reason, channels }] });
-  if (!incident || incident.lifecycle === "Resolved") return skip("Only an unresolved incident imported into Lamp can retain incident subscribers.");
-  if (subscriber.mode !== "email") return skip(`Lamp carries email incident subscribers; ${subscriber.mode} subscribers subscribe again here.`);
-  const email = subscriber.email?.trim().toLowerCase();
-  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email)) return skip("No valid email address.");
-  if (subscriber.quarantined_at) return skip("Quarantined at the source after delivery failures.");
-  const since = subscriber.created_at ?? "1970-01-01T00:00:00.000Z";
-  const id = identify(`subscriber:${sourceId}`, since);
-  const digest = sha256(email);
-  const addressHash = btoa(String.fromCharCode(...digest.match(/../gu)!.map(pair => parseInt(pair, 16)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-  const destination = `incident:${incident.id}:email:${addressHash}`;
-  if (snapshot.destinations.has(destination) && snapshot.destinations.get(destination) !== id) return skip("This address already follows this incident here.");
-  snapshot.destinations.set(destination, id);
-  return { kind: "subscriber", sourceId, value: { tables: {
-    subscribers: [{ id, channel: "email", destination, contact_email: null, state: "active", selection_mode: "all", event_kinds_json: '["incidents"]', preferences_set: 1, token_hash: sha256(`statuspage-import-subscriber:${sourceId}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
-    subscriber_components: [],
-    incident_subscriptions: [{ subscriber_id: id, incident_id: incident.id, destination: email, include_report: snapshot.incidentIncludeReport === false ? 0 : 1, resolution_at: null, resolution_delivered_at: null, ended_at: null, final_event_id: null, created_at: asOf }],
-  } }, accounting: [{ kind: "subscriber", sourceId, name: "Incident email subscriber", outcome: "imported", reason: "Carried as following this unresolved incident, as at the source, with no replay of past updates.", channels }] };
 }
 
 /** The aggregate state timeline for one new component: an Operational

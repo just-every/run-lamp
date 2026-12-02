@@ -1,0 +1,1029 @@
+[
+  {
+    "id": "ns0000000001",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-07T13:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+001@customers.example.com"
+  },
+  {
+    "id": "ns0000000002",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-07T18:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+002@customers.example.com"
+  },
+  {
+    "id": "ns0000000003",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-07T23:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+003@customers.example.com"
+  },
+  {
+    "id": "ns0000000004",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-08T04:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+004@customers.example.com"
+  },
+  {
+    "id": "ns0000000005",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-08T09:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+005@customers.example.com"
+  },
+  {
+    "id": "ns0000000006",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-08T14:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+006@customers.example.com"
+  },
+  {
+    "id": "ns0000000007",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-08T19:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+007@customers.example.com"
+  },
+  {
+    "id": "ns0000000008",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-09T00:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+008@customers.example.com"
+  },
+  {
+    "id": "ns0000000009",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-09T05:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+009@customers.example.com"
+  },
+  {
+    "id": "ns0000000010",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-09T10:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+010@customers.example.com"
+  },
+  {
+    "id": "ns0000000011",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-09T15:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+011@customers.example.com"
+  },
+  {
+    "id": "ns0000000012",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-09T20:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+012@customers.example.com"
+  },
+  {
+    "id": "ns0000000013",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-10T01:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+013@customers.example.com"
+  },
+  {
+    "id": "ns0000000014",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-10T06:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+014@customers.example.com"
+  },
+  {
+    "id": "ns0000000015",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-10T11:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+015@customers.example.com"
+  },
+  {
+    "id": "ns0000000016",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-10T16:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+016@customers.example.com"
+  },
+  {
+    "id": "ns0000000017",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-10T21:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+017@customers.example.com"
+  },
+  {
+    "id": "ns0000000018",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-11T02:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+018@customers.example.com"
+  },
+  {
+    "id": "ns0000000019",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-11T07:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+019@customers.example.com"
+  },
+  {
+    "id": "ns0000000020",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-11T12:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+020@customers.example.com"
+  },
+  {
+    "id": "ns0000000021",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-11T17:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+021@customers.example.com"
+  },
+  {
+    "id": "ns0000000022",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-11T22:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+022@customers.example.com"
+  },
+  {
+    "id": "ns0000000023",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-12T03:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+023@customers.example.com"
+  },
+  {
+    "id": "ns0000000024",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-12T08:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+024@customers.example.com"
+  },
+  {
+    "id": "ns0000000025",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-12T13:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+025@customers.example.com"
+  },
+  {
+    "id": "ns0000000026",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-12T18:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+026@customers.example.com"
+  },
+  {
+    "id": "ns0000000027",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-12T23:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+027@customers.example.com"
+  },
+  {
+    "id": "ns0000000028",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-13T04:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+028@customers.example.com"
+  },
+  {
+    "id": "ns0000000029",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-13T09:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+029@customers.example.com"
+  },
+  {
+    "id": "ns0000000030",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-13T14:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+030@customers.example.com"
+  },
+  {
+    "id": "ns0000000031",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-13T19:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+031@customers.example.com"
+  },
+  {
+    "id": "ns0000000032",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-14T00:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+032@customers.example.com"
+  },
+  {
+    "id": "ns0000000033",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-14T05:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+033@customers.example.com"
+  },
+  {
+    "id": "ns0000000034",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-14T10:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+034@customers.example.com"
+  },
+  {
+    "id": "ns0000000035",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-14T15:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+035@customers.example.com"
+  },
+  {
+    "id": "ns0000000036",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-14T20:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+036@customers.example.com"
+  },
+  {
+    "id": "ns0000000037",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-15T01:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+037@customers.example.com"
+  },
+  {
+    "id": "ns0000000038",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-15T06:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+038@customers.example.com"
+  },
+  {
+    "id": "ns0000000039",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-15T11:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+039@customers.example.com"
+  },
+  {
+    "id": "ns0000000040",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-15T16:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+040@customers.example.com"
+  },
+  {
+    "id": "ns0000000041",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-15T21:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+041@customers.example.com"
+  },
+  {
+    "id": "ns0000000042",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-16T02:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+042@customers.example.com"
+  },
+  {
+    "id": "ns0000000043",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-16T07:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+043@customers.example.com"
+  },
+  {
+    "id": "ns0000000044",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-16T12:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+044@customers.example.com"
+  },
+  {
+    "id": "ns0000000045",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-16T17:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+045@customers.example.com"
+  },
+  {
+    "id": "ns0000000046",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-16T22:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+046@customers.example.com"
+  },
+  {
+    "id": "ns0000000047",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-17T03:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+047@customers.example.com"
+  },
+  {
+    "id": "ns0000000048",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-17T08:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+048@customers.example.com"
+  },
+  {
+    "id": "ns0000000049",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-17T13:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+049@customers.example.com"
+  },
+  {
+    "id": "ns0000000050",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-17T18:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+050@customers.example.com"
+  },
+  {
+    "id": "ns0000000051",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-17T23:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+051@customers.example.com"
+  },
+  {
+    "id": "ns0000000052",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-18T04:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+052@customers.example.com"
+  },
+  {
+    "id": "ns0000000053",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-18T09:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+053@customers.example.com"
+  },
+  {
+    "id": "ns0000000054",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-18T14:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+054@customers.example.com"
+  },
+  {
+    "id": "ns0000000055",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-18T19:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+055@customers.example.com"
+  },
+  {
+    "id": "ns0000000056",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-19T00:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+056@customers.example.com"
+  },
+  {
+    "id": "ns0000000057",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-19T05:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+057@customers.example.com"
+  },
+  {
+    "id": "ns0000000058",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-19T10:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+058@customers.example.com"
+  },
+  {
+    "id": "ns0000000059",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-19T15:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+059@customers.example.com"
+  },
+  {
+    "id": "ns0000000060",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-19T20:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+060@customers.example.com"
+  },
+  {
+    "id": "ns0000000061",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-20T01:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+061@customers.example.com"
+  },
+  {
+    "id": "ns0000000062",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-20T06:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+062@customers.example.com"
+  },
+  {
+    "id": "ns0000000063",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-20T11:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+063@customers.example.com"
+  },
+  {
+    "id": "ns0000000064",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-20T16:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+064@customers.example.com"
+  },
+  {
+    "id": "ns0000000065",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-20T21:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+065@customers.example.com"
+  },
+  {
+    "id": "ns0000000066",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-21T02:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+066@customers.example.com"
+  },
+  {
+    "id": "ns0000000067",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-21T07:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+067@customers.example.com"
+  },
+  {
+    "id": "ns0000000068",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-21T12:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+068@customers.example.com"
+  },
+  {
+    "id": "ns0000000069",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-21T17:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+069@customers.example.com"
+  },
+  {
+    "id": "ns0000000070",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-21T22:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+070@customers.example.com"
+  },
+  {
+    "id": "ns0000000071",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-22T03:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+071@customers.example.com"
+  },
+  {
+    "id": "ns0000000072",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-22T08:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+072@customers.example.com"
+  },
+  {
+    "id": "ns0000000073",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-22T13:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+073@customers.example.com"
+  },
+  {
+    "id": "ns0000000074",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-22T18:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+074@customers.example.com"
+  },
+  {
+    "id": "ns0000000075",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-22T23:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+075@customers.example.com"
+  },
+  {
+    "id": "ns0000000076",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-23T04:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+076@customers.example.com"
+  },
+  {
+    "id": "ns0000000077",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-23T09:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+077@customers.example.com"
+  },
+  {
+    "id": "ns0000000078",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-23T14:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+078@customers.example.com"
+  },
+  {
+    "id": "ns0000000079",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-23T19:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+079@customers.example.com"
+  },
+  {
+    "id": "ns0000000080",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-24T00:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+080@customers.example.com"
+  },
+  {
+    "id": "ns0000000081",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-24T05:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+081@customers.example.com"
+  },
+  {
+    "id": "ns0000000082",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-24T10:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+082@customers.example.com"
+  },
+  {
+    "id": "ns0000000083",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-24T15:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+083@customers.example.com"
+  },
+  {
+    "id": "ns0000000084",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-24T20:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+084@customers.example.com"
+  },
+  {
+    "id": "ns0000000085",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-25T01:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+085@customers.example.com"
+  },
+  {
+    "id": "ns0000000086",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-25T06:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+086@customers.example.com"
+  },
+  {
+    "id": "ns0000000087",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-25T11:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+087@customers.example.com"
+  },
+  {
+    "id": "ns0000000088",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-25T16:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+088@customers.example.com"
+  },
+  {
+    "id": "ns0000000089",
+    "mode": "email",
+    "components": [
+      "nc0000000006",
+      "nc0000000008"
+    ],
+    "created_at": "2026-07-25T21:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+089@customers.example.com"
+  },
+  {
+    "id": "ns0000000090",
+    "mode": "email",
+    "components": [
+      "nc0000000007",
+      "nc0000000009"
+    ],
+    "created_at": "2026-07-26T02:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+090@customers.example.com"
+  },
+  {
+    "id": "ns0000000091",
+    "mode": "email",
+    "components": [
+      "nc0000000008",
+      "nc0000000010"
+    ],
+    "created_at": "2026-07-26T07:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+091@customers.example.com"
+  },
+  {
+    "id": "ns0000000092",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-26T12:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+092@customers.example.com"
+  },
+  {
+    "id": "ns0000000093",
+    "mode": "email",
+    "components": [
+      "nc0000000010",
+      "nc0000000012"
+    ],
+    "created_at": "2026-07-26T17:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+093@customers.example.com"
+  },
+  {
+    "id": "ns0000000094",
+    "mode": "email",
+    "components": [
+      "nc0000000011",
+      "nc0000000001"
+    ],
+    "created_at": "2026-07-26T22:00:00-04:00",
+    "quarantined_at": null,
+    "email": "coordinator+094@customers.example.com"
+  },
+  {
+    "id": "ns0000000095",
+    "mode": "email",
+    "components": [
+      "nc0000000012",
+      "nc0000000002"
+    ],
+    "created_at": "2026-07-27T03:00:00-04:00",
+    "quarantined_at": null,
+    "email": "reviewer+095@customers.example.com"
+  },
+  {
+    "id": "ns0000000096",
+    "mode": "email",
+    "components": [],
+    "created_at": "2026-07-27T08:00:00-04:00",
+    "quarantined_at": null,
+    "email": "field.desk+096@customers.example.com"
+  },
+  {
+    "id": "ns0000000097",
+    "mode": "email",
+    "components": [
+      "nc0000000002",
+      "nc0000000004"
+    ],
+    "created_at": "2026-07-27T13:00:00-04:00",
+    "quarantined_at": null,
+    "email": "archivist+097@customers.example.com"
+  },
+  {
+    "id": "ns0000000098",
+    "mode": "email",
+    "components": [
+      "nc0000000003",
+      "nc0000000005"
+    ],
+    "created_at": "2026-07-27T18:00:00-04:00",
+    "quarantined_at": null,
+    "email": "dispatcher+098@customers.example.com"
+  },
+  {
+    "id": "ns0000000099",
+    "mode": "email",
+    "components": [
+      "nc0000000004",
+      "nc0000000006"
+    ],
+    "created_at": "2026-07-27T23:00:00-04:00",
+    "quarantined_at": null,
+    "email": "operator+099@customers.example.com"
+  },
+  {
+    "id": "ns0000000100",
+    "mode": "sms",
+    "components": [],
+    "created_at": "2026-07-28T04:00:00-04:00",
+    "quarantined_at": null,
+    "phone_country": "US",
+    "phone_number": "202-555-0100",
+    "display_phone_number": "+1 (202) 555-0100"
+  }
+]

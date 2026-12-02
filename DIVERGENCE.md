@@ -1,5 +1,21 @@
 # DIVERGENCE.md
 
+## Moving a Statuspage company into Lamp — 2 December 2026
+
+The owner wants the company's agent to move its people and history in minutes.
+For Statuspage, the active list is the source of subscription consent for email,
+SMS and webhooks. This edition replaces MOVE-010’s fresh SMS opt-in and staged
+webhook activation for these existing subscriptions. The ordinary signup rules
+still govern people subscribing at Lamp. An import sends no challenge or notice.
+Unconfirmed, quarantined and unsubscribed source cohorts remain ineligible for
+delivery. Pending people enter Lamp's 72-hour pending retention window on arrival.
+
+The agent reviews saved management API responses at the owner's Move in door.
+The primary page adopts its presentation, each notice keeps its history, and
+component uptime measurements retain their source ranges. The dry run explains
+what cannot move. The Nacre fixture and its owner and public checks exercise
+this requirement on a synthetic company.
+
 ## What a customer would notice on the status page — 30 November 2026
 
 Before the owner is asked again to switch his status page, a reviewer with no

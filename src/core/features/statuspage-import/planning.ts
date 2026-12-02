@@ -56,6 +56,14 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
       byKey.set(key, unhandled);
     }
   }
+  for (const [key, overlap] of read.overlaps ?? []) {
+    const entry = byKey.get(key);
+    const item = entry?.accounting.find(item => item.kind === entry.kind);
+    if (!item) continue;
+    if (item.outcome === "imported") item.outcome = "changed";
+    if (overlap.rows) item.reason += ` ${overlap.rows} identical extra source row${overlap.rows === 1 ? "" : "s"} counted once under ID ${item.sourceId}.`;
+    if (overlap.updates.size) item.reason += ` Repeated identical update IDs counted once: ${[...overlap.updates].join(", ")}.`;
+  }
   const sorry = namespace === "sorry" ? read as SorryRead : undefined;
   const fields = new Map<string, SorryField[]>();
   for (const original of sorry?.fieldLedger ?? []) {
@@ -104,7 +112,8 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   for (const entry of mapped) {
     const key = `${entry.kind}:${entry.sourceId}`;
     const origin = read.origins.get(key)!;
-    const payload = json({ raw: raw.get(key), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
+    const uptime = entry.kind === "component" ? read.data.statuspageUptime?.[entry.sourceId] : undefined;
+    const payload = json({ raw: raw.get(key), ...(uptime ? { statuspageUptime: uptime } : {}), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
     records.push({ namespace, kind: entry.kind, sourceId: entry.sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
     if (entry.value) {
       const owner = Object.keys(entityTables[entry.kind])[0];
@@ -140,9 +149,8 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
 
 export type CountKind = EntityKind | "postmortem";
 export type Counts = Record<CountKind, { read: number; imported: number; changed: number; skipped: number; rejected: number; "kept-private": number }>;
-/** Source subscribers by channel: how many rows had it, how many came across subscribed, how many did not. Lamp carries
- * Email; every other channel a source row had is counted here as not carried, never dropped silently. */
-export interface SubscriberChannelCount { channel: string; read: number; carried: number; notCarried: number }
+/** Account separately for active, inactive and unrepresented channel subscriptions. */
+export interface SubscriberChannelCount { channel: string; read: number; carried: number; inactive?: number; notCarried: number }
 export function subscriberChannelCounts(items: Accounting[]): SubscriberChannelCount[] {
   const counts = new Map<string, SubscriberChannelCount>();
   for (const item of items) {
@@ -150,7 +158,10 @@ export function subscriberChannelCounts(items: Accounting[]): SubscriberChannelC
     for (const channel of item.channels ?? []) {
       const count = counts.get(channel) ?? { channel, read: 0, carried: 0, notCarried: 0 };
       count.read += 1;
-      if (channel === "Email" && (item.outcome === "imported" || item.outcome === "changed")) count.carried += 1; else count.notCarried += 1;
+      if (item.outcome !== "imported" && item.outcome !== "changed") count.notCarried += 1;
+      else if (item.subscriberState === "pending" || item.subscriberState === "deactivated") count.inactive = (count.inactive ?? 0) + 1;
+      else if (item.subscriberState === "active" || channel === "Email") count.carried += 1;
+      else count.notCarried += 1;
       counts.set(channel, count);
     }
   }
@@ -163,7 +174,7 @@ export interface MoveInReport { subscriberChannels: SubscriberChannelCount[]; li
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
   plan = moveInPlan(plan);
   const items = plan.entries.flatMap((entry) => entry.erased ? [] : ((entry.source.payload as { accounting?: Accounting[] }).accounting ?? []));
-  const kinds = Object.keys(entityTables).filter(kind => !["template", "update-template"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
+  const kinds = Object.keys(entityTables).filter(kind => !["page", "template", "update-template"].includes(kind) || kind === "template" && plan.namespace === "statuspage" || items.some(item => item.kind === kind));
   if (plan.namespace === "statuspage" || items.some(item => item.kind === "postmortem")) kinds.push("postmortem");
   const counts = Object.fromEntries((kinds as CountKind[]).map((kind) => [kind, { read: 0, imported: 0, changed: 0, skipped: 0, rejected: 0, "kept-private": 0 }])) as Counts;
   for (const item of items) { counts[item.kind as CountKind].read += 1; counts[item.kind as CountKind][item.outcome] += 1; }

@@ -27,6 +27,7 @@ export const themeSchema = z.object({
   publicFooter: publicFooterSchema.optional(),
   headerHtml: z.string().default(""),
   footerHtml: z.string().default(""),
+  hideFromSearch: z.boolean().optional(),
   groupsCollapsed: z.boolean().default(false),
   hiddenUptimeComponentIds: z.array(z.string()).default([]),
   historyDays: z.number().int().min(1).max(90).default(90),
@@ -45,3 +46,8 @@ export class ThemeValidationError extends Error {
     this.rule = rule;
   }
 }
+
+export const initialPalette: NonNullable<PageTheme["palette"]> = {
+  background: "#f8f6f0", surface: "#ffffff", text: "#182d24", link: "#165b3e",
+  operational: "#166744", degraded: "#805600", partial: "#985100", major: "#a12b20", maintenance: "#37588b",
+};

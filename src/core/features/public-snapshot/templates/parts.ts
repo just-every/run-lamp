@@ -12,7 +12,7 @@ import type { PublicIncident, PublicMaintenance } from "../record-markup";
 import { mostSevereState, type ComponentState } from "../../../shared/domain";
 import { renderUpdateHtml } from "../../../shared/update-links";
 import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, pageZoneName, publicTime, timestampDetails } from "../format";
-import { uptimeMarkLabel, type Uptime } from "../uptime";
+import { statuspageUptimeMarkup, uptimeMarkLabel, type Uptime } from "../uptime";
 import { lampMark, lineIcon } from "./icons";
 import { historyMinimumMs, isShortResolved } from "../history-minimum";
 
@@ -36,7 +36,7 @@ export function templateShell(template: TemplateName, model: PublicSnapshotModel
   const credit = settings.footerCreditEnabled ? `<p class="tpl-credit">${template === "calm" ? "" : lampMark()}<span>Powered by <span class="tpl-credit-name">Lamp</span></span></p>` : "";
   const footer = `<footer class="tpl-foot" data-lamp-footer><div class="wrap">${themeChrome(model.theme, "footer")}${parts.slot("status-page.footer.before.v1")}${publicSupportBlock(model.theme.publicFooter)}<div class="tpl-foot-row">${credit}${meta}</div>${parts.footerResources}</div></footer>`;
   const otherSubscriptions = parts.otherSubscriptions ? `<div class="wrap">${parts.otherSubscriptions}</div>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/template.css"></head><body class="lamp-public" data-template="${template}"><main class="tpl tpl-${template}">${themeChrome(model.theme, "header")}${body}${otherSubscriptions}${footer}</main><script src="/assets/template.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${model.theme.hideFromSearch ? '<meta name="robots" content="noindex">' : ""}<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="${escapeHtml(settings.tagline)}">${openGraphBrand(settings.pageName, overall, model.origin, model.shareImage)}<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/template.css"></head><body class="lamp-public" data-template="${template}"><main class="tpl tpl-${template}">${themeChrome(model.theme, "header")}${body}${otherSubscriptions}${footer}</main><script src="/assets/template.js" defer></script></body></html>`;
 }
 
 export function brand(model: PublicSnapshotModel) {
@@ -150,7 +150,7 @@ export function dayBar(component: Component, className: string, labelled = true)
 }
 
 export function componentNote(component: Component) {
-  return `${component.note ? `<p class="tpl-note">${escapeHtml(component.note)}</p>` : ""}${component.description ? `<details class="tpl-about"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}`;
+  return `${statuspageUptimeMarkup(component.statuspageUptime)}${component.note ? `<p class="tpl-note">${escapeHtml(component.note)}</p>` : ""}${component.description ? `<details class="tpl-about"><summary>About ${escapeHtml(component.name)}</summary><p>${escapeHtml(component.description)}</p></details>` : ""}`;
 }
 
 /** What the history of a template lists: everything PAGE-001 requires, then the latest resolved incidents at or over the page's History minimum. */

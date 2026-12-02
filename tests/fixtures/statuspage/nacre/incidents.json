@@ -1,0 +1,1943 @@
+[
+  {
+    "id": "nm0000000004",
+    "page_id": "nacrepage001",
+    "name": "East route certificate renewal",
+    "status": "scheduled",
+    "impact": "maintenance",
+    "created_at": "2026-12-05T22:00:00-05:00",
+    "updated_at": "2026-12-05T22:00:11-05:00",
+    "resolved_at": null,
+    "scheduled_for": "2026-12-09T22:00:00-05:00",
+    "scheduled_until": "2026-12-09T23:45:00-05:00",
+    "scheduled_auto_in_progress": true,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000004",
+    "components": [
+      {
+        "id": "nc0000000001",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Broker ingress",
+        "description": "Accepts dispatch batches from regional agents.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000002",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Delivery routing",
+        "description": "Finds the next reachable destination on a route.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000004001",
+        "incident_id": "nm0000000004",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-12-05T22:00:00-05:00",
+        "created_at": "2026-12-05T22:00:08-05:00",
+        "updated_at": "2026-12-05T22:00:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "ni0000000015",
+    "page_id": "nacrepage001",
+    "name": "Receipt counters frozen",
+    "status": "identified",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-12-01T15:10:00-05:00",
+    "updated_at": "2026-12-01T15:19:53-05:00",
+    "resolved_at": null,
+    "monitoring_at": null,
+    "components": [
+      {
+        "id": "nc0000000003",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Receipt ledger",
+        "description": "Customer delivery receipts and acknowledgements.",
+        "position": 3,
+        "status": "partial_outage",
+        "showcase": true,
+        "only_show_if_degraded": true,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000015002",
+        "incident_id": "ni0000000015",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-12-01T15:19:00-05:00",
+        "created_at": "2026-12-01T15:19:12-05:00",
+        "updated_at": "2026-12-01T15:19:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000015001",
+        "incident_id": "ni0000000015",
+        "status": "investigating",
+        "body": "The receipt counter for the north route has stopped advancing.",
+        "display_at": "2026-12-01T15:10:00-05:00",
+        "created_at": "2026-12-01T15:10:12-05:00",
+        "updated_at": "2026-12-01T15:10:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000015",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000014",
+    "page_id": "nacrepage001",
+    "name": "Help search unavailable",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-11-25T07:25:00-05:00",
+    "updated_at": "2026-11-25T08:29:53-05:00",
+    "resolved_at": "2026-11-25T08:29:00-05:00",
+    "monitoring_at": "2026-11-25T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000012",
+        "page_id": "nacrepage001",
+        "group_id": null,
+        "group": false,
+        "name": "Help centre",
+        "description": "Operator help and service guides.",
+        "position": 6,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000014004",
+        "incident_id": "ni0000000014",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-25T08:29:00-05:00",
+        "created_at": "2026-11-25T08:29:12-05:00",
+        "updated_at": "2026-11-25T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000014003",
+        "incident_id": "ni0000000014",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-25T08:02:00-05:00",
+        "created_at": "2026-11-25T08:02:12-05:00",
+        "updated_at": "2026-11-25T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000012",
+            "name": "Help centre",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000014002",
+        "incident_id": "ni0000000014",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-25T07:34:00-05:00",
+        "created_at": "2026-11-25T07:34:12-05:00",
+        "updated_at": "2026-11-25T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000014001",
+        "incident_id": "ni0000000014",
+        "status": "investigating",
+        "body": "An index rollover made the help search temporarily unavailable.",
+        "display_at": "2026-11-25T07:25:00-05:00",
+        "created_at": "2026-11-25T07:25:12-05:00",
+        "updated_at": "2026-11-25T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000012",
+            "name": "Help centre",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000014",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000013",
+    "page_id": "nacrepage001",
+    "name": "Bulk intake timeouts",
+    "status": "resolved",
+    "impact": "critical",
+    "impact_override": null,
+    "created_at": "2026-11-21T07:25:00-05:00",
+    "updated_at": "2026-11-21T08:29:53-05:00",
+    "resolved_at": "2026-11-21T08:29:00-05:00",
+    "monitoring_at": "2026-11-21T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000001",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Broker ingress",
+        "description": "Accepts dispatch batches from regional agents.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000011",
+        "page_id": "nacrepage001",
+        "group_id": null,
+        "group": false,
+        "name": "Dispatch API – 東京",
+        "description": "Japanese partner dispatch requests and status callbacks.",
+        "position": 5,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000013004",
+        "incident_id": "ni0000000013",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-21T08:29:00-05:00",
+        "created_at": "2026-11-21T08:29:12-05:00",
+        "updated_at": "2026-11-21T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000013003",
+        "incident_id": "ni0000000013",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-21T08:02:00-05:00",
+        "created_at": "2026-11-21T08:02:12-05:00",
+        "updated_at": "2026-11-21T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000001",
+            "name": "Broker ingress",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000011",
+            "name": "Dispatch API – 東京",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000013002",
+        "incident_id": "ni0000000013",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-21T07:34:00-05:00",
+        "created_at": "2026-11-21T07:34:12-05:00",
+        "updated_at": "2026-11-21T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000013001",
+        "incident_id": "ni0000000013",
+        "status": "investigating",
+        "body": "Dispatch batches over 2,000 stops timed out during validation.",
+        "display_at": "2026-11-21T07:25:00-05:00",
+        "created_at": "2026-11-21T07:25:12-05:00",
+        "updated_at": "2026-11-21T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000001",
+            "name": "Broker ingress",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          },
+          {
+            "code": "nc0000000011",
+            "name": "Dispatch API – 東京",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000013",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000012",
+    "page_id": "nacrepage001",
+    "name": "Live positions missing",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-11-17T07:25:00-05:00",
+    "updated_at": "2026-11-17T08:29:53-05:00",
+    "resolved_at": "2026-11-17T08:29:00-05:00",
+    "monitoring_at": "2026-11-17T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000009",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Live telemetry",
+        "description": "Vehicle position and load updates.",
+        "position": 3,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000012004",
+        "incident_id": "ni0000000012",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-17T08:29:00-05:00",
+        "created_at": "2026-11-17T08:29:12-05:00",
+        "updated_at": "2026-11-17T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000012003",
+        "incident_id": "ni0000000012",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-17T08:02:00-05:00",
+        "created_at": "2026-11-17T08:02:12-05:00",
+        "updated_at": "2026-11-17T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000009",
+            "name": "Live telemetry",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000012002",
+        "incident_id": "ni0000000012",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-17T07:34:00-05:00",
+        "created_at": "2026-11-17T07:34:12-05:00",
+        "updated_at": "2026-11-17T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000012001",
+        "incident_id": "ni0000000012",
+        "status": "investigating",
+        "body": "Position updates were accepted before they were visible to dispatchers.",
+        "display_at": "2026-11-17T07:25:00-05:00",
+        "created_at": "2026-11-17T07:25:12-05:00",
+        "updated_at": "2026-11-17T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000009",
+            "name": "Live telemetry",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000012",
+    "metadata": {}
+  },
+  {
+    "id": "nm0000000003",
+    "page_id": "nacrepage001",
+    "name": "Archival reader refresh",
+    "status": "completed",
+    "impact": "maintenance",
+    "created_at": "2026-11-16T01:00:00-05:00",
+    "updated_at": "2026-11-20T02:45:11-05:00",
+    "resolved_at": "2026-11-20T02:45:00-05:00",
+    "scheduled_for": "2026-11-20T01:00:00-05:00",
+    "scheduled_until": "2026-11-20T02:45:00-05:00",
+    "scheduled_auto_in_progress": false,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000003",
+    "components": [
+      {
+        "id": "nc0000000008",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Bulk archives",
+        "description": "Cold storage for completed delivery runs.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000010",
+        "page_id": "nacrepage001",
+        "group_id": null,
+        "group": false,
+        "name": "Recherche Montréal",
+        "description": "Rider and route search, including French and Arabic aliases.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000003004",
+        "incident_id": "nm0000000003",
+        "status": "completed",
+        "body": "All checks passed and the dispatch desk has closed the window.",
+        "display_at": "2026-11-20T02:45:00-05:00",
+        "created_at": "2026-11-20T02:45:08-05:00",
+        "updated_at": "2026-11-20T02:45:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000010",
+            "name": "Recherche Montréal",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          }
+        ]
+      },
+      {
+        "id": "nv0000003003",
+        "incident_id": "nm0000000003",
+        "status": "verifying",
+        "body": "The change is complete. The desk is checking the affected routes.",
+        "display_at": "2026-11-20T02:15:00-05:00",
+        "created_at": "2026-11-20T02:15:08-05:00",
+        "updated_at": "2026-11-20T02:15:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      },
+      {
+        "id": "nv0000003002",
+        "incident_id": "nm0000000003",
+        "status": "in_progress",
+        "body": "Operators have started the published work.",
+        "display_at": "2026-11-20T01:00:00-05:00",
+        "created_at": "2026-11-20T01:00:08-05:00",
+        "updated_at": "2026-11-20T01:00:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          },
+          {
+            "code": "nc0000000010",
+            "name": "Recherche Montréal",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          }
+        ]
+      },
+      {
+        "id": "nv0000003001",
+        "incident_id": "nm0000000003",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-11-16T01:00:00-05:00",
+        "created_at": "2026-11-16T01:00:08-05:00",
+        "updated_at": "2026-11-16T01:00:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "ni0000000011",
+    "page_id": "nacrepage001",
+    "name": "Operator policy lookup errors",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-11-13T07:25:00-05:00",
+    "updated_at": "2026-11-13T08:29:53-05:00",
+    "resolved_at": "2026-11-13T08:29:00-05:00",
+    "monitoring_at": "2026-11-13T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000006",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Policy evaluation",
+        "description": "Checks delivery permissions before accepting a batch.",
+        "position": 3,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000005",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Identité / SSO",
+        "description": "Sign-in and access checks for dispatch operators.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000011004",
+        "incident_id": "ni0000000011",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-13T08:29:00-05:00",
+        "created_at": "2026-11-13T08:29:12-05:00",
+        "updated_at": "2026-11-13T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000011003",
+        "incident_id": "ni0000000011",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-13T08:02:00-05:00",
+        "created_at": "2026-11-13T08:02:12-05:00",
+        "updated_at": "2026-11-13T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000006",
+            "name": "Policy evaluation",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000011002",
+        "incident_id": "ni0000000011",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-13T07:34:00-05:00",
+        "created_at": "2026-11-13T07:34:12-05:00",
+        "updated_at": "2026-11-13T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000011001",
+        "incident_id": "ni0000000011",
+        "status": "investigating",
+        "body": "Some newly added operators could not resolve their access policy.",
+        "display_at": "2026-11-13T07:25:00-05:00",
+        "created_at": "2026-11-13T07:25:12-05:00",
+        "updated_at": "2026-11-13T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000006",
+            "name": "Policy evaluation",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          },
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000011",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000010",
+    "page_id": "nacrepage001",
+    "name": "Archive downloads interrupted",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-11-09T07:25:00-05:00",
+    "updated_at": "2026-11-09T08:29:53-05:00",
+    "resolved_at": "2026-11-09T08:29:00-05:00",
+    "monitoring_at": "2026-11-09T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000008",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Bulk archives",
+        "description": "Cold storage for completed delivery runs.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000007",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Billing exports",
+        "description": "Itemized usage reports for fleet owners.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000010004",
+        "incident_id": "ni0000000010",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-09T08:29:00-05:00",
+        "created_at": "2026-11-09T08:29:12-05:00",
+        "updated_at": "2026-11-09T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000010003",
+        "incident_id": "ni0000000010",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-09T08:02:00-05:00",
+        "created_at": "2026-11-09T08:02:12-05:00",
+        "updated_at": "2026-11-09T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000010002",
+        "incident_id": "ni0000000010",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-09T07:34:00-05:00",
+        "created_at": "2026-11-09T07:34:12-05:00",
+        "updated_at": "2026-11-09T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000010001",
+        "incident_id": "ni0000000010",
+        "status": "investigating",
+        "body": "A stalled reader interrupted downloads of large archives.",
+        "display_at": "2026-11-09T07:25:00-05:00",
+        "created_at": "2026-11-09T07:25:12-05:00",
+        "updated_at": "2026-11-09T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          },
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000010",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000009",
+    "page_id": "nacrepage001",
+    "name": "Route handoff retries",
+    "status": "resolved",
+    "impact": "critical",
+    "impact_override": null,
+    "created_at": "2026-11-05T07:25:00-05:00",
+    "updated_at": "2026-11-05T08:29:53-05:00",
+    "resolved_at": "2026-11-05T08:29:00-05:00",
+    "monitoring_at": "2026-11-05T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000002",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Delivery routing",
+        "description": "Finds the next reachable destination on a route.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000009004",
+        "incident_id": "ni0000000009",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-05T08:29:00-05:00",
+        "created_at": "2026-11-05T08:29:12-05:00",
+        "updated_at": "2026-11-05T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000009003",
+        "incident_id": "ni0000000009",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-05T08:02:00-05:00",
+        "created_at": "2026-11-05T08:02:12-05:00",
+        "updated_at": "2026-11-05T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000002",
+            "name": "Delivery routing",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000009002",
+        "incident_id": "ni0000000009",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-05T07:34:00-05:00",
+        "created_at": "2026-11-05T07:34:12-05:00",
+        "updated_at": "2026-11-05T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000009001",
+        "incident_id": "ni0000000009",
+        "status": "investigating",
+        "body": "Transfers between two regional depots were retried.",
+        "display_at": "2026-11-05T07:25:00-05:00",
+        "created_at": "2026-11-05T07:25:12-05:00",
+        "updated_at": "2026-11-05T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000002",
+            "name": "Delivery routing",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000009",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000008",
+    "page_id": "nacrepage001",
+    "name": "Recherche par nom incomplète",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-11-01T07:25:00-05:00",
+    "updated_at": "2026-11-01T08:29:53-05:00",
+    "resolved_at": "2026-11-01T08:29:00-05:00",
+    "monitoring_at": "2026-11-01T08:02:00-05:00",
+    "components": [
+      {
+        "id": "nc0000000010",
+        "page_id": "nacrepage001",
+        "group_id": null,
+        "group": false,
+        "name": "Recherche Montréal",
+        "description": "Rider and route search, including French and Arabic aliases.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000008004",
+        "incident_id": "ni0000000008",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-11-01T08:29:00-05:00",
+        "created_at": "2026-11-01T08:29:12-05:00",
+        "updated_at": "2026-11-01T08:29:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000008003",
+        "incident_id": "ni0000000008",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-11-01T08:02:00-05:00",
+        "created_at": "2026-11-01T08:02:12-05:00",
+        "updated_at": "2026-11-01T08:02:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000010",
+            "name": "Recherche Montréal",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000008002",
+        "incident_id": "ni0000000008",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-11-01T07:34:00-05:00",
+        "created_at": "2026-11-01T07:34:12-05:00",
+        "updated_at": "2026-11-01T07:34:53-05:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000008001",
+        "incident_id": "ni0000000008",
+        "status": "investigating",
+        "body": "Les recherches par nom composé étaient incomplètes.",
+        "display_at": "2026-11-01T07:25:00-05:00",
+        "created_at": "2026-11-01T07:25:12-05:00",
+        "updated_at": "2026-11-01T07:25:53-05:00",
+        "affected_components": [
+          {
+            "code": "nc0000000010",
+            "name": "Recherche Montréal",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000008",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000007",
+    "page_id": "nacrepage001",
+    "name": "Console access intermittent",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-10-28T07:25:00-04:00",
+    "updated_at": "2026-10-28T08:29:53-04:00",
+    "resolved_at": "2026-10-28T08:29:00-04:00",
+    "monitoring_at": "2026-10-28T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000004",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Control console",
+        "description": "Operator portal for queue management.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000006",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Policy evaluation",
+        "description": "Checks delivery permissions before accepting a batch.",
+        "position": 3,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000007004",
+        "incident_id": "ni0000000007",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-28T08:29:00-04:00",
+        "created_at": "2026-10-28T08:29:12-04:00",
+        "updated_at": "2026-10-28T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000007003",
+        "incident_id": "ni0000000007",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-10-28T08:02:00-04:00",
+        "created_at": "2026-10-28T08:02:12-04:00",
+        "updated_at": "2026-10-28T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000004",
+            "name": "Control console",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000006",
+            "name": "Policy evaluation",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000007002",
+        "incident_id": "ni0000000007",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-28T07:34:00-04:00",
+        "created_at": "2026-10-28T07:34:12-04:00",
+        "updated_at": "2026-10-28T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000007001",
+        "incident_id": "ni0000000007",
+        "status": "investigating",
+        "body": "Some fleet owners could sign in but could not open the console.",
+        "display_at": "2026-10-28T07:25:00-04:00",
+        "created_at": "2026-10-28T07:25:12-04:00",
+        "updated_at": "2026-10-28T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000004",
+            "name": "Control console",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          },
+          {
+            "code": "nc0000000006",
+            "name": "Policy evaluation",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000007",
+    "metadata": {}
+  },
+  {
+    "id": "nm0000000002",
+    "page_id": "nacrepage001",
+    "name": "November clock change rehearsal",
+    "status": "completed",
+    "impact": "maintenance",
+    "created_at": "2026-10-28T00:50:00-04:00",
+    "updated_at": "2026-11-01T01:35:11-05:00",
+    "resolved_at": "2026-11-01T01:35:00-05:00",
+    "scheduled_for": "2026-11-01T00:50:00-04:00",
+    "scheduled_until": "2026-11-01T01:35:00-05:00",
+    "scheduled_auto_in_progress": true,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000002",
+    "components": [
+      {
+        "id": "nc0000000005",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Identité / SSO",
+        "description": "Sign-in and access checks for dispatch operators.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000002004",
+        "incident_id": "nm0000000002",
+        "status": "completed",
+        "body": "All checks passed and the dispatch desk has closed the window.",
+        "display_at": "2026-11-01T01:35:00-05:00",
+        "created_at": "2026-11-01T01:35:08-05:00",
+        "updated_at": "2026-11-01T01:35:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          }
+        ]
+      },
+      {
+        "id": "nv0000002003",
+        "incident_id": "nm0000000002",
+        "status": "verifying",
+        "body": "The change is complete. The desk is checking the affected routes.",
+        "display_at": "2026-11-01T01:05:00-05:00",
+        "created_at": "2026-11-01T01:05:08-05:00",
+        "updated_at": "2026-11-01T01:05:11-05:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      },
+      {
+        "id": "nv0000002002",
+        "incident_id": "nm0000000002",
+        "status": "in_progress",
+        "body": "Operators have started the published work.",
+        "display_at": "2026-11-01T00:50:00-04:00",
+        "created_at": "2026-11-01T00:50:08-04:00",
+        "updated_at": "2026-11-01T00:50:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          }
+        ]
+      },
+      {
+        "id": "nv0000002001",
+        "incident_id": "nm0000000002",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-10-28T00:50:00-04:00",
+        "created_at": "2026-10-28T00:50:08-04:00",
+        "updated_at": "2026-10-28T00:50:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "ni0000000006",
+    "page_id": "nacrepage001",
+    "name": "Billing snapshots delayed",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-10-24T07:25:00-04:00",
+    "updated_at": "2026-10-24T08:29:53-04:00",
+    "resolved_at": "2026-10-24T08:29:00-04:00",
+    "monitoring_at": "2026-10-24T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000007",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Billing exports",
+        "description": "Itemized usage reports for fleet owners.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000006004",
+        "incident_id": "ni0000000006",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-24T08:29:00-04:00",
+        "created_at": "2026-10-24T08:29:12-04:00",
+        "updated_at": "2026-10-24T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000006003",
+        "incident_id": "ni0000000006",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-10-24T08:02:00-04:00",
+        "created_at": "2026-10-24T08:02:12-04:00",
+        "updated_at": "2026-10-24T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000006002",
+        "incident_id": "ni0000000006",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-24T07:34:00-04:00",
+        "created_at": "2026-10-24T07:34:12-04:00",
+        "updated_at": "2026-10-24T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000006001",
+        "incident_id": "ni0000000006",
+        "status": "investigating",
+        "body": "The nightly invoicing cursor lagged the receipt ledger.",
+        "display_at": "2026-10-24T07:25:00-04:00",
+        "created_at": "2026-10-24T07:25:12-04:00",
+        "updated_at": "2026-10-24T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000006",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000005",
+    "page_id": "nacrepage001",
+    "name": "Tokyo dispatch errors",
+    "status": "resolved",
+    "impact": "critical",
+    "impact_override": null,
+    "created_at": "2026-10-20T07:25:00-04:00",
+    "updated_at": "2026-10-20T08:29:53-04:00",
+    "resolved_at": "2026-10-20T08:29:00-04:00",
+    "monitoring_at": "2026-10-20T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000011",
+        "page_id": "nacrepage001",
+        "group_id": null,
+        "group": false,
+        "name": "Dispatch API – 東京",
+        "description": "Japanese partner dispatch requests and status callbacks.",
+        "position": 5,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000002",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Delivery routing",
+        "description": "Finds the next reachable destination on a route.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000005004",
+        "incident_id": "ni0000000005",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-20T08:29:00-04:00",
+        "created_at": "2026-10-20T08:29:12-04:00",
+        "updated_at": "2026-10-20T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000005003",
+        "incident_id": "ni0000000005",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-10-20T08:02:00-04:00",
+        "created_at": "2026-10-20T08:02:12-04:00",
+        "updated_at": "2026-10-20T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000011",
+            "name": "Dispatch API – 東京",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000002",
+            "name": "Delivery routing",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000005002",
+        "incident_id": "ni0000000005",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-20T07:34:00-04:00",
+        "created_at": "2026-10-20T07:34:12-04:00",
+        "updated_at": "2026-10-20T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000005001",
+        "incident_id": "ni0000000005",
+        "status": "investigating",
+        "body": "A routing shard rejected requests for two Tokyo districts.",
+        "display_at": "2026-10-20T07:25:00-04:00",
+        "created_at": "2026-10-20T07:25:12-04:00",
+        "updated_at": "2026-10-20T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000011",
+            "name": "Dispatch API – 東京",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          },
+          {
+            "code": "nc0000000002",
+            "name": "Delivery routing",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000005",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000004",
+    "page_id": "nacrepage001",
+    "name": "Archive reads slow",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-10-16T07:25:00-04:00",
+    "updated_at": "2026-10-16T08:29:53-04:00",
+    "resolved_at": "2026-10-16T08:29:00-04:00",
+    "monitoring_at": "2026-10-16T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000008",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Bulk archives",
+        "description": "Cold storage for completed delivery runs.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000004004",
+        "incident_id": "ni0000000004",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-16T08:29:00-04:00",
+        "created_at": "2026-10-16T08:29:12-04:00",
+        "updated_at": "2026-10-16T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000004003",
+        "incident_id": "ni0000000004",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-10-16T08:02:00-04:00",
+        "created_at": "2026-10-16T08:02:12-04:00",
+        "updated_at": "2026-10-16T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000004002",
+        "incident_id": "ni0000000004",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-16T07:34:00-04:00",
+        "created_at": "2026-10-16T07:34:12-04:00",
+        "updated_at": "2026-10-16T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000004001",
+        "incident_id": "ni0000000004",
+        "status": "investigating",
+        "body": "A storage reader was spending too long on expired cursors.",
+        "display_at": "2026-10-16T07:25:00-04:00",
+        "created_at": "2026-10-16T07:25:12-04:00",
+        "updated_at": "2026-10-16T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000008",
+            "name": "Bulk archives",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000004",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000003",
+    "page_id": "nacrepage001",
+    "name": "SSO redirects delayed",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-10-12T07:25:00-04:00",
+    "updated_at": "2026-10-12T08:29:53-04:00",
+    "resolved_at": "2026-10-12T08:29:00-04:00",
+    "monitoring_at": "2026-10-12T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000005",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Identité / SSO",
+        "description": "Sign-in and access checks for dispatch operators.",
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000004",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000002",
+        "group": false,
+        "name": "Control console",
+        "description": "Operator portal for queue management.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000003004",
+        "incident_id": "ni0000000003",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-12T08:29:00-04:00",
+        "created_at": "2026-10-12T08:29:12-04:00",
+        "updated_at": "2026-10-12T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000003003",
+        "incident_id": "ni0000000003",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-10-12T08:02:00-04:00",
+        "created_at": "2026-10-12T08:02:12-04:00",
+        "updated_at": "2026-10-12T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000004",
+            "name": "Control console",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000003002",
+        "incident_id": "ni0000000003",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-12T07:34:00-04:00",
+        "created_at": "2026-10-12T07:34:12-04:00",
+        "updated_at": "2026-10-12T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000003001",
+        "incident_id": "ni0000000003",
+        "status": "investigating",
+        "body": "A stale identity cache delayed redirect responses.",
+        "display_at": "2026-10-12T07:25:00-04:00",
+        "created_at": "2026-10-12T07:25:12-04:00",
+        "updated_at": "2026-10-12T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000005",
+            "name": "Identité / SSO",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          },
+          {
+            "code": "nc0000000004",
+            "name": "Control console",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000003",
+    "metadata": {}
+  },
+  {
+    "id": "ni0000000002",
+    "page_id": "nacrepage001",
+    "name": "Missed telemetry pings",
+    "status": "resolved",
+    "impact": "major",
+    "impact_override": null,
+    "created_at": "2026-10-08T07:25:00-04:00",
+    "updated_at": "2026-10-08T08:29:53-04:00",
+    "resolved_at": "2026-10-08T08:29:00-04:00",
+    "monitoring_at": "2026-10-08T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000009",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Live telemetry",
+        "description": "Vehicle position and load updates.",
+        "position": 3,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000002004",
+        "incident_id": "ni0000000002",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-08T08:29:00-04:00",
+        "created_at": "2026-10-08T08:29:12-04:00",
+        "updated_at": "2026-10-08T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000002003",
+        "incident_id": "ni0000000002",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.",
+        "display_at": "2026-10-08T08:02:00-04:00",
+        "created_at": "2026-10-08T08:02:12-04:00",
+        "updated_at": "2026-10-08T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000009",
+            "name": "Live telemetry",
+            "old_status": "partial_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000002002",
+        "incident_id": "ni0000000002",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-08T07:34:00-04:00",
+        "created_at": "2026-10-08T07:34:12-04:00",
+        "updated_at": "2026-10-08T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000002001",
+        "incident_id": "ni0000000002",
+        "status": "investigating",
+        "body": "Some high-frequency pings arrived after their batch closed.",
+        "display_at": "2026-10-08T07:25:00-04:00",
+        "created_at": "2026-10-08T07:25:12-04:00",
+        "updated_at": "2026-10-08T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000009",
+            "name": "Live telemetry",
+            "old_status": "operational",
+            "new_status": "partial_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000002",
+    "metadata": {}
+  },
+  {
+    "id": "nm0000000001",
+    "page_id": "nacrepage001",
+    "name": "Ledger partition rotation",
+    "status": "completed",
+    "impact": "maintenance",
+    "created_at": "2026-10-08T01:30:00-04:00",
+    "updated_at": "2026-10-12T03:15:11-04:00",
+    "resolved_at": "2026-10-12T03:15:00-04:00",
+    "scheduled_for": "2026-10-12T01:30:00-04:00",
+    "scheduled_until": "2026-10-12T03:15:00-04:00",
+    "scheduled_auto_in_progress": true,
+    "scheduled_auto_completed": true,
+    "scheduled_remind_prior": false,
+    "auto_transition_deliver_notifications_at_start": false,
+    "auto_transition_deliver_notifications_at_end": false,
+    "auto_transition_to_maintenance_state": true,
+    "auto_transition_to_operational_state": true,
+    "shortlink": "https://links.nacre.example.org/nm0000000001",
+    "components": [
+      {
+        "id": "nc0000000003",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Receipt ledger",
+        "description": "Customer delivery receipts and acknowledgements.",
+        "position": 3,
+        "status": "partial_outage",
+        "showcase": true,
+        "only_show_if_degraded": true,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000007",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000003",
+        "group": false,
+        "name": "Billing exports",
+        "description": "Itemized usage reports for fleet owners.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nv0000001004",
+        "incident_id": "nm0000000001",
+        "status": "completed",
+        "body": "All checks passed and the dispatch desk has closed the window.",
+        "display_at": "2026-10-12T03:15:00-04:00",
+        "created_at": "2026-10-12T03:15:08-04:00",
+        "updated_at": "2026-10-12T03:15:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "under_maintenance",
+            "new_status": "operational"
+          }
+        ]
+      },
+      {
+        "id": "nv0000001003",
+        "incident_id": "nm0000000001",
+        "status": "verifying",
+        "body": "The change is complete. The desk is checking the affected routes.",
+        "display_at": "2026-10-12T02:45:00-04:00",
+        "created_at": "2026-10-12T02:45:08-04:00",
+        "updated_at": "2026-10-12T02:45:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      },
+      {
+        "id": "nv0000001002",
+        "incident_id": "nm0000000001",
+        "status": "in_progress",
+        "body": "Operators have started the published work.",
+        "display_at": "2026-10-12T01:30:00-04:00",
+        "created_at": "2026-10-12T01:30:08-04:00",
+        "updated_at": "2026-10-12T01:30:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": [
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          },
+          {
+            "code": "nc0000000007",
+            "name": "Billing exports",
+            "old_status": "operational",
+            "new_status": "under_maintenance"
+          }
+        ]
+      },
+      {
+        "id": "nv0000001001",
+        "incident_id": "nm0000000001",
+        "status": "scheduled",
+        "body": "Dispatchers may see brief connection retries during this window.",
+        "display_at": "2026-10-08T01:30:00-04:00",
+        "created_at": "2026-10-08T01:30:08-04:00",
+        "updated_at": "2026-10-08T01:30:11-04:00",
+        "deliver_notifications": false,
+        "affected_components": []
+      }
+    ]
+  },
+  {
+    "id": "ni0000000001",
+    "page_id": "nacrepage001",
+    "name": "Delivery receipts delayed",
+    "status": "resolved",
+    "impact": "critical",
+    "impact_override": null,
+    "created_at": "2026-10-04T07:25:00-04:00",
+    "updated_at": "2026-10-04T08:29:53-04:00",
+    "resolved_at": "2026-10-04T08:29:00-04:00",
+    "monitoring_at": "2026-10-04T08:02:00-04:00",
+    "components": [
+      {
+        "id": "nc0000000001",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Broker ingress",
+        "description": "Accepts dispatch batches from regional agents.",
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      },
+      {
+        "id": "nc0000000003",
+        "page_id": "nacrepage001",
+        "group_id": "ng0000000001",
+        "group": false,
+        "name": "Receipt ledger",
+        "description": "Customer delivery receipts and acknowledgements.",
+        "position": 3,
+        "status": "partial_outage",
+        "showcase": true,
+        "only_show_if_degraded": true,
+        "start_date": "2024-03-15",
+        "created_at": "2024-03-14T09:30:00-04:00",
+        "updated_at": "2026-12-01T16:00:00-05:00"
+      }
+    ],
+    "incident_updates": [
+      {
+        "id": "nu0000001004",
+        "incident_id": "ni0000000001",
+        "status": "resolved",
+        "body": "Queues have drained and customers can see their updates.",
+        "display_at": "2026-10-04T08:29:00-04:00",
+        "created_at": "2026-10-04T08:29:12-04:00",
+        "updated_at": "2026-10-04T08:29:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": true
+      },
+      {
+        "id": "nu0000001003",
+        "incident_id": "ni0000000001",
+        "status": "monitoring",
+        "body": "The change is in service. We are checking the earliest delayed batches.\n\nCheckpoint 01 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 02 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 03 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 04 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 05 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 06 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 07 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 08 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 09 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 10 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 11 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 12 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 13 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 14 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 15 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 16 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 17 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\nCheckpoint 18 — dispatchers reconciled the carrier receipt against both the desk manifest and the onward route; older copies remain available for review.\n\nArchived trace: https://archives.nacre.example.org/october/receipt-trace.pdf",
+        "display_at": "2026-10-04T08:02:00-04:00",
+        "created_at": "2026-10-04T08:02:12-04:00",
+        "updated_at": "2026-10-04T08:02:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000001",
+            "name": "Broker ingress",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          },
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "major_outage",
+            "new_status": "operational"
+          }
+        ],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000001002",
+        "incident_id": "ni0000000001",
+        "status": "identified",
+        "body": "We have isolated the fault and are applying a targeted fix.",
+        "display_at": "2026-10-04T07:34:00-04:00",
+        "created_at": "2026-10-04T07:34:12-04:00",
+        "updated_at": "2026-10-04T07:34:53-04:00",
+        "affected_components": [],
+        "deliver_notifications": false
+      },
+      {
+        "id": "nu0000001001",
+        "incident_id": "ni0000000001",
+        "status": "investigating",
+        "body": "A receipt index stopped advancing on the eastern route.",
+        "display_at": "2026-10-04T07:25:00-04:00",
+        "created_at": "2026-10-04T07:25:12-04:00",
+        "updated_at": "2026-10-04T07:25:53-04:00",
+        "affected_components": [
+          {
+            "code": "nc0000000001",
+            "name": "Broker ingress",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          },
+          {
+            "code": "nc0000000003",
+            "name": "Receipt ledger",
+            "old_status": "operational",
+            "new_status": "major_outage"
+          }
+        ],
+        "deliver_notifications": true
+      }
+    ],
+    "shortlink": "https://links.nacre.example.org/ni0000000001",
+    "metadata": {
+      "archive": {
+        "pdf": "https://archives.nacre.example.org/october/receipt-trace.pdf"
+      }
+    },
+    "postmortem_body": "We reconciled the manifest twice. See [retained chart](https://archives.nacre.example.org/october/chart.png).",
+    "postmortem_published_at": "2026-10-07T07:25:00-04:00"
+  }
+]
