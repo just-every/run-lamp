@@ -84,6 +84,12 @@ export async function openAudienceInstallations() {
     const pending = (await readdir(core)).filter(name => name.endsWith('.sql') && name >= migration);
     if (!pending.includes(migration)) throw new Error('The audience migration is unavailable for the upgrade fixture.');
     for (const name of pending) await rename(join(core, name), join(directory, name));
+    // The pre-status-pages fixture had no owner migrations. Install the checkout's
+    // owner migrations after the later core files, as setup does on the restore target.
+    const ownerDir = join(source, 'migrations/ext');
+    const savedOwnerDir = join(directory, 'pending-owner-migrations');
+    const hasOwnerDir = (await readdir(join(source, 'migrations'))).includes('ext');
+    if (hasOwnerDir) await rename(ownerDir, savedOwnerDir);
     let before;
     try {
       await runMigration(source);
@@ -96,6 +102,7 @@ export async function openAudienceInstallations() {
       }
     } finally {
       for (const name of pending) await rename(join(directory, name), join(core, name));
+      if (hasOwnerDir) await rename(savedOwnerDir, ownerDir);
     }
     await runMigration(source);
     const upgraded = await proxy(source);
