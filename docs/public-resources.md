@@ -28,7 +28,7 @@ Responses use [Statuspage's documented public format](https://status.atlassian.c
 | Major outage | major_outage | critical |
 | Under maintenance | under_maintenance | maintenance |
 
-Incident lifecycle names become lowercase. Maintenance Scheduled, In progress, Completed and Canceled map to scheduled, in_progress, completed and completed; cancellation remains stated in its notice body. The current automatic maintenance lifecycle has auto-start and auto-complete enabled. Per-window switches, Verifying and editable maintenance messages await MAINT-009; this API does not supply those controls.
+Incident lifecycle names become lowercase. Scheduled, In progress, Completed and Canceled maintenance map to `scheduled`, `in_progress`, `completed` and `completed`. The notice body records a cancellation. Imported maintenance exposes its own `scheduled_auto_in_progress` and `scheduled_auto_completed` values. A window in Verifying appears as In progress in Lamp, and its imported update keeps the original `verifying` status. The public API is read-only.
 
 ## Native public API
 
