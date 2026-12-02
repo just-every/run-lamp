@@ -1,3 +1,4 @@
+import { createSmsRepository } from "../sms/repository";
 import { readImportPageSettings } from "./page-settings.repository";
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
 import { createSubscriberLimitRepository } from "../subscribers/limits.repository";
@@ -130,7 +131,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const last = Object.fromEntries(counters.results.map((row) => [row.namespace, Number(row.last_number)]));
     return {
-      ...(includePage ? { page: await readImportPageSettings(db) ?? undefined } : {}),
+      ...(includePage ? { page: await readImportPageSettings(db) ?? undefined, smsCountries: (await createSmsRepository(db).settings()).countries } : {}),
       subscriberCounts: await createSubscriberLimitRepository(db).counts(),
       incidentIncludeReport: (await createIncidentFollowSettingsRepository(db).get()).includeReport,
       maxGroupOrder: Number(groups.results[0].value), maxComponentOrder: Number(components.results[0].value),

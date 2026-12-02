@@ -19,6 +19,7 @@ export interface Accounting { kind: string; sourceId: string; name: string; outc
 export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS / phone", webhook: "Webhook", slack: "Slack", teams: "Microsoft Teams" } as Record<string, string>)[mode] ?? mode;
 export interface Snapshot {
   page?: ImportedPageSettings;
+  smsCountries?: string[];
   subscriberCounts: SubscriberCounts;
   incidentIncludeReport?: boolean;
   maxGroupOrder: number;
