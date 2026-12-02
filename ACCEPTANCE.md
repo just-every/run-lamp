@@ -1410,7 +1410,7 @@ Core · published · **partial** · Cites BASE-MAIL-001
 
 Core · published · **partial** · Cites BASE-INPUT-001
 
-**Requirement.** First-run setup begins with the owner's website and lets them edit what the site supplied before confirming the installed page. The original setup decisions are recorded in RULINGS.md.
+**Requirement.** The company's agent can finish first-run setup using the supplied owner identity, page profile and components. The interactive first-run card lets the owner review what their website supplied before confirming the installed page. The original setup decisions are recorded in RULINGS.md.
 
 **Acceptance.**
 1. Every operator document sends a signed-in owner with no saved first-run completion to setup; a signed-out setup visitor signs in and returns there.
@@ -1420,9 +1420,10 @@ Core · published · **partial** · Cites BASE-INPUT-001
 5. A status feed with no components changes none; an unreadable site or omitted website leaves editable plain defaults with one calm explanation.
 6. Confirming stores the edited settings, PNG mark and components and durably marks setup complete; all remain editable in Settings.
 7. After completion setup opens the app; migration marks installations with a pre-existing operator complete, and rerunning setup never clears that completion.
+8. Setup from company answers publishes the profile and initial components before handoff. When the company omits the component layout, setup publishes an empty list. The company can explicitly choose interactive review. The claimed Owner signs into Overview. A failed publication remains incomplete and can be retried. Replaying setup preserves later edits.
 
-**Evidence.** `tests/e2e/auth-adoption-journey.test.mjs`, `tests/e2e/website-onboarding.test.mjs`
-**Gap.** Old cited evidence asserts No website script request occurs; Reload makes no second site read; Observed page name is stored; Observed tagline is stored. Unasserted: Every operator document gates incomplete first run; Signed-out setup returns through sign-in to setup; Every redirect refuses private/loopback destinations; Instatus and Better Stack linked/subdomain source selection; History imports no maintenance; History imports no subscriber; Omitted website leaves editable plain defaults; A status feed with no components changes none; Completion durably persists; All settings remain editable after completion; Every pre-existing operator installation is migration-complete; Completed setup redirects to app.
+**Evidence.** `tests/e2e/auth-adoption-journey.test.mjs`, `tests/e2e/helpers/installer-first-run-flow.mjs`, `tests/demo/owner-claim.test.mjs`, `tests/e2e/snapshot-retained.test.mjs`, `tests/e2e/website-onboarding.test.mjs`
+**Gap.** The installer publishes a grouped company layout, the signed-out customer reads it, the owner lands on Overview, and a retry after a failed publication completes without duplicating components. Replaying setup preserves the published catalogue. Old cited evidence asserts No website script request occurs; Reload makes no second site read; Observed page name is stored; Observed tagline is stored. Unasserted: Every operator document gates incomplete first run; Signed-out setup returns through sign-in to setup; Every redirect refuses private/loopback destinations; Instatus and Better Stack linked/subdomain source selection; History imports no maintenance; History imports no subscriber; Omitted website leaves editable plain defaults; A status feed with no components changes none; Completion durably persists; All settings remain editable after completion; Every pre-existing operator installation is migration-complete; Completed setup redirects to app.
 
 #### ACCESS-001 — Owner-terminal sign-in
 

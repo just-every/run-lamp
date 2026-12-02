@@ -2,12 +2,19 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {deploymentConfig} from '../ops-config.mjs';
+import {claimDeploymentOwner} from './deploy-owner.mjs';
 
 // Lamp serves two hostnames (the operator app and the public page), and on
 // workers.dev that is two Workers. Base deploy-kit deploys one Worker with one
 // origin, so `rer deploy` drives Lamp's own Cloudflare pipeline (DIVERGENCE.md).
-export function lampDeploy(lifecycle){
- return async({root,options,store,signal,operationToken})=>{
+export function lampDeploy(){
+ return async({root,options,store,signal,operationToken,input={}})=>{
+  // rer passes the saved manifest answers to its deploy hook. Only these
+  // product fields travel from local setup into the hosted initialization.
+  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', 'LAMP_PAGE_NAME', 'LAMP_PAGE_TAGLINE',
+   'LAMP_PAGE_TIMEZONE', 'LAMP_ACCENT_COLOR', 'LAMP_FIRST_RUN'];
+  const answers = Object.fromEntries(fields.filter(name => typeof input[name] === 'string').map(name => [name, input[name]]));
+  const env = {...answers,...process.env};
   const environment=options.environment??'production';
   if(!options.dryRun && process.env.LAMP_RESOURCE_PREFIX?.trim() && process.env.LAMP_RESOURCE_PREFIX.trim()!==`lamp-${environment}`)throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const temporary=await mkdtemp(join(tmpdir(),'lamp-deploy-'));
@@ -16,16 +23,14 @@ export function lampDeploy(lifecycle){
    const args=['run','deploy:cloudflare','--','--environment',environment,'--result-file',resultFile,...(options.dryRun?['--dry-run']:[])];
    // `rer deploy --rotate-secret NAME` hands a fresh value for NAME; the pipeline keeps
    // every secret the Worker holds unless it is named for replacement.
-   await store.run(options.dryRun?'Validating the Lamp deployment locally':'Deploying Lamp to Cloudflare','pnpm',args,{cwd:root,signal,env:{...process.env,RER_LOCAL_OPERATION:operationToken,RER_ROTATE_SECRETS:options.rotateSecret??''}});
+   await store.run(options.dryRun?'Validating the Lamp deployment locally':'Deploying Lamp to Cloudflare','pnpm',args,{cwd:root,signal,env:{...env,RER_LOCAL_OPERATION:operationToken,RER_ROTATE_SECRETS:options.rotateSecret??''}});
    if(options.dryRun){store.report('deploy: dry run complete; no deployment occurred and no provider request was made.');return {dryRun:true,deployed:false};}
    const deployed=JSON.parse(await readFile(resultFile,'utf8'));
-   const config=deploymentConfig(process.env,environment);
+   const config=deploymentConfig(env,environment);
    // Claim in the hook process so rer can observe the real bootstrap response
    // and link dependencies while the installation's setup token is available.
-   const claimed=await fetch(new URL('/auth/bootstrap',deployed.origin),{method:'POST',signal,redirect:'manual',headers:{Origin:deployed.origin,'Content-Type':'application/json'},body:JSON.stringify({token:config.setupToken,displayName:config.setupOperatorDisplayName})});
-   await claimed.body?.cancel();
-   if(![303,409].includes(claimed.status))throw Error('Owner bootstrap failed after deployment. Inspect the auth configuration.');
-   return {...deployed,owner:claimed.status===303?'claimed':'kept'};
+   const owner = await claimDeploymentOwner(deployed.origin, config, deployed.firstRunReview, signal);
+   return {...deployed,owner};
   }finally{await rm(temporary,{recursive:true,force:true});}
  };
 }

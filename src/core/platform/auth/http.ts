@@ -9,6 +9,7 @@ import { identitySettingsPage } from './identity-settings-page';
 import { ownerClaimConfig } from './claim';
 import { hostedOwnerSignInReturn } from './owner-signin-return';
 import { ownerProfileResponse } from './owner-profile-http';
+import { finishInstallerFirstRun } from '../../features/setup/installer-first-run';
 import { openDoorAtFirstClaim } from '../../features/statuspage-import/door-claim';
 import { keySetFetch, requestTokenKeyId } from '../security/verification-keys';
 import type { AppBindings } from '../../app/types';
@@ -51,6 +52,27 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
       response = dependency ?? await claim(request) ?? await createSignInHandler(publicAuth,{
         setup:async()=> env.SETUP_TOKEN&&!await services.operators.initialized()?{instructions:'Use the setup token from your installation to claim the first owner.'}:null,
       })(request) ?? await createAuthHandler(publicAuth)(request) ?? new Response('Not found',{status:404});
+    }
+    if (request.method === 'POST') {
+      const startedSession = response.status === 303 && response.headers.has('Set-Cookie');
+      const resume = request.headers.get('X-Lamp-Resume-First-Run') === '1';
+      // Base checks the installation token before returning already_initialized.
+      // Only an explicit installer retry resumes on that response. It never issues a second session.
+      const verifiedRetry = resume && url.pathname === '/auth/bootstrap' && response.status === 409
+        && (await response.clone().json() as { error?: string }).error === 'already_initialized';
+      if (verifiedRetry || (startedSession && (url.pathname === '/auth/bootstrap' || url.pathname === '/auth/owner-claim'))) {
+        await finishInstallerFirstRun(env.DB, services.overview);
+      } else if (resume && startedSession && url.pathname === '/auth/confirm') {
+        // A local installer may resume through a one-use native owner entry. Ordinary sign-ins
+        // keep their session even when a pending publication needs repair.
+        const sessionCookie = response.headers.get('Set-Cookie')!.split(';', 1)[0];
+        await finishInstallerFirstRun(env.DB, services.overview, async () => {
+          const ownerRequest = new Request(config.origin + '/app', {
+            headers: { Host: new URL(config.origin).host, Cookie: sessionCookie },
+          });
+          return (await auth.getSession(ownerRequest))?.operator.id;
+        });
+      }
     }
     // A claim's answer (the first claim, or already claimed) and every sign-in
     // that starts a session open a Business-provisioned install's door when no

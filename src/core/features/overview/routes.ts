@@ -21,7 +21,7 @@ export function registerOverviewRoutes(app: Hono<AppEnv>, service: OverviewServi
       if (!await repository.claimFirstRun(attempt)) {
         return context.json({ error: 'Lamp is already publishing your page. Wait for it to finish, then reopen setup.' }, 409);
       }
-      const publishing = service.finishFirstRun(context.get('operator').id, parsed.data)
+      const publishing = service.finishFirstRun(attempt, context.get('operator').id, parsed.data)
         .finally(() => repository.releaseFirstRun(attempt));
       // The browser or agent may disconnect while a hosted snapshot is still
       // being written. Let the request finish publishing before it is retired.

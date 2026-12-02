@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.65
+
+- A company’s agent can finish Lamp setup with the owner identity, page profile and components in its answers file. Customers can read the published page and the owner can sign straight into Overview. Set `LAMP_FIRST_RUN` to `review` to review the page in the browser.
+
 ## 1.11.64
 
 - Updated the bundled rer CLI to 0.2.176. Local start and setup use the current launcher and avoid unnecessary process inspection prompts.

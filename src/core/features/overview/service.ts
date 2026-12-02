@@ -13,7 +13,7 @@ export interface OverviewService {
   }>;
   /** First run: add the groups and components the owner kept, skipping any a group (or the ungrouped list) already
    * holds by name, then store completion. Groups that share a name stay separate groups. */
-  finishFirstRun(operatorId: string, layout: { components: string[]; groups?: Array<{ name: string; components: string[] }> }): Promise<void>;
+  finishFirstRun(attempt: string, operatorId: string | null, layout: { components: string[]; groups?: Array<{ name: string; components: string[] }> }): Promise<void>;
 }
 
 export function createOverviewService(
@@ -39,7 +39,9 @@ export function createOverviewService(
         maintenance,
       };
     },
-    async finishFirstRun(operatorId, layout) {
+    async finishFirstRun(attempt, operatorId, layout) {
+      // The previous publisher may have finished before this retry took the lease.
+      if (await live.firstRunComplete()) return;
       const [existing, groups] = await Promise.all([componentsService.list(), componentsService.listGroups()]);
       const key = (groupId: string | null, name: string) => `${groupId ?? ""}\n${name.trim().toLowerCase()}`;
       const taken = new Set(existing.map((component) => key(component.groupId, component.name)));
@@ -71,7 +73,7 @@ export function createOverviewService(
       // snapshot still shows the preceding revision. Retry that publication
       // before confirming first run, even if there were no new rows to add.
       await confirmPublication();
-      await live.completeFirstRun();
+      await live.completeFirstRun(attempt, operatorId === null ? "installer" : "complete");
     },
   };
 }

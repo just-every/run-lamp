@@ -1,0 +1,62 @@
+// The independently exported Management plan and the seed share the native first-run
+// format. Keep this module inside the integration so both installs validate the same answers.
+import { z } from "zod";
+
+const nameLimit = 120;
+const componentNames = z.array(z.string().trim()).max(200).superRefine((names, context) => {
+  const firstOccurrence = new Map<string, number>();
+  for (const [index, name] of names.entries()) {
+    const key = name.toLowerCase();
+    const first = firstOccurrence.get(key);
+    let message: string | undefined;
+    if (!name) message = "is empty. Enter a name or remove the blank line.";
+    else if (name.length > nameLimit) message = `is ${name.length} characters. The limit is ${nameLimit}.`;
+    else if (first !== undefined) message = `duplicates component ${first + 1}.`;
+    else firstOccurrence.set(key, index);
+    if (message) context.addIssue({ code: "custom", path: [index], message });
+  }
+});
+
+export const firstRunSchema = z.object({
+  components: componentNames.default([]),
+  groups: z.array(z.object({ name: z.string().trim().min(1).max(nameLimit), components: componentNames }).strict()).max(25).default([]),
+}).strict();
+
+export function firstRunError(error: z.ZodError) {
+  const issue = error.issues[0];
+  const [field, row, groupField, groupRow] = issue.path;
+  const detail = issue.code === "custom" ? issue.message : "must be a component name.";
+  if (field === "components" && typeof row === "number") return `Component ${row + 1} ${detail}`;
+  if (field === "groups" && typeof row === "number" && groupField === "components" && typeof groupRow === "number") {
+    return `Group ${row + 1}, component ${groupRow + 1} ${detail}`;
+  }
+  return "Invalid setup action.";
+}
+
+// The setup manifest carries text. Both the installer and the browser publish
+// the same component/group layout, with the same limits and duplicate checks.
+export function parseFirstRun(value?: unknown) {
+  if (value !== undefined && typeof value !== 'string') throw Error('LAMP_FIRST_RUN must be JSON text or review.');
+  const text = value?.trim();
+  if (text === 'review') return null;
+
+  let input = {};
+  if (text) {
+    try { input = JSON.parse(text); }
+    catch { throw Error('LAMP_FIRST_RUN must contain a JSON object with components or groups, or review.'); }
+  }
+  const layout = firstRunSchema.safeParse(input);
+  if (!layout.success) throw Error(`LAMP_FIRST_RUN: ${firstRunError(layout.error)}`);
+  return layout.data;
+}
+
+// Only the installer writes these answers. An omitted answer preserves a company's
+// pending choice. Publication holds the same lease as the interactive first run.
+export function stageFirstRunStatement(layout: z.infer<typeof firstRunSchema> | null, explicit = false) {
+  const answer = layout === null ? "review" : JSON.stringify(layout);
+  const quoted = "'" + answer.replaceAll("'", "''") + "'";
+  return `INSERT INTO setup_readiness(step,evidence_key,checked_at)
+    SELECT 'first-run-answers', ${quoted}, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step IN ('first-run','first-run-publishing'))
+    ON CONFLICT(step) DO ${explicit ? "UPDATE SET evidence_key=excluded.evidence_key, checked_at=excluded.checked_at WHERE evidence_key<>excluded.evidence_key" : "NOTHING"};`;
+}

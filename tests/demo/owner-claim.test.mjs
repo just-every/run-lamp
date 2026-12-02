@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setupPageSettingsStatement, stageFirstRunStatement } from '../../scripts/ops-config.mjs';
 import { database, load } from '../operator-readiness/runtime.mjs';
 import { openSnapshotCacheRuntime } from '../e2e/snapshot-cache-runtime.mjs';
 import { claimKeys, signClaim } from '@runeditrun/rer/internal/modules/demo-host/claim.mjs';
@@ -20,7 +21,12 @@ test('host-configured signed owner claim creates a native Lamp session and refus
       LAMP_APP_HOST: 'demo.example.test', LAMP_PAGE_HOST: 'page.demo.example.test', MAIL_FROM_ADDRESS: 'status@demo.invalid',
       OWNER_EMAIL: email, SESSION_SECRET: crypto.randomUUID() + crypto.randomUUID(), SETUP_TOKEN: crypto.randomUUID(),
       RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys.publicKeys), RER_OWNER_CLAIM_ISSUER: origin, RER_OWNER_CLAIM_INSTALLATION_ID: installationId };
-    const { app } = createApp(env);
+    const { app, services } = createApp(env);
+    await storage.db.batch([
+      storage.db.prepare(setupPageSettingsStatement({ pageName: 'Company status', pageTagline: 'Service availability',
+        pageAccentColor: '#123456', pageTimezone: 'UTC', pageHost: env.LAMP_PAGE_HOST, mailFromAddress: env.MAIL_FROM_ADDRESS })),
+      storage.db.prepare(stageFirstRunStatement({ components: ['Customer portal'] })),
+    ]);
     const token = await signClaim(keys, { origin, installationId, email, now: Date.now() });
     const post = (claim, requestOrigin = origin) => app.fetch(new Request(origin + '/auth/owner-claim', {
       method: 'POST', headers: { Host: new URL(origin).host, Origin: requestOrigin, 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '192.0.2.1' }, body: new URLSearchParams({ token: claim }),
@@ -28,8 +34,15 @@ test('host-configured signed owner claim creates a native Lamp session and refus
     assert.equal((await post(token, 'https://foreign.example.test')).status, 403, 'origin must match configured authority');
     const unrelated = await claimKeys();
     assert.equal((await post(await signClaim(unrelated, { origin, installationId, email, now: Date.now() }))).status, 403, 'a visitor cannot choose its own claim key');
+    assert.equal(await services.overview.live.firstRunComplete(), false);
+    assert.deepEqual(await services.components.list(), []);
     const admitted = await post(token);
     assert.equal(admitted.status, 303);
+    assert.equal(await services.overview.live.firstRunComplete(), true, "a valid Business claim publishes the installation's answers");
+    const published = await services.publicSnapshots.readArtifact('page.html');
+    assert.match(new TextDecoder().decode(published.bytes), /Customer portal/);
+    assert.equal((await storage.db.prepare("SELECT evidence_key FROM setup_readiness WHERE step='first-run'").first()).evidence_key, 'installer');
+    assert.equal((await storage.db.prepare('SELECT operator_id FROM component_state_history').first()).operator_id, null, 'the native owner did not create this component');
     const cookie = admitted.headers.get('set-cookie').split(';')[0];
     const session = await app.fetch(new Request(origin + '/api/app/session', { headers: { Host: new URL(origin).host, Cookie: cookie, 'CF-Connecting-IP': '192.0.2.1' } }), env);
     assert.equal(session.status, 200);
@@ -100,7 +113,7 @@ async function businessDoorAtFirstClaim(createApp) {
     const ownerClaim = async (init = {}) => { const response = await call('/auth/owner-claim', init); return { status: response.status, body: await response.json() }; };
     // The platform retires the token after the claim: the same installation, redeployed without SETUP_TOKEN.
     const retire = () => { const { SETUP_TOKEN, ...retired } = env; env = retired; ({ app } = createApp(env)); };
-    return { setupToken, call, claim, settings, choose, upload, signedClaim, ownerClaim, retire, signIn(response) { cookie = response.headers.get('set-cookie').split(';')[0]; } };
+    return { storage, env, setupToken, call, claim, settings, choose, upload, signedClaim, ownerClaim, retire, signIn(response) { cookie = response.headers.get('set-cookie').split(';')[0]; } };
   }
   try {
     const business = await install('on');
@@ -139,8 +152,83 @@ async function businessDoorAtFirstClaim(createApp) {
     assert.equal((await selfHost.upload()).status, 404);
     await selfHost.choose(true);
     assert.equal((await selfHost.upload()).status, 200, 'its trust is read for door grants once the owner opts in');
+
+    // An older unfinished installation can have transferred ownership since its original claim.
+    // Base's remaining active owner can still receive the page and sign in.
+    const successor = randomUUID();
+    const selfHostDb = selfHost.storage.db;
+    await selfHostDb.batch([
+      selfHostDb.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES (?,'successor@example.test','Current owner','owner','active',?)").bind(successor, Date.now()),
+      selfHostDb.prepare("UPDATE oa_operators SET status='inactive' WHERE id=(SELECT claim_id FROM oa_bootstrap WHERE singleton=1)"),
+    ]);
+    await recoverFirstRun(selfHost);
+    assert.equal((await selfHostDb.prepare('SELECT id FROM lamp_sign_in_owner').first()).id, successor);
+
+    const interrupted = await install('on');
+    const db = interrupted.storage.db;
+    await db.prepare('CREATE TRIGGER hold_import_setting BEFORE INSERT ON ik_door_settings BEGIN SELECT RAISE(IGNORE); END').run();
+    const signedIn = await interrupted.claim(interrupted.setupToken);
+    assert.equal(signedIn.status, 303);
+    interrupted.signIn(signedIn);
+    assert.equal((await interrupted.upload()).status, 404);
+    await db.prepare('DROP TRIGGER hold_import_setting').run();
+    const { scheduledWork } = await load('src/core/app/scheduled-work.repository.ts');
+    const { runScheduledTasks } = await load('src/core/app/scheduled-tasks.ts');
+    const tick = async () => {
+      const now = Date.now(), work = await scheduledWork(db, now, now);
+      await runScheduledTasks({ ...interrupted.env, MAIL_PROVIDER: 'none' }, now, work);
+    };
+    await tick();
+    assert.equal((await interrupted.upload()).status, 200, 'Business can start moving in after a missed first-claim write');
+    await interrupted.choose(false);
+    await tick();
+    assert.equal((await interrupted.upload()).status, 404, 'the schedule honors a company that turned imports off');
   } finally {
     for (const runtime of installs.reverse()) await (runtime.dispose ?? (() => runtime.runtime.dispose()))();
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+// A previous agent claimed this owner before it could finish publishing. The
+// retained company answers resume on Lamp's schedule without a person signing in.
+async function recoverFirstRun(installation) {
+  const { storage: { db }, env, setupToken, claim } = installation;
+  const { scheduledWork } = await load('src/core/app/scheduled-work.repository.ts');
+  const { runScheduledTasks } = await load('src/core/app/scheduled-tasks.ts');
+  const { createApp } = await load('src/core/app/server.ts');
+  const runtime = createApp({ ...env, MAIL_PROVIDER: 'none' });
+  const stage = (answers, explicit = false) => db.prepare(stageFirstRunStatement(answers, explicit)).run();
+  const due = () => scheduledWork(db, Date.now(), Date.now());
+  const owner = () => db.prepare('SELECT claim_id, email, role FROM oa_bootstrap b JOIN oa_operators o ON b.claim_id=o.id').first();
+  const before = await owner();
+  await db.prepare(setupPageSettingsStatement({ pageName: 'Kept company', pageTagline: 'Public services',
+    pageAccentColor: '#223344', pageTimezone: 'UTC', pageHost: env.LAMP_PAGE_HOST, mailFromAddress: env.MAIL_FROM_ADDRESS })).run();
+  await stage(null, true);
+  await stage({ components: [] });
+  assert.equal((await due()).firstRun, 0, 'the company kept its review choice');
+  const layout = { groups: [{ name: "Buyer's tools", components: ['Store', 'Checkout'] }] };
+  await stage(layout, true);
+  assert.equal((await claim(setupToken)).status, 409);
+  assert.deepEqual(await runtime.services.components.list(), [], 'a rejected bootstrap cannot publish the answers');
+
+  const runDue = async () => {
+    const work = await due();
+    assert.equal(work.firstRun, 1);
+    await runScheduledTasks(env, Date.now(), work, runtime);
+  };
+  // Fail the second component after the first has committed, using the real
+  // repository and publisher. The next scheduled run must resume that layout.
+  await db.prepare("CREATE TRIGGER hold_checkout BEFORE INSERT ON components WHEN NEW.name='Checkout' BEGIN SELECT RAISE(ABORT,'test interruption'); END").run();
+  await assert.rejects(runDue, /Checkout/);
+  assert.equal(await runtime.services.overview.live.firstRunComplete(), false);
+  assert.deepEqual((await runtime.services.components.list()).map(c => c.name), ['Store']);
+  await db.prepare('DROP TRIGGER hold_checkout').run();
+  await runDue();
+  assert.equal(await runtime.services.overview.live.firstRunComplete(), true);
+  assert.deepEqual((await runtime.services.components.list()).map(c => c.name), ['Store', 'Checkout']);
+  assert.equal((await runtime.services.components.listGroups()).length, 1);
+  assert.match(new TextDecoder().decode((await runtime.services.publicSnapshots.readArtifact('page.html')).bytes), /Checkout/);
+  assert.deepEqual(await owner(), before);
+  await stage({ components: ['Unrequested replacement'] }, true);
+  assert.equal((await due()).firstRun, 0);
 }

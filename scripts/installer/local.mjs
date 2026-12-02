@@ -13,6 +13,8 @@ import {coreMigrationPrefix,pageInitializer} from '../platform-ledger.mjs';
 import {nativeOwner} from './bootstrap.mjs';
 import {localSignIn} from './signin.mjs';
 import {lampDeploy} from './deploy.mjs';
+import {savedSetupAnswers} from '@runeditrun/rer/internal/cli/setup-answers.mjs';
+import {pageProfileFields} from './first-run.mjs';
 import {validateAnswers} from './validation.mjs';
 import {localHosts} from './local-hosts.mjs';
 import * as model from './ui/seed.mjs';
@@ -47,9 +49,17 @@ export const adapter=localInstaller({
  guard:legacyState,prepare:async context=>{
   await legacyState(context);
   await validateAnswers(context.input,context.store);
+  // The layout is installer data, not a Worker binding. Keep it in the
+  // original CLI answers and pass only runtime settings to the dotenv writer.
+  const { LAMP_FIRST_RUN, ...settings } = context.input;
+  context.firstRunAnswer = LAMP_FIRST_RUN;
+  context.input = settings;
   // Earlier installs saved a second origin that Base does not move with --port.
   // Keep one saved authority; auth derives its local origin from that binding.
   const saved=await readSettings(context.root,{file:'.dev.vars'});
+  const profileKeys = [...pageProfileFields, 'SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME'];
+  const previous = await savedSetupAnswers(context, { safeKeys: profileKeys }) ?? saved.values;
+  context.previousProfile = Object.fromEntries(profileKeys.map(key => [key, previous[key]]));
   if(Object.hasOwn(saved.values,'AUTH_ORIGIN')){
    const text=saved.text.replace(/^[\t ]*(?:export[\t ]+)?AUTH_ORIGIN[\t ]*=[^\r\n]*(?:\r?\n|$)/gm,'');
    const cleaned=parseEnv(text);
@@ -98,7 +108,7 @@ export const commandAdapter=createCommandAdapter(adapter,{
  },
  preview,mailOffSignIn:"rer signin",
  publicPages:['/','/docs',...docs.sections.flatMap(section=>section.pages.map(page=>`/docs/${page.slug}`))],
- devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeploy(adapter),
+ devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeploy(),
  portability:transfer,generatedOutputs:['src/routeTree.gen.ts'],
  site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},
  setup:{manifestFile:'rer-setup.json'},browserModule:'scripts/installer/ui/seed.mjs',

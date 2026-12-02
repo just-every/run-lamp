@@ -25,7 +25,7 @@ async function migrations(directory, prefix) {
   }
   return result;
 }
-export async function lampPlan({ installationId, environment, variables, root = lampRoot }) {
+export async function lampPlan({ installationId, environment, variables, root = lampRoot, recipeTemplate = false }) {
   if (typeof installationId !== 'string' || !installationId.trim()) throw new Error('installationId required');
   if (!['production', 'preview'].includes(environment)) throw new Error('environment must be production or preview');
   const hostname = /^(?=.{1,253}$)[a-z0-9]+(?:[a-z0-9.-]*[a-z0-9])?$/;
@@ -45,8 +45,12 @@ export async function lampPlan({ installationId, environment, variables, root = 
   if(!date||!Array.isArray(flags)||!template.d1_databases.some(row=>row.binding==='DB')||!template.r2_buckets.some(row=>row.binding==='SNAPSHOTS')||!template.queues.producers.some(row=>row.binding==='JOBS')||!template.durable_objects.bindings.some(row=>row.name==='SNAPSHOT_CACHE'&&row.class_name==='SnapshotCache'))throw new Error('Lamp topology changed');
   const prefix = `rer-${digest(installationId).slice(0, 16)}-${environment === 'production' ? 'prod' : 'preview'}-`;
   const sqlMigrations = [...await migrations(new URL('migrations/core/', root), 'core'), ...await migrations(new URL('migrations/ext/', root), 'ext')];
-  const { setupPageSettingsStatement } = await import(new URL('scripts/ops-config.mjs', root));
-  const sql = setupPageSettingsStatement(config);
+  const { setupPageSettingsStatement, stageFirstRunStatement } = await import(new URL('scripts/ops-config.mjs', root));
+  let sql = setupPageSettingsStatement(config);
+  if (!recipeTemplate) {
+    const { parseFirstRun } = await import(new URL('scripts/installer/first-run.mjs', root));
+    sql += '\n' + stageFirstRunStatement(parseFirstRun(variables.LAMP_FIRST_RUN));
+  }
   sqlMigrations.push({ binding: 'DB', name: 'setup-initial-page.sql', sha256: digest(sql), sql });
   const publicVariables = { LAMP_PAGE_HOST: config.pageHost, LAMP_APP_HOST: config.appHost, AUTH_ORIGIN:`https://${config.appHost}`, SETUP_OPERATOR_EMAIL:config.setupOperatorEmail, MAIL_FROM_ADDRESS: config.mailFromAddress, MAIL_PROVIDER: provider };
   for (const key of ['MAIL_DKIM_SELECTOR', 'MAIL_SECONDARY_PROVIDER', 'MAILGUN_REGION', 'SES_REGION', 'SES_CONFIGURATION_SET', 'SES_EVENT_TOPIC_ARN', 'SENDGRID_WEBHOOK_PUBLIC_KEY', 'AI_PROVIDER_URL', 'AI_PROVIDER_MODEL']) if (variables[key]) publicVariables[key] = required(variables, key);

@@ -23,7 +23,7 @@ export interface LiveStatusService {
   /** The mail-provider check, when the sender changed or a day has passed. */
   checkSenderIfDue(operatorEmail?: string): Promise<void>;
   firstRunComplete(): Promise<boolean>;
-  completeFirstRun(): Promise<void>;
+  completeFirstRun(attempt: string, source: "installer" | "complete"): Promise<void>;
 }
 
 const PAGE_STEP = 'page-check';
@@ -122,9 +122,9 @@ export function createLiveStatusService(repository: OverviewRepository, settings
     checkSenderIfDue,
     // First-run setup at /setup is stored once and never cleared by a setup rerun.
     async firstRunComplete() { return (await repository.evidence()).some(row => row.step === 'first-run'); },
-    async completeFirstRun() {
+    async completeFirstRun(attempt, source) {
       if (!(await settings.get())?.pageName.trim()) throw new Error('Enter your page name first.');
-      await repository.record('first-run', 'complete');
+      await repository.completeFirstRun(attempt, source);
     },
   };
 }

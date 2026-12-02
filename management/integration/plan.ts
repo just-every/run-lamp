@@ -1,5 +1,6 @@
 import {verifyLampMailDns} from './mail-dns';
 import recipe from './recipe.json';
+import {parseFirstRun, stageFirstRunStatement} from './first-run';
 import {mailConfiguration} from './mail-config';
 import type {IntegrationHost,ResourcePlan} from './contract';
 const sqlValue=(value:string)=>value.replaceAll("'","''");
@@ -11,7 +12,11 @@ export function createPlanGenerator({sha256,validatePlan}:IntegrationHost){retur
  const mail=mailConfiguration(config);
  const plan=structuredClone(recipe) as ResourcePlan;plan.environment=environment;const prefix=`rer-${(await sha256(installationId)).slice(0,16)}-${environment==='production'?'prod':'preview'}-`;plan.workerName=prefix+'lamp';for(const resource of plan.resources)resource.name=prefix+({DB:'db',SNAPSHOTS:'snapshots',JOBS:'jobs'}[resource.binding]??resource.binding.toLowerCase());
  const values:Record<string,string>={'page.recipe.invalid':page,'mail@recipe.invalid':mail.from,'RER_RECIPE_NAME':name,'RER_RECIPE_TAGLINE':tagline,'Australia/Brisbane':timezone,'#112233':accent,'owner@recipe.invalid':owner,'RER_RECIPE_OWNER_ID':Array.from(crypto.getRandomValues(new Uint8Array(26)),n=>'0123456789ABCDEFGHJKMNPQRSTVWXYZ'[n%32]).join(''),'RER_RECIPE_TIMESTAMP':new Date().toISOString()};
- const initial=plan.migrations.at(-1)!;initial.sql=initial.sql.replace(/page\.recipe\.invalid|mail@recipe\.invalid|RER_RECIPE_NAME|RER_RECIPE_TAGLINE|Australia\/Brisbane|#112233|owner@recipe\.invalid|RER_RECIPE_OWNER_ID|RER_RECIPE_TIMESTAMP/g,key=>sqlValue(values[key]));initial.sha256=await sha256(initial.sql);
+ const initial=plan.migrations.at(-1)!;initial.sql=initial.sql.replace(/page\.recipe\.invalid|mail@recipe\.invalid|RER_RECIPE_NAME|RER_RECIPE_TAGLINE|Australia\/Brisbane|#112233|owner@recipe\.invalid|RER_RECIPE_OWNER_ID|RER_RECIPE_TIMESTAMP/g,key=>sqlValue(values[key]));
+ // The initializer belongs to this installation. The service keeps its original bytes on later saves.
+ const layout = parseFirstRun(config.LAMP_FIRST_RUN);
+ initial.sql += '\n' + stageFirstRunStatement(layout);
+ initial.sha256 = await sha256(initial.sql);
  plan.publicVariables={LAMP_PAGE_HOST:page,LAMP_APP_HOST:app,AUTH_ORIGIN:`https://${app}`,SETUP_OPERATOR_EMAIL:owner,...mail.publicVariables};for(const key of ['SENDGRID_WEBHOOK_PUBLIC_KEY','AI_PROVIDER_URL','AI_PROVIDER_MODEL','IDENTITY_PROVIDER'])if(config[key])plan.publicVariables[key]=required(key);
  if(config.RER_MANAGEMENT_ORIGIN){const origin=new URL(required('RER_MANAGEMENT_ORIGIN'));if(origin.protocol!=='https:'||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw Error('Management origin must be HTTPS');plan.publicVariables.RER_MANAGEMENT_ORIGIN=origin.origin;plan.publicVariables.RER_INSTALLATION_ID=installationId;}
  plan.secretNames=['SETUP_TOKEN','SESSION_SECRET',...(mail.secretName?[mail.secretName]:[]),'SUBSCRIBER_TOKEN_SECRET','WEBHOOK_SIGNING_SECRET'];if(mail.provider==='none')plan.optionalSecretNames=plan.optionalSecretNames?.filter(name=>name!=='POSTMARK_ACCOUNT_API_KEY');if(config.AUTH_PROVIDERS)plan.secretNames.push('AUTH_PROVIDERS','OIDC_TRANSACTION_SECRET');plan.secretNames.push(...mail.webhookSecrets);if(mail.secondary)plan.secretNames.push('MAIL_SECONDARY_API_KEY');if(config.AI_PROVIDER_URL)plan.secretNames.push('AI_PROVIDER_API_KEY');

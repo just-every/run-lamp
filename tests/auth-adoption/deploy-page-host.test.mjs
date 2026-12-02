@@ -13,6 +13,66 @@ import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { awaitPageHostSnapshot } from '../../scripts/page-host-readiness.mjs';
+import { lampDeploy } from '../../scripts/installer/deploy.mjs';
+import { claimDeploymentOwner } from '../../scripts/installer/deploy-owner.mjs';
+
+test('The native deploy hook takes the saved company answers across to hosted setup', async t => {
+  const input = {
+    SETUP_OPERATOR_EMAIL: 'owner@harborfinch.example', OWNER_DISPLAY_NAME: 'Robin Finch',
+    LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability',
+    LAMP_PAGE_TIMEZONE: 'Europe/London', LAMP_ACCENT_COLOR: '#176b66',
+    LAMP_FIRST_RUN: JSON.stringify({ components: ['Checkout'] }),
+  };
+  const env = { ...process.env };
+  for (const name of Object.keys(input)) delete env[name];
+  env.LAMP_PAGE_NAME = 'Hosted page title';
+  const original = process.env;
+  process.env = env;
+  t.after(() => { process.env = original; });
+  let projected;
+  const store = {
+    run(_label, _program, _args, options) { projected = options.env; },
+    report() {},
+  };
+  const hook = lampDeploy();
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { ...input, unrelated: 'unused' } });
+  for (const [name, value] of Object.entries(input)) assert.equal(projected[name], env[name] ?? value);
+  assert.equal(Object.hasOwn(projected, 'unrelated'), false);
+});
+
+test('Native deploy confirms publication after the owner claim and honors a staged review', async t => {
+  const origin = 'https://app.synthetic.example';
+  const config = { setupToken: hex(), setupOperatorDisplayName: 'Acme owner' };
+  let status = 303, error = 'already_initialized', state = 'claimed', stateReads = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.origin, origin);
+    if (url.pathname === '/auth/bootstrap') {
+      assert.equal(options.redirect, 'manual');
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers.Origin, origin);
+      assert.equal(options.headers['X-Lamp-Resume-First-Run'], '1');
+      const body = JSON.parse(options.body);
+      assert.equal(body.displayName, config.setupOperatorDisplayName);
+      assert.ok(body.token === config.setupToken, 'the deployer sends the bootstrap credential');
+      return status === 303 ? new Response(null, { status }) : Response.json({ error }, { status });
+    }
+    assert.equal(url.pathname, '/setup/state');
+    assert.equal(options.redirect, 'error');
+    stateReads++;
+    return Response.json({ state });
+  });
+  assert.equal(await claimDeploymentOwner(origin, config, false), 'claimed');
+  status = 409;
+  assert.equal(await claimDeploymentOwner(origin, config, false), 'kept');
+  state = 'unclaimed';
+  assert.equal(await claimDeploymentOwner(origin, config, true), 'kept');
+  assert.equal(stateReads, 2, 'manual review keeps publication pending');
+  state = 'unexpected';
+  await assert.rejects(claimDeploymentOwner(origin, config, false), /unknown first-run state/);
+  error = 'claim_unavailable';
+  await assert.rejects(claimDeploymentOwner(origin, config, true), /HTTP 409/);
+  assert.equal(stateReads, 3, 'only a successful owner claim leads to a publication check');
+});
 
 // The network edge is the only fake: fetch answers, and time does not pass.
 const host = 'status.example.test';
