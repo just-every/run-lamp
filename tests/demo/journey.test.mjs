@@ -78,7 +78,11 @@ test('disposable demo opens signed in, mocks effects and leaves owner state inta
         assert.equal(rows.incidents.find(row => row.id === firstResult.incidentId).lifecycle, firstResult.initialLifecycle, 'previous demo edit was deleted');
       }
       await context.close(); await stop();
-      assert.deepEqual(await readdir(join(root, '.rer/demo')), [], 'stopped demo data removed');
+      const demoRoot = join(root, '.rer/demo');
+      const entries = await readdir(demoRoot, { withFileTypes: true });
+      assert.deepEqual(entries.map(entry => entry.name), ['.gitignore'], 'only the private-directory guard survives demo stop');
+      assert.ok(entries[0].isFile(), 'the guard is a regular file');
+      assert.equal(await readFile(join(demoRoot, '.gitignore'), 'utf8'), '*\n', 'the guard contains only the ignore rule');
       assert.equal(await digestTree(join(root, '.wrangler/state')), before, 'owner state bytes unchanged');
     }
   } finally { await browser?.close(); await stop(); await rm(root, { recursive: true, force: true }); await rm(servers, { recursive: true, force: true }); await rm(cache, { recursive: true, force: true }); }

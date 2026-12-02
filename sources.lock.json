@@ -8820,7 +8820,7 @@
       "executable": false
     },
     "tests/demo/journey.test.mjs": {
-      "sha256": "92853ceb380222cdb8891b2702cb3522b01bcec9e23f7824613c7691db4603d0",
+      "sha256": "e312abb388c0f4dd333011836439fae82a26dcf72279d1b21ffa1436155cf964",
       "executable": false
     },
     "tests/demo/owner-claim-status.test.mjs": {
