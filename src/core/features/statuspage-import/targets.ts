@@ -169,6 +169,9 @@ export const statuspageTargets: D1TargetAdapter = {
       for (const [table, column] of citingTables(kind)) {
         const citers = citing(table, id);
         guards.push({ sql: `(SELECT json_group_array(id) FROM (SELECT ${citerIdentity(table)} AS id FROM ${table} WHERE ${column}=? ORDER BY id))=?`, params: [id, JSON.stringify(citers)] });
+        // Restoring a replaced component updates the existing parent row. Its
+        // incoming references survive even when the citer predates this catch-up.
+        if (kind === "component" && effect.provenance.before) continue;
         for (const cited of citers) {
           // An imported citer reverses first; a native citer keeps this record.
           const related = effects.find((candidate) => ownsRow(candidate, table, cited));
