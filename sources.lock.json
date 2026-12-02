@@ -660,7 +660,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "fc6dd50ad97d76c2bca5276e2cdc26a42391e897e56dc1c23af49b359a20d309",
+      "sha256": "d5d29227683a1e87b36ddda45ceee60dfedfae60cc5fe665bf10f64d74d27002",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -1157,6 +1157,10 @@
     },
     "migrations/ext/0002_statuspage_component_records.sql": {
       "sha256": "703ea193e928f48bd8ff4b0741b4d9b5d546a0546916e19925c03e21b2311427",
+      "executable": false
+    },
+    "migrations/ext/0003_statuspage_page_wide_incidents.sql": {
+      "sha256": "c07fde2df883f5e3ccfaa84c3dd5a296369b156e078740e722275c2f61630dd6",
       "executable": false
     },
     "migrations/README.md": {
@@ -6360,7 +6364,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/archive.repository.ts": {
-      "sha256": "09d699d45211fedda36298317645e419ca691f5b964e921c0c769925a7ad6ff9",
+      "sha256": "222f69d02ea98bc36dff4a3ded9885c4a27c2acbec49ca38665591861b3f252a",
       "executable": false
     },
     "src/core/features/public-snapshot/archive.ts": {
@@ -6564,7 +6568,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/reader.ts": {
-      "sha256": "7a9b5cd90eaac5b8fd45f1c8a6cb8b4c59ec109520632509c88a9b69e036f0fe",
+      "sha256": "ada43f475f204c3c6cf00d667e67f547b81d2d3c0bfca3524a347419a4c8c40f",
       "executable": false
     },
     "src/core/features/public-snapshot/record-markup.ts": {
@@ -6584,7 +6588,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/renderer.ts": {
-      "sha256": "9696c0f6ed6a5bc413e959c4c4d1a38bae208ec5301280f79b441b444323b04d",
+      "sha256": "141dd51db4cc6b754d0c2b6df2658adee695072864f03b541893fee9b18a30ba",
       "executable": false
     },
     "src/core/features/public-snapshot/report-markup.ts": {
@@ -6592,7 +6596,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/repository.ts": {
-      "sha256": "d4613aadf39c7a976e6aceb73546a3ac5d5e7f93f84ce64c88cf47508b9b3ea4",
+      "sha256": "93e4393b717521d343f50faed819d2ec6b50b26e0869e0d5af747ae0faf8dd40",
       "executable": false
     },
     "src/core/features/public-snapshot/request-publication.ts": {
@@ -7068,7 +7072,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/native-tables.ts": {
-      "sha256": "0a48e370df7096916d39cb53d616c7e66ea0be214769c6741da0f11006e1be07",
+      "sha256": "6c16400ad40c16f03ae8d00f4ee40124c57f220b0545ed21970c2f6402c6b216",
       "executable": false
     },
     "src/core/features/statuspage-import/operating-notes.ts": {
@@ -7144,7 +7148,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/rows.ts": {
-      "sha256": "13d8373141812c81dc84380956f8bca91d26df574d092d5c6c738a6170e9acf1",
+      "sha256": "d052fac9b7c675767f34f59b39bd11c7d27dc89b47baeb50418d808ec18ef248",
       "executable": false
     },
     "src/core/features/statuspage-import/service.ts": {
@@ -7328,7 +7332,7 @@
       "executable": false
     },
     "src/core/features/subscribers/incident-visibility.ts": {
-      "sha256": "fa2864049e1960a725f759ac338af262409ffa33168cf56d76b6532a0323611b",
+      "sha256": "a3a7c720840988da08623750ff078685fa971e7ece2dc79c5606377d13b9c7a9",
       "executable": false
     },
     "src/core/features/subscribers/incident.repository.ts": {
@@ -8804,7 +8808,7 @@
       "executable": false
     },
     "tests/auth-adoption/setup-migrations.test.mjs": {
-      "sha256": "4e39e286d64a62bfd7c6908930c1d1c9e1f505aa399717a5b69f12c8ee2d9872",
+      "sha256": "f709b04fb9dc30007f893cc02214af9fbe4d5d08aaa2275786c1b1b3e888a895",
       "executable": false
     },
     "tests/auth-adoption/sign-in-providers.test.mjs": {
@@ -9696,7 +9700,7 @@
       "executable": false
     },
     "tests/e2e/statuspage-import.test.mjs": {
-      "sha256": "e5d90c28d02f38d3f394294d073efb06ea53a253818a86e330e01b2d7f78f259",
+      "sha256": "799b11c059c8c9266484c684ffbeee68f7ade93b53fee20f152cf3af00eb5b73",
       "executable": false
     },
     "tests/e2e/subscriber-audit-helper.mjs": {
@@ -11204,7 +11208,7 @@
       "executable": false
     },
     "tools/statuspage-move-in.md": {
-      "sha256": "6b5da542cc5d049fd4f746f6f0b03f14753a12defdec7fdc1e31a0391540f742",
+      "sha256": "490023ed7cc5416911f3dd66f1b8349450747fdcbeff776a70ab37a3b52d1576",
       "executable": false
     },
     "tsconfig.json": {
