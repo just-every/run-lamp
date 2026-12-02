@@ -885,6 +885,9 @@ test('MOVE-001 MOVE-012 — Statuspage captures reconcile overlapping IDs and re
     const reviewed = await moveIn.preview(input);
     assert.equal(reviewed.status, 200, reviewed.body.error);
     assert.equal(reviewed.body.report.counts.incident.read, 1);
+    const componentReview = reviewed.body.report.items.find(item => item.kind === 'component' && item.sourceId === component.id);
+    assert.ok(componentReview.sourceOnlyFields.includes('automation_email'));
+    assert.ok(!componentReview.reason.includes(component.automation_email));
     const reason = reviewed.body.report.items.find(item => item.sourceId === incident.id && item.kind === 'incident').reason;
     assert.match(reason, /1 identical extra source row/);
     assert.ok(reason.includes(incident.incident_updates[0].id));
