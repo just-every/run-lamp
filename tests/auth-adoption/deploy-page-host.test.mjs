@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unstable_readConfig } from 'wrangler';
-import { deploymentConfig, renderWranglerToml, resourceNames } from '../../scripts/ops-config.mjs';
+import { accentColor, deploymentConfig, renderWranglerToml, resourceNames } from '../../scripts/ops-config.mjs';
 import { readOperations } from '../../scripts/operations.mjs';
 import { dryRunInputFailure, realDeployInputFailure } from '../../scripts/deploy-preflight.mjs';
 import { withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
@@ -110,6 +110,10 @@ test('Native deploy accepts the setup accent default and preserves an explicit c
   assert.equal(deploymentConfig(withoutAccent).pageAccentColor, '#2563eb');
   assert.equal(deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: '  ' }).pageAccentColor, '#2563eb');
   assert.equal(deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: explicitAccent }).pageAccentColor, explicitAccent);
+  const setupAccent = '#A84E26';
+  assert.equal(accentColor(undefined, setupAccent), setupAccent);
+  assert.equal(accentColor(explicitAccent, setupAccent), explicitAccent);
+  assert.throws(() => accentColor('invalid', setupAccent), /LAMP_ACCENT_COLOR must be a six-digit hex colour/);
   assert.throws(() => deploymentConfig({ ...withoutAccent, LAMP_ACCENT_COLOR: 'blue' }), /LAMP_ACCENT_COLOR must be a six-digit hex colour/);
 });
 
@@ -135,6 +139,7 @@ test('Native deployment keeps default resources and selects only the explicitly 
     const standard = await nativeSetup(directory, baseline);
     assert.equal(standard.code, 0, standard.output);
     const defaults = JSON.parse(standard.output);
+    assert.equal(defaults.pageAccentColor, baseline.LAMP_ACCENT_COLOR);
     assert.deepEqual(defaults.resources, { worker: 'lamp-production', publicWorker: 'lamp-production-page', database: 'lamp-production-db', bucket: 'lamp-production-files', queue: 'lamp-production-jobs' });
     const prefix = `synthetic-app-${randomBytes(3).toString('hex')}`;
     const pageWorker = `synthetic-page-${randomBytes(3).toString('hex')}`;

@@ -132,8 +132,9 @@ LAMP_ACCENT_COLOR="#16794C"
 your page shows times in, as a name from the
 [time zone list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
 such as `America/New_York`. To use your brand color, set `LAMP_ACCENT_COLOR`
-to `#` followed by six hex digits. When omitted, Lamp uses the same blue as
-local setup (`#2563eb`). You can change all four later in **Settings**.
+to `#` followed by six hex digits. If you leave it out, `rer deploy` uses
+the color saved by `rer setup` in this checkout. Both commands use blue
+(`#2563eb`) when you haven’t chosen a color. You can change all four later in **Settings**.
 
 ## Step 5: You, the owner
 

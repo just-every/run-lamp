@@ -628,11 +628,11 @@
       "executable": false
     },
     "docs/deploy.md": {
-      "sha256": "e21d9a80b0008566f23b49eadee1447b8e63810922cf18fb1b02b7ba5296b8c4",
+      "sha256": "f3194d8b8b042298065c970b2457f0a7cc23b05e90281978a33cf7965583b149",
       "executable": false
     },
     "docs/deployment-reference.md": {
-      "sha256": "42f3e3a097842891b993c34318cdbc45c60c81b4dbe9ac7c919c712855ea84b7",
+      "sha256": "eae26edcef27acb3240aa206f950c66ec7d6a0c9f66a8b50ba88f369ddeef20c",
       "executable": false
     },
     "docs/domains.md": {
@@ -2676,7 +2676,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "a4a4c355ad821313d65378df2fcaf9d7ef7aa9a86ac9a66c8cf3205fb723ead8",
+      "sha256": "00e422d0be38cce8bf8bc7ee5eae5ce3eb69d9bd8d4c8263f82a5cc0eb7920cf",
       "executable": false
     },
     "package.json": {
@@ -4264,7 +4264,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "8038598ae2e2a632bccd93d9317cda6651b123f718846bd864f617aa534fd426",
+      "sha256": "af4f2a4cb58a487a6bfb7ad742332608928f630a8cc8af0096e5a85723b1af35",
       "executable": false
     },
     "scripts/installer/hosting.mjs": {
@@ -4360,7 +4360,7 @@
       "executable": false
     },
     "scripts/ops-config.mjs": {
-      "sha256": "dcedd25b0e4a0702c13dcbe8a57f1cbe51804da7c1e66352810431aaca922613",
+      "sha256": "c3859bb99eb618e4a9c62df4b41fbcc36a5a0b7270222d2761cf52c13fda74f2",
       "executable": false
     },
     "scripts/owner-claim-config.mjs": {
@@ -4404,7 +4404,7 @@
       "executable": false
     },
     "scripts/setup.mjs": {
-      "sha256": "9c2ef0a46c9a2b39ddc68492c2332c0312b42b0e32d25a6d0a2a32177f6f9a45",
+      "sha256": "4604bc453f23f08464a8381b754ee8a3f6e313763a7d57096a5fda1ef233b584",
       "executable": false
     },
     "scripts/signin-link.mjs": {
@@ -8724,7 +8724,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "330eced8383d57f50749e45dd148d22c8d6dd5d0ff7eca1a387ed21a1ffdb165",
+      "sha256": "f68688aed7812efe29aaba55a9903608754870e58e32c43da4caa199dfca3420",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {

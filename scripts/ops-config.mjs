@@ -88,8 +88,8 @@ function httpsUrl(value, name) {
   }
 }
 
-export function accentColor(value) {
-  const normalized = optional(value) ?? defaultAccentColor;
+export function accentColor(value, setupValue) {
+  const normalized = optional(value) ?? optional(setupValue) ?? defaultAccentColor;
   if (!/^#[0-9a-f]{6}$/i.test(normalized)) throw new Error("LAMP_ACCENT_COLOR must be a six-digit hex colour such as #16794C.");
   return normalized;
 }
