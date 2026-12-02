@@ -124,8 +124,8 @@ export function sorryFieldInventory(
         if (["created_at", "updated_at"].includes(key)) mapped("incident_templates.source_metadata_json", false, "Source timestamp retained unchanged, separately from native import/edit times.");
       } else if (kind === "subscriber") {
         if (relative.length === 1 && key === "id") mapped("provenance.sourceId", true, "Source identity derives a stable Lamp identity.");
-        if (relative.length === 1 && key === "email") mapped("subscribers.destination", true, "Email is trimmed and lowercased; the candidate is held inactive for explicit invitation and confirmation.");
-        if (relative.length === 1 && ["notify_by_email", "confirmed", "verified", "email_verified", "unsubscribed", "unsubscribed_at", "deleted_at", "deactivated_at"].includes(key)) mapped("subscriber eligibility", true, "Used to accept or refuse an inactive email candidate; source consent never activates a Lamp subscription.");
+        if (relative.length === 1 && key === "email") mapped("subscribers.destination", true, "Email is trimmed and lowercased; the subscriber arrives subscribed, as at Sorry.");
+        if (relative.length === 1 && ["notify_by_email", "confirmed", "verified", "email_verified", "unsubscribed", "unsubscribed_at", "deleted_at", "deactivated_at"].includes(key)) mapped("subscriber eligibility", true, "Used to accept or refuse the email subscriber; an accepted one arrives subscribed, a refused one is not carried.");
         if (key === "component_ids" && relative.length === 2 || key === "components" && relative.length === 3 && last === "id" || ["component_ids", "components"].includes(key) && relative.length === 1 && Array.isArray(value)) mapped("subscriber_components.component_id", true, "Component preferences are resolved without broadening; parent-only selection expands to its leaves.");
       } else if (["incident", "maintenance", "notice-update"].includes(kind)) {
         const update = kind === "notice-update" || key === "updates";

@@ -283,7 +283,7 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 MOVE-009 — owner r
       await page.getByRole('link', { name: 'Read the Cutover preview', exact: true }).click();
       await page.getByRole('heading', { name: 'Old public addresses', exact: true }).waitFor();
       if (source === 'statuspage') await assertStatuspageGuide();
-      assert.equal(await page.getByRole('button', { name: 'Send invitations', exact: true }).isDisabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Send invitations', exact: true }).count(), 0, 'Cutover offers no invitation to send');
       await openWizard(); await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption(source); await review();
       await page.getByLabel('I reviewed what changes, is skipped or is refused.').check();
       const approvedAfter = Date.now();

@@ -1,6 +1,7 @@
 import type { LampServerExtensions } from "../api/extensions";
 import { lampServerExtensions } from "../../ext/index.server";
 import { defaultUpdateDuePolicy, defaultIncidentEscalationPolicy } from "../features/incidents/policies";
+import { CARRY_DUE } from "../features/statuspage-import/held-carry.repository";
 
 const DAY_MS = 24 * 60 * 60_000;
 const REFRESH_MS = 5 * 60_000;
@@ -17,6 +18,8 @@ export interface ScheduledWork {
   relayActive: number;
   /** Five minutes since Lamp last asked whether the relay takes this Business's subscribers. */
   relayReadiness: number;
+  /** A subscriber an earlier Lamp's import held or left uninvited (held-carry.repository.ts). */
+  heldCarry: number;
   restoreExpiry: number;
   incidents: number;
   maintenance: number;
@@ -52,6 +55,7 @@ const dueSql = `
     (EXISTS(SELECT 1 FROM subscribers WHERE state='active' AND channel='email')
       AND NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-active-check' AND checked_at>?12)) AS relayActive,
     NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12) AS relayReadiness,
+    ${CARRY_DUE} AS heldCarry,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason='held for page data confirmation'
       AND deactivated_at<?7) AS restoreExpiry,
     EXISTS(SELECT 1 FROM incident_drafts WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at<=?9) AS incidents,

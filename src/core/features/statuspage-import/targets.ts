@@ -1,4 +1,5 @@
 import type { D1Database, D1Sql, D1TargetAdapter, D1UndoDependency, D1UndoEffect, TargetRow } from "../../../../modules/import-kit/src/d1/index.ts";
+import { HELD_REASONS } from "./held-carry.repository";
 import { insertJsonRows } from "../../../../modules/import-kit/src/d1/sets.ts";
 import { entityTables, type EntityKind, type NativeValue, type Row } from "./rows";
 import { allMarkers, fixedNativeColumns, markerTable, markerWhere, optionalNativeTables, sealedDefaults, tablesOf } from "./native-tables";
@@ -75,12 +76,14 @@ async function readTargets(db: D1Database, destination: string, wanted?: Readonl
 }
 
 /** Native records that cite an imported target, by cited id, in one query per citing table. */
-const citingTables = (kind: string) => kind === "group" ? [["components", "group_id"]] : kind === "component" ? [["incident_components", "component_id"], ["maintenance_components", "component_id"], ["subscriber_components", "component_id"], ["component_standing_claims", "component_id"], ["incident_template_components", "component_id"]] : kind === "incident" ? [["incident_subscriptions", "incident_id"]] : ["template", "update-template"].includes(kind) ? [["vendor_dependencies", "template_id"]] : [];
+const citingTables = (kind: string) => kind === "group" ? [["components", "group_id"]] : kind === "component" ? [["incident_components", "component_id"], ["maintenance_components", "component_id"], ["subscriber_components", "component_id"], ["component_standing_claims", "component_id"], ["incident_template_components", "component_id"]] : kind === "incident" ? [["incident_subscriptions", "incident_id"]] : ["template", "update-template"].includes(kind) ? [["vendor_dependencies", "template_id"]]
+  // A carried subscriber that has been sent an update is cited by its delivery records, which keep it (ON DELETE RESTRICT).
+  : kind === "subscriber" ? [["notification_deliveries", "subscriber_id"], ["component_notification_deliveries", "subscriber_id"], ["report_notification_deliveries", "subscriber_id"]] : [];
 const citerIdentity = (table: string) => table === "incident_subscriptions" ? "subscriber_id" : "id";
 async function readCiting(db: D1Database, effects: D1UndoEffect[]) {
   const cited = new Map<string, string[]>();
   const of = (key: string) => { let ids = cited.get(key); if (!ids) cited.set(key, ids = []); return ids; };
-  for (const kind of ["group", "component", "incident", "template", "update-template"]) {
+  for (const kind of ["group", "component", "incident", "template", "update-template", "subscriber"]) {
     const ids = effects.filter((effect) => effect.expected.targetKind === kind).map((effect) => effect.expected.targetId);
     if (!ids.length) continue;
     for (const [table, column] of citingTables(kind)) {
@@ -90,6 +93,9 @@ async function readCiting(db: D1Database, effects: D1UndoEffect[]) {
   }
   return (table: string, id: string) => cited.get(`${table}:${id}`) ?? [];
 }
+
+const heldOrPending = (row: Row) => row.state === "pending" || (row.state === "deactivated" && HELD_REASONS.includes(String(row.deactivation_reason)));
+const carriedForm = (row: Row): Row => heldOrPending(row) ? { ...row, state: "active", deactivation_reason: null, deactivated_at: null } : row;
 
 /** Native writes for a Statuspage move-in. Every effect is one whole entity
  * (an incident with its updates, a component with its derived history), so
@@ -108,7 +114,15 @@ export const statuspageTargets: D1TargetAdapter = {
       sql: row ? `EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql} AND revision=?)` : `NOT EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql})`,
       params: row ? [...where.params, id, row.revision] : [...where.params, id],
     }];
-    for (const [table, column] of Object.entries(tablesOf(kind))) parts.push(!row && kind === "subscriber" && table === "subscribers" ? anonymisedOnly(id) : exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
+    for (const [table, column] of Object.entries(tablesOf(kind))) {
+      const expected = row ? valueOf(row).tables[table] ?? [] : [];
+      if (!row && kind === "subscriber" && table === "subscribers") parts.push(anonymisedOnly(id));
+      else if (kind === "subscriber" && table === "subscribers" && expected.some(heldOrPending)) {
+        // A row an earlier Lamp imported held or pending is unchanged once carryHeldSubscribers makes it active.
+        const exact = exactRows(table, column, id, expected), carried = exactRows(table, column, id, expected.map(carriedForm));
+        parts.push({ sql: `((${exact.sql}) OR (${carried.sql}))`, params: [...exact.params ?? [], ...carried.params ?? []] });
+      } else parts.push(exactRows(table, column, id, expected));
+    }
     return parts;
   },
   write(row) {

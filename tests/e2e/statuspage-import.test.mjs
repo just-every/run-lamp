@@ -555,7 +555,8 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
       assert.ok(undone.body.undo.dispositions.some(row => row.targetKind === 'incident' && row.disposition === 'retained' && row.reason));
       const retained = await incidentSnapshot(api);
       assert.ok(retained.some(row => row.id === edited.id && row.updates.some(update => update.customerImpact === 'Owner correction after import')));
-      assert.equal(retained.filter(row => !row.title.endsWith('carried subscribers hear this')).length, before.incidents + 1, 'untouched source history is removed while the owner correction survives');
+      // The Statuspage leg also publishes one native incident to its carried subscribers (carriedSubscribersFlow).
+      assert.equal(retained.length, before.incidents + 1 + (source === 'statuspage' ? 1 : 0), 'untouched source history is removed while the owner correction survives');
     }
     // Published reports, private reports and reusable templates travel with a source,
     // remain private until publication, and retain operator edits through undo.

@@ -1143,10 +1143,6 @@
       "sha256": "37100cb3486763ca9ce9bedb0e3350b998a9061a7bc58aae5d82f0e3f028aa18",
       "executable": false
     },
-    "migrations/core/0094_carried_subscribers_subscribed.sql": {
-      "sha256": "3c469e581c8b0e0de4b94b5e181b5c299480945b84869bc2a011443618c5928a",
-      "executable": false
-    },
     "migrations/README.md": {
       "sha256": "d9fb1146bd0db2c55943adf296b74692999ff189f959bbbbdcceabdb81aff68d",
       "executable": false
@@ -3324,11 +3320,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1ac3ce4597bd1386bc6555ee8969814e88d6ccdfee1fe2d772440bd6c73272c7",
+      "sha256": "68334753a2742cfed7a7a75b3439f08f8608f541b8c6ac7e9206a58fed3e430f",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "e83a038dd99605a9fa42cb91dfe1877ba6402b84a68b7c48ce634bb188446213",
+      "sha256": "667e4d708ec7e0bec07ba67f09850a199cf30c959a83566cacf2afa5d31411f4",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4840,11 +4836,11 @@
       "executable": false
     },
     "src/core/app/scheduled-tasks.ts": {
-      "sha256": "c5191949359c54da59df464c34daa41908bbb66fc2d37beb7e703b5e2588b620",
+      "sha256": "1367883f1017fcf15c6c480d9ff75f204edf721f3da08aae9a9edc9267d21571",
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "23a4afc69391c14bc39a703e04d003eb31cb2d9842b8736d9bd8880d7a32c4fb",
+      "sha256": "6645dd764ccb94558e40e220c15a63dcc8e1581215ac7833df0cf0b8e2633e13",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -6564,7 +6560,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/renderer.ts": {
-      "sha256": "0fd563dbd2f58a611e1decb1c030bef8ab0d66b522eef6541b8af701efcb13ec",
+      "sha256": "da422be93b94d093b3b89ab9d07bdc320b81cd8b7ee45c15040ea878d91d57e3",
       "executable": false
     },
     "src/core/features/public-snapshot/report-markup.ts": {
@@ -6572,7 +6568,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/repository.ts": {
-      "sha256": "2f2b1b49a2c07588b64f16ca91b10bc5008b06627a74481521d644beb0ab832c",
+      "sha256": "011651a0c394c95506378f0859b0439bfcc418081630b1c9894d5fe2b60814bf",
       "executable": false
     },
     "src/core/features/public-snapshot/request-publication.ts": {
@@ -7020,7 +7016,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/instatus/README.md": {
-      "sha256": "126bccdb0469b41f5529c4513c25d23e745e1869c7090fb90da62b444dafe669",
+      "sha256": "407a57fc5f0946044b29cf867abbe1a96bea4e2a6af49e8e2ff86c2b95a6f071",
       "executable": false
     },
     "src/core/features/statuspage-import/instatus/saved.ts": {
@@ -7124,7 +7120,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/json.ts": {
-      "sha256": "92060b1724a73a1de7e05e1b3a32515adeddde177024e2cac5832189e246d33c",
+      "sha256": "7dfb93ac8ec381c6c078b190407da76c2f474353fe75acb8e28da4e931d4834f",
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/notices.ts": {
@@ -7152,7 +7148,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/targets.ts": {
-      "sha256": "74d7a9414196d0d7f04e8a584014a66203cf77002471f708a6410aa3c5deeb19",
+      "sha256": "4bb27d51985a676e3182fb2faf1ae8326d4197807e4f59c5fe852dc43578c21b",
       "executable": false
     },
     "src/core/features/statuspage-import/templates.ts": {
@@ -8832,7 +8828,7 @@
       "executable": false
     },
     "tests/e2e/cutover-browser.test.mjs": {
-      "sha256": "693d30091bdacb7b409f5bff0f1fb35a93f5ab5b98920591582f3a951bae03cc",
+      "sha256": "432d1a8d2b5931bdd0d41ffb2cdb2954235f73a8d29780a2ebe5575b19b629ec",
       "executable": false
     },
     "tests/e2e/delivery-contract.test.mjs": {
@@ -9624,7 +9620,7 @@
       "executable": false
     },
     "tests/e2e/statuspage-import.test.mjs": {
-      "sha256": "453832c8f6ae05ad64783c030a388f976d53259addb45f99b690f1d0f03fbbcc",
+      "sha256": "79b14d49449878aa0c34d714a42a8701197f86dd8f59555f6a6aaacf6ac54cc8",
       "executable": false
     },
     "tests/e2e/subscriber-audit-helper.mjs": {

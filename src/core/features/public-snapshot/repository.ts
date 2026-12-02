@@ -284,7 +284,8 @@ export function createSnapshotRepository(
         scope ? [] : createDependencyRepository(binding).publicRows(),
         scope ? [] : readImportedPublicRecords(binding, readPlans),
         scope ? [] : readImportedNamespaces(binding),
-        scope ? [] : readCarriedSubscriberNamespaces(binding),
+        // On Managed mail the relay mails only addresses it confirmed itself, so a carried list is not yet reachable there.
+        scope || relayGated ? [] : readCarriedSubscriberNamespaces(binding),
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
         relayGated ? createRelayReadinessRepository(binding).proved() : false,
