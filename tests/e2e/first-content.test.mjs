@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { resolveProject } from '@runeditrun/rer/internal/cli/project.mjs';
+import { setupInput } from '@runeditrun/rer/internal/cli/setup-input.mjs';
 import { withFirstRun } from '@runeditrun/rer/modules/first-run';
 import { setupPageSettingsStatement } from '../../scripts/ops-config.mjs';
 import { database, load } from '../operator-readiness/runtime.mjs';
@@ -18,6 +21,28 @@ const ownerSettings = {
   pageName: 'Harbour service status', pageTimezone: 'Europe/Dublin', pageAccentColor: '#186155',
   pageTagline: '', pageHost: 'status.example.com', mailFromAddress: '',
 };
+
+test('Lamp’s pinned rer accepts company answers and fills its native setup fields', async t => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const directory = await mkdtemp(join(root, '.lamp-company-answers-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const answers = join(directory, 'answers.json');
+  await writeFile(answers, JSON.stringify({
+    SETUP_OPERATOR_EMAIL: 'owner@example.com',
+    OWNER_DISPLAY_NAME: 'Workshop Owner',
+    LAMP_PAGE_TAGLINE: 'Service status',
+    LAMP_ACCENT_COLOR: '#236354',
+    MAIL_PROVIDER: 'none',
+    company: content,
+  }), { mode: 0o600 });
+  const project = await resolveProject(root);
+  const input = await setupInput(project, { answers: relative(root, answers), nonInteractive: true },
+    {}, AbortSignal.timeout(5_000), { out: { progress() {} } });
+  assert.equal(input.LAMP_PAGE_NAME, content.name);
+  assert.equal(input.LAMP_PAGE_TIMEZONE, content.timeZone);
+  assert.equal(input.LAMP_ACCENT_COLOR, '#236354');
+  assert.deepEqual(project.company.given.offers, content.offers);
+});
 
 async function installation(t) {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-first-content-'));

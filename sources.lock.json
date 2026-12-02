@@ -2680,11 +2680,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1e757952167c32550587802d5481499355136b6d506a063dfd12791cdc07d7dc",
-      "executable": false
-    },
-    "patches/@runeditrun__rer@0.2.139.patch": {
-      "sha256": "048d75aa7888f8e2653c7fdf93d84f6d223ec9f11ba391f925ac731e88c93a9c",
+      "sha256": "e7fc1380bd42171cc0b7decfca59c65c762f436d816336efb01f6823bd73367a",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -2692,7 +2688,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "098b77c3539d09cef7da6d420196922b61f389a3b494382c61e31177b399a5c7",
+      "sha256": "d9ff8d3763e22ed177583001dae48e0c18be49b253b726bfd3daf5b91758ee39",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -8872,7 +8868,7 @@
       "executable": false
     },
     "tests/e2e/first-content.test.mjs": {
-      "sha256": "c17bfb8d9a35460269813bdda3cb3a05965825409be0f393418296734b9ec41d",
+      "sha256": "f1ec06269f0b979080066d962271e72c78144b83f343398c9e64b9960406aa9f",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {
