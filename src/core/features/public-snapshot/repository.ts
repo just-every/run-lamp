@@ -112,7 +112,7 @@ export interface PublicSnapshotSource {
   corrections: Array<typeof componentStateCorrections.$inferSelect>;
   incidents: Array<typeof incidents.$inferSelect>;
   incidentComponents: Array<typeof incidentComponents.$inferSelect>;
-  updates: Array<typeof incidentUpdates.$inferSelect & { statuspageTimes?: import("../statuspage-import/imported-update.repository").StatuspageUpdateTimes }>;
+  updates: Array<typeof incidentUpdates.$inferSelect & { sourceStatuspage?: import("../statuspage-import/imported-update.repository").StatuspageUpdateFields }>;
   maintenance: Array<typeof maintenance.$inferSelect & { autoStart?: number; autoComplete?: number }>;
   maintenanceComponents: Array<typeof maintenanceComponents.$inferSelect>;
   reports: Array<{ incidentId: string; summary: string; timeline: string; cause: string; remediation: string; publishedAt: string }>;

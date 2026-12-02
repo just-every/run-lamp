@@ -21,9 +21,11 @@ export function importedMaintenanceUpdateFacts(update: { sourceStates?: string; 
     Array.isArray(value?.components) ? value.components : [];
   return {
     components,
-    hasSourceClocks: typeof value?.createdAt === "string" && typeof value?.updatedAt === "string",
+    bodyWasNull: value?.bodyWasNull === true,
+    hasSourceClocks: typeof value?.createdAt === "string" && value.updatedAt !== undefined,
+    displayAt: value?.displayAt === undefined ? update.publishedAt : value.displayAt,
     createdAt: value?.createdAt ?? update.publishedAt,
-    updatedAt: value?.updatedAt ?? update.publishedAt,
+    updatedAt: value?.updatedAt === undefined ? update.publishedAt : value.updatedAt,
   };
 }
 
