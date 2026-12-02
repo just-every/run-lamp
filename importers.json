@@ -1,10 +1,16 @@
 {
   "$schema": "./schema/importers.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "importers": [
     {
       "incumbent": "Sorry",
       "product": "Lamp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file",
+        "address"
+      ],
+      "export": "Supply the public status page URL or save the Sorry API responses listed in /docs/moving-in#sorry and upload them together.",
       "status": "verified",
       "evidence": {
         "link": "evidence:docs/receipts/sorry-chargedesk-public-20261030/receipt.json",
@@ -15,6 +21,28 @@
           "sha256": "dba46bdb7dcc49c33dea482e52c0755cf74fdfd2f31cf14ae3456708ee672223",
           "size": 20969
         }
+      }
+    },
+    {
+      "incumbent": "Better Stack",
+      "product": "Lamp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file",
+        "key"
+      ],
+      "export": "Save the paginated Better Stack JSON responses listed in /docs/moving-in#better-stack. Include the optional team-members responses for operator access. Upload the original files in Move in or wrap them in the saved-response envelope for the Business import door.",
+      "status": "documented format",
+      "evidence": {
+        "link": "evidence:docs/receipts/betterstack-northstar-20261202/receipt.ndjson",
+        "sha256": "c1f99fab593a1ca42f1d5fc69e4d6c9fca8ad1a9dbb5f7ab8531c4f960f338b5",
+        "size": 4727,
+        "sourceRepository": "https://github.com/just-every/run-lamp",
+        "sourceRevision": "96d921d00c0d0fa93b75959e6d5f18eea2cc8c13",
+        "sourcePath": "tests/e2e/betterstack-documented-export.test.mjs",
+        "sourceSha256": "e1cc64b313b4e7381e5a06ef246d28ca1bd5ebc7bca861b8362dc54336867b10",
+        "validation": "synthetic-only",
+        "realExport": "not-supplied"
       }
     }
   ]
