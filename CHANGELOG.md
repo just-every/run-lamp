@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.65
+
+- The app host’s `/health` reports the deployment identity of the Worker serving the request as soon as the new version starts serving.
+- Updated the bundled rer CLI to 0.2.178, which gives custom domains three minutes to become ready.
+
 ## 1.11.64
 
 - Updated the bundled rer CLI to 0.2.176. Local start and setup use the current launcher and avoid unnecessary process inspection prompts.

@@ -23,7 +23,17 @@ export function healthServiceFor(bindings: AppBindings) {
   });
 }
 
-type HealthBindings = Pick<AppBindings, "RER_DEPLOY_SOURCE" | "RER_DEPLOY_FINGERPRINT" | "RER_VERSION"> & Partial<Pick<AppBindings, "DB">>;
+export type HealthBindings = Pick<AppBindings, "RER_DEPLOY_SOURCE" | "RER_DEPLOY_FINGERPRINT" | "RER_DEPLOY_VERSION" | "RER_VERSION"> & Partial<Pick<AppBindings, "DB">>;
+
+export async function withWorkerHealthIdentity(response: Response, bindings: HealthBindings) {
+  const health = await response.json<object>();
+  // The Durable Object can still be serving from the preceding upload.
+  return Response.json({
+    ...health,
+    buildVersion,
+    ...(response.ok ? deploymentHealth(bindings) : {}),
+  }, response);
+}
 
 export async function answerHealth(bindings: HealthBindings, execution: Pick<ExecutionContext, "waitUntil">, service: HealthService = healthServiceFor(bindings as AppBindings)) {
   const [health, schemaObservation] = await Promise.all([service.check(), observeSchema(bindings.DB)]);

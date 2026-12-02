@@ -2065,6 +2065,11 @@ live, so a storage or Queue outage still stops the heartbeat and shows on the de
 address. A monitor that must follow storage or Queue reachability points at
 `/health/deep`.
 
+On the app host, the ingress Worker sets the build version and deployment identity
+in `/health` from its own code and bindings. The shared health object still supplies
+the dependency result and schema observation during an upload, when it can be
+running on the previous version.
+
 ## A request builds the stored page only when it safely can — Run Edit Run fleet, 26 November 2026
 
 After 1.11.43, ChargeDesk's stored page still failed every other build with "Snapshot build

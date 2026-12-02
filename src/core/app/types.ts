@@ -44,6 +44,7 @@ export interface AppBindings {
   /** Set by a deploy that records its identity; /health reports them (Base deploymentHealth). */
   RER_DEPLOY_SOURCE?: string;
   RER_DEPLOY_FINGERPRINT?: string;
+  RER_DEPLOY_VERSION?: string;
   RER_VERSION?: { id: string };
   /** Set by RER's delivery: the digest of the release this Worker runs, and its uploaded version. */
   RER_RELEASE_DIGEST?: string;

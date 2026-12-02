@@ -4,7 +4,7 @@ import { createHostDispatch, isAppAssetPath } from "./core/app/host-dispatch";
 import { operatorRequestObject } from "./core/app/operator-request-path";
 import type { AppBindings } from "./core/app/types";
 import { isMoveInApi } from "./core/features/statuspage-import/request-path";
-import { answerHealth } from "./core/features/health/endpoint";
+import { answerHealth, withWorkerHealthIdentity } from "./core/features/health/endpoint";
 import { answerPublicArtifact, staticPublicArtifact } from "./core/features/public-snapshot/home";
 import { answerPublishedLogo } from "./core/features/public-snapshot/logo";
 import { publicAccessibilityReportPath } from "./core/features/public-snapshot/public-footer";
@@ -56,9 +56,11 @@ export default withDemo({
 
     if (!import.meta.env.DEV && (request.method === "GET" || request.method === "HEAD")) {
       if (url.pathname === "/health") {
-        const response = surface === "app" && bindings.HEALTH_WORKER && bindings.RER_DEMO !== "1"
-          ? await bindings.HEALTH_WORKER.getByName("health").fetch(request)
-          : await answerHealth(bindings, executionContext);
+        if (surface === "app" && bindings.HEALTH_WORKER && bindings.RER_DEMO !== "1") {
+          const response = await bindings.HEALTH_WORKER.getByName("health").fetch(request);
+          return request.method === "HEAD" ? new Response(null, response) : withWorkerHealthIdentity(response, bindings);
+        }
+        const response = await answerHealth(bindings, executionContext);
         return request.method === "HEAD" ? new Response(null, response) : response;
       }
       if (surface === "page" && staticPublicArtifact(url.pathname)) {
