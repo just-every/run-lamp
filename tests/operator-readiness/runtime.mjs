@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { unstable_splitSqlQuery } from 'wrangler';
+import { migrate } from '../reference-storage/runtime.mjs';
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve('wrangler'));
 const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
@@ -27,6 +28,6 @@ export async function database(directory) {
   const runtime = new Miniflare(convertV4MiniflareOptions({ name: 'lamp-readiness', modules: true, port: 0, inspectorPort: 0, script: 'export default { fetch() { return new Response("test storage"); } }', compatibilityDate: '2026-09-08', d1Databases: ['DB', 'BASE_MAIL'], r2Buckets: ['OUTBOX'], resourcePersistencePath: join(directory, 'storage') }));
   const db = await runtime.getD1Database('DB');
   const execute = async sql => (await db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)))).flatMap(result => result.results ?? []);
-  for (const name of (await readdir('migrations/core')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
+  await migrate(db);
   return { runtime, db, execute, baseMail: await runtime.getD1Database('BASE_MAIL'), bucket: await runtime.getR2Bucket('OUTBOX') };
 }
