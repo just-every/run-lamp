@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.63
+
+- **A company's subscribers come across subscribed when it moves in.** Move in (and a Business import) from Statuspage, Better Stack, Instatus or Sorry now brings the old page's email subscribers across as they were: subscribed, with the components they chose. Nobody gets a confirmation email or is asked to subscribe again, and the move sends them nothing; every update they get from Lamp has an unsubscribe link. Send invitations, the Sorry and Business hold until cutover, and the 30-day release deadline are gone; new sign-ups and CSV lists still confirm.
+- **Channels Lamp can't carry are counted, not dropped.** The dry run and the import show Subscribers by channel: for Email, SMS / phone, Slack, Microsoft Teams, Google Chat and any other channel the old page had, how many were read, how many came across subscribed and how many were not carried. Business's dry run answers the same counts as `subscriberChannels`. Cutover shows how many subscribers came across.
+- **Sorry's old links tell subscribers they still get updates.** The page that Sorry's old subscribe, manage and notice links open now says that if you got email updates from the previous page you still do, with the same choices and an unsubscribe link in every email, and offers the Subscribe form to everyone else. It no longer says updates ended. A move that carried no subscribers only offers the form.
+
 ## 1.11.62
 
 - **Deploy finishes on a status address that already has its own DNS record.** When the page host is in a zone your Cloudflare account holds and already has its own CNAME, A or AAAA record (an existing status address moved to Lamp, often with CAA records beside it), `rer deploy` attaches it as the Workers route `<host>/*` on that zone instead of a custom domain, which Cloudflare refuses there (error 100117). The deploy then runs to the end: it checks the app and the page and removes the one-time setup token. The record, its CAA records and the zone's certificate are left as they are. While the record is DNS-only, the page check is skipped with a line saying so. A deploy with `LAMP_HOSTING=workers-dev` is refused while such a route sends visitors to Lamp's Worker, because the page would then answer 404. Page hosts without their own record keep their custom domain.
