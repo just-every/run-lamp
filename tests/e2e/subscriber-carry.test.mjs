@@ -242,9 +242,9 @@ test('MOVE-013 — a quota between batches retains progress and honours Retry-Af
     assert.equal(nextLimit.retryAt, limited.retryAt, 'the known Business quota also holds a second move from a different source');
     // Record a local opt-out while this second import is waiting for the Business quota.
     const optedOut = next.moved.find(row => row.destination === 'leaving@example.test');
-    const stopped = await flow.runtime.db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='unsubscribed' WHERE id=?")
-      .bind(optedOut.id).run();
-    assert.equal(stopped.meta.changes, 1);
+    const stopped = await flow.runtime.db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='unsubscribed' WHERE id=? RETURNING id,state")
+      .bind(optedOut.id).first();
+    assert.deepEqual(stopped, { id: optedOut.id, state: 'deactivated' });
     const beforeRetry = await flow.local();
     assert.ok(beforeRetry.every(row => row.state === (row.id === optedOut.id ? 'deactivated' : 'active')));
     await flow.runtime.restart();
