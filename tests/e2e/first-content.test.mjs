@@ -114,11 +114,15 @@ test('First content respects the owner’s catalogue and individual footer setti
   await db.prepare("UPDATE page_settings SET theme=? WHERE id='default'").bind(JSON.stringify(theme)).run();
   await execute("INSERT INTO components(id,name,display_order,created_at,updated_at) VALUES ('owner-component','Live harbour camera',9,'2026-01-01','2026-01-01')");
   const owned = await components(db);
-  await execute("INSERT INTO setup_readiness(step,evidence_key,checked_at) VALUES ('first-run-publishing','owner','2026-01-01')");
-  await apply(content, async () => assert.fail('owner is publishing'));
+  await db.prepare("INSERT INTO setup_readiness(step,evidence_key,checked_at) VALUES ('first-run-publishing','owner',?)").bind(new Date().toISOString()).run();
+  const worker = withFirstRun({ fetch: () => new Response('ready') }, { content, apply: (_env, answers) => apply(answers) });
+  const fetch = () => worker.fetch(new Request('https://app.example.com/app'), { DB: db }, {});
+  await assert.rejects(fetch(), /owner is publishing/);
+  assert.equal(await count(db, 'rer_first_run'), 0);
   assert.equal(await count(db, 'audit_entries'), 0);
-  await execute("DELETE FROM setup_readiness WHERE step='first-run-publishing'");
-  await apply(content);
+  await execute("UPDATE setup_readiness SET checked_at='2000-01-01T00:00:00.000Z' WHERE step='first-run-publishing'");
+  await fetch();
+  assert.equal(await count(db, 'rer_first_run'), 1);
   assert.deepEqual(await components(db), owned);
   const footer = JSON.parse((await page(db)).theme).publicFooter;
   assert.equal(footer.supportEmail, theme.publicFooter.supportEmail);
@@ -153,6 +157,14 @@ test('A failed snapshot is retried from the saved catalogue before setup complet
   assert.equal(staged.length, 4);
   assert.equal(await count(db, 'rer_first_run'), 0);
   assert.equal(await count(db, 'setup_readiness'), 0);
+
+  // An owner who starts publishing after staging also retains the lease.
+  await assert.rejects(start(content, async () => {
+    await db.prepare("INSERT INTO setup_readiness VALUES ('first-run-publishing','owner',?)").bind(new Date().toISOString()).run();
+  }), /owner is publishing/);
+  assert.equal(await count(db, 'rer_first_run'), 0);
+  assert.equal(await db.prepare("SELECT 1 FROM setup_readiness WHERE step='first-run'").first(), null);
+  await db.prepare("DELETE FROM setup_readiness WHERE step='first-run-publishing'").run();
 
   let published = false;
   await start({ offers: [{ name: 'Late change' }] }, async () => {

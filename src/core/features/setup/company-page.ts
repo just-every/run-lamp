@@ -11,8 +11,7 @@ export async function applyCompanyPage(db: D1Database, content: Record<string, u
   if (phase !== "catalogue") {
     const page = companyContent(content);
     if (page.components.length || (page.supportEmail && phase === "new")) {
-      await repository.stage(page);
-      phase = await repository.phase();
+      phase = await repository.stage(page);
     }
   }
   if (phase !== "catalogue" && phase !== "contact") return;

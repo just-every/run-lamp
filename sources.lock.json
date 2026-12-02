@@ -3344,7 +3344,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7fa4ae98acb15ac086c1a15e88591109ee611d3cc36e311c2455c2519f6bbd5c",
+      "sha256": "3fdd8f67f82a12f482ae4efa81243629eb3571d490992f09a26436764c466c2b",
       "executable": false
     },
     "schema/business-field-inputs.mjs": {
@@ -6044,7 +6044,7 @@
       "executable": false
     },
     "src/core/features/overview/repository.ts": {
-      "sha256": "2a2f3494cd7bcd51cf8f55334b28f2ff9ef2b471761921e488e06fb7e095082b",
+      "sha256": "e4b7b8919bd722b1d7ff11e3bfb7474e1f02e4387eb104c035674c61b278c4a5",
       "executable": false
     },
     "src/core/features/overview/routes.ts": {
@@ -6784,11 +6784,11 @@
       "executable": false
     },
     "src/core/features/setup/company-page.ts": {
-      "sha256": "4d421edf711c1773947a1c54ee905ef308d365ef7d018eb670228b62504c34aa",
+      "sha256": "ef6fdc2381f043e95782bcdb5a44b8942e1fefccc7f3b4181203d6ecf4577f0f",
       "executable": false
     },
     "src/core/features/setup/first-run.repository.ts": {
-      "sha256": "6bfebc87728eeb879f8f082493c84bdc9022e459ecc45c229fb5452718b53778",
+      "sha256": "ded75df86bfd939bf760346b88404a414284f13ae2d57e4270b864eae5551e5f",
       "executable": false
     },
     "src/core/features/setup/repository.ts": {
@@ -8872,7 +8872,7 @@
       "executable": false
     },
     "tests/e2e/first-content.test.mjs": {
-      "sha256": "c9c8b3bb931279775c68b559ced42cca3b30f01b4b94d4f6481b1e38303114ff",
+      "sha256": "de26730270370e0d26d5aa5b4a6dbb5a8e8aaebb24669882d61e621bf06307a3",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {

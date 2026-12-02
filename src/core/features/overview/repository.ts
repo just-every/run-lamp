@@ -9,7 +9,7 @@ export interface OverviewRepository {
   hasPublishedIncident(): Promise<boolean>;
 }
 
-const FIRST_RUN_LEASE_MS = 5 * 60_000;
+export const FIRST_RUN_LEASE_MS = 5 * 60_000;
 
 export function createOverviewRepository(db: D1Database): OverviewRepository {
   return {
