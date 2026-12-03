@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bfba69e4b2562e3f96b8a1ff35062cc6b02c00c2777336799923fd1a2e3e506e",
+      "sha256": "1f1cd855ed2f77af321511ddda4d6d60ab2b7eafea904d19b37b6307f867e8f1",
       "executable": false
     },
     "CLAUDE.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "04b74b177182d0276a68c2c516a7a21a2ee26779db116c24bf2cea47897aebbf",
+      "sha256": "14decbe18c340490d054673585d46010ec6770e05f33c0f99c54ccc619a82430",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -2716,7 +2716,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5c05b27cec4afa054b0522f057c740b605cbf678a3f64e16eba295dfd43c84d9",
+      "sha256": "9bd94a6874bdcf46cd9ad79944c94407fcaf1689ce45910792cf7123e2d83da2",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3400,11 +3400,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4825a0ea988f3d9425955ae0fbc19b9610f56c0b5ae4955f461c3bc96114adc3",
+      "sha256": "f60915209765fab17479214df44d85f61899ff4522f395c195285966853313e4",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "d9607aadfce6e42a0f090c875b77829eac69bef90521cbfba014f1aa6f9741f1",
+      "sha256": "d415130ca34527d44e74c22327ea1fce00977bcb68837538a501ab04c6442b66",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4560,7 +4560,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c4892d0dfa2347f31fef48b84324a11498b139c72224dfda01bdebc0f1f45cef",
+      "sha256": "66e2bce4fff9d147f587a483dba4b65087a8b84f569965f32b3c1f084076ba87",
       "executable": false
     },
     "src/base/actor.ts": {
