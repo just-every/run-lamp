@@ -574,6 +574,18 @@
     },
     {
       "binding": "DB",
+      "name": "core-0094_owner_mailboxes.sql",
+      "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
+      "sql": "-- A verified mailbox belongs to this installation's original active owner.\n-- Existing installations record proof on the next verified sign-in.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0095_terminal_link_mailbox.sql",
+      "sha256": "4ae6d71d61dea1f28418b0c7ac0c0ad853b966be275622147315c37a51e63477",
+      "sql": "-- `pnpm signin-link` writes a terminal-issued email link without mailing it.\n-- It signs the owner in, but only a link this Worker mailed proves the owner's\n-- mailbox. Base records the mailbox in the batch that has just inserted the\n-- admitted session, so the operator's newest session is the one being admitted.\nCREATE TRIGGER lamp_terminal_link_mailbox BEFORE INSERT ON oa_owner_mailboxes\n WHEN EXISTS (SELECT 1 FROM oa_tokens t WHERE t.terminal_issued=1 AND t.id=(\n  SELECT s.source_token_id FROM oa_sessions s WHERE s.operator_id=NEW.operator_id ORDER BY s.rowid DESC LIMIT 1))\n BEGIN SELECT RAISE(IGNORE); END;\n"
+    },
+    {
+      "binding": "DB",
       "name": "setup-initial-page.sql",
       "sha256": "11f3684dd73e42d0d0b5764ba5e5810b3e756a4692850a3e6370298946b33287",
       "sql": "INSERT INTO page_settings (id, page_name, tagline, accent_color, timezone, hostname, feed_id, footer_credit_enabled, widget_allowed_origins, mail_from_address, created_at, updated_at) SELECT 'default', 'RER_RECIPE_NAME', 'RER_RECIPE_TAGLINE', '#112233', 'Australia/Brisbane', 'page.recipe.invalid', lower(hex(randomblob(16))), 1, '[]', 'mail@recipe.invalid', 'RER_RECIPE_TIMESTAMP', 'RER_RECIPE_TIMESTAMP' WHERE NOT EXISTS (SELECT 1 FROM page_settings WHERE id = 'default');"

@@ -768,7 +768,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "613a72b4c7f96f8ccb8209065cd612b3dc34f2a1a1f08ce0e5786f91f2dd3481",
+      "sha256": "287c77f5d07fae8b7ae700b3893a1ad826f7e5b06e5c56c140105fa7c21db200",
       "executable": false
     },
     "management/integration/revision.ts": {
