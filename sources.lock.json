@@ -3227,6 +3227,14 @@
       "sha256": "1cdb62733ffe785985febf7f4e0d45b7f0ee6c478c3190423d59f62ee95044a3",
       "executable": false
     },
+    "release-history/1.11.67.CONTRACT.md": {
+      "sha256": "0bd4b74e4008be6f396899f86133ac5256a9fb374a118ce93cd1b86fbfc5f3f6",
+      "executable": false
+    },
+    "release-history/1.11.67.json": {
+      "sha256": "10d6ee534ee2ff9a8846dc64231239432f4a4ab220129f26f32ff92894ed56f2",
+      "executable": false
+    },
     "release-history/1.11.7.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -5277,6 +5285,14 @@
     },
     "src/core/features/deliveries/events.ts": {
       "sha256": "86c2611a38cd6559ac288bbdac1140c36a97edbb928dff4b2cd0febd4b61b1d0",
+      "executable": false
+    },
+    "src/core/features/deliveries/held-alerts.repository.ts": {
+      "sha256": "ecbec15666054356a11d1f5ed37dfd81457d48f002e7dbff010585476dbb8e71",
+      "executable": false
+    },
+    "src/core/features/deliveries/held-alerts.ts": {
+      "sha256": "a2db1d84ef49f6dc5753d45c46d020ae081598eb835ccaaec737558a258f5f69",
       "executable": false
     },
     "src/core/features/deliveries/incident-catchup.ts": {
