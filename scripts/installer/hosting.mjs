@@ -13,7 +13,7 @@ export async function hostLamp({root,input,store,signal}) {
   MAIL_API_KEY:input.MAIL_API_KEY,
  };
  store.addSecrets(Object.fromEntries(Object.entries(credentials).filter(([,value])=>typeof value==='string'&&value)));
- const missing=['LAMP_PAGE_HOST','LAMP_HOSTING','LAMP_ACCENT_COLOR','MAIL_PROVIDER',...mailEnvironmentNames(input)].filter(key=>typeof input[key]!=='string'||!input[key].trim());
+ const missing=['LAMP_PAGE_HOST','LAMP_HOSTING','MAIL_PROVIDER',...mailEnvironmentNames(input)].filter(key=>typeof input[key]!=='string'||!input[key].trim());
  if(missing.length){
   await store.step(`Before Online hosting, open Edit for Online page settings and Online mail settings, then provide: ${missing.join(', ')}.`);
   throw installationFailure('command_failed',{step:'deploy'});

@@ -2,11 +2,13 @@ import { randomBytes, createPublicKey } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { validateOwnerClaim } from './owner-claim-config.mjs';
+import setupManifest from "../rer-setup.json" with { type: "json" };
 
 const hostnamePattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const environmentPattern = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const defaultAccentColor = setupManifest.fields.find(field => field.name === "LAMP_ACCENT_COLOR").default;
 
 function required(env, name) {
   const value = env[name]?.trim();
@@ -86,9 +88,8 @@ function httpsUrl(value, name) {
   }
 }
 
-function accentColor(value) {
-  const normalized = value?.trim();
-  if (!normalized) throw new Error("LAMP_ACCENT_COLOR is required.");
+export function accentColor(value, setupValue) {
+  const normalized = optional(value) ?? optional(setupValue) ?? defaultAccentColor;
   if (!/^#[0-9a-f]{6}$/i.test(normalized)) throw new Error("LAMP_ACCENT_COLOR must be a six-digit hex colour such as #16794C.");
   return normalized;
 }
