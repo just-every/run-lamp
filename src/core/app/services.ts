@@ -290,6 +290,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       return origin.origin;
     },
     publishedAt: () => publicSnapshots.publishedAt(),
+    pageWorker: bindings.PUBLIC_PAGE_WORKER,
     // A demo's mail transport is local, but its sender reads as a configured one's.
     sender: { local: mailConfiguration.local, ownerOnly: ownerSignInMail?.configured === true, demo: bindings.RER_DEMO === '1', provider: bindings.MAIL_PROVIDER || "resend", apiKey: bindings.MAIL_PROVIDER_API_KEY, mailgunRegion: bindings.MAILGUN_REGION, sesRegion: bindings.SES_REGION, postmarkAccountApiKey: bindings.POSTMARK_ACCOUNT_API_KEY, mail },
   }), publicSnapshots.confirmPublication);

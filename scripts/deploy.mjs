@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 import { deploymentConfig, mailEnvironmentNames, parseArgs, resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
 import { ignoredOidcSecretNotice, keptSecrets, replacedSecrets, withDeploymentSecrets } from "./deployment-secrets.mjs";
-import { withPublicWorkerConfig } from "./native-public-worker.mjs";
+import { withPageCheckBinding, withPublicWorkerConfig } from "./native-public-worker.mjs";
 import { readOperations } from "./operations.mjs";
 import { dryRunInputFailure, realDeployInputFailure, realDeployNotice } from "./deploy-preflight.mjs";
 import { readBuiltWorkerArtifact } from "./build-output.mjs";
@@ -63,8 +63,11 @@ async function main() {
       const { path: builtConfig, config: builtWorker } = await buildGeneratedWorker(dryRunConfig, config);
       if (builtWorker.limits?.cpu_ms !== cpuLimitMs) throw new Error('The compiled Worker configuration did not retain the configured CPU limit.');
       const identity = identityVars({ source: deploySource(), fingerprint: await deployFingerprint() });
-      run("pnpm", ["exec", "wrangler", "deploy", "--dry-run", "--config", builtConfig, ...identity]);
-      if (config.hosting === "workers-dev") await withPublicWorkerConfig(builtConfig, names, path => run("pnpm", ["exec", "wrangler", "deploy", "--dry-run", "--config", path, ...identity]));
+      const validate = path => run("pnpm", ["exec", "wrangler", "deploy", "--dry-run", "--config", path, ...identity]);
+      if (config.hosting === "workers-dev") {
+        await withPageCheckBinding(builtConfig, names, validate);
+        await withPublicWorkerConfig(builtConfig, names, validate);
+      } else validate(builtConfig);
     } finally {
       await rm(dryRunConfig, { force: true });
     }
@@ -88,8 +91,17 @@ async function main() {
     if (ignored) console.log(ignored);
     await withDeploymentSecrets(config, kept, file => ownership.upload(page, identity, () => deploy(file)));
   };
-  await upload(false, file => run("pnpm", ["exec", "wrangler", "deploy", "--config", builtConfig, "--secrets-file", file, ...identityVars(identity)]));
-  if (config.hosting === "workers-dev") await withPublicWorkerConfig(builtConfig, names, path => upload(true, file => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)])));
+  const deployWorker = (page, path) => upload(page, file => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)]));
+  if (config.hosting === "workers-dev") {
+    // The page needs the app's Durable Objects, and the app can only bind an
+    // existing page Worker. A fresh install first creates the unbound app.
+    const pageExists = (await ownership.read(true)).owned.worker?.status === 'created';
+    const deployApp = () => withPageCheckBinding(builtConfig, names, path => deployWorker(false, path));
+    if (pageExists) await deployApp();
+    else await deployWorker(false, builtConfig);
+    await withPublicWorkerConfig(builtConfig, names, path => deployWorker(true, path));
+    if (!pageExists) await deployApp();
+  } else await deployWorker(false, builtConfig);
   // A new workers.dev Worker can answer 404 for a few seconds after its first upload.
   let response, health;
   for (const healthDeadline = Date.now() + 90_000; ; await new Promise((resolve) => setTimeout(resolve, 3_000))) {

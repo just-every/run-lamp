@@ -25,7 +25,7 @@ export function YourPageFacts({ live, pageName, accentColor, components }: { liv
         <p className="card-kicker" id="checked-title">What Lamp checked</p>
         <ul className="checked-list">
           <Fact ok={live.publishedAt ? true : null} label={live.preview ? "Preview published" : "Page published"} detail={live.publishedAt ? relativeTime(live.publishedAt) : "Publishing now"} />
-          <Fact ok={live.page ? live.page.ok : null} label="Address answering" detail={live.page?.reason ?? host} />
+          <Fact ok={live.page?.ok ?? null} label={live.page?.through === "worker" ? "Page Worker answering" : "Address answering"} detail={live.page?.reason ?? host} />
           {emailAvailable ? <Fact ok={live.subscribe ? live.subscribe.ok : null} label="Subscribe form working" detail={live.subscribe?.reason ?? (live.subscribe ? `checked ${relativeTime(live.subscribe.checkedAt)}` : "Checking soon")} /> : null}
           {live.sender.state === "local" ? null : <Fact ok={live.sender.state === "off" || live.sender.state === "owner-only" || live.sender.state === "verified" ? true : live.sender.state === "failed" ? false : null} label="Mail sender" detail={live.sender.message ?? (live.sender.state === "verified" ? "Verified by your mail provider" : "Checking soon")} />}
         </ul>

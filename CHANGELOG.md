@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Overview checks the public page through its Worker on workers.dev hosting. When Lamp cannot complete a check, it says the page could not be verified. A page that returns an error still shows as not answering.
+
 ## 1.11.64
 
 - Updated the bundled rer CLI to 0.2.176. Local start and setup use the current launcher and avoid unnecessary process inspection prompts.

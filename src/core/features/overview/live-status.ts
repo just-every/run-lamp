@@ -2,14 +2,16 @@ import type { PageSettingsService } from '../page-settings';
 import type { OverviewRepository } from './repository';
 import { checkSender, senderEvidenceKey, MANAGED_SENDER_NOTICE, type SenderCheckOptions } from './sender-check';
 
-/** One check Lamp ran on its own. reason is a short sentence with the one thing to do; null when it passed. */
-export interface LiveCheck { ok: boolean; checkedAt: string; reason: string | null }
+type CheckResult = { ok: boolean | null; reason: string | null };
+/** A null result means Lamp could not complete the check. */
+export interface LiveCheck extends CheckResult { checkedAt: string }
+type PageResult = CheckResult & { through: 'address' | 'worker' };
 export interface SenderStatus { state: 'local' | 'off' | 'owner-only' | 'verified' | 'failed' | 'unchecked'; message: string | null; checkedAt: string | null }
 export interface LiveStatus {
   preview: boolean;
   publicOrigin: string;
   publishedAt: string | null;
-  page: LiveCheck | null;
+  page: (LiveCheck & PageResult) | null;
   subscribe: LiveCheck | null;
   sender: SenderStatus;
   /** The relay exposes submission, without a provider domain-verification read. */
@@ -32,7 +34,19 @@ const SENDER_FAILED_STEP = 'sender-failed';
 const PAGE_CHECK_MAX_AGE_MS = 2 * 60_000;
 const SENDER_CHECK_MAX_AGE_MS = 24 * 60 * 60_000;
 const NOT_ANSWERING = 'Your public page is not answering. Check the deployment address in Settings.';
+const UNVERIFIED = 'Lamp could not verify your public page. Open the address to check it.';
 const NO_FORM = 'No subscribe form found. Check your public address in Settings.';
+
+async function blockedCloudflareCheck(response: Response) {
+  if (response.headers.get('CF-Mitigated') === 'challenge') return true;
+  if (response.headers.get('Server') !== 'cloudflare') return false;
+  // Cloudflare can use 1042 for both a refused subrequest and an inactive route.
+  const blocked = /^(?:1010|1019|1020|1021|1024|1042)$/;
+  if (blocked.test(response.headers.get('CF-Error-Code') ?? '')) return true;
+  const size = Number(response.headers.get('Content-Length'));
+  return size > 0 && size <= 32 && response.headers.get('Content-Type')?.startsWith('text/plain')
+    && blocked.test((await response.text()).trim().replace(/^error code: /, ''));
+}
 
 export function createLiveStatusService(repository: OverviewRepository, settings: PageSettingsService, options: {
   preview?: boolean;
@@ -41,6 +55,7 @@ export function createLiveStatusService(repository: OverviewRepository, settings
   /** A page that has not launched offers no subscribe form; that is not a failure. */
   prelaunch: () => Promise<boolean>;
   sender: SenderCheckOptions;
+  pageWorker?: Pick<Fetcher, 'fetch'>;
   fetcher?: typeof fetch;
 }): LiveStatusService {
   const subscribeExpected = !options.sender.local && !options.sender.ownerOnly && options.sender.provider !== 'none';
@@ -49,27 +64,37 @@ export function createLiveStatusService(repository: OverviewRepository, settings
     // Nothing is published before first-run setup; there is nothing to check yet.
     if (!await options.publishedAt()) return;
     const origin = await options.publicOrigin();
-    let page: string | null = null, subscribe: string | null = null;
+    const through = options.pageWorker ? 'worker' : 'address';
+    let page: PageResult = { through, ok: null, reason: UNVERIFIED };
+    let subscribe: CheckResult | null = null;
     try {
       // Workerd supports manual/follow, not the browser's error redirect mode.
       // Fetch once without following, then require the canonical response itself.
-      const response = await (options.fetcher ?? fetch)(`${origin}/`, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { Accept: 'text/html' } });
-      if (response.status !== 200 || !response.headers.get('Content-Type')?.includes('text/html')) { await response.body?.cancel(); page = NOT_ANSWERING; }
-      else if (subscribeExpected && !await options.prelaunch()) {
-        // Inspect the real rendered form; a route constant says nothing about
-        // whether a visitor can reach its input and submit control.
-        const forms = (await response.text()).match(/<form\b[^>]*>[\s\S]*?<\/form>/gi) ?? [];
-        if (!forms.some(form => /\baction=["']\/subscribe["']/i.test(form) && /\bmethod=["']post["']/i.test(form) && /<input\b[^>]*\bname=["']email["']/i.test(form) && /<button\b/i.test(form))) subscribe = NO_FORM;
-      } else await response.body?.cancel();
-    } catch { page = NOT_ANSWERING; }
-    await repository.record(PAGE_STEP, JSON.stringify({ origin, page, subscribe: page ? NOT_ANSWERING : subscribe }));
+      const request = new Request(`${origin}/`, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { Accept: 'text/html' } });
+      const response = options.pageWorker ? await options.pageWorker.fetch(request) : await (options.fetcher ?? fetch)(request);
+      if (response.status !== 200 || !response.headers.get('Content-Type')?.includes('text/html')) {
+        if (options.pageWorker || !await blockedCloudflareCheck(response)) page = { through, ok: false, reason: NOT_ANSWERING };
+        if (!response.bodyUsed) await response.body?.cancel();
+      } else {
+        page = { through, ok: true, reason: null };
+        if (subscribeExpected && !await options.prelaunch()) {
+          // Inspect the actual rendered form.
+          const forms = (await response.text()).match(/<form\b[^>]*>[\s\S]*?<\/form>/gi) ?? [];
+          const found = forms.some(form => /\baction=["']\/subscribe["']/i.test(form) && /\bmethod=["']post["']/i.test(form) && /<input\b[^>]*\bname=["']email["']/i.test(form) && /<button\b/i.test(form));
+          subscribe = { ok: found, reason: found ? null : NO_FORM };
+        } else await response.body?.cancel();
+      }
+    } catch { /* A transport failure is inconclusive. Keep any result already established. */ }
+    await repository.record(PAGE_STEP, JSON.stringify({ origin, page, subscribe }));
   }
 
   async function storedPageChecks(origin: string) {
     const checkedAt = (await repository.evidence()).find(row => row.step === PAGE_STEP);
     if (!checkedAt) return null;
-    const value = JSON.parse(checkedAt.evidence_key) as { origin: string; page: string | null; subscribe: string | null };
-    return value.origin === origin ? { ...value, checkedAt: checkedAt.checked_at } : null;
+    const value = JSON.parse(checkedAt.evidence_key) as { origin: string; page: PageResult | string | null; subscribe: CheckResult | null };
+    // Older results did not distinguish a failed check from a failed page.
+    if (value.origin !== origin || !value.page || typeof value.page !== 'object' || value.page.through !== (options.pageWorker ? 'worker' : 'address')) return null;
+    return { ...value, page: value.page, checkedAt: checkedAt.checked_at };
   }
 
   async function checkSenderIfDue(operatorEmail = '') {
@@ -113,9 +138,9 @@ export function createLiveStatusService(repository: OverviewRepository, settings
       const stale = !stored || Date.now() - Date.parse(stored.checkedAt) > PAGE_CHECK_MAX_AGE_MS || (publishedAt !== null && Date.parse(stored.checkedAt) < Date.parse(publishedAt));
       if (stale && publishedAt) { await runChecks(); stored = await storedPageChecks(origin); }
       await checkSenderIfDue();
-      const check = (reason: string | null): LiveCheck | null => stored ? { ok: reason === null, checkedAt: stored.checkedAt, reason } : null;
-      const subscribe = subscribeExpected && !await options.prelaunch() ? check(stored?.subscribe ?? null) : null;
-      return { preview: options.preview === true, publicOrigin: origin, publishedAt, page: check(stored?.page ?? null), subscribe, sender: await sender(),
+      const page = stored ? { ...stored.page, checkedAt: stored.checkedAt } : null;
+      const subscribe = stored?.subscribe && subscribeExpected && !await options.prelaunch() ? { ...stored.subscribe, checkedAt: stored.checkedAt } : null;
+      return { preview: options.preview === true, publicOrigin: origin, publishedAt, page, subscribe, sender: await sender(),
         senderVerificationManaged: !options.sender.local && options.sender.provider === 'rer' && options.sender.mail.configured };
     },
     runChecks,

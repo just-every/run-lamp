@@ -41,6 +41,7 @@ export interface AppBindings {
   SNAPSHOT_CACHE: DurableObjectNamespace<import("../features/public-snapshot/worker").SnapshotCache>;
   JOBS: Queue<import("../platform/jobs").LampJob>;
   ASSETS: Fetcher;
+  PUBLIC_PAGE_WORKER?: Fetcher;
   /** Set by a deploy that records its identity; /health reports them (Base deploymentHealth). */
   RER_DEPLOY_SOURCE?: string;
   RER_DEPLOY_FINGERPRINT?: string;
