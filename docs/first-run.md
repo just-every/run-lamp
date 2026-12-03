@@ -81,7 +81,7 @@ Components section at all, so a missing section means no component is visible.
 
 ## Nothing else to set up
 
-**Open Lamp** keeps setup open while Lamp publishes your components. If a
+In browser review, **Open Lamp** keeps setup open while Lamp publishes your components. If a
 component fails, Lamp names it and lets you retry from the same draft.
 Setup agents can poll `GET /setup/state` until `state` is `claimed`.
 Lamp records that state after the public snapshot includes the setup changes.

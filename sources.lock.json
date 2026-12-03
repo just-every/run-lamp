@@ -640,7 +640,7 @@
       "executable": false
     },
     "docs/first-run.md": {
-      "sha256": "f615d407425d1df64f3d419c35ae57fed9d956ababcc7a7d87e897c7c131c44a",
+      "sha256": "5715a2d82cee688ad66dcf6e9037115db7db74b6638d4f53ee5a3547165c20e7",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -688,7 +688,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "94977bbccf558843b103c06dacf032b0c16afbd15279798124fc832e629868a6",
+      "sha256": "d85331e1ce4ac3872dd5e09385c9bdf5e9d39138816fa2bd5137f19c35f338ba",
       "executable": false
     },
     "docs/social-accounts.md": {
