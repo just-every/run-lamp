@@ -4972,7 +4972,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "1b179c2fd2133a80dd28fcb8f92b5e0d579b3512f9da040ac2a3061dc2e8349a",
+      "sha256": "74343d0d0e0ce734128bd347a598d09d322f934c48f51ba7c741f37a30f10a37",
       "executable": false
     },
     "src/core/app/snapshot-services.ts": {
@@ -11448,7 +11448,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "0016f9da9b2d68b89595db66c64d024c4f4b28e11e56fc3a02589531f37c58f6",
+      "sha256": "4f94f359672864a39212aea7e6f0585af40bbd10b8101313ec088c9a03762c70",
       "executable": false
     },
     "vite.site.config.ts": {

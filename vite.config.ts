@@ -46,8 +46,9 @@ export default defineConfig(({ command, isPreview }) => {
         strict: true,
         // Cloudflare's Worker module runner fetches these local module URLs
         // before Vite records them as imported safe paths.
-        // The landing page imports repository metadata from this one root file.
-        allow: ["src", "public", "node_modules", "modules", "scripts/dev-ingress", "node_modules/@runeditrun/rer/modules", "package.json"],
+        // The landing page reads package metadata and the Worker shares the
+        // first-run layout contract with the exported Management integration.
+        allow: ["src", "public", "node_modules", "modules", "scripts/dev-ingress", "node_modules/@runeditrun/rer/modules", "package.json", "management/integration/first-run.ts"],
         deny: ["**/.rer/**", "**/.seed/**", "**/exports/**", "**/*.rer"],
       },
     },
