@@ -20,6 +20,9 @@ import { statuspageWebhookBody } from "./statuspage-webhook";
 import { defaultPageStatusRollup, type PageStatusRollupPolicy } from "../public-snapshot/policies";
 
 import { RETRY_DELAYS_MS } from "./retry-policy";
+import { MAIL_SENDER_UNAVAILABLE } from "./mail-off";
+const MAIL_OFF_NOTICE = "Lamp has no mail sender bound, so operator alert emails are not queued until one is.";
+let mailOffLogged = false;
 const RESEND_IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const DELIVERY_CLAIM_MS = 5 * 60 * 1000;
 const PROVIDER_CALLBACK_CLAIM_MS = 5 * 60 * 1000;
@@ -124,14 +127,19 @@ export function createDeliveriesService(
 
   async function configuredFromAddress() {
     const address = typeof options.fromAddress === "function" ? await options.fromAddress() : options.fromAddress;
-    if (!address) throw new Error("mail.sender.v1 is unavailable.");
+    if (!address) throw new Error(MAIL_SENDER_UNAVAILABLE);
     return address;
   }
 
   async function queueMailAlert(input: { eventId: string; title: string; text: string; recipients?: string[] }) {
-    // Keep the obligation when mail is unavailable. Dispatch records the
-    // unavailable attempt without preventing the underlying status work.
-    const from = options.mail?.configured ? await configuredFromAddress() : "";
+    // With no mail sender bound, an alert email has nowhere to go: queue no row
+    // (one failing row per alert only buried Overview). Chat alerts still post.
+    if (!options.mail?.configured) {
+      if (!mailOffLogged) console.warn(MAIL_OFF_NOTICE);
+      mailOffLogged = true;
+      return;
+    }
+    const from = await configuredFromAddress();
     const recipients = input.recipients ?? await repository.listActiveOperatorEmails();
     if (!recipients.length) return;
     const now = nowIso();
@@ -312,13 +320,16 @@ export function createDeliveriesService(
   }
 
   async function dispatchOperatorAlert(job: { id: string; payloadJson: string }) {
-    if (!options.mail?.configured) throw new Error("mail.sender.v1 is unavailable.");
+    if (!options.mail?.configured) throw new Error(MAIL_SENDER_UNAVAILABLE);
     let payload: { from?: unknown; recipients?: unknown; title?: unknown; text?: unknown };
     try { payload = JSON.parse(job.payloadJson) as { from?: unknown; recipients?: unknown; title?: unknown; text?: unknown }; } catch { throw permanentDeliveryError("Stored operator alert envelope is invalid."); }
     if (typeof payload.from !== "string" || !Array.isArray(payload.recipients) || !payload.recipients.every((recipient) => typeof recipient === "string") || typeof payload.title !== "string" || typeof payload.text !== "string") throw permanentDeliveryError("Stored operator alert envelope is invalid.");
+    // Alerts held while no sender was bound froze no From; the bound sender names it now.
+    // A distinct error keeps such a row from being released again as "no sender".
+    const from = payload.from || await configuredFromAddress().catch(() => { throw new Error("Lamp has no From address for operator alert email."); });
     for (const recipient of payload.recipients) {
       await options.mail.send({
-        from: payload.from, to: recipient, subject: payload.title, text: payload.text,
+        from, to: recipient, subject: payload.title, text: payload.text,
         headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `operator-alert/${job.id}/${recipient}`,
       });
     }
@@ -378,7 +389,11 @@ export function createDeliveriesService(
     },
     async dispatchDue(origin, limit = 100) {
       if (options.effectsPaused) return;
-      for (const job of await repository.listOutbox(limit, nowIso())) {
+      // Operator alerts wait, unclaimed and unfailed, until a sender is bound;
+      // then any held while mail was off are due again.
+      const mailBound = Boolean(options.mail?.configured);
+      if (mailBound) await repository.releaseMailOffOperatorAlerts(MAIL_SENDER_UNAVAILABLE, nowIso());
+      for (const job of await repository.listOutbox(limit, nowIso(), { operatorAlerts: mailBound })) {
         if (!await repository.claimOutbox(job.id, nowIso(), new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString())) continue;
         try {
           if (job.kind === "operator-alert") {

@@ -1,4 +1,7 @@
-/** Neither stored envelopes, destinations nor raw provider errors leave this projection. */
+import { MAIL_SENDER_UNAVAILABLE } from "../../deliveries/mail-off";
+
+/** Neither stored envelopes, destinations nor raw provider errors leave this projection.
+ * Operator alerts held while no mail sender is bound fold into one mail-off line. */
 export const notificationFollowUpsSql = `
 SELECT 'notification-dispatch:' || n.id AS id,'notification-dispatch' AS kind,
   CASE WHEN n.kind='operator-alert' THEN 'Operator alert dispatch' ELSE 'Subscriber notification dispatch' END AS title,
@@ -9,10 +12,18 @@ SELECT 'notification-dispatch:' || n.id AS id,'notification-dispatch' AS kind,
   '/app/subscribers?view=log' AS link,
   json_array(n.id,n.attempts,n.available_at,n.failed_at,n.last_error IS NOT NULL,n.updated_at) AS occurrence
 FROM notification_outbox n
-WHERE n.completed_at IS NULL AND (n.kind='operator-alert' OR EXISTS(
+WHERE n.completed_at IS NULL AND ((n.kind='operator-alert' AND n.last_error IS NOT '${MAIL_SENDER_UNAVAILABLE}') OR EXISTS(
   SELECT 1 FROM notification_delivery_records d JOIN subscriber_directory s ON s.id=d.subscriber_id
   WHERE d.notification_event_id=n.aggregate_id AND d.outcome='queued' AND s.state='active'
     AND NOT EXISTS(SELECT 1 FROM notification_attempt_records accepted WHERE accepted.delivery_id=d.id AND (accepted.provider_message_id IS NOT NULL OR accepted.local_capture_id IS NOT NULL))))
+UNION ALL
+SELECT 'mail-off:operator-alerts','mail-off',
+  CASE WHEN held.n=1 THEN '1 operator alert' ELSE held.n || ' operator alerts' END,
+  NULL,NULL,held.since,'They send once a mail sender is connected.',NULL,NULL,'/app/settings#notifications',
+  json_array(held.n,held.since)
+FROM (SELECT count(*) AS n,min(created_at) AS since FROM notification_outbox
+  WHERE kind='operator-alert' AND completed_at IS NULL AND last_error='${MAIL_SENDER_UNAVAILABLE}') held
+WHERE held.n>0
 UNION ALL
 SELECT 'notification-delivery:' || d.id,'notification-delivery','Failed ' || d.channel || ' notification',
   NULL,NULL,COALESCE(d.outcome_at,d.updated_at),

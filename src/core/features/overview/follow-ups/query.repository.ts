@@ -25,7 +25,7 @@ const queriesByKind: Record<string, string> = {
   "maintenance-start": maintenance, "maintenance-end": maintenance,
   "maintenance-reminder": maintenance, "maintenance-overrun": maintenance,
   report, "report-reminder": report, "imported-invitation": invitation,
-  "notification-dispatch": notification, "notification-delivery": notification,
+  "notification-dispatch": notification, "notification-delivery": notification, "mail-off": notification,
   "channel-notification": channel,
   "subscriber-limit": subscriberLimit,
 };

@@ -14,8 +14,16 @@ export function FollowUps() {
     <p>Work Lamp is carrying. Failed work stays here until completed or dismissed with a reason.</p>
     {error ? <FormError>{error}</FormError> : null}
     {loading && !data ? <p role="status">Loading follow-ups…</p> : null}
-    {data ? data.followUps.length ? <div className="record-list">{data.followUps.map(item => <FollowUpRow key={item.id} item={item} onChanged={refresh} />)}</div> : <p>No outstanding follow-ups.</p> : null}
+    {data ? data.followUps.length ? <div className="record-list">{data.followUps.map(item => item.kind === "mail-off" ? <MailOffRow key={item.id} item={item} /> : <FollowUpRow key={item.id} item={item} onChanged={refresh} />)}</div> : <p>No outstanding follow-ups.</p> : null}
   </section>;
+}
+
+/** Alerts held while no mail sender is bound: one plain line, not a row each. */
+function MailOffRow({ item }: { item: FollowUp }) {
+  const formatTime = useOperatorTime();
+  return <article className="incident-operator-action" data-follow-up={item.id}>
+    <p><a className="text-link" href={item.link}>Mail is off</a>: {item.title} held since <time dateTime={item.dueAt}>{formatTime(item.dueAt)}</time>. {item.stopCondition}</p>
+  </article>;
 }
 
 function FollowUpRow({ item, onChanged }: { item: FollowUp; onChanged: () => void }) {

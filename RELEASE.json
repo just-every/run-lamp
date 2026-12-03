@@ -1,12 +1,12 @@
 {
-  "version": "1.11.66",
-  "previousVersion": "1.11.65",
+  "version": "1.11.67",
+  "previousVersion": "1.11.66",
   "date": "2026-12-03",
-  "publicReleaseNotes": "- Native deploy reuses the brand accent colour saved by `rer setup` in the checkout when `LAMP_ACCENT_COLOR` is omitted, and defaults to `#2563eb` when neither command specifies one.\n- Overview checks the public page through its Worker on workers.dev hosting. When Lamp cannot complete a check, it says the page could not be verified. A page that returns an error still shows as not answering.\n\n### Upgrading from 1.11.65\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.66` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.65`.",
+  "publicReleaseNotes": "- **Operator alert email waits quietly while no mail sender is connected.** Lamp no longer queues an operator alert email it cannot send; before, every alert added a failing Operator alert dispatch to Overview's Follow-ups. Alerts already held that way now show there as one line, “Mail is off: N operator alerts held since …”, and are sent once a mail sender is connected. Slack and Teams operator alerts are unchanged.\n\n### Upgrading from 1.11.66\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.67` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.66` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.65`."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.67` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`."
 }

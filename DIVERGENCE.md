@@ -2126,3 +2126,12 @@ Settings → Page controls public support contacts, the optional operator
 sign-in link and the accessibility report address. By default the public footer
 links the current Lamp report on the status host, and the operator documentation
 continues to serve it on the app host. Companies can set their own report address.
+
+## Operator alert email while no mail sender is bound — Run Edit Run fleet, 3 December 2026
+
+An installation can run for days before its owner binds `mail.sender.v1`. Lamp used to queue every operator alert
+email anyway, and each row then failed with "mail.sender.v1 is unavailable.", so Overview filled with one failed
+dispatch per alert (431 on ChargeDesk's Lamp in three days). With no sender bound Lamp now queues no operator alert
+email and logs that once; Slack and Teams operator alerts still post. Rows already held that way are not dropped:
+dispatch leaves them unclaimed while mail is off, Overview folds them into one "Mail is off" line, and once a sender
+is bound they get a fresh retry budget and send with the bound sender's From address.

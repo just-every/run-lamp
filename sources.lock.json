@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ac096f0bf5f767bce2419f4ff9ec9ab6f364aad9cf299bc9f2c32d1637d98822",
+      "sha256": "9d737fbcd20eec640851c92125cfd3acce6aa1555819e677b216a70c570e4641",
       "executable": false
     },
     "CLAUDE.md": {
@@ -544,11 +544,11 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "9b3dc77456717b20ee51fb6bdf04d734637b24c38213d9981773044eb64cad61",
+      "sha256": "4468dfe2af08905e4d16bd9dbeaf6668f363d5292ab49d4860f3a8c04ac4d39a",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "78970e9e7a3cfd7e043ad1be1ec0ed64f08d76f8f2cb55d8e8f5d00185bdecb7",
+      "sha256": "767d4cd4bc681b2a2fd3ef7f0c30426896409fe23bf017ba9c6d433f37c0a46f",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -2680,7 +2680,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c7b357e53d24e31bc40202fee2f7db8c35d2f6cae43031279bfd59ef19234313",
+      "sha256": "1697eb8d7a88ed2486ae2d975f0132c1aa9f3dbaabf8023639a43236bb7b503a",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3219,6 +3219,14 @@
       "sha256": "7305e686e0b1677b53b60d24688e00ffc8a9abc54af2f569c7095b2e6a76d545",
       "executable": false
     },
+    "release-history/1.11.66.CONTRACT.md": {
+      "sha256": "0bd4b74e4008be6f396899f86133ac5256a9fb374a118ce93cd1b86fbfc5f3f6",
+      "executable": false
+    },
+    "release-history/1.11.66.json": {
+      "sha256": "1cdb62733ffe785985febf7f4e0d45b7f0ee6c478c3190423d59f62ee95044a3",
+      "executable": false
+    },
     "release-history/1.11.7.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -3340,11 +3348,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1cdb62733ffe785985febf7f4e0d45b7f0ee6c478c3190423d59f62ee95044a3",
+      "sha256": "10d6ee534ee2ff9a8846dc64231239432f4a4ab220129f26f32ff92894ed56f2",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "ee591f4146be6545f8941cc7e5883229b5ba1b6ab9f0816fbedef737b66e19e5",
+      "sha256": "e8992e9eaaa893b6796b5f7888b22ba2566f7c13377e266a73076d7934ed9b4c",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4496,7 +4504,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "3e2f9592fdca77e4511344aa6d680cd7a93fed7e7d204ea76b347726f8f709e7",
+      "sha256": "c176382d554553d06155b6ea97359d3f64d529b42aa6684c16ae64c7e5e023f8",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -5279,6 +5287,10 @@
       "sha256": "2cd09039b02b75d15f12e2e6880a977bee6f672403892341a5bc6e4a5cfe0d2e",
       "executable": false
     },
+    "src/core/features/deliveries/mail-off.ts": {
+      "sha256": "cbf3d514ad18cca70dfb73aef04f9b0d2c34dec11da0086d8d9f4ae1e3a5bfeb",
+      "executable": false
+    },
     "src/core/features/deliveries/mail-settings.ts": {
       "sha256": "3478d30b309aed0e8f3927c4ea00cf69a457ef813f4c6148c0c469c2a199648b",
       "executable": false
@@ -5300,7 +5312,7 @@
       "executable": false
     },
     "src/core/features/deliveries/repository.ts": {
-      "sha256": "bddff14d75b4bf18393ef41f0ac22941b3c555b47e5cf7a2efc5816683751bfc",
+      "sha256": "8b4ccf8be33355c07314e925e9f96c66b7cdbb622dbdd91a482f8e411ef663b4",
       "executable": false
     },
     "src/core/features/deliveries/retry-policy.ts": {
@@ -5320,7 +5332,7 @@
       "executable": false
     },
     "src/core/features/deliveries/service.ts": {
-      "sha256": "f305b31e4336a6728311f9b080b2bbd6009c12b3b0966a0f7b8fd5d945bb7feb",
+      "sha256": "b7bf7094516722787cb835703d46ccf41d50f24704cc6a8db0c0e4fe912f8a80",
       "executable": false
     },
     "src/core/features/deliveries/ses-events.ts": {
@@ -6016,11 +6028,11 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/notification.repository.ts": {
-      "sha256": "cbd100f76c1bef8f9a44456772c05e1ebb11c89a33c5858e353dfdf4f79d2ba1",
+      "sha256": "ae5b265e2188ff5a8357869b9d4615faa942421cac7701ee9f1853f5659469b0",
       "executable": false
     },
     "src/core/features/overview/follow-ups/query.repository.ts": {
-      "sha256": "ae78c236c615aa60425df08641fad96302ffb3a60fdce1e21e3f813a9eb4df52",
+      "sha256": "df54c07c7e18b2cd51aa7d119b92f7bac844186c4ffa76656a528ff165931fe0",
       "executable": false
     },
     "src/core/features/overview/follow-ups/report.repository.ts": {
@@ -6076,7 +6088,7 @@
       "executable": false
     },
     "src/core/features/overview/ui/follow-ups.tsx": {
-      "sha256": "c9e1bda65c34fdc3ef973942aadb0dd974c1f8feb9abbbf85e38688293711cbc",
+      "sha256": "0b9ab6e9bdda11f593aef6e4e5ecb0048869d3f6f705796568ee49e7409b63b2",
       "executable": false
     },
     "src/core/features/overview/ui/incident-owner-label.tsx": {
