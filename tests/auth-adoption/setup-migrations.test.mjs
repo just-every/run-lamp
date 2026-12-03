@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { loadTypescript } from '../reference-storage/runtime.mjs';
 import { cloudflareEdge } from '../helpers/cloudflare-edge.mjs';
 import { reachBuiltWorkerOptions } from '../e2e/helpers/reach-built-worker.mjs';
 import { assertMigrationObservation, schemaProbeClock } from '../e2e/helpers/health-schema-proof.mjs';
 import { platformLedgerRows } from '../../scripts/platform-ledger.mjs';
+import { rememberSetupAnswers } from '@runeditrun/rer/internal/cli/setup-answers.mjs';
+import { adapter, commandAdapter } from '../../scripts/installer/local.mjs';
+import { adoptTrialOwnerName, adoptUnfinishedPage, parseFirstRun } from '../../scripts/installer/first-run.mjs';
+import { setupPageSettingsStatement } from '../../scripts/ops-config.mjs';
 import { unstable_readConfig } from 'wrangler';
 
 const require = createRequire(import.meta.url);
@@ -41,6 +47,115 @@ async function setup(directory, edge, credentials, limit, interrupt = false) {
   const ledger = JSON.parse(await readFile(join(directory, 'ledger.json'), 'utf8'));
   return { code, output, ledger };
 }
+
+test('setup accepts an empty public page, an ordered layout, or an explicit request for review', async () => {
+  for (const value of [undefined, '', '  ', '{}']) {
+    assert.deepEqual(parseFirstRun(value), { components: [], groups: [] });
+  }
+  assert.equal(parseFirstRun('review'), null);
+  assert.deepEqual(parseFirstRun('{"components":[" API "],"groups":[{"name":" Store ","components":["Billing"]}]}'),
+    { components: ['API'], groups: [{ name: 'Store', components: ['Billing'] }] });
+  assert.throws(() => parseFirstRun('{'), /LAMP_FIRST_RUN/);
+  assert.throws(() => parseFirstRun('{"components":["API"," api "]}'), /Component 2 duplicates component 1/);
+  assert.throws(() => parseFirstRun('{"groups":[{"name":"Store","components":[""]}]}'), /Group 1, component 1 is empty/);
+
+  // The same answers must survive the separately shipped Management integration.
+  const { createPlanGenerator } = await loadTypescript('management/integration/plan.ts');
+  const sha256 = async bytes => createHash('sha256').update(bytes).digest('hex');
+  const generatePlan = createPlanGenerator({ sha256, validatePlan: async () => {} });
+  const variables = {
+    LAMP_APP_HOST: 'app.harbor.test', LAMP_PAGE_HOST: 'status.harbor.test',
+    LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability',
+    LAMP_PAGE_TIMEZONE: 'UTC', LAMP_ACCENT_COLOR: '#163c60', SETUP_OPERATOR_EMAIL: 'owner@harbor.test', MAIL_PROVIDER: 'none',
+  };
+  for (const answer of [undefined, 'review', JSON.stringify({ components: ["Harbor's API"], groups: [] })]) {
+    const plan = await generatePlan('harbor', 'production', { ...variables, LAMP_FIRST_RUN: answer });
+    // The exported recipe builds the database the signed claim actually uses.
+    const core = plan.migrations.filter(migration => migration.name.startsWith('core-'));
+    assert.deepEqual(core.map(migration => migration.name), shipped.map(name => 'core-' + name));
+    for (const migration of core) {
+      const sql = await readFile(join(root, 'migrations/core', migration.name.slice('core-'.length)), 'utf8');
+      assert.equal(migration.sha256, await sha256(sql));
+      assert.equal(migration.sql, sql);
+    }
+    const initializer = plan.migrations.at(-1);
+    assert.equal(initializer.name, 'setup-initial-page.sql');
+    assert.equal(initializer.sha256, await sha256(initializer.sql));
+    const db = new DatabaseSync(':memory:');
+    try {
+      for (const migration of plan.migrations) db.exec(migration.sql);
+      assert.equal(db.prepare('SELECT page_name FROM page_settings').get().page_name, 'Harbor Finch');
+      const staged = db.prepare("SELECT evidence_key FROM setup_readiness WHERE step = 'first-run-answers'").get();
+      assert.equal(staged.evidence_key, answer === 'review' ? 'review' : JSON.stringify(parseFirstRun(answer)));
+      assert.equal(db.prepare('SELECT COUNT(*) AS n FROM oa_bootstrap').get().n, 0);
+    } finally { db.close(); }
+  }
+});
+
+test('setup rejects layouts that cannot fit in a deployment SQL statement', () => {
+  const components = Array.from({ length: 200 }, (_, index) => `${index} ${"O'Brien ".repeat(14)}`);
+  const groups = Array.from({ length: 6 }, (_, index) => ({ name: `Group ${index}`, components }));
+  assert.throws(() => parseFirstRun(JSON.stringify({ groups })), /LAMP_FIRST_RUN.*too large/);
+});
+
+test('setup recovers the previous trial profile when rer saves only the nondefault answers', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-trial-profile-'));
+  try {
+    await mkdir(join(directory, 'src'));
+    await writeFile(join(directory, 'src/first-run.json'), '{}');
+    const { target, ...defaults } = await commandAdapter.input.defaults(directory);
+    const previous = { ...defaults, SETUP_OPERATOR_EMAIL: 'owner@trial.test', LAMP_PAGE_TAGLINE: 'Original draft' };
+    const project = { root: directory, adapter: commandAdapter, setupSeed: { model: { safeKeys: Object.keys(previous) } } };
+    await rememberSetupAnswers(project, previous);
+    const sparse = JSON.parse(await readFile(join(directory, '.seed/installer/setup-answers.json'), 'utf8'));
+    assert.deepEqual(sparse, { SETUP_OPERATOR_EMAIL: previous.SETUP_OPERATOR_EMAIL, LAMP_PAGE_TAGLINE: 'Original draft' });
+    // Base has already moved the trial email to the new owner's address in .dev.vars.
+    const companyEmail = 'pat@example.test';
+    const bindings = { ...previous, SETUP_OPERATOR_EMAIL: companyEmail };
+    const dotenv = Object.entries(bindings).map(([key, value]) => key + '=' + JSON.stringify(value)).join('\n');
+    await writeFile(join(directory, '.dev.vars'), dotenv, { mode: 0o600 });
+    const context = { root: directory, input: { ...bindings, target, LAMP_PAGE_NAME: 'Company status', OWNER_DISPLAY_NAME: 'Pat' } };
+    await adapter.hooks.prepare(context);
+    assert.deepEqual(context.previousProfile, previous);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('company answers adopt an unfinished trial profile and preserve edited, completed and restored pages', async () => {
+  const db = new DatabaseSync(':memory:');
+  const before = { LAMP_PAGE_NAME: 'Status', LAMP_PAGE_TAGLINE: 'Current status', LAMP_ACCENT_COLOR: '#2563eb', LAMP_PAGE_TIMEZONE: 'UTC' };
+  const after = { ...before, LAMP_PAGE_NAME: "Rook's status", LAMP_PAGE_TIMEZONE: 'Europe/Dublin' };
+  try {
+    for (const name of shipped) db.exec(await readFile(join(root, 'migrations/core', name), 'utf8'));
+    db.exec(setupPageSettingsStatement({
+      pageName: before.LAMP_PAGE_NAME, pageTagline: before.LAMP_PAGE_TAGLINE, pageTimezone: before.LAMP_PAGE_TIMEZONE,
+      pageAccentColor: before.LAMP_ACCENT_COLOR, pageHost: 'status.localhost', mailFromAddress: '',
+    }));
+    assert.equal(adoptUnfinishedPage(undefined, after), '', 'no prior setup profile to adopt after restore');
+    const trial = { SETUP_OPERATOR_EMAIL: 'owner@local-lamp.test', OWNER_DISPLAY_NAME: 'Owner' };
+    const owner = { SETUP_OPERATOR_EMAIL: 'river@example.test', OWNER_DISPLAY_NAME: 'River Hall' };
+    const name = adoptTrialOwnerName('/local-lamp', trial, owner);
+    db.exec("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('original','river@example.test','Owner','owner','active',0)");
+    db.exec("INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'original',0)");
+    db.exec(name);
+    assert.equal(db.prepare("SELECT display_name FROM oa_operators WHERE id='original'").get().display_name, owner.OWNER_DISPLAY_NAME);
+    assert.equal(adoptTrialOwnerName('/local-lamp', owner, owner), '', 'a retained owner is outside trial adoption');
+    db.exec("UPDATE oa_operators SET display_name='Edited' WHERE id='original'");
+    db.exec(name);
+    assert.equal(db.prepare("SELECT display_name FROM oa_operators WHERE id='original'").get().display_name, 'Edited');
+    const readName = () => db.prepare('SELECT page_name FROM page_settings').get().page_name;
+    db.exec(adoptUnfinishedPage(before, after));
+    assert.equal(readName(), after.LAMP_PAGE_NAME);
+    db.exec(adoptUnfinishedPage(before, { ...after, LAMP_PAGE_NAME: 'Earlier answers' }));
+    assert.equal(readName(), after.LAMP_PAGE_NAME, 'different stored profile is preserved');
+    db.exec("INSERT INTO setup_readiness VALUES ('first-run','complete','now')");
+    db.exec(adoptUnfinishedPage(after, before));
+    assert.equal(readName(), after.LAMP_PAGE_NAME, 'completion is permanent');
+    db.exec("DELETE FROM setup_readiness WHERE step='first-run'");
+    db.exec("INSERT INTO audit_entries(id,entity_type,entity_id,action,payload_json,created_at,updated_at) VALUES('edit','page-settings','default','updated','{}','now','now')");
+    db.exec(adoptUnfinishedPage(after, before));
+    assert.equal(readName(), after.LAMP_PAGE_NAME, 'the company edited this draft');
+  } finally { db.close(); }
+});
 
 test('Setup resumes migration apply, backfills the installed-health ledger and stops safely on interruption or without progress', { timeout: 240000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-setup-migrations-'));

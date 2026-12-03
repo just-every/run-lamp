@@ -1,4 +1,5 @@
 import {installationFailure} from '@runeditrun/rer/failures';
+import {parseFirstRun} from './first-run.mjs';
 
 // Native boundary checks, before receipts, dependencies, migrations or requests.
 // SETUP schema 1 cannot express these limits yet; this does not change its model.
@@ -17,6 +18,7 @@ export function nativeInputProblems(input) {
   if(typeof input.timezone!=='string'||input.timezone.length>100)throw Error();
   new Intl.DateTimeFormat('en',{timeZone:input.timezone});
  }catch{problems.push('LAMP_PAGE_TIMEZONE: enter a valid IANA timezone');}
+ try { parseFirstRun(input.firstRun); } catch (error) { problems.push(error.message); }
  return problems;
 }
 
@@ -30,5 +32,5 @@ export async function validateNativeInput(input,store) {
 
 /** Native checks over setup answers named as in rer-setup.json. */
 export function validateAnswers(answers,store) {
- return validateNativeInput({target:answers.target??'local',ownerEmail:answers.SETUP_OPERATOR_EMAIL,displayName:answers.OWNER_DISPLAY_NAME,pageName:answers.LAMP_PAGE_NAME,tagline:answers.LAMP_PAGE_TAGLINE,timezone:answers.LAMP_PAGE_TIMEZONE},store);
+ return validateNativeInput({target:answers.target??'local',ownerEmail:answers.SETUP_OPERATOR_EMAIL,displayName:answers.OWNER_DISPLAY_NAME,pageName:answers.LAMP_PAGE_NAME,tagline:answers.LAMP_PAGE_TAGLINE,timezone:answers.LAMP_PAGE_TIMEZONE,firstRun:answers.LAMP_FIRST_RUN},store);
 }

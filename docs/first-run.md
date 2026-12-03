@@ -1,6 +1,47 @@
 # First run and sign-in
 
-After installing Lamp, open your owner entry link. Setup reads your website and lets you choose what to call your page and which time zone to use. It keeps your saved time zone, with a suggestion from your browser only when the saved zone is invalid. Search by city to change it. Your page name appears in your workspace, tab and sign-in card; change it in Settings → Page. You can upload a wide logo and a separate optional square icon there, or during setup. Maintenance forms use your chosen local time and link back to that setting. — sd, 2026-11-17.
+## Set up from company answers
+
+An agent can run `rer setup --answers answers.json --non-interactive` from
+the Lamp checkout. Save the answers file with permissions `0600`. These
+answers publish a public page for Harbor Finch with two services.
+
+```json
+{
+  "SETUP_OPERATOR_EMAIL": "owner@harborfinch.example",
+  "OWNER_DISPLAY_NAME": "Robin Finch",
+  "company": {
+    "name": "Harbor Finch Status",
+    "timeZone": "Europe/London",
+    "offers": [{"name": "Dispatch API"}, {"name": "Checkout"}]
+  },
+  "LAMP_ACCENT_COLOR": "#176B66"
+}
+```
+
+The company's offers become components in the order supplied. If there are no
+offers, Lamp can use the supplied website's hostname as the first component.
+To supply your own component names and groups, set `LAMP_FIRST_RUN` to JSON
+text such as `{"components":["API"],"groups":[{"name":"Storefront","components":["Checkout"]}]}`.
+Lamp marks first run complete when publication succeeds.
+Run `rer dev`, check the public page signed out, and open the private owner
+entry to reach Overview. The owner keeps their own sign-in and can edit the
+page in Settings. A repeated setup keeps an already published installation.
+
+If setup stops after claiming the owner, rerun it with the same answers.
+The installer can resume publication even on a hosted preview with schedules
+disabled. A native deploy client repeats its authenticated `POST /auth/bootstrap`
+with the header `X-Lamp-Resume-First-Run: 1`. For an existing owner the response
+is `409 already_initialized`. A verified signed Business claim can also
+repeat `POST /auth/owner-claim` with that header while the setup binding
+remains active. A retry keeps the layout once publication has started.
+Check that `GET /setup/state` returns
+`{"state":"claimed"}` before handing over the page.
+
+## Review the page interactively
+
+To choose the website and edit the page in the browser, set `LAMP_FIRST_RUN`
+to `"review"` in the answers. Open the owner entry link. Setup reads your website and lets you choose what to call your page and which time zone to use. It keeps your saved time zone, with a suggestion from your browser only when the saved zone is invalid. Search by city to change it. Your page name appears in your workspace, tab and sign-in card; change it in Settings → Page. You can upload a wide logo and a separate optional square icon there, or during setup. Maintenance forms use your chosen local time and link back to that setting. — sd, 2026-11-17.
 
 If your site links to a status page you run on Statuspage, Instatus or Better
 Stack, or one that names your site answers at `status.<your domain>`, the card takes that page's own

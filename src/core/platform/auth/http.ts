@@ -9,6 +9,8 @@ import { identitySettingsPage } from './identity-settings-page';
 import { ownerClaimConfig } from './claim';
 import { hostedOwnerSignInReturn } from './owner-signin-return';
 import { ownerProfileResponse } from './owner-profile-http';
+import { finishInstallerFirstRun } from '../../features/setup/installer-first-run';
+import { createSetupRepository } from '../../features/setup/repository';
 import { openDoorAtFirstClaim } from '../../features/statuspage-import/door-claim';
 import { keySetFetch, requestTokenKeyId } from '../security/verification-keys';
 import type { AppBindings } from '../../app/types';
@@ -51,6 +53,36 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
       response = dependency ?? await claim(request) ?? await createSignInHandler(publicAuth,{
         setup:async()=> env.SETUP_TOKEN&&!await services.operators.initialized()?{instructions:'Use the setup token from your installation to claim the first owner.'}:null,
       })(request) ?? await createAuthHandler(publicAuth)(request) ?? new Response('Not found',{status:404});
+    }
+    if (request.method === 'POST') {
+      const startedSession = response.status === 303 && response.headers.has('Set-Cookie');
+      const resume = request.headers.get('X-Lamp-Resume-First-Run') === '1';
+      // Base checks the installation token before returning already_initialized.
+      // Only an explicit installer retry resumes on that response. It never issues a second session.
+      const bootstrap = url.pathname === '/auth/bootstrap';
+      const claim = url.pathname === '/auth/owner-claim';
+      if (startedSession && (bootstrap || claim)) {
+        try {
+          await finishInstallerFirstRun(env.DB, services.overview);
+        } catch {
+          // Ownership committed, but the installer will never receive this session.
+          const cookie = response.headers.get('Set-Cookie')!.split(';', 1)[0];
+          await auth.signOut(new Request(config.origin + '/auth/signout', {
+            method: 'POST', headers: { Host: new URL(config.origin).host, Origin: config.origin, Cookie: cookie },
+          }));
+          return Response.json({ error: 'first_run_publication_failed' }, { status: 503, headers: securityHeaders() });
+        }
+      } else if (resume && response.status === 409 && (bootstrap || (trust && env.SETUP_TOKEN))) {
+        const code = (await response.clone().json() as { error?: string }).error;
+        if (bootstrap && code === 'already_initialized') {
+          await finishInstallerFirstRun(env.DB, services.overview);
+        } else if (trust && code === 'claim_unavailable') {
+          // With the setup token still bound, Base verified this signed claim before
+          // returning 409. Only an existing claim for this installation and owner can resume.
+          await finishInstallerFirstRun(env.DB, services.overview,
+            () => createSetupRepository(env.DB).signedFirstRunOwner(trust.installationId, trust.expectedEmail));
+        }
+      }
     }
     // A claim's answer (the first claim, or already claimed) and every sign-in
     // that starts a session open a Business-provisioned install's door when no

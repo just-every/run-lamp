@@ -558,6 +558,10 @@ test('First-run confirmation waits for the three-component public snapshot and r
     assert.equal(retried.body.complete, true);
     assert.equal(await setupState(), 'claimed');
     assert.deepEqual(await publishedComponents(), components);
+    const replay = await journey.post('/api/app/overview/first-run', { components: ['Changed setup answer'] });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.complete, true);
+    assert.deepEqual(await publishedComponents(), components, 'a repeated setup cannot change a completed catalogue');
   } finally {
     releaseWrite.resolve();
     await first?.catch(() => {});

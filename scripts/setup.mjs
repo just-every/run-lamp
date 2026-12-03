@@ -11,7 +11,7 @@ import { assertNoZoneRoutes, inZonePageRoute } from "./page-host-zone.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { assertMigrationsApplied, coreLedgerQuery, ledgerNames, observationLedgerSql, shippedMigrations } from "./setup-migrations.mjs";
-import { deploymentConfig, deploymentRecordPath, parseArgs, resourceNames, pageDeploymentBindingsStatement, setupPageSettingsStatement, writeDeploymentRecord, writeGeneratedWrangler } from "./ops-config.mjs";
+import { deploymentConfig, deploymentRecordPath, parseArgs, resourceNames, pageDeploymentBindingsStatement, setupPageSettingsStatement, stageFirstRunStatement, writeDeploymentRecord, writeGeneratedWrangler } from "./ops-config.mjs";
 
 // The checkout's own Wrangler, run by this Node: a restore needs no global pnpm.
 function wrangler(args, options = {}) {
@@ -117,7 +117,7 @@ async function provision(config, names, recordPath, restoreFrom) {
     previous = count;
   }
   await applyOwnerMigrations("wrangler.toml", ["--remote"]);
-  wrangler(["d1", "execute", "DB", "--remote", "--config", "wrangler.toml", "--command", `${setupPageSettingsStatement(config)} ${pageDeploymentBindingsStatement(config)}`]);
+  wrangler(["d1", "execute", "DB", "--remote", "--config", "wrangler.toml", "--command", `${setupPageSettingsStatement(config)} ${stageFirstRunStatement(config.firstRun, config.firstRunExplicit || config.firstRunCompany, { preserveReview: !config.firstRunExplicit })} ${pageDeploymentBindingsStatement(config)}`]);
   if (!existsSync("wrangler.toml")) throw new Error("Setup did not generate wrangler.toml.");
   console.log(`Provisioned ${names.worker}; migrations and page settings are initialized.`);
 }

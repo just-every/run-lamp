@@ -46,8 +46,12 @@ build jobs must never receive production environment secrets.
 
 Live check: `GET <url>/health` returns 200. Public surfaces are at `deploy.publicPaths` in `seed.json`.
 
-First-run card: choose **Skip, I'll fill it in** (or **Read website**), then **Open Lamp**
-(**Looks right, open Lamp** after a website was read).
+For company setup, use `rer setup --answers answers.json --non-interactive`
+with the named owner, page profile and initial components. Once Lamp has
+published the page the owner enters Overview. See the
+[answer format](docs/first-run.md#set-up-from-company-answers).
+For a company that requests interactive review, set `LAMP_FIRST_RUN` to
+`"review"`. The first-run card offers **Read website** or **Skip, I'll fill it in**.
 
 Set-up order and first check: the public page shows the company's components, so set Lamp up after
 the tools whose components it shows. Its first check is the public page address in a signed-out

@@ -1,0 +1,6 @@
+{
+  "opens": "the public status page at / and the owner overview at /app",
+  "takes": {
+    "offers": { "label": "status components", "default": [] }
+  }
+}

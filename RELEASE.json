@@ -1,12 +1,19 @@
 {
-  "version": "1.11.67",
+  "version": "1.11.68",
   "previousVersion": "1.11.66",
   "date": "2026-12-03",
-  "publicReleaseNotes": "- **Operator alert email waits quietly while no mail sender is connected.** Lamp no longer queues an operator alert email it cannot send; before, every alert added a failing Operator alert dispatch to Overview's Follow-ups. Alerts already held that way now show there as one line, “Mail is off: N operator alerts held since …”, and are sent once a mail sender is connected. Slack and Teams operator alerts are unchanged.\n\n### Upgrading from 1.11.66\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.67` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`.",
-  "contractChanges": {},
+  "publicReleaseNotes": "- An agent can publish the company's first status page from setup answers. The company's offers become components before the owner opens Lamp. The owner goes straight to Overview unless the company requested browser review.\n- **Operator alert email waits quietly while no mail sender is connected.** Lamp no longer queues an operator alert email it cannot send; before, every alert added a failing Operator alert dispatch to Overview's Follow-ups. Alerts already held that way now show there as one line, “Mail is off: N operator alerts held since …”, and are sent once a mail sender is connected. Slack and Teams operator alerts are unchanged.\n\n### Upgrading from 1.11.66\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.68` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`.",
+  "contractChanges": {
+    "SETUP-002": {
+      "change": "changed",
+      "summary": "An agent can publish the first status page with company setup answers and hand it over ready for the owner.",
+      "was": "First-run setup began with the owner's website and needed confirmation in the installed page.",
+      "now": "Setup publishes the supplied page and components. A company can choose interactive review."
+    }
+  },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.67` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.68` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`."
 }

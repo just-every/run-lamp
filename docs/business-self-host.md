@@ -4,7 +4,15 @@ In Business Set up, prepare Lamp's intended HTTPS app address first. The address
 
 The host validator and generated Worker variables carry the public issuer, installation ID, exact canonical app origin and public ES256 keys. A supplied app origin must match the generated app origin. Private JWKs and incomplete trust are refused. Business assigns `RER_IMPORT_DOOR=on`; standalone installations leave it unconfigured. The public file contains no signing key, setup token or session/provider secret.
 
-Bootstrap the first native owner normally, or sign in as the existing owner. Setup configuration seeds the first account. An existing Owner changes their own name or sign-in email in [Owner account](operators-and-sign-in.md#change-your-owner-account). A missing import settings row can heal through the existing first-claim/sign-in path; an existing disabled choice, permanent settings key and revoked signing kids survive. Then use Business Claim's Verify owner action.
+Put the named owner's email and display name, page profile and initial components
+in the [setup answers](first-run.md#set-up-from-company-answers). The deploy hook
+carries those answers into the hosted Lamp. It claims the native owner and
+waits for the page to publish before handoff. On the app host, check that
+`GET /setup/state` returns `{"state":"claimed"}`, then read the company's
+components on the public host signed out. With `LAMP_FIRST_RUN` set to
+`"review"`, the company has chosen to publish from the first-run card instead.
+
+An existing Owner changes their own name or sign-in email in [Owner account](operators-and-sign-in.md#change-your-owner-account). Lamp’s scheduler retries a missing import setting after the first owner claim. It preserves the permanent settings key, revoked signing keys and the company’s choice to disable imports. Then use Business Claim's Verify owner action.
 
 `POST /api/rer/owner-claim-status` is an app-host-only, read-only door. Its empty JSON body and short-lived RER read grant use the distinct `owner-claim-status` action. It checks configured owner trust, the permanent key's revocation list, native bootstrap and the stored active native Owner. A bootstrap marker, configuration or signed-claim ledger alone is insufficient. After setup, Business signed grants must name the stored Owner's current email. Successful responses contain only version, installation, origin, expected email, request challenge, native owner identity, import readiness and actually available runtime deployment facts. Missing runtime facts remain null. Responses are no-store; repeated reads do not consume grant nonces or mutate setup, ownership, settings or imports.
 

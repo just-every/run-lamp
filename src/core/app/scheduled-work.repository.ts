@@ -8,6 +8,8 @@ const REFRESH_MS = 5 * 60_000;
 const PAGE_CHECK_MS = 2 * 60_000;
 
 export interface ScheduledWork {
+  firstRun: number;
+  missingImportSettings: number;
   automation: number;
   dependencies: number;
   metrics: number;
@@ -35,6 +37,10 @@ export interface ScheduledWork {
 
 const dueSql = `
   SELECT
+    EXISTS(SELECT 1 FROM setup_readiness WHERE step='first-run-answers' AND evidence_key<>'review'
+      AND EXISTS(SELECT 1 FROM oa_bootstrap)) AS firstRun,
+    (EXISTS(SELECT 1 FROM oa_bootstrap)
+      AND NOT EXISTS(SELECT 1 FROM ik_door_settings)) AS missingImportSettings,
     (EXISTS(SELECT 1 FROM alert_rule_work WHERE completed_at IS NULL AND attempts<5 AND next_attempt_at<=?1)
       OR EXISTS(SELECT 1 FROM alert_rule_windows WHERE completed=0 AND due_at<=?1)) AS automation,
     EXISTS(SELECT 1 FROM vendor_source_reads r WHERE read_after<=?1

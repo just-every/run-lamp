@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { deploymentConfig, mailEnvironmentNames, parseArgs, resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
+import { deploymentConfig, firstRunReviewQuery, mailEnvironmentNames, parseArgs, resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
 import { ignoredOidcSecretNotice, keptSecrets, replacedSecrets, withDeploymentSecrets } from "./deployment-secrets.mjs";
 import { withPageCheckBinding, withPublicWorkerConfig } from "./native-public-worker.mjs";
 import { readOperations } from "./operations.mjs";
@@ -12,6 +12,8 @@ import { readBuiltWorkerArtifact } from "./build-output.mjs";
 import { deployFingerprint, deploySource, identityVars, reportsIdentity } from "./deployment-identity.mjs";
 import { deploymentOwnership } from './deployment-ownership.mjs';
 import { configuredWorkerCpuLimit } from './deployment-cpu-limit.mjs';
+import { wranglerDatabase } from './signin-link/database.mjs';
+import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
 
@@ -117,16 +119,17 @@ async function main() {
   // Existing stores reject bootstrap without changing their owner or settings.
   // The CLI hook claims in its own process so rer observes and links that
   // exchange. Standalone deploy:cloudflare still completes its own bootstrap.
+  const [choice] = await wranglerDatabase({ remote: true, config: "wrangler.toml" })(firstRunReviewQuery);
+  if (choice?.review !== 0 && choice?.review !== 1) throw new Error("Could not read the installation's first-run choice.");
+  const firstRunReview = choice.review === 1;
   if (!flags.get("result-file")) {
-    const claimed = await fetch(`https://${config.appHost}/auth/bootstrap`, {method:'POST',redirect:'manual',headers:{Origin:`https://${config.appHost}`,'Content-Type':'application/json'},body:JSON.stringify({token:config.setupToken,displayName:config.setupOperatorDisplayName})});
-    await claimed.body?.cancel();
-    if (![303,409].includes(claimed.status)) throw new Error('Owner bootstrap failed after deployment. Inspect the auth configuration.');
+    await claimDeploymentOwner(`https://${config.appHost}`, config, firstRunReview);
   }
   // An in-zone page host on a zone route whose record is still DNS-only reaches the record's origin, not Lamp.
   const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(ownership.api, config.pageHost) : undefined;
   const page = zoneRoute?.proxied === false ? { state: "not-proxied" } : await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
   if (page.state === "not-proxied") console.log(`Page host ${config.pageHost} is the Workers route ${config.pageHost}/* on ${zoneRoute.zone}, but its DNS record is not proxied: skipped.`);
-  if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment, origin: `https://${config.appHost}` }) + '\n', { mode: 0o600, flag: 'wx' });
+  if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment, firstRunReview, origin: `https://${config.appHost}` }) + '\n', { mode: 0o600, flag: 'wx' });
   console.log(`Deployment smoke check passed for ${config.appHost}.`);
   const closing = {
     detached: `Sign in at https://${config.appHost} (page host ${config.pageHost} is detached).`,
