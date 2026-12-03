@@ -105,6 +105,20 @@ async function snapshot(path, value) {
   await writeFile(path, JSON.stringify(value, null, 2) + "\n");
 }
 
+async function migrationInventory(old, current, directory) {
+  const names = async (source) => (await readdir(join(source, directory)))
+    .filter((name) => name.endsWith(".sql")).sort();
+  const previous = await names(old);
+  const next = await names(current);
+  for (const name of previous)
+    assert.equal(
+      await readFile(join(current, directory, name), "utf8"),
+      await readFile(join(old, directory, name), "utf8"),
+      `applied migration ${directory}/${name} must remain immutable`,
+    );
+  return { names: next, added: next.filter((name) => !previous.includes(name)) };
+}
+
 test(
   "released populated Worker upgrades in place, retains owner authority and history, and restores its portable archive",
   { timeout: 1200000 },
@@ -180,21 +194,8 @@ test(
           ),
         );
       }
-      const oldMigrations = (await readdir(join(old, "migrations/core")))
-        .filter((p) => p.endsWith(".sql"))
-        .sort();
-      const newMigrations = (await readdir(join(current, "migrations/core")))
-        .filter((p) => p.endsWith(".sql"))
-        .sort();
-      for (const name of oldMigrations)
-        assert.equal(
-          await readFile(join(current, "migrations/core", name), "utf8"),
-          await readFile(join(old, "migrations/core", name), "utf8"),
-          `applied migration ${name} must remain immutable`,
-        );
-      const added = newMigrations.filter(
-        (name) => !oldMigrations.includes(name),
-      );
+      const core = await migrationInventory(old, current, "migrations/core");
+      const extensions = await migrationInventory(old, current, "migrations/ext");
       await migrate(old, state);
       mf = await runtime(old, state, mail);
       const data = await populate(mf, old, mail);
@@ -272,7 +273,7 @@ test(
         return declared === null ? null : (await migratedDb.prepare(`SELECT ${declared} AS value`).first()).value;
       };
       for (const [name, rows] of Object.entries(before.tables))
-        if (name !== "d1_migrations") {
+        if (name !== "d1_migrations" && name !== "lamp_ext_migrations") {
           const original = new Set(rows.flatMap((row) => Object.keys(row)));
           assert.deepEqual(
             migrated.tables[name]?.map((row) =>
@@ -293,9 +294,15 @@ test(
       );
       assert.deepEqual(
         migrated.tables.d1_migrations.map((row) => row.name),
-        newMigrations,
+        core.names,
         "only unapplied migrations were appended",
       );
+      const previousExtensions = before.tables.lamp_ext_migrations;
+      const migratedExtensions = migrated.tables.lamp_ext_migrations;
+      assert.deepEqual(migratedExtensions.slice(0, previousExtensions.length), previousExtensions,
+        "previous extension migration records remain intact");
+      assert.deepEqual(migratedExtensions.slice(previousExtensions.length).map((row) => row.name), extensions.added,
+        "only new extension migrations were appended");
       const { c, published } = await upgradedJourneys(
         mf,
         data,
@@ -357,7 +364,7 @@ test(
           .split("\n")
           .filter(Boolean),
         ownerMigration,
-        addedMigrations: added,
+        addedMigrations: core.added,
         previousVersion: JSON.parse(
           await readFile(join(old, "RELEASE.json"), "utf8"),
         ).version,

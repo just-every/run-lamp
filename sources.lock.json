@@ -11280,7 +11280,7 @@
       "executable": false
     },
     "tests/release/upgrade.test.mjs": {
-      "sha256": "30f9dac728f56ccbb44ed4b39a3d23b6ed8acd7ee4a13ccbffec63d19e3863f7",
+      "sha256": "ed8b83a9bec6731a78966d1bf91234cf42e19b38fee55a41bb53ccd6771ebb1d",
       "executable": false
     },
     "tests/release/verify.mjs": {
