@@ -5,6 +5,25 @@ import type { Session } from '@runeditrun/rer/modules/operator-auth';
 // D1 boundary, including the provider link and generation that admitted it.
 type PinnedSession = Session & { providerPin?: { id: string; issuer: string; clientId: string; linkedAt: number } };
 export function sessionAuthority(session: Session, deactivatedSelfVersion?: number) {
+  return authorityForSession(session, "o.role IN ('owner','admin')", deactivatedSelfVersion);
+}
+
+/** Only the reserved agent that rer provisioned in this installation. A
+ * matching email alone, a dev persona or an ordinary team member confers no
+ * import authority. All other app permissions keep their existing roles. */
+export function statuspageAgentAuthority(session: Session, installationId: string, owner: { id: string; version: number }) {
+  const live = authorityForSession(session, `o.role='member' AND o.email='operator@rer.invalid' AND s.kind='native'
+      AND EXISTS(SELECT 1 FROM oa_tokens t WHERE t.id=s.source_token_id AND t.operator_id=o.id AND t.kind='magic')
+      AND EXISTS(SELECT 1 FROM oa_auth_audit a WHERE a.actor_id='rer signin --as operator' AND a.action='operator:rer-added' AND a.value=o.id)`);
+  return {
+    sql: `(${live.sql}) AND EXISTS(SELECT 1 FROM lamp_sign_in_owner i JOIN oa_operators o ON o.id=i.id
+      WHERE i.id=? AND o.version=? AND o.role='owner' AND o.status='active')
+      AND NOT EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=0)`,
+    params: [...live.params, owner.id, owner.version, installationId],
+  };
+}
+
+function authorityForSession(session: Session, role: string, deactivatedSelfVersion?: number) {
   const pin = (session as PinnedSession).providerPin;
   const provider = pin ? {
     sql: `EXISTS(SELECT 1 FROM oa_provider_session_pins pin JOIN oa_identity_providers provider ON provider.provider_id=pin.provider_id
@@ -17,7 +36,7 @@ export function sessionAuthority(session: Session, deactivatedSelfVersion?: numb
     : { sql: "o.status='inactive' AND o.version=? AND EXISTS(SELECT 1 FROM oa_operators recovery WHERE recovery.id<>o.id AND recovery.role='owner' AND recovery.status='active')", params: [deactivatedSelfVersion] };
   return {
     sql: `EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id
-      WHERE s.id=? AND o.id=? AND s.kind=? AND s.operator_version=? AND o.role IN ('owner','admin')
+      WHERE s.id=? AND o.id=? AND s.kind=? AND s.operator_version=? AND ${role}
       AND s.revoked_at IS NULL AND s.expires_at>unixepoch('subsec')*1000 AND ${person.sql}
       AND ${provider.sql}
       AND (s.kind<>'oidc' OR EXISTS(SELECT 1 FROM oa_provider_sessions p JOIN oa_auth_settings settings ON settings.singleton=1

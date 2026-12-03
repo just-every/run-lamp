@@ -2165,3 +2165,13 @@ dispatch per alert (431 on ChargeDesk's Lamp in three days). With no sender boun
 email and logs that once; Slack and Teams operator alerts still post. Rows already held that way are not dropped:
 dispatch leaves them unclaimed while mail is off, Overview folds them into one "Mail is off" line, and once a sender
 is bound they get a fresh retry budget and send with the bound sender's From address.
+
+
+## The company’s agent moves in from Statuspage (MOVE-001, MOVE-013)
+
+The approved installation’s rer agent uses its separate, audited native member
+account for Statuspage import. A valid current session and the installation’s
+import setting apply to each batch. The agent can stage, review, apply, replay
+and undo without an owner browser. The plan still binds the exact reviewed
+source and current Lamp data. The original subscriber CSV preserves consent
+and component choices alongside the verified public-page responses.

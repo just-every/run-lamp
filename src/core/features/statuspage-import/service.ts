@@ -52,14 +52,14 @@ export interface MoveInHooks {
 
 /** The kit evaluates this in D1 before and after every batch: a signed-out or
  * removed operator stops an import at its next batch. */
-function importContext(db: D1Database, actor: MoveInActor, namespace = "statuspage", principalId = actor.operator.id): D1ImportContext {
+function importContext(db: D1Database, actor: MoveInActor, namespace = "statuspage", principalId = actor.operator.id, authority?: D1Sql): D1ImportContext {
   return {
     destination: DESTINATION, namespace, mappingVersion: "1",
     storage: { database: db as never, targets: attributedStatuspageTargets(actor.operator.id) },
     batchSize: 4, maxBatches: 3, reversalPolicy: "preserve-conflicts",
     authorization: {
       principalId,
-      predicate: () => sessionAuthority(actor),
+      predicate: () => authority ?? sessionAuthority(actor),
     },
   };
 }
@@ -95,11 +95,11 @@ const artifactIdentity = (plan: ImportPlan | { artifacts: Array<{ name: string; 
 export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks, options: { apiOrigin?: string; capturePublicFeeds?: (source: StatusFeedVendor, publicUrl: string) => Promise<SavedFile[]> } = {}) {
   /** An import Move in made before the door (the operator's own, by its source
    * namespace) or a door import of a listed source, under the session's authority. */
-  async function jobOf(id: string, actor: MoveInActor) {
+  async function jobOf(id: string, actor: MoveInActor, authority?: D1Sql, legacyPrincipal = actor.operator.id) {
     const row = await db.prepare(`SELECT j.namespace,j.principal_id,d.id AS plan_id,d.fingerprint,d.namespace AS source FROM ik_jobs j LEFT JOIN ik_door_plans d ON d.job_id=j.id WHERE j.id=? AND j.destination=?`).bind(id, DESTINATION).first<{ namespace: string; principal_id: string; plan_id: string | null; fingerprint: string | null; source: string | null }>();
     // A door import's principal is the installation's owner; any owner session reads it.
-    if (row?.plan_id && row.source && isImportSource(row.source)) return { context: importContext(db, actor, row.namespace, row.principal_id), door: { planId: row.plan_id, fingerprint: row.fingerprint!, namespace: row.source } };
-    if (row && !row.plan_id && row.principal_id === actor.operator.id && isImportSource(row.namespace)) return { context: importContext(db, actor, row.namespace), door: null };
+    if (row?.plan_id && row.source && isImportSource(row.source)) return { context: importContext(db, actor, row.namespace, row.principal_id, authority), door: { planId: row.plan_id, fingerprint: row.fingerprint!, namespace: row.source } };
+    if (row && !row.plan_id && row.principal_id === legacyPrincipal && isImportSource(row.namespace)) return { context: importContext(db, actor, row.namespace, row.principal_id, authority), door: null };
     throw new Error("Import not found.");
   }
   async function contextForJob(id: string, actor: MoveInActor) {
@@ -214,8 +214,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     return { ...report, dispositions: report.dispositions.filter((row) => !(row.targetKind === "subscriber" && expired.has(row.targetId))), expiredSubscribers: expired.size };
   }
 
-  async function result(id: string, actor: MoveInActor): Promise<MoveInResult> {
-    const { context, door } = await jobOf(id, actor);
+  async function result(id: string, actor: MoveInActor, authority?: D1Sql, legacyPrincipal?: string): Promise<MoveInResult> {
+    const { context, door } = await jobOf(id, actor, authority, legacyPrincipal);
     const job = await readD1ImportJob(id, context);
     const { plan } = await stored(id, context);
     const cutover = await readCutover(db, job.id, moveInPlan(plan));
@@ -277,10 +277,10 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
      * import the operator made and did not undo): Move in reports it as already
      * imported and changes nothing, as it always has. Door imports carry their own
      * kit namespace, so only those earlier imports match. */
-    async importedBefore(bytes: Uint8Array, namespace: string, actor: MoveInActor) {
-      const context = importContext(db, actor, namespace);
+    async importedBefore(bytes: Uint8Array, namespace: string, actor: MoveInActor, authority?: D1Sql, legacyPrincipal = actor.operator.id) {
+      const context = importContext(db, actor, namespace, legacyPrincipal, authority);
       await assertAuthority(context);
-      const rows = (await db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination=? AND namespace=? AND state NOT IN ('undone','rolled_back') ORDER BY rowid DESC").bind(actor.operator.id, DESTINATION, namespace).all<{ id: string }>()).results;
+      const rows = (await db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination=? AND namespace=? AND state NOT IN ('undone','rolled_back') ORDER BY rowid DESC").bind(legacyPrincipal, DESTINATION, namespace).all<{ id: string }>()).results;
       if (!rows.length) return null;
       const {input,read} = await readDoorExport(bytes);
       if (namespace!==input.source) return null;
@@ -288,7 +288,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       for (const row of rows) {
         const { plan } = await stored(row.id, context);
         if (artifactIdentity(plan) !== identity) continue;
-        const current = await result(row.id, actor);
+        const current = await result(row.id, actor, authority, legacyPrincipal);
         return { report: { ...current.report, state: "already imported" }, jobId: row.id };
       }
       await assertAuthority(context);
@@ -310,12 +310,12 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     },
     /** The dry-run report of a door plan, from the plan the owner reviews. A
      * plan whose import already finished reads as already imported. */
-    async planReport(plan: ImportPlan, jobId: string | null, actor: MoveInActor) {
+    async planReport(plan: ImportPlan, jobId: string | null, actor: MoveInActor, authority?: D1Sql) {
       if (jobId) {
-        const current = await result(jobId, actor);
+        const current = await result(jobId, actor, authority);
         if (current.job.state === "completed") return { report: { ...current.report, state: "already imported" }, jobId };
       }
-      await assertAuthority(importContext(db, actor));
+      await assertAuthority(importContext(db, actor, "statuspage", actor.operator.id, authority));
       return { report: reportFromPlan(plan) };
     },
     async resume(id: string, actor: MoveInActor) {

@@ -1461,10 +1461,11 @@ Core · published · **partial** · Cites BASE-SECRET-001
 **Requirement.** Move in previews a switch from Statuspage, Better Stack, Instatus or Sorry before writing Lamp records, and applies only the exact source and page state the owner reviewed.
 
 **Acceptance.**
-1. The owner can supply a source API key and page identity or saved responses; source credentials are read once from the source's fixed origin and never stored.
+1. The owner can supply a source API key and page identity or saved responses. Source credentials are read once from the source's fixed origin and never stored. For Statuspage, Lamp accepts the original subscriber CSV with the same page’s verified visibility and components.
 2. The dry run counts every component, group, incident and its updates, maintenance window, subscriber and exposed notice or update template as imported, changed, skipped or refused, with reasons, and writes no record. For Sorry, the dry run and saved job also account for every supplied field path as mapped, changed, raw-only, deleted or refused, with a reason and next action; unknown nested fields, shortened text and unsupported resource files cannot be silently ignored.
 3. Changing either the source or Lamp page after review refuses application and requires a fresh dry run.
 4. A dry run names each excess subscriber over a SUB-020 channel capacity and refuses excess rows; an over-limit apply writes nothing until a narrowed review fits.
+5. A rer agent signed in under its own identity can stage, preview, apply, replay and undo a Statuspage move under the installation’s existing approval. The import applies its reviewed fingerprint.
 
 **Evidence.** `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/cutover-browser.test.mjs`, `tests/e2e/cutover-browser.test.mjs`
 **Gap.** Old cited evidence asserts Dry run leaves components unwritten; Changed source refuses apply; Changed target refuses apply and names the stale review; Stale-target refusal leaves no import job. Unasserted: Each named provider accepts API-key and saved-response input; Source credential is read once from fixed source origin; Source credential is never stored; Dry run counts every source category before application; Dry run leaves every other table unwritten; Each imported/changed/skipped/refused item has a named reason; Each channel capacity excess is named; Excess subscribers are refused during dry run; An over-limit apply writes nothing.

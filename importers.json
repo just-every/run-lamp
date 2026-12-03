@@ -32,12 +32,12 @@
         "file",
         "key"
       ],
-      "export": "Save the page and access groups, component groups and components, incidents and scheduled incidents with updates, and separate active, unconfirmed, quarantined and unsubscribed subscriber responses from the Statuspage management API. Include per-component uptime objects for the date ranges to keep. Select Statuspage on Move in or run node scripts/move-in-statuspage.mjs --responses DIRECTORY.",
+      "export": "Use Statuspage Export subscribers to download the original CSV. Supply it with the same public page's visibility, components and optional history responses from the Management API. Lamp also accepts the separate subscriber state listings from that API.",
       "status": "documented format",
       "evidence": {
         "link": "evidence:tools/statuspage-move-in.md",
-        "sha256": "0a89ae06effe5cf7182f7dc22ec3df6113a1f64d2216d27b310f1cac5ad839d2",
-        "size": 13384,
+        "sha256": "eccfb14be1c79561407cf3a36df442a88715d3bc5f87548b343892db56ba48ab",
+        "size": 15080,
         "sourceRepository": "https://github.com/just-every/run-lamp.git",
         "sourceRevision": "86e0869c5e37d9a8fce34b150668602ed5c167bf",
         "sourcePath": "tools/statuspage-move-in.md",

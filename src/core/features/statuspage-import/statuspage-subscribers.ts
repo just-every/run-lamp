@@ -6,7 +6,7 @@ import type { SourceSubscriber } from "./source";
 
 const labels = { email: "Email", sms: "SMS / phone", webhook: "Webhook" } as const;
 
-function smsNumber(source: SourceSubscriber) {
+export function smsNumber(source: Pick<SourceSubscriber, "phone_number" | "phone_country" | "display_phone_number">) {
   // The documented display field includes the international prefix, even when
   // phone_number is a national number such as 202-555-0105.
   const compact = (value: string | null | undefined) => (value ?? "").replace(/[\s().-]/gu, "");
@@ -83,7 +83,7 @@ export function mapStatuspageSubscriber(
   const state = cohort === "active" ? "active" : cohort === "unconfirmed" ? "pending" : "deactivated";
   const selected = [...new Set(source.components ?? [])];
   const available = selected.filter(code => components.has(code));
-  const unknownScope = !incidentScope && !Array.isArray(source.components);
+  const unknownScope = !incidentScope && (!Array.isArray(source.components) || !!source.component_matrix && !selected.length);
   const missingComponents = available.length !== selected.length;
   const choices = JSON.stringify([mode, cohort, unknownScope ? null : [...selected].sort(), mode === "webhook" ? email : null]);
   const previous = seen.get(destination);
@@ -95,7 +95,7 @@ export function mapStatuspageSubscriber(
   if (incident && (source.quarantined_at || source.purge_at) && snapshot.destinations.get(destination) !== id) {
     return skip("Quarantined incident follower at the source.");
   }
-  if (state !== "deactivated" && unknownScope) return suspendOrSkip("Missing component choices; whole-page consent cannot be inferred.");
+  if (state !== "deactivated" && unknownScope && !(state === "pending" && source.component_matrix)) return suspendOrSkip("Missing component choices; whole-page consent cannot be inferred.");
   if (state !== "deactivated" && missingComponents) return suspendOrSkip("A selected component is missing; preferences cannot be broadened.");
   if (mode === "sms" && state !== "deactivated") {
     try { validateSmsPhone(address, snapshot.smsCountries); }
@@ -108,7 +108,7 @@ export function mapStatuspageSubscriber(
   }
   snapshot.destinations.set(destination, id);
 
-  const reason = cohort === "quarantined" ? "Quarantined at Statuspage" : cohort === "unsubscribed" ? "Unsubscribed at Statuspage" : null;
+  const reason = state === "deactivated" ? `${cohort[0].toUpperCase()}${cohort.slice(1)} at Statuspage` : null;
   const sourceCreated = source.created_at ? new Date(source.created_at).toISOString() : prior?.created_at ?? asOf;
   // The native pending clock controls confirmations and erasure. A fresh
   // window preserves the pending record through the move without mailing it.
@@ -116,7 +116,7 @@ export function mapStatuspageSubscriber(
   const details = [state === "active" ? "Carried as subscribed with the same scope. Import sends nothing."
     : state === "pending" ? "Retained as pending. Lamp’s 72-hour confirmation window starts at import; original creation stays in the source. No invitation sent."
     : `${reason}. Retained as deactivated.`];
-  if (unknownScope || missingComponents) details.push("Component choices were missing or no longer available. The opt-out remains in force and no whole-page selection was inferred.");
+  if (unknownScope || missingComponents) details.push("Component choices were missing or no longer available. No whole-page selection was inferred.");
   if (source.purge_at) details.push("The source purge deadline is retained as history; Lamp does not schedule that deletion.");
   return { kind: "subscriber", sourceId, accounting: [{ ...item, outcome: "imported", reason: details.join(" "), subscriberState: state }], value: { tables: {
     subscribers: [{ id, channel: mode === "email" ? "email" : "webhook", destination, contact_email: mode === "webhook" ? email : null,

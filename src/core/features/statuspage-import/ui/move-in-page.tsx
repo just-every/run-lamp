@@ -23,7 +23,7 @@ const kindLabels: Record<string, string> = { group: "Component groups", componen
 /** The reviewed disposition of each channel, including records kept inactive. */
 function SubscriberChannels({ report }: { report: MoveInReport }) {
   if (!report.subscriberChannels?.length) return null;
-  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table><thead><tr><th scope="col">Subscriber channel</th><th scope="col">Read</th><th scope="col">Come across subscribed</th><th scope="col">Kept inactive</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.inactive ?? 0}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table><thead><tr><th scope="col">Subscriber channel</th><th scope="col">Read</th><th scope="col">Come across subscribed</th><th scope="col">Held</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.inactive ?? 0}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
 }
 
 function ReportTable({ report }: { report: MoveInReport }) {
@@ -38,9 +38,11 @@ function Reconciliation({ report }: { report: MoveInReport }) {
 }
 
 function ReportItems({ report }: { report: MoveInReport }) {
-  const notable = report.items.filter((item) => item.outcome !== "imported" || item.sourceOnlyFields?.length);
+  const held = (item: MoveInReport["items"][number]) => (item.outcome === "imported" || item.outcome === "changed")
+    && (item.subscriberState === "pending" || item.subscriberState === "deactivated");
+  const notable = report.items.filter((item) => item.outcome !== "imported" || held(item) || item.sourceOnlyFields?.length);
   if (!notable.length) return <p>{report.fieldLedger?.some(field => field.outcome !== "mapped") ? "Every record can be imported. Review field changes and losses below." : "Every record carries over unchanged."}</p>;
-  return <details><summary>Review details for {notable.length} record{notable.length === 1 ? "" : "s"}</summary><ul className="move-in-items">{notable.map((item) => <li key={`${item.kind}:${item.sourceId}`}><strong>{item.name}</strong> ({item.outcome}): {item.reason}</li>)}</ul></details>;
+  return <details><summary>Review details for {notable.length} record{notable.length === 1 ? "" : "s"}</summary><ul className="move-in-items">{notable.map((item) => <li key={`${item.kind}:${item.sourceId}`}><strong>{item.name}</strong> ({held(item) ? "held" : item.outcome}): {item.reason}</li>)}</ul></details>;
 }
 
 /** The same value-free ledger is available before import and on saved jobs.
@@ -178,8 +180,8 @@ export function MoveInPage() {
         </>}
         <small className="field-note">Lamp only reads from your {sourceLabel} account. The key is used for this dry run and never saved.</small></fieldset>
       {source === "sorry" && <fieldset><legend>Or from the public status page</legend><p>No key is needed. Read published components and full notice history, including maintenance. Public pages never supply subscribers.</p><label className="form-label">Sorry public page URL<input type="url" value={publicUrl} autoComplete="off" placeholder="https://status.example.com" onChange={event => { setPublicUrl(event.target.value.trim()); setPreview(null); setFiles([]); }} /></label></fieldset>}
-      <fieldset><legend>Or from saved API responses</legend><SavedResponsesHelp source={source} />
-        <label className="form-label">Saved responses<input ref={fileInput} key={source} type="file" multiple accept="application/json,.json" onChange={(event) => void chooseFiles(event.target.files)} /></label>{files.length > 0 && <p>{files.length} file{files.length === 1 ? "" : "s"} selected.</p>}</fieldset>
+      <fieldset><legend>Or from saved files</legend><SavedResponsesHelp source={source} />
+        <label className="form-label">Saved responses<input ref={fileInput} key={source} type="file" multiple accept={source === "statuspage" ? ".csv,text/csv,application/json,.json" : "application/json,.json"} onChange={(event) => void chooseFiles(event.target.files)} /></label>{files.length > 0 && <p>{files.length} file{files.length === 1 ? "" : "s"} selected.</p>}</fieldset>
       {source === "betterstack" && <label className="checkbox-label"><input type="checkbox" checked={publicAccessAcknowledged} onChange={event => { setPublicAccessAcknowledged(event.target.checked); setPreview(null); }} /> This Better Stack page is public, with no password, IP allow-list or visitor sign-in. Lamp cannot carry those restrictions over.</label>}
       {source === "instatus" && <label className="checkbox-label"><input type="checkbox" checked={publicAccessAcknowledged} onChange={event => { setPublicAccessAcknowledged(event.target.checked); setPreview(null); }} /> This Instatus page and its history are public, with no private, allow-list or audience restrictions. Lamp cannot carry those restrictions over.</label>}
       {source === "sorry" && <label className="checkbox-label"><input type="checkbox" checked={publicAccessAcknowledged} onChange={event => { setPublicAccessAcknowledged(event.target.checked); setPreview(null); }} /> This Sorry page and supplied history are published and unrestricted. Lamp cannot preserve private-page access rules.</label>}

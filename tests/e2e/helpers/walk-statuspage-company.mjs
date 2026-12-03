@@ -2,8 +2,33 @@
 // scripts/move-in-statuspage.mjs. Reads the real operator and public pages.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { openLocalOwner } from '../../../scripts/move-in-statuspage.mjs';
+import { readFile } from 'node:fs/promises';
 import { captureFiles, checkCompanyRecords, checkPublicCompany, nativeInventory, sourceInventory } from './statuspage-company-records.mjs';
+
+const timeout = 5 * 60_000;
+
+// rer dev owns this private file. Pass the fragment directly to Chromium;
+// browser errors during entry may include the URL and must stay private.
+async function openLocalOwner(browser) {
+  const entry = new URL((await readFile('.rer/local/open-url', 'utf8')).trim());
+  if (entry.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(entry.hostname)) {
+    throw new Error('Start the local checkout with rer dev on a loopback address.');
+  }
+  const page = await browser.newPage();
+  page.setDefaultTimeout(timeout);
+  try {
+    await page.goto(entry.href);
+    await page.waitForURL(url => url.origin === entry.origin && ['/setup', '/app'].includes(url.pathname));
+  } catch {
+    throw new Error('Local owner sign-in failed. Restart rer dev and retry.');
+  }
+  if (new URL(page.url()).pathname === '/setup') {
+    await page.getByRole('button', { name: "Skip, I'll fill it in", exact: true }).click();
+    await page.getByRole('button', { name: 'Open Lamp', exact: true }).click();
+    await page.waitForURL(url => url.pathname === '/app');
+  }
+  return { page, origin: entry.origin };
+}
 
 const browser = await chromium.launch({ executablePath: process.env.LAMP_CHROMIUM_PATH, headless: true });
 try {

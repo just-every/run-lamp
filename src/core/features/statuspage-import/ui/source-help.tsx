@@ -50,7 +50,8 @@ export function PageFinder({ source, apiKey, onChoose }: { source: "betterstack"
 
 export function SavedResponsesHelp({ source }: { source: Source }) {
   return <div className="setup-guide">
-    <p>Only if you already have them: unchanged JSON files saved from the {source === "betterstack" ? "Better Stack" : source === "instatus" ? "Instatus" : source === "sorry" ? "Sorry" : "Statuspage"} API. Most people use the account option above instead. Select all the files together, then choose <strong>Run dry run</strong>.{source === "instatus" && " Enter your Instatus page ID above as well."}</p>
+    {source === "statuspage" && <p>Select the original CSV from <a href="https://support.atlassian.com/statuspage/docs/export-subscribers/" {...external}>Statuspage Export subscribers</a> together with the same page’s visibility and component responses. Use either the CSV or the subscriber API responses.</p>}
+    <p>You can also use unchanged JSON files saved from the {source === "betterstack" ? "Better Stack" : source === "instatus" ? "Instatus" : source === "sorry" ? "Sorry" : "Statuspage"} API. Most people use the account option above instead. Select all the files together, then choose <strong>Run dry run</strong>.{source === "instatus" && " Enter your Instatus page ID above as well."}</p>
     <details><summary>See required files</summary><p>{source === "sorry"
       ? "sorry-status.json (public) or sorry-page.json (with a key), sorry-components.json, sorry-notices.json and each notice's detail file. Only files saved with a key may include sorry-subscribers.json."
       : source === "instatus"

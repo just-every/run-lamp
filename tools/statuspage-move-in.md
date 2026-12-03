@@ -69,16 +69,11 @@ The receipt also identifies populated provider-only fields on each record. Compo
 
 ## Run the local trial
 
-After starting the checkout with `rer dev`, run the same owner workflow that accepts the company's files.
+Start with the company answers in a disposable local installation. Use
+[Move in](../docs/moving-in.md#statuspage) to select the untouched Statuspage
+files. For a deployed rehearsal installation, the same files can be passed to
+the agent command with the installation's rer agent sign-in.
 
-```sh
-node scripts/move-in-statuspage.mjs --responses tests/fixtures/statuspage/nacre
-```
-
-Review the counts, IDs and reasons in the dry run. Supply its fingerprint to apply that plan. If the checkout already has company data, take the local restore point described in [Run locally](../RUN-LOCALLY.md) before applying.
-
-```sh
-node scripts/move-in-statuspage.mjs --responses tests/fixtures/statuspage/nacre --apply "$reviewed_fingerprint"
-```
-
-Compare the returned job with a repeat of the same capture. In Lamp, check Settings, Components, Incidents, Maintenance and Subscribers as the owner, then read the public page and its history signed out. The trial uses saved responses and a local owner session. Source credentials and delivery-provider access are unnecessary.
+Compare the returned job with a repeat of the same capture. Check Settings,
+Components, Incidents, Maintenance and Subscribers, and open the public page
+and history signed out. Use a recorder for any configured test delivery.

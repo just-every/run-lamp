@@ -3,6 +3,7 @@ import { readComponentUptime, uptimeFilename, type StatuspageUptime } from "./co
 import { z } from "zod";
 import { captureIdentities, type CaptureOverlap } from "./capture-identities";
 import { readVisibility, visibilityFiles } from "./visibility";
+import { isSubscriberExport, readSubscriberExport } from "./subscriber-export";
 import { readFileSource } from "../../../../modules/import-kit/src/readers/index.ts";
 import type { SourceArtifact, SourceRecord } from "../../../../modules/import-kit/src/types.ts";
 
@@ -53,8 +54,11 @@ export type SourceUpdate = z.infer<z.ZodObject<typeof shapes.update>> & {
   authored_status?: null;
 };
 export type SourceIncident = Omit<z.infer<z.ZodObject<typeof shapes.incident>>, "incident_updates" | "status"> & { status: z.infer<z.ZodObject<typeof shapes.incident>>["status"] | "cancelled"; incident_updates: SourceUpdate[] };
-export type SubscriberCohort = "active" | "unconfirmed" | "quarantined" | "unsubscribed";
-export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>> & { sourceCohort?: SubscriberCohort };
+export type SubscriberCohort = "active" | "unconfirmed" | "quarantined" | "unsubscribed" | "inactive" | "suspended";
+export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>> & {
+  sourceCohort?: SubscriberCohort;
+  component_matrix?: boolean;
+};
 export type SourceTemplate = z.infer<z.ZodObject<typeof shapes.template>>;
 export type SourceTemplateGroup = z.infer<z.ZodObject<typeof shapes.templateGroup>>;
 export interface SorrySourceTemplate {
@@ -110,7 +114,11 @@ export async function readSavedResponses(files: SavedFile[], expectedPageId?: st
   }
   if (size > importLimits.maxBytes) throw new Error("Saved responses exceed the 8 MiB total limit.");
   const { artifacts: visibility, pageRecord } = await readVisibility(files, expectedPageId);
-  const dataFiles = files.filter(file => !visibilityFiles.has(file.name) && !uptimeFilename.test(file.name));
+  const subscriberExports = files.filter(isSubscriberExport);
+  const dataFiles = files.filter(file => !visibilityFiles.has(file.name) && !uptimeFilename.test(file.name) && !isSubscriberExport(file));
+  if (subscriberExports.length && dataFiles.some(file => resourceOf(file.name) === "subscribers" && !incidentSubscriberFile.test(file.name))) {
+    throw new Error("Choose the Statuspage subscriber CSV or the page subscriber API responses for this move.");
+  }
   if (!dataFiles.some((file) => resourceOf(file.name) === "components")) throw new Error("Include components.json: every import starts from the page's components.");
 
   const data: SourceData = { templates: [], templateGroups: [], groups: [], components: [], incidents: [], maintenance: [], subscribers: [], sharedComponentPositions: true };
@@ -178,6 +186,20 @@ export async function readSavedResponses(files: SavedFile[], expectedPageId?: st
     }
   }
   completeStatuspageGroups(data, headings, records, origins);
+  if (subscriberExports.length) {
+    const components = new Set(data.components.map(component => component.id));
+    for (const file of subscriberExports.sort((a, b) => a.name.localeCompare(b.name))) {
+      const read = await readSubscriberExport(file, namespace, pageRecord.sourceId, components, importLimits);
+      artifacts.push(read.artifact);
+      for (const record of read.records) {
+        const subscriber = record.payload as SourceSubscriber;
+        if (!identities.include(record, file.name, subscriber.sourceCohort)) continue;
+        origins.set(`subscriber:${record.sourceId}`, read.artifact);
+        records.push(record);
+        data.subscribers.push(subscriber);
+      }
+    }
+  }
   const uptimeFiles = files.filter(file => uptimeFilename.test(file.name));
   let otherRecords = records.length - data.subscribers.length;
   if (uptimeFiles.length) {

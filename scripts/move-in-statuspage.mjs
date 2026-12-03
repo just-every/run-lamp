@@ -1,89 +1,67 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
+import { createMoveInClient } from '../src/core/features/statuspage-import/move-in-client.ts';
 
-const timeout = 5 * 60_000;
-const usage = 'node scripts/move-in-statuspage.mjs --responses DIRECTORY [--apply REVIEWED_FINGERPRINT]';
+const usage = 'node scripts/move-in-statuspage.mjs --responses DIRECTORY [--subscriber-export FILE] [--preview]\n'
+  + 'node scripts/move-in-statuspage.mjs --undo PLAN_ID\n'
+  + 'Pipe rer signin --as operator --json into either command.';
 
-// rer dev owns this private file. Pass the fragment directly to Chromium;
-// browser errors during entry may include the URL and must stay private.
-export async function openLocalOwner(browser) {
-  const entry = new URL((await readFile('.rer/local/open-url', 'utf8')).trim());
-  if (entry.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(entry.hostname)) {
-    throw new Error('Start the local checkout with rer dev on a loopback address.');
+async function agentClient(input) {
+  const credential = input.split('\n').flatMap(line => {
+    try { return [JSON.parse(line)]; } catch { return []; }
+  }).find(row => row?.member === 'operator@rer.invalid' && typeof row.link === 'string');
+  if (!credential) throw new Error('Pass the JSON sign-in issued by rer signin --as operator.');
+  const entry = new URL(credential.link);
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(entry.hostname);
+  const token = entry.searchParams.get('token');
+  if (entry.pathname !== '/auth/confirm' || !token || entry.username || entry.password ||
+      !(entry.protocol === 'https:' || local && entry.protocol === 'http:')) {
+    throw new Error('The rer agent sign-in link is invalid.');
   }
-  const page = await browser.newPage();
-  page.setDefaultTimeout(timeout);
-  try {
-    await page.goto(entry.href);
-    await page.waitForURL(url => url.origin === entry.origin && ['/setup', '/app'].includes(url.pathname));
-  } catch {
-    throw new Error('Local owner sign-in failed. Restart rer dev and retry.');
+  const origin = entry.origin;
+  const entered = await fetch(new URL('/auth/confirm', origin), {
+    method: 'POST', redirect: 'manual', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  const cookie = entered.headers.get('set-cookie')?.split(';')[0];
+  await entered.body?.cancel();
+  if (entered.status !== 303 || !cookie) throw new Error('Rer agent sign-in was refused. Issue a fresh operator link.');
+  const session = await fetch(new URL('/auth/session', origin), { headers: { Cookie: cookie }, redirect: 'error' });
+  const identity = (await session.json()).operator;
+  if (!session.ok || identity?.email !== credential.member || identity.role !== 'member') {
+    throw new Error('The sign-in did not open rer’s agent account.');
   }
-  if (new URL(page.url()).pathname === '/setup') {
-    await page.getByRole('button', { name: "Skip, I'll fill it in", exact: true }).click();
-    await page.getByRole('button', { name: 'Open Lamp', exact: true }).click();
-    await page.waitForURL(url => url.pathname === '/app');
-  }
-  return { page, origin: entry.origin };
+  return createMoveInClient('statuspage', async (action, body) => {
+    const response = await fetch(new URL(`/api/operator/import/${action}`, origin), {
+      method: 'POST', redirect: 'error',
+      headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json', 'X-Import-Source': 'statuspage' },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? `Statuspage ${action} returned HTTP ${response.status}.`);
+    return result;
+  });
 }
 
-async function waitForOutcome(page, target) {
-  const alert = page.getByRole('alert').filter({ hasText: /\S/ });
-  const result = target.or(alert).first();
-  await result.waitFor({ state: 'visible', timeout });
-  if (await alert.isVisible()) throw new Error('Move in refused the operation. See the owner’s Move in page for the reason.');
-}
-
-export async function moveStatuspage({ page, origin }, directory, approved) {
-  const filenames = (await readdir(directory, { withFileTypes: true }))
-    .filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => entry.name).sort();
-  if (!filenames.length) throw new Error('The response directory contains no JSON files.');
-  console.error(`Reviewing ${filenames.length} saved Statuspage responses.`);
+async function moveStatuspage(client, directory, subscriberExport, preview) {
+  const saved = (await readdir(directory, { withFileTypes: true }))
+    .filter(entry => entry.isFile() && /\.(?:json|csv)$/iu.test(entry.name)).map(entry => resolve(directory, entry.name));
+  if (subscriberExport && !saved.includes(resolve(subscriberExport))) saved.push(resolve(subscriberExport));
+  if (!saved.length) throw new Error('The response directory contains no Statuspage files.');
   const start = performance.now();
-  await page.goto(new URL('/app/move-in', origin).href);
-  await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('statuspage');
-  await page.getByLabel('Saved responses', { exact: true }).setInputFiles(filenames.map(name => resolve(directory, name)));
-
-  // Stepped preparation may emit many intermediate responses. Take only the
-  // one whose reviewed report the wizard displays, including a repeated move.
-  let finalPlanResponse;
-  const capture = response => {
-    if (new URL(response.url()).pathname === '/api/operator/import/plan' && response.status() === 200) finalPlanResponse = response;
-  };
-  page.on('response', capture);
-  try {
-    await page.getByRole('button', { name: 'Run dry run', exact: true }).click();
-    await waitForOutcome(page, page.getByRole('heading', { name: /^(Dry run|Already imported)$/ }));
-  } finally {
-    page.off('response', capture);
-  }
-  const reviewed = await finalPlanResponse?.json();
-  if (!reviewed?.report) throw new Error('The owner page did not return a reviewed plan.');
-  const { fingerprint, report } = reviewed;
-  const receipt = {
-    state: report.state, fingerprint, counts: report.counts, childCounts: report.childCounts, subscriberChannels: report.subscriberChannels,
-    exceptions: report.items.filter(item => item.outcome !== 'imported' || item.sourceOnlyFields?.length || (item.subscriberState && item.subscriberState !== 'active'))
-      .map(({ kind, sourceId, outcome, subscriberState, reason }) => ({ kind, sourceId, outcome, subscriberState, reason })),
-    limits: report.limits, unavailableAddresses: report.unavailableAddresses, reviewSeconds: secondsSince(start),
-  };
-  if (!approved) return receipt;
-  if (approved !== fingerprint) throw new Error('The reviewed fingerprint changed. Read the current dry run before applying.');
-  if (report.state === 'already imported') return { ...receipt, jobId: reviewed.jobId };
-  if (report.limits.length) throw new Error('The dry run reports a capacity limit. No import was applied.');
-
-  console.error('Applying the reviewed import and waiting for the public page.');
+  const files = await Promise.all(saved.sort().map(async path => ({ name: basename(path), text: await readFile(path, 'utf8') })));
+  const { planId, fingerprint, report, jobId } = await client.plan({ source: 'statuspage', files });
+  if (!report) throw new Error('Lamp did not return a dry run.');
+  const result = { planId, fingerprint, state: report.state, jobId, counts: report.counts, childCounts: report.childCounts,
+    subscriberChannels: report.subscriberChannels, limits: report.limits, unavailableAddresses: report.unavailableAddresses,
+    reviewSeconds: secondsSince(start) };
+  if (preview || report.state === 'already imported') return result;
+  if (report.limits.length) throw new Error(report.limits.join(' '));
   const applyStart = performance.now();
-  await page.getByLabel('I reviewed what changes, is skipped or is refused.').check();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await waitForOutcome(page, page.getByRole('heading', { name: 'Imported', exact: true }));
-  const result = page.locator('section[aria-labelledby="move-in-result"]');
-  const link = await result.getByRole('link', { name: 'Read Cutover', exact: true }).getAttribute('href');
-  const jobId = new URL(link, origin).searchParams.get('job');
-  if (!jobId) throw new Error('The completed import has no job identity.');
-  return { ...receipt, state: 'completed', jobId, applyAndPublishSeconds: secondsSince(applyStart) };
+  const job = await client.apply(planId, fingerprint);
+  if (job.state !== 'completed') throw new Error(`The import is ${job.state}.`);
+  return { ...result, state: job.state, jobId: job.id, applySeconds: secondsSince(applyStart) };
 }
 
 function secondsSince(start) {
@@ -91,21 +69,23 @@ function secondsSince(start) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { responses: { type: 'string' }, apply: { type: 'string' }, help: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: {
+    responses: { type: 'string' }, 'subscriber-export': { type: 'string' }, preview: { type: 'boolean' },
+    undo: { type: 'string' }, help: { type: 'boolean' },
+  } });
   if (values.help) { console.log(usage); return; }
-  if (!values.responses) throw new Error(usage);
-  const browser = await chromium.launch({ executablePath: process.env.LAMP_CHROMIUM_PATH, headless: true });
-  try {
-    const owner = await openLocalOwner(browser);
-    console.log(JSON.stringify(await moveStatuspage(owner, values.responses, values.apply), null, 2));
-  } finally { await browser.close(); }
+  if (Boolean(values.responses) === Boolean(values.undo) || values.undo && (values.preview || values['subscriber-export'])) throw new Error(usage);
+  if (process.stdin.isTTY) throw new Error(usage);
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  const client = await agentClient(input);
+  const result = values.undo ? await client.undo(values.undo)
+    : await moveStatuspage(client, values.responses, values['subscriber-export'], values.preview);
+  console.log(JSON.stringify(result, null, 2));
 }
 
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  main().catch(error => {
-    // Playwright diagnostics can carry navigated addresses. Keep owner-entry
-    // fragments, directory contents and subscriber destinations out of stderr.
-    console.error(error.message.replace(/https?:\/\/[^\s"'<>]+/g, '[address withheld]'));
-    process.exitCode = 1;
-  });
-}
+main().catch(error => {
+  // URLs in transport failures may contain a credential.
+  console.error(error.message.replace(/https?:\/\/[^\s"'<>]+/g, '[address withheld]'));
+  process.exitCode = 1;
+});
