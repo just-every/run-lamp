@@ -1,4 +1,4 @@
-import { AuthError, createOperatorAuth, normalizeEmail, type AuthConfig } from '@runeditrun/rer/modules/operator-auth';
+import { AuthError, createAuthHandler, createOperatorAuth, normalizeEmail, type AuthConfig } from '@runeditrun/rer/modules/operator-auth';
 import type { AppBindings } from '../../app/types';
 import { productMailOff } from '../../app/mail';
 import type { MailSender } from '../mail';
@@ -63,6 +63,15 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
     ...auth,
     ...(ownerLink ? { emailSignInAvailable: true, requestMagicLink: ownerLink } : {}),
     ownerProfile: profile,
+    proveOwnerMail(request: Request) {
+      const relay = ownerMail ?? mail;
+      const proof = createOperatorAuth({
+        db: env.DB, config: { ...config, MAIL_FROM: env.MAIL_FROM_ADDRESS }, mailProofDeployment: env,
+        clientIp: request => request.headers.get('CF-Connecting-IP') ?? '',
+        ...(env.MAIL_PROVIDER === 'rer' && relay?.configured ? { mailSender: baseMailSender(relay, 'owner-proof') } : {}),
+      });
+      return createAuthHandler(proof)(request);
+    },
     changeEmail: undefined,
     async changeDisplayName(request: Request, input: { displayName: string }) {
       return (await profile.change(request, input)).operator;

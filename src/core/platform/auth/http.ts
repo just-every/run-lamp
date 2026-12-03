@@ -26,6 +26,9 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
   try {
     // Google and Okta set up in Settings are composed in before Base builds its providers.
     const stored=await services.signIn.composed(),auth=await services.signInAuth(request),config=authConfig(env,stored),url=new URL(request.url);
+    if (url.pathname === '/auth/rer-mail-proof') {
+      return await auth.proveOwnerMail(request) ?? new Response('Not found', { status: 404 });
+    }
     const profile = await ownerProfileResponse(request, url, auth.ownerProfile, config, async () => !await services.signIn.requiredProvider());
     if (profile) return profile;
     const signedIn = await signedInOwnerRedirect(request, auth);
