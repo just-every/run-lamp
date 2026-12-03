@@ -725,7 +725,7 @@ test('A deliberate mail-off deployment passes native configuration and Base pref
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test('Mail-off keeps email unavailable, operator alerts pending and status work usable without exposing hosted sign-in shortcuts', { timeout: 120_000 }, async () => {
+test('Mail-off keeps email unavailable, queues no operator alert email, folds held alerts into one line and keeps status work usable without exposing hosted sign-in shortcuts', { timeout: 120_000 }, async () => {
   const built = await buildMailWorker({ entryPoints: ['tests/e2e/rer-mail-off.worker.ts'] });
   const state = await mkdtemp(join(tmpdir(), 'synthetic-lamp-off-'));
   const secret = 'synthetic-lamp-session-secret-aaaaaaaaaaaa', session = randomBytes(32).toString('base64url');
@@ -822,8 +822,19 @@ test('Mail-off keeps email unavailable, operator alerts pending and status work 
     assert.equal(live.page.ok, true, 'the public page remains checked independently');
     assert.equal((await call('/__test/clock', { now: now + 7500000 }, 'PUT')).status, 204);
     assert.equal((await call('/__test/tick')).status, 204);
-    const held = (await (await call('/api/app/overview/follow-ups')).json()).followUps;
-    assert.ok(held.some(row => row.kind === 'notification-dispatch' && row.failure), JSON.stringify(held));
+    // The overdue incident raised its operator alert; with no sender bound no email row is queued for it.
+    const followUps = async () => (await (await call('/api/app/overview/follow-ups')).json()).followUps;
+    assert.ok((await followUps()).some(row => row.kind === 'next-update'), 'the overdue obligation itself stays on Overview');
+    assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM notification_outbox WHERE kind='operator-alert'").first()).count, 0);
+    // Alerts an earlier release held (no From, failed for the unavailable sender) fold into one line and stay unclaimed.
+    for (const id of ['synthetic-held-1', 'synthetic-held-2']) await db.prepare(`INSERT INTO notification_outbox(id,kind,aggregate_id,payload_json,available_at,attempts,locked_at,completed_at,failed_at,last_error,created_at,updated_at)
+      VALUES(?,'operator-alert',?,?,?,8,NULL,NULL,?,'mail.sender.v1 is unavailable.',?,?)`).bind(id, `synthetic/${id}`, JSON.stringify({ from: '', recipients: [owner], title: 'Synthetic held alert', text: 'Synthetic held alert' }),
+      new Date(now).toISOString(), new Date(now).toISOString(), new Date(now).toISOString(), new Date(now).toISOString()).run();
+    assert.equal((await call('/__test/tick')).status, 204);
+    const held = await followUps();
+    assert.equal(held.filter(row => row.kind === 'mail-off').length, 1, JSON.stringify(held));
+    assert.ok(!held.some(row => row.kind === 'notification-dispatch'), 'held alerts are not listed one row each');
+    assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM notification_outbox WHERE kind='operator-alert' AND completed_at IS NULL AND locked_at IS NULL").first()).count, 2);
     const delivery = (await (await call('/api/app/deliveries')).json());
     assert.equal(delivery.mail.provider, 'none'); assert.equal(delivery.mail.local, false);
     assert.equal(delivery.localConfirmationAllowed, false);

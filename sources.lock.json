@@ -9604,7 +9604,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "7418f7826d594c0ad0a6c6f9174a8069682594cc842fa7e0b668b2b25c6b2016",
+      "sha256": "5c93e7c0b26433c0017612d115952c36af5eedbedaeb6b35f6ff96693d851870",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {
