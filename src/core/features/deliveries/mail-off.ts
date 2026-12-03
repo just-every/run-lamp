@@ -16,7 +16,7 @@ const payloadKey = (alias: string, key: string) => `CASE WHEN json_valid(${alias
 /** A row held while no sender was bound: an unsent operator alert that failed for the missing sender and has
  * not been released since. */
 export const heldOperatorAlertSql = (alias: string) => `${alias}.kind='operator-alert' AND ${alias}.completed_at IS NULL
-  AND ${alias}.last_error='${MAIL_SENDER_UNAVAILABLE}' AND ${payloadKey(alias, HELD_RELEASED_AT)} IS NULL`;
+  AND ${alias}.last_error IS '${MAIL_SENDER_UNAVAILABLE}' AND ${payloadKey(alias, HELD_RELEASED_AT)} IS NULL`;
 
 /** An operator dismissed this row's dispatch failure on Overview (any occurrence): it is never mailed. */
 export const dismissedOperatorAlertSql = (alias: string) =>
