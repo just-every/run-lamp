@@ -44,7 +44,7 @@ This records the built lifecycle behind MOVE-001 to MOVE-006; it adds no accepta
 
 | Lifecycle | Status and existing evidence |
 | --- | --- |
-| Opt-in and revocation | Built. The owner setting is off by default. A Business-configured first owner claim, or a later claim/sign-in while no setting row exists, can enable it; an existing owner choice is preserved (`door-claim.ts`, `door.repository.ts`). Key revocation is permanent. The seeded grant journey proves off/anonymous refusal, explicit opt-in and revoked/disabled refusal. |
+| Opt-in and revocation | Built. The owner setting is off by default. A Business-configured first owner claim enables it, and the scheduler retries if the claim committed without a setting row; an existing owner choice is preserved (`door-claim.ts`, `door.repository.ts`). Key revocation is permanent. The seeded grant journey proves off/anonymous refusal, explicit opt-in and revoked/disabled refusal. |
 | Uploads | Built in both mounts for all four namespaces, with chunk and complete-bundle hashes; unknown sources are refused. `tests/e2e/helpers/import-door-flow.mjs` exercises the four source namespaces and public-HTTP `checkDoor`. |
 | Plan | Built from the uploaded saved-response envelope, with source hash, reviewed fingerprint and native-page fingerprint (`door-plan.ts`). Planning retains custody/bookkeeping but makes zero native-object changes; the existing journey compares native snapshots before and after planning. |
 | Apply | Built with exact reviewed-fingerprint approval and native guards. Imported history is silent; Business subscriber rows are deactivated and held until separate cutover approval (`door-plan.ts`). The journey refuses a wrong fingerprint and premature invitations, and asserts no new notifications. |

@@ -5,11 +5,9 @@ import { createImportDoorRepository } from './door.repository';
 
 /** An install RER provisioned for a Business plan carries `RER_IMPORT_DOOR=on`
  * with its door trust. Its first owner claim opens the Business import door,
- * and so does every later owner claim answer or sign-in while the door has no
- * settings row yet, which heals a failure between the claim's commit and this
- * one. Once a row exists, the owner's own choice in Settings stands: nothing
- * here reopens a door the owner closed. Self-host deploys never set the
- * variable, so their door stays off until the owner turns it on. */
+ * and the scheduler retries a missing settings row after the claim commits.
+ * Once a row exists, the company's choice stands, including a disabled door.
+ * Standalone installations leave the variable unset. */
 export async function openDoorAtFirstClaim(bindings: AppBindings) {
   if (bindings.RER_IMPORT_DOOR !== 'on') return;
   const trust = await businessOwnerTrust(bindings);

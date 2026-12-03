@@ -33,7 +33,8 @@
       "kind": "text",
       "required": true,
       "group": "page",
-      "help": "Enter 1–120 characters."
+      "help": "Enter 1–120 characters.",
+      "businessField": "display_name"
     },
     {
       "name": "LAMP_PAGE_TAGLINE",
@@ -49,7 +50,8 @@
       "kind": "timezone",
       "required": true,
       "group": "page",
-      "default": "UTC"
+      "default": "UTC",
+      "businessField": "timezone"
     },
     {
       "name": "LAMP_ACCENT_COLOR",
@@ -57,14 +59,24 @@
       "kind": "colour",
       "required": false,
       "default": "#2563eb",
-      "group": "page"
+      "group": "page",
+      "businessField": "brand_color"
+    },
+    {
+      "name": "LAMP_FIRST_RUN",
+      "label": "First public components",
+      "kind": "text",
+      "required": false,
+      "group": "page",
+      "help": "Enter a JSON layout, for example {\"components\":[\"API\"],\"groups\":[{\"name\":\"Store\",\"components\":[\"Checkout\"]}]}. Omit to use the company's offers, or enter review to finish in the browser."
     },
     {
       "name": "SETUP_OPERATOR_EMAIL",
       "label": "Your operator email",
       "kind": "email",
       "required": true,
-      "group": "owner"
+      "group": "owner",
+      "businessField": "owner_email"
     },
     {
       "name": "OWNER_DISPLAY_NAME",
@@ -72,7 +84,8 @@
       "kind": "text",
       "required": true,
       "group": "owner",
-      "help": "Enter 1–120 characters."
+      "help": "Enter 1–120 characters.",
+      "businessField": "owner_name"
     },
     {
       "name": "LAMP_HOSTING",

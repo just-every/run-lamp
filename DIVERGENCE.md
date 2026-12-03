@@ -1,5 +1,19 @@
 # DIVERGENCE.md
 
+## Agent-completed first run — 2 December 2026
+
+The company's choice in SETUP-002 can be made during installation. Passing
+company answers authorizes Lamp to create or retain the named native owner,
+publish the page profile and initial components, and open the finished workspace
+on the owner's first sign-in. A company that asks to review the page still gets
+the website editor and its publication button. The owner asked that their agent
+finish this work before handing over a tool.
+
+The first-run check remains the publication of the real status page. The installer
+records its own completion, preserves subsequent edits, and leaves identity and
+sign-in with the native owner. The manual SETUP-002 journey and its original
+release record describe the interactive choice.
+
 ## Moving a Statuspage company into Lamp — 2 December 2026
 
 The owner wants the company's agent to move its people and history in minutes.

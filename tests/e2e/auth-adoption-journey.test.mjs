@@ -13,6 +13,7 @@ import {readDevKey,signInAs} from '@runeditrun/rer/internal/modules/operator-aut
 import {createRedaction} from '@runeditrun/rer/redaction';
 import {operatorManagementFlow} from './helpers/operator-management-flow.mjs';
 import {localPasskeyFlow} from './helpers/local-passkey-flow.mjs';
+import {installerFirstRunFlow} from './helpers/installer-first-run-flow.mjs';
 
 const owner='owner@example.test';
 const setupAccent='#486b51';
@@ -52,7 +53,7 @@ async function signOut(page,origin){
 async function denied(origin,archive){for(const path of ['/cdn-cgi/local/explorer/api/local/workers','/cdn-cgi/handler/scheduled','/.rer/local/dev-key.env','/.seed/installer/secrets.json',...(archive?['/exports/probe.rer','/probe.rer','/@fs/'+archive]:[])]){const result=await fetch(origin+path,{redirect:'manual'});assert.equal((path.startsWith('/cdn-cgi/')||path.startsWith('/.rer/')||path.startsWith('/.seed/'))?result.status===404:[403,404].includes(result.status),true,'sensitive route denied: '+path);assert.equal((await result.text()).includes('auth-journey-private-sentinel'),false);}}
 
 async function setupAndProbe(root,env,port,origin){
- await writeFile(join(root,'setup-answers.json'),JSON.stringify({LAMP_ACCENT_COLOR:setupAccent}),{mode:0o600});
+ await writeFile(join(root,'setup-answers.json'),JSON.stringify({LAMP_ACCENT_COLOR:setupAccent,LAMP_FIRST_RUN:'review'}),{mode:0o600});
  const process=spawn(globalThis.process.execPath,['node_modules/@runeditrun/rer/bin/rer.mjs','setup','--answers','setup-answers.json','--owner-email',owner,'--non-interactive','--host','localhost','--port',String(port)],{cwd:root,env,stdio:['ignore','pipe','pipe']});
  // Capture credential-bearing output without forwarding it to the test reporter.
  process.stdout.resume();process.stderr.resume();let probed=false;
@@ -250,4 +251,8 @@ test('SETUP-002 ACCESS-001 TEAM-002 TEAM-006 native rer setup, owner sign-in, in
    await operatorManagementFlow({browser,capture,proof:evidence?capture:undefined,diagnostic:message=>t.diagnostic(message)});
    await rm(join(root,'exports/probe.rer'));await rm(join(root,'probe.rer'));
  }finally{await browser?.close();await stop();await rm(root,{recursive:true,force:true});await rm(servers,{recursive:true,force:true});await rm(cache,{recursive:true,force:true});}
+});
+
+test('SETUP-002 installer answers publish the first components before owner sign-in and survive setup replay', { timeout: 900000 }, async () => {
+  await installerFirstRunFlow(journeyContext);
 });

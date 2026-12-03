@@ -40,6 +40,18 @@ and export its tag as `LAMP_SITE_PUBLISHED_RELEASE_TAG` before `rer dev` or
 
 ## Start Lamp
 
+To set up a company from its answers, save the private file in the checkout,
+then run the following commands. The [first-run guide](docs/first-run.md#set-up-from-company-answers)
+includes a complete example with a named owner, page profile and components.
+
+```sh
+chmod 600 answers.json
+rer setup --answers answers.json --non-interactive
+rer dev
+```
+
+For a local trial with an automatically prepared owner, run this command.
+
 ```sh
 rer dev
 ```

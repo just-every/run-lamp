@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { ownerSigninDigest } from '@runeditrun/rer/internal/modules/operator-auth/owner-signin-grant.mjs';
 import { database, load } from '../operator-readiness/runtime.mjs';
 import { openSnapshotCacheRuntime } from '../e2e/snapshot-cache-runtime.mjs';
-import { deploymentConfig, pageDeploymentBindingsStatement, renderWranglerToml, resourceNames, setupPageSettingsStatement } from '../../scripts/ops-config.mjs';
+import { deploymentConfig, pageDeploymentBindingsStatement, renderWranglerToml, resourceNames, setupPageSettingsStatement, stageFirstRunStatement } from '../../scripts/ops-config.mjs';
 
 const json64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 test('ordinary host configuration carries public Business trust into a read-only native owner verification', async () => {
@@ -35,7 +35,7 @@ test('ordinary host configuration carries public Business trust into a read-only
   assert.equal(deploymentConfig(standalone).importDoor,undefined);
   const env = { ...vars, MAIL_PROVIDER:'none', SESSION_SECRET:inputs.SESSION_SECRET, SETUP_TOKEN:inputs.SETUP_TOKEN,
    DB:storage.db, SNAPSHOT_CACHE:cache.namespace, SNAPSHOTS:storage.bucket };
-  let { app }=createApp(env);
+  const { app, services }=createApp(env);
   const call=(path,init={})=>app.fetch(new Request(origin+path,{...init,headers:{Host:new URL(origin).host,Origin:origin,'CF-Connecting-IP':'192.0.2.1',...init.headers}}),env);
   const grant=(patch={},key=privateKey)=>{
    const now=Math.floor(Date.now()/1000),payload={v:1,iss:issuer,aud:origin,installationId,email:inputs.SETUP_OPERATOR_EMAIL,jti:randomUUID(),iat:now,exp:now+120,action:'owner-claim-status',...patch};
@@ -69,9 +69,30 @@ test('ordinary host configuration carries public Business trust into a read-only
     return token;
   }
   const post=(path, data, session)=>call(path,{method:'POST',headers:{...(session?{Cookie:session}:{}),'Content-Type':'application/json'},body:JSON.stringify(data)});
+  // A preview has no scheduler. Its installer can resume a failed publication without
+  // asking for an owner's session or interrupting the owner's independent sign-in.
+  await storage.db.batch([
+    storage.db.prepare(setupPageSettingsStatement(config)),
+    storage.db.prepare(stageFirstRunStatement({ components: ['Ticketing'] })),
+    storage.db.prepare("CREATE TRIGGER hold_ticketing BEFORE INSERT ON components BEGIN SELECT RAISE(ABORT,'test interruption'); END"),
+  ]);
+  const retry = token => call('/auth/bootstrap', {method:'POST',
+    headers: {'Content-Type':'application/json', 'X-Lamp-Resume-First-Run':'1'},
+    body: JSON.stringify({token, displayName:'Acme Owner'})});
+  assert.equal((await retry(inputs.SETUP_TOKEN)).status, 503);
   const terminal=await post('/auth/owner-signin',{token:await ownerGrant()});
   assert.equal(terminal.status,303);
   const ownerCookie=terminal.headers.get('set-cookie').split(';')[0], email='new-owner@example.com';
+  assert.equal(await services.overview.live.firstRunComplete(),false);
+  await storage.db.prepare('DROP TRIGGER hold_ticketing').run();
+  assert.equal((await retry(randomUUID())).status,403);
+  assert.equal(await services.overview.live.firstRunComplete(),false);
+  const resumed=await retry(inputs.SETUP_TOKEN);
+  assert.equal(resumed.status,409);
+  assert.equal((await resumed.json()).error,'already_initialized');
+  assert.equal(resumed.headers.has('Set-Cookie'),false);
+  assert.equal(await services.overview.live.firstRunComplete(),true);
+  assert.deepEqual((await storage.db.prepare('SELECT name FROM components').all()).results,[{name:'Ticketing'}]);
   const earlier=await ownerGrant();
   const edited=await post('/auth/owner-profile',{email,displayName:'New Owner Name',revokeAccess:false},ownerCookie);
   assert.equal(edited.status,202);

@@ -1,6 +1,7 @@
 import { randomBytes, createPublicKey } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
+import { resolveFirstRun } from './installer/first-run.mjs';
 import { validateOwnerClaim } from './owner-claim-config.mjs';
 import setupManifest from "../rer-setup.json" with { type: "json" };
 
@@ -245,6 +246,9 @@ export function deploymentConfig(env = process.env, environment = "production", 
     pageHostRoute: route,
     appHost,
     pageName,
+    firstRun: resolveFirstRun(env.LAMP_FIRST_RUN, env.LAMP_FIRST_RUN_COMPANY && JSON.parse(env.LAMP_FIRST_RUN_COMPANY)),
+    firstRunExplicit: Boolean(optional(env.LAMP_FIRST_RUN)),
+    firstRunCompany: Boolean(env.LAMP_FIRST_RUN_COMPANY),
     pageTagline,
     pageTimezone,
     pageAccentColor,
@@ -365,6 +369,10 @@ export function setupPageSettingsStatement(config, now = new Date().toISOString(
   const conflict = ownerJustCreated ? " ON CONFLICT(id) DO UPDATE SET page_name=excluded.page_name,tagline=excluded.tagline,accent_color=excluded.accent_color,timezone=excluded.timezone,hostname=excluded.hostname,mail_from_address=excluded.mail_from_address,feed_id=CASE WHEN page_settings.feed_id = 'pending-feed-identity' OR page_settings.feed_id = '' THEN excluded.feed_id ELSE page_settings.feed_id END,updated_at=excluded.updated_at" : "";
   return `INSERT INTO page_settings (id, page_name, tagline, accent_color, timezone, hostname, feed_id, footer_credit_enabled, widget_allowed_origins, mail_from_address, created_at, updated_at) SELECT 'default', ${sqlLiteral(config.pageName)}, ${sqlLiteral(config.pageTagline)}, ${sqlLiteral(config.pageAccentColor)}, ${sqlLiteral(config.pageTimezone)}, ${sqlLiteral(config.pageHost)}, lower(hex(randomblob(16))), 1, '[]', ${sqlLiteral(config.mailFromAddress)}, ${sqlLiteral(now)}, ${sqlLiteral(now)} WHERE ${condition}${conflict};`;
 }
+
+export { stageFirstRunStatement } from '../management/integration/first-run.ts';
+
+export const firstRunReviewQuery = "SELECT EXISTS(SELECT 1 FROM setup_readiness WHERE step='first-run-answers' AND evidence_key='review') AS review";
 
 // The page hostname follows the deployment. A mail-off setup stores an empty
 // sender. When email is enabled, initialize it without replacing a saved From.

@@ -13,6 +13,9 @@ import {coreMigrationPrefix,pageInitializer} from '../platform-ledger.mjs';
 import {nativeOwner} from './bootstrap.mjs';
 import {localSignIn} from './signin.mjs';
 import {lampDeploy} from './deploy.mjs';
+import {installerDefaults} from './defaults.mjs';
+import {savedSetupAnswers} from '@runeditrun/rer/internal/cli/setup-answers.mjs';
+import {companyFirstRun, pageProfileFields} from './first-run.mjs';
 import {validateAnswers} from './validation.mjs';
 import {localHosts} from './local-hosts.mjs';
 import * as model from './ui/seed.mjs';
@@ -47,9 +50,21 @@ export const adapter=localInstaller({
  guard:legacyState,prepare:async context=>{
   await legacyState(context);
   await validateAnswers(context.input,context.store);
+  context.companyFirstRun = await companyFirstRun(context.root);
+  // The layout is installer data, not a Worker binding. Keep it in the
+  // original CLI answers and pass only runtime settings to the dotenv writer.
+  const { LAMP_FIRST_RUN, ...settings } = context.input;
+  context.setupAnswers = context.input;
+  context.firstRunAnswer = LAMP_FIRST_RUN;
+  context.input = settings;
   // Earlier installs saved a second origin that Base does not move with --port.
   // Keep one saved authority; auth derives its local origin from that binding.
   const saved=await readSettings(context.root,{file:'.dev.vars'});
+  const profileKeys = [...pageProfileFields, 'SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME'];
+  // rer omits answers that matched the checkout's defaults at setup. The
+  // old runtime bindings still hold the actual installed values for those fields.
+  const previous = await savedSetupAnswers(context, { safeKeys: profileKeys });
+  context.previousProfile = Object.fromEntries(profileKeys.map(key => [key, previous?.[key] ?? saved.values[key]]));
   if(Object.hasOwn(saved.values,'AUTH_ORIGIN')){
    const text=saved.text.replace(/^[\t ]*(?:export[\t ]+)?AUTH_ORIGIN[\t ]*=[^\r\n]*(?:\r?\n|$)/gm,'');
    const cleaned=parseEnv(text);
@@ -98,11 +113,11 @@ export const commandAdapter=createCommandAdapter(adapter,{
  },
  preview,mailOffSignIn:"rer signin",
  publicPages:['/','/docs',...docs.sections.flatMap(section=>section.pages.map(page=>`/docs/${page.slug}`))],
- devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeploy(adapter),
+ devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeploy(),
  portability:transfer,generatedOutputs:['src/routeTree.gen.ts'],
  site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},
  setup:{manifestFile:'rer-setup.json'},browserModule:'scripts/installer/ui/seed.mjs',
- input:{names:{email:'SETUP_OPERATOR_EMAIL',name:'OWNER_DISPLAY_NAME'},defaults:async()=>({target:'local',OWNER_DISPLAY_NAME:'Owner',LAMP_PAGE_NAME:'Status',LAMP_PAGE_TAGLINE:'Current service status',LAMP_PAGE_TIMEZONE:'UTC'})},
+ input:{names:{email:'SETUP_OPERATOR_EMAIL',name:'OWNER_DISPLAY_NAME'},defaults:installerDefaults},
 });
 
 // rer's installation key rotation (and retired-key reopen) re-keys the Worker its deploy

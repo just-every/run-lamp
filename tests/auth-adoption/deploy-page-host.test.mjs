@@ -15,6 +15,107 @@ import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { awaitPageHostSnapshot } from '../../scripts/page-host-readiness.mjs';
+import { lampDeploy } from '../../scripts/installer/deploy.mjs';
+import { claimDeploymentOwner } from '../../scripts/installer/deploy-owner.mjs';
+
+test('The native deploy hook takes the saved company answers across to hosted setup', async t => {
+  const input = {
+    SETUP_OPERATOR_EMAIL: 'owner@harborfinch.example', OWNER_DISPLAY_NAME: 'Robin Finch',
+    LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability',
+    LAMP_PAGE_TIMEZONE: 'Europe/London', LAMP_ACCENT_COLOR: '#176b66',
+    LAMP_FIRST_RUN: JSON.stringify({ components: ['Checkout'] }),
+  };
+  const env = { ...process.env };
+  for (const name of Object.keys(input)) delete env[name];
+  env.LAMP_PAGE_NAME = 'Hosted page title';
+  const original = process.env;
+  process.env = env;
+  t.after(() => { process.env = original; });
+  let projected;
+  const store = {
+    run(_label, _program, _args, options) { projected = options.env; },
+    report() {},
+  };
+  const hook = lampDeploy();
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { ...input, unrelated: 'unused' } });
+  for (const [name, value] of Object.entries(input)) assert.equal(projected[name], env[name] ?? value);
+  assert.equal(Object.hasOwn(projected, 'unrelated'), false);
+
+  // rer omits every answer equal to the checkout default from saved setup.
+  const sparse = { SETUP_OPERATOR_EMAIL: input.SETUP_OPERATOR_EMAIL };
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: sparse });
+  assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
+  assert.equal(projected.LAMP_PAGE_TAGLINE, 'Current service status');
+  assert.equal(projected.LAMP_PAGE_TIMEZONE, 'UTC');
+  assert.equal(projected.LAMP_ACCENT_COLOR, '#2563eb');
+  env.OWNER_DISPLAY_NAME = 'Stale environment name';
+  await hook({ root: process.cwd(), options: { dryRun: true, ownerName: input.OWNER_DISPLAY_NAME }, store, input });
+  assert.equal(projected.OWNER_DISPLAY_NAME, input.OWNER_DISPLAY_NAME, 'the explicit owner name wins');
+  delete env.OWNER_DISPLAY_NAME;
+  // A direct deploy can receive a name from Base without having run setup.
+  // Its env still needs the required profile, even if it specifies an owner.
+  env.SETUP_OPERATOR_EMAIL = sparse.SETUP_OPERATOR_EMAIL;
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Owner' } });
+  assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
+  assert.equal(projected.SETUP_OPERATOR_EMAIL, sparse.SETUP_OPERATOR_EMAIL);
+  assert.equal(projected.LAMP_PAGE_TAGLINE, undefined);
+});
+
+test('Native deploy confirms publication after the owner claim and honors a staged review', async t => {
+  const origin = 'https://app.synthetic.example';
+  const config = { setupToken: hex(), setupOperatorDisplayName: 'Acme owner' };
+  let status = 303, error = 'already_initialized', state = 'claimed', stateReads = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.origin, origin);
+    if (url.pathname === '/auth/bootstrap') {
+      assert.equal(options.redirect, 'manual');
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers.Origin, origin);
+      assert.equal(options.headers['X-Lamp-Resume-First-Run'], '1');
+      const body = JSON.parse(options.body);
+      assert.equal(body.displayName, config.setupOperatorDisplayName);
+      assert.ok(body.token === config.setupToken, 'the deployer sends the bootstrap credential');
+      return status === 303 ? new Response(null, { status }) : Response.json({ error }, { status });
+    }
+    assert.equal(url.pathname, '/setup/state');
+    assert.equal(options.redirect, 'error');
+    stateReads++;
+    return Response.json({ state });
+  });
+  assert.equal(await claimDeploymentOwner(origin, config, false), 'claimed');
+  status = 409;
+  assert.equal(await claimDeploymentOwner(origin, config, false), 'kept');
+  state = 'unclaimed';
+  assert.equal(await claimDeploymentOwner(origin, config, true), 'kept');
+  assert.equal(stateReads, 2, 'manual review keeps publication pending');
+  state = 'unexpected';
+  await assert.rejects(claimDeploymentOwner(origin, config, false), /unknown first-run state/);
+  error = 'claim_unavailable';
+  await assert.rejects(claimDeploymentOwner(origin, config, true), /HTTP 409/);
+  assert.equal(stateReads, 3, 'only a successful owner claim leads to a publication check');
+});
+
+test('native deploy retries a pending publication after a dead publisher’s lease expires', async t => {
+  const origin = 'https://app.synthetic.example';
+  const config = { setupToken: hex(), setupOperatorDisplayName: 'Acme owner' };
+  let now = 1000, resumes = 0, stateReads = 0;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.origin, origin);
+    if (url.pathname === '/auth/bootstrap') {
+      resumes++;
+      return Response.json({ error: 'already_initialized' }, { status: 409 });
+    }
+    assert.equal(url.pathname, '/setup/state');
+    if (stateReads++ === 0) {
+      now += 5 * 60_000;
+      return Response.json({ state: 'unclaimed' });
+    }
+    assert.equal(resumes, 2, 'the deployer must authenticate again after the lease expires');
+    return Response.json({ state: 'claimed' });
+  });
+  assert.equal(await claimDeploymentOwner(origin, config, false), 'kept');
+});
 
 // The network edge is the only fake: fetch answers, and time does not pass.
 const host = 'status.example.test';

@@ -13,7 +13,7 @@
     "SETUP_OPERATOR_EMAIL",
     "MAIL_PROVIDER"
   ],
-  "ownerSetup": "Claim the configured operator through Base /auth/bootstrap with SETUP_TOKEN. SESSION_SECRET must remain stable. Product setup migrations initialize only page settings.",
+  "ownerSetup": "Claim the configured operator through Base /auth/bootstrap with SETUP_TOKEN. SESSION_SECRET must remain stable. The installation initializer stages page settings and first-run layout for publication through the native claim. Request review explicitly to keep the first-run editor open.",
   "providerSetup": [
     "Managed mail uses the assigned Run Edit Run sender, relay URL and private installation credential; ordinary hosting requires a verified Resend or SendGrid sender, DKIM selector and provider key."
   ],

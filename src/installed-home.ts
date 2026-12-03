@@ -4,11 +4,10 @@ import { authOrigin } from './core/platform/auth/config';
 import type { AppBindings } from './core/app/types';
 import { identity } from './identity';
 
-// Lamp's first-run record: /setup stores the readiness step `first-run` when the owner confirms.
+// Lamp records first run when the installer or the interactive setup publishes the page.
 const firstRunComplete = claimedWhen("SELECT 1 FROM setup_readiness WHERE step = 'first-run'");
 
-// Owner bootstrap and page configuration are separate. Deploy claims the owner
-// and retires its token before the owner confirms the page's first-run settings.
+// Ownership determines which sign-in the app lobby offers. Publication determines readiness.
 const ownerClaimed = claimedWhen("SELECT 1 FROM oa_operators WHERE role = 'owner' AND status = 'active' LIMIT 1");
 
 // The app host's shared answers: GET /setup/state and the Lobby at /. The page host never reaches here; its / is the
