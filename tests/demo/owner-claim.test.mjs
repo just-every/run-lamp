@@ -153,7 +153,7 @@ async function businessDoorAtFirstClaim(createApp, t) {
     await selfHost.choose(true);
     assert.equal((await selfHost.upload()).status, 200, 'its trust is read for door grants once the owner opts in');
 
-    await t.test('a verified Business retry resumes publication without issuing another session', async () => {
+    await t.test('a Business owner keeps their session while verified setup retries publication', async () => {
       const installation = await install('on');
       const { storage: { db } } = installation;
       await stageCompanyFirstRun(installation, { components: ['Ticketing'] });
@@ -162,11 +162,15 @@ async function businessDoorAtFirstClaim(createApp, t) {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lamp-Resume-First-Run': '1' },
         body: JSON.stringify({ token }),
       });
-      const first = await post(installation.signedClaim());
-      assert.equal(first.status, 503);
-      assert.equal(first.headers.has('Set-Cookie'), false);
-      assert.equal((await db.prepare('SELECT COUNT(*) AS active FROM oa_sessions WHERE revoked_at IS NULL').first()).active, 0,
-        'the session from the committed claim was never returned and must be revoked');
+      const first = await installation.call('/auth/owner-claim', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: installation.signedClaim() }),
+      });
+      assert.equal(first.status, 303);
+      const cookie = first.headers.get('Set-Cookie').split(';', 1)[0];
+      const session = () => installation.call('/api/app/session', { headers: { Cookie: cookie } });
+      assert.equal((await (await session()).json()).operator.email, doorEmail);
+      assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM setup_readiness WHERE step='first-run'").first()).n, 0);
       await db.prepare('DROP TRIGGER hold_ticketing').run();
       assert.equal((await post('invalid-claim')).status, 403);
       assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM components').first()).n, 0);
@@ -176,6 +180,7 @@ async function businessDoorAtFirstClaim(createApp, t) {
       assert.equal((await db.prepare("SELECT evidence_key FROM setup_readiness WHERE step='first-run'").first())?.evidence_key, 'installer');
       assert.deepEqual((await db.prepare('SELECT name FROM components').all()).results, [{ name: 'Ticketing' }]);
       assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM oa_sessions').first()).n, 1);
+      assert.equal((await (await session()).json()).operator.email, doorEmail);
     });
 
     await t.test('the installer publishes supplied components even when a private component has the same name', async () => {
