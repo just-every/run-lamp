@@ -116,12 +116,17 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   const raw = new Map(read.records.map((record) => [`${record.kind}:${record.sourceId}`, record.payload]));
   const records: SourceRecord[] = [];
   const effects = new Map<string, TargetEffect>();
+  const storedKeys = new Set<string>();
   for (const entry of mapped) {
     const key = `${entry.kind}:${entry.sourceId}`;
+    const sourceId = entry.retainedSourceId ?? entry.sourceId;
+    const storedKey = `${entry.kind}:${sourceId}`;
+    if (storedKeys.has(storedKey)) throw new Error(`Multiple source records claim the same Statuspage subscription ${sourceId}. Reconcile the source records and review again.`);
+    storedKeys.add(storedKey);
     const origin = read.origins.get(key)!;
     const uptime = entry.kind === "component" ? read.data.statuspageUptime?.[entry.sourceId] : undefined;
     const payload = json({ raw: raw.get(key), ...(entry.historyHash ? { historyHash: entry.historyHash } : {}), ...(uptime ? { statuspageUptime: uptime } : {}), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
-    records.push({ namespace, kind: entry.kind, sourceId: entry.sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
+    records.push({ namespace, kind: entry.kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
     if (entry.value) {
       const owner = Object.keys(entityTables[entry.kind])[0];
       const row = entry.value.tables[owner][0];
@@ -130,7 +135,7 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
         const shortlink = (raw.get(key) as { shortlink?: unknown } | undefined)?.shortlink;
         if ((entry.kind === "incident" || entry.kind === "maintenance") && typeof shortlink === "string" && shortlink) row.statuspage_shortlink = shortlink;
       }
-      effects.set(key, { targetKind: entry.kind, targetId: String(row.id), value: json(entry.value) });
+      effects.set(storedKey, { targetKind: entry.kind, targetId: String(row.id), value: json(entry.value) });
     }
   }
   // The review instant and the source's file identities, so a report can be rebuilt from the plan alone.

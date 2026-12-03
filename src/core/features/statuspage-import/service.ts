@@ -20,7 +20,8 @@ import { draftMoveIn, reportFromPlan, type MoveInReport } from "./planning";
 import type { Accounting, Snapshot } from "./rows";
 import { assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
 import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
-import type { SavedFile } from "./source";
+import type { SavedFile, SourceSubscriber } from "./source";
+import { statuspageSubscriberAddress } from "./statuspage-subscribers";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
 import { attributedStatuspageTargets } from "./targets";
 import { doorMapping, moveInPlan, readDoorExport } from './door-plan';
@@ -34,13 +35,16 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, ownedPageSubscribers, countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
+  const { allocated, destinations, ownedPageSubscribers, ownedPageSubscribersByDestination: _ownedByDestination,
+    countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
-    ...(ownedPageSubscribers?.size ? { ownedPageSubscribers: map(ownedPageSubscribers) } : {}),
+    ...(ownedPageSubscribers?.size ? { ownedPageSubscribers: map(ownedPageSubscribers).map(([id,{sourceId: _id,...row}]) => [id, row]) } : {}),
     ...(countedDestinations?.size ? { countedDestinations: [...countedDestinations].sort() } : {}),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
 }
+
+type SubscriberInput = { sourceId: string; raw?: SourceSubscriber };
 
 export type MoveInActor = Session;
 /** A door import's plan, for Move in's resume and undo through the door. */
@@ -118,7 +122,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     if (row?.allowed !== 1) throw new Error('NOT_AUTHORIZED');
   }
 
-  async function snapshot(context: D1ImportContext, pageId: string | undefined, componentIds: string[], subscriberIds: string[]): Promise<Snapshot> {
+  async function snapshot(context: D1ImportContext, pageId: string | undefined, componentIds: string[], subscribers: SubscriberInput[]): Promise<Snapshot> {
     await assertAuthority(context);
     const [groups, components, counters, allocated, destinations, templates, references, orders] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT coalesce(max(display_order), -1) AS value FROM component_groups"),
@@ -133,9 +137,19 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const savedHistory = pageId ? await savedStatuspageHistory(db, componentIds) : {};
     const last = Object.fromEntries(counters.results.map((row) => [row.namespace, Number(row.last_number)]));
+    const nativeDestinations = new Map(destinations.results.map((row) => [String(row.destination), row.imported === null ? null : String(row.imported)]));
+    const pageSubscribers = subscribers.filter(row => !row.sourceId.startsWith('incident:'));
+    const sourceIds = [...new Set(pageSubscribers.map(row => row.raw?.id ?? row.sourceId))];
+    const targetIds = [...new Set(pageSubscribers.flatMap(({raw}) => {
+      const id = raw && nativeDestinations.get(statuspageSubscriberAddress(raw));
+      return id ? [id] : [];
+    }))];
+    const ownedPageSubscribers = pageId ? await ownedStatuspageSubscribers(db, pageId, sourceIds, targetIds) : undefined;
     return {
       ...savedHistory,
-      ...(pageId ? { ownedPageSubscribers: await ownedStatuspageSubscribers(db, pageId, subscriberIds), page: await readImportPageSettings(db) ?? undefined, smsCountries: (await createSmsRepository(db).settings()).countries } : {}),
+      ...(pageId ? { ownedPageSubscribers,
+        ownedPageSubscribersByDestination: new Map([...ownedPageSubscribers!.values()].map(row => [row.destination, row])),
+        page: await readImportPageSettings(db) ?? undefined, smsCountries: (await createSmsRepository(db).settings()).countries } : {}),
       subscriberCounts: await createSubscriberLimitRepository(db).counts(),
       incidentIncludeReport: (await createIncidentFollowSettingsRepository(db).get()).includeReport,
       maxGroupOrder: Number(groups.results[0].value), maxComponentOrder: Number(components.results[0].value),
@@ -146,7 +160,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       pageOrders: new Map(orders.results.flatMap((row) => row.page_order === null ? [] : [[String(row.id), Number(row.page_order)] as const])),
       templateNames: new Map(templates.results.map((row) => [String(row.name), row.imported === null ? null : String(row.imported)])),
       countedDestinations: new Set(destinations.results.filter(row => row.state !== "deactivated").map(row => String(row.destination))),
-      destinations: new Map(destinations.results.map((row) => [String(row.destination), row.imported === null ? null : String(row.imported)])),
+      destinations: nativeDestinations,
     };
   }
 
@@ -248,7 +262,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       const context = doorPreparationContext(db, principalId, input.source, authority);
       // Imported records name the operator who imported them as their author.
       const native = await snapshot(context, read.data.page?.id as string | undefined, read.data.components.map(row => row.id),
-        read.records.filter(row => row.kind === "subscriber").map(row => row.sourceId));
+        input.source === 'statuspage' ? read.records.filter(row => row.kind === "subscriber")
+          .map(row => ({ sourceId: row.sourceId, raw: row.payload as SourceSubscriber })) : []);
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);
       // Only reviews saved before the destination digest used the internal
@@ -264,8 +279,9 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       const context = doorPreparationContext(db, principalId, view.namespace, authority);
       const pageId = view.entries.find(entry => entry.source.kind === "page")?.source.sourceId;
       const componentIds = view.entries.filter(entry => entry.source.kind === "component").map(entry => entry.source.sourceId);
-      const subscriberIds = view.entries.filter(entry => entry.source.kind === "subscriber").map(entry => entry.source.sourceId);
-      if (pageState(await snapshot(context, pageId, componentIds, subscriberIds), operatorId) !== expected) return false;
+      const subscribers = view.namespace === 'statuspage' ? view.entries.filter(entry => entry.source.kind === "subscriber")
+        .map(({source}) => ({ sourceId: source.sourceId, raw: (source.payload as { raw?: SourceSubscriber }).raw })) : [];
+      if (pageState(await snapshot(context, pageId, componentIds, subscribers), operatorId) !== expected) return false;
       const entries = view.entries.map(entry => ({
         ...entry, identity: sourceIdentity(DESTINATION, view.namespace, entry.source.kind, entry.source.sourceId),
       }));

@@ -23,6 +23,7 @@ export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS 
 export interface Snapshot {
   page?: ImportedPageSettings;
   ownedPageSubscribers?: Map<string, OwnedPageSubscriber>;
+  ownedPageSubscribersByDestination?: Map<string, OwnedPageSubscriber>;
   savedUptime?: Record<string, StatuspageUptime[]>;
   savedClaims?: Record<string, Claim[]>;
   smsCountries?: string[];
@@ -44,7 +45,7 @@ export interface Snapshot {
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
 }
-export interface Mapped { historyHash?: string; kind: EntityKind; sourceId: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
+export interface Mapped { historyHash?: string; kind: EntityKind; sourceId: string; retainedSourceId?: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
 
 /** Each native table group an imported entity owns, keyed by its owning column. */
 export const entityTables: Record<EntityKind, Record<string, string>> = {

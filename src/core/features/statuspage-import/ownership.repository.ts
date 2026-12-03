@@ -36,26 +36,26 @@ export async function ownedWithoutBaseline(db: D1Database, destination: string, 
 }
 
 export interface OwnedPageSubscriber {
-  id: string; channel: string; destination: string; contact_email: string | null;
+  sourceId: string; id: string; channel: string; destination: string; contact_email: string | null;
   created_at: string; sms_kind: number; webhook_format: string; token_hash: string;
 }
 
-/** For a withdrawal without a usable address, identify the former recipient by
- * the Statuspage page and source subscriber the door originally imported. */
-export async function ownedStatuspageSubscribers(db: D1Database, pageId: string, sourceIds: string[]) {
+/** Look up recipients owned by a completed import of the same source page.
+ * A withdrawal can name the prior source record or its exact native address. */
+export async function ownedStatuspageSubscribers(db: D1Database, pageId: string, sourceIds: string[], targetIds: string[] = []) {
   const known = new Map<string, OwnedPageSubscriber>();
-  if (!sourceIds.length) return known;
+  if (!sourceIds.length && !targetIds.length) return known;
   const jobs = await db.prepare(`SELECT DISTINCT j.id,j.namespace
     FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id JOIN ik_door_plans d ON d.job_id=j.id
     WHERE p.destination='lamp' AND p.target_kind='subscriber' AND p.reversed=0 AND d.namespace='statuspage'
-      AND j.state='completed' AND d.complete=1 AND json_extract(p.record_json,'$.sourceId') IN (SELECT value FROM json_each(?))`)
-    .bind(JSON.stringify(sourceIds)).all<{ id: string; namespace: string }>();
+      AND j.state='completed' AND d.complete=1
+      AND (json_extract(p.record_json,'$.sourceId') IN (SELECT value FROM json_each(?)) OR p.target_id IN (SELECT value FROM json_each(?)))`)
+    .bind(JSON.stringify(sourceIds), JSON.stringify(targetIds)).all<{ id: string; namespace: string }>();
   if (!jobs.results.length) return known;
   // Every plan indexes its input identities, including an unchanged page
   // that contributed no new page target during a differential catch-up.
   const pageWitnesses = JSON.stringify(jobs.results.map(job => [job.id, sourceIdentity('lamp', job.namespace, 'page', pageId)]));
-  for (let start = 0; start < sourceIds.length; start += 200) {
-    const ids = JSON.stringify(sourceIds.slice(start, start + 200));
+  for (let start = 0; start < Math.max(sourceIds.length, targetIds.length); start += 200) {
     const { results } = await db.prepare(`WITH page_jobs AS (
         SELECT i.job_id FROM json_each(?) w JOIN ik_d1_plan_index i ON
           i.job_id=json_extract(w.value,'$[0]') AND i.source_identity=json_extract(w.value,'$[1]'))
@@ -64,12 +64,13 @@ export async function ownedStatuspageSubscribers(db: D1Database, pageId: string,
       FROM ik_provenance p JOIN subscribers s ON s.id=p.target_id
       WHERE p.job_id IN (SELECT job_id FROM page_jobs) AND p.destination='lamp'
         AND p.target_kind='subscriber' AND p.reversed=0
-        AND json_extract(p.record_json,'$.sourceId') IN (SELECT value FROM json_each(?))
+        AND (json_extract(p.record_json,'$.sourceId') IN (SELECT value FROM json_each(?)) OR p.target_id IN (SELECT value FROM json_each(?)))
         AND NOT EXISTS (SELECT 1 FROM incident_subscriptions i WHERE i.subscriber_id=s.id)`)
-      .bind(pageWitnesses, ids).all<OwnedPageSubscriber & { sourceId: string }>();
-    for (const { sourceId, ...row } of results) {
-      if (known.has(sourceId)) throw new Error(`Multiple imports own Statuspage subscriber ${sourceId}. Resolve the duplicate before review.`);
-      known.set(sourceId, row);
+      .bind(pageWitnesses, JSON.stringify(sourceIds.slice(start, start + 200)), JSON.stringify(targetIds.slice(start, start + 200))).all<OwnedPageSubscriber>();
+    for (const row of results) {
+      const previous = known.get(row.sourceId);
+      if (previous && previous.id !== row.id) throw new Error(`Multiple imports own Statuspage subscriber ${row.sourceId}. Resolve the duplicate before review.`);
+      known.set(row.sourceId, row);
     }
   }
   return known;

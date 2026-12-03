@@ -1,6 +1,7 @@
 import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
 import { smsCallingCodes, smsCountries, validateSmsPhone } from "../sms/phone";
 import { hasSafeWebhookDestination, normalizeEmail } from "../subscribers/destination";
+import type { OwnedPageSubscriber } from "./ownership.repository";
 import type { Mapped, Row, Snapshot, stableId } from "./rows";
 import type { SourceSubscriber } from "./source";
 
@@ -31,6 +32,13 @@ function validEmail(value: string | null | undefined) {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(address) ? address : "";
 }
 
+export function statuspageSubscriberAddress(source: SourceSubscriber) {
+  if (source.mode === "email") return validEmail(source.email);
+  if (source.mode === "sms") return smsNumber(source);
+  if (source.mode === "webhook" && source.endpoint && hasSafeWebhookDestination(source.endpoint)) return new URL(source.endpoint).href;
+  return "";
+}
+
 export function mapStatuspageSubscriber(
   source: SourceSubscriber, components: Map<string, {id: string}>, snapshot: Snapshot,
   asOf: string, identify: typeof stableId, seen: Map<string, { sourceId: string; choices: string }>, incident?: Row,
@@ -43,34 +51,34 @@ export function mapStatuspageSubscriber(
   const item = { kind: "subscriber" as const, sourceId, name, channels: [label] };
   const prior = incidentScope ? undefined : snapshot.ownedPageSubscribers?.get(sourceId);
   const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId, accounting: [{ ...item, outcome: "skipped", reason }] });
-  function suspendOrSkip(reason: string): Mapped {
-    if (!prior) return skip(reason);
+  function suspendOrSkip(reason: string, owned = prior, retainedSourceId?: string): Mapped {
+    if (!owned) return skip(reason);
     // A catch-up skip retains its previous target. Explicitly suspend the
     // import-owned address when the new response can no longer authorize it.
     // The door checks the previous native revision before applying this change.
-    const { sms_kind, webhook_format, ...recipient } = prior;
+    const { sourceId: _sourceId, sms_kind, webhook_format, ...recipient } = owned;
     const deactivation = source.sourceCohort === "unsubscribed" ? "Unsubscribed at Statuspage"
       : source.sourceCohort === "quarantined" || source.quarantined_at || source.purge_at ? "Quarantined at Statuspage"
       : "Source subscription cannot be carried";
-    return { kind: "subscriber", sourceId, accounting: [{ ...item, outcome: "changed", subscriberState: "deactivated",
+    return { kind: "subscriber", sourceId, retainedSourceId, accounting: [{ ...item, outcome: "changed", subscriberState: "deactivated",
       reason: `${reason} The previously imported page subscription is deactivated.` }], value: { tables: {
       subscribers: [{ ...recipient, ...(sms_kind ? { sms_kind } : {}), ...(webhook_format !== "lamp" ? { webhook_format } : {}),
         state: "deactivated", selection_mode: "selected", deactivation_reason: deactivation,
         deactivated_at: source.quarantined_at ? new Date(source.quarantined_at).toISOString() : asOf, updated_at: asOf }],
       subscriber_components: [],
-      ...(sms_kind ? { sms_subscriptions: [{ subscriber_id: prior.id, page_name: "", opt_in_wording: "", pending_since: "" }] } : {}),
+      ...(sms_kind ? { sms_subscriptions: [{ subscriber_id: owned.id, page_name: "", opt_in_wording: "", pending_since: "" }] } : {}),
     } } };
   }
   if (incidentScope && (!incident || incident.lifecycle === "Resolved")) return skip("Only an unresolved incident imported into Lamp can retain incident subscribers.");
   if (source.page_access_user_id) return suspendOrSkip("Audience-specific access cannot be preserved on this public page.");
   if (mode !== "email" && mode !== "webhook" && mode !== "sms") return suspendOrSkip(`Statuspage does not export a usable ${mode} destination for Lamp.`);
   const email = validEmail(source.email);
-  const contact = mode === "email" ? email : mode === "sms" ? smsNumber(source) : source.endpoint;
+  const address = statuspageSubscriberAddress(source);
+  const contact = mode === "webhook" ? source.endpoint : address;
   if (!contact) return suspendOrSkip(mode === "email" ? "No valid email address." : mode === "sms" ? "No unambiguous international phone number matches a supported source country." : "Missing webhook endpoint.");
-  if (mode === "webhook" && (!hasSafeWebhookDestination(contact) || !email)) return suspendOrSkip("A Statuspage webhook needs a public HTTPS endpoint and a valid contact email.");
+  if (!address) return suspendOrSkip("A Statuspage webhook needs a public HTTPS endpoint and a valid contact email.");
   const since = source.created_at ?? "1970-01-01T00:00:00.000Z";
   const id = !source.created_at && prior ? prior.id : identify(`subscriber:${sourceId}`, since);
-  const address = mode === "webhook" ? new URL(contact).href : contact;
   let destination = address;
   if (incident) {
     const digest = sha256(address);
@@ -81,6 +89,9 @@ export function mapStatuspageSubscriber(
   const cohort = source.sourceCohort === "unsubscribed" ? "unsubscribed"
     : source.quarantined_at || source.purge_at || source.sourceCohort === "quarantined" ? "quarantined" : source.sourceCohort ?? "active";
   const state = cohort === "active" ? "active" : cohort === "unconfirmed" ? "pending" : "deactivated";
+  const missingWebhookContact = mode === "webhook" && !email;
+  const webhookContactRequired = "A Statuspage webhook needs a public HTTPS endpoint and a valid contact email.";
+  if (missingWebhookContact && state !== "deactivated") return suspendOrSkip(webhookContactRequired);
   const selected = [...new Set(source.components ?? [])];
   const available = selected.filter(code => components.has(code));
   const unknownScope = !incidentScope && (!Array.isArray(source.components) || !!source.component_matrix && !selected.length);
@@ -89,6 +100,15 @@ export function mapStatuspageSubscriber(
   const previous = seen.get(destination);
   if (previous && previous.choices !== choices) throw new Error(`Subscriber records ${previous.sourceId} and ${sourceId} have the same destination but disagree on state, scope or contact. Reconcile the source records and review again.`);
   seen.set(destination, { sourceId, choices });
+  if (state === "deactivated" && !incidentScope && !prior) {
+    const owned = snapshot.ownedPageSubscribersByDestination?.get(address);
+    if (owned && subscriberMode(owned) === mode && snapshot.destinations.get(address) === owned.id) {
+      // The CSV has no vendor ID. Keep the lineage's source key so the door
+      // treats this as a replacement and enforces the prior native revision.
+      return suspendOrSkip("Statuspage withdrew consent for this destination.", owned, owned.sourceId);
+    }
+  }
+  if (missingWebhookContact) return suspendOrSkip(webhookContactRequired);
   // A first-time quarantined follower is skipped. Catch-up must deactivate
   // the follow this source previously imported. Check contradictory copies
   // first, even if the quarantined row would otherwise be skipped.
@@ -130,4 +150,8 @@ export function mapStatuspageSubscriber(
       resolution_at: null, resolution_delivered_at: null, ended_at: null, final_event_id: null, created_at: created }] } : {}),
     ...(mode === "sms" ? { sms_subscriptions: [{ subscriber_id: id, page_name: "", opt_in_wording: "", pending_since: "" }] } : {}),
   } } };
+}
+
+function subscriberMode(row: OwnedPageSubscriber) {
+  return row.sms_kind ? "sms" : row.channel;
 }

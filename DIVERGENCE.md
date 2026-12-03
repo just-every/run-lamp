@@ -2182,3 +2182,6 @@ import setting apply to each batch. The agent can stage, review, apply, replay
 and undo without an owner browser. The plan still binds the exact reviewed
 source and current Lamp data. The original subscriber CSV preserves consent
 and component choices alongside the verified public-page responses.
+Switching between the CSV and the Management API during catch-up still carries
+withdrawals for a matching channel and destination owned by the same source
+page. The prior import identity and native revision govern that replacement.

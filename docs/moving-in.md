@@ -214,6 +214,11 @@ selection from consent for future components. Slack, administration roles and
 protected audience membership use different source surfaces and are outside
 this public-page move.
 
+Catch-up can switch between the CSV and the Management API. When Statuspage
+reports a withdrawal, Lamp matches the channel and destination to a subscriber
+already imported from that same page and stops delivery. The dry run shows the
+subscriber as held. Native subscriptions keep their own consent.
+
 The [synthetic Statuspage trial](../tools/statuspage-move-in.md) describes the
 Management API capture and its field mapping.
 
