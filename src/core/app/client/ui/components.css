@@ -46,6 +46,8 @@
 .component-status-note { margin: 20px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
 
 .component-history-part { display: grid; gap: 24px; }
+.statuspage-uptime-history { min-width: 0; }
+.statuspage-uptime-history th, .statuspage-uptime-history td { padding: 8px; white-space: normal; }
 .component-history { display: grid; max-height: 240px; overflow-y: auto; border-top: 1px solid var(--line); }
 .component-history > p { margin: 12px 0 0; color: var(--ink-2); font-size: 14px; }
 .component-history article, .component-corrections article { display: grid; gap: 2px; border-bottom: 1px solid var(--line); padding: 12px 0; }

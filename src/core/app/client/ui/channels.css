@@ -39,3 +39,6 @@
 
 .chat-links-card code { overflow-wrap: anywhere; }
 .chat-links-card > .button { margin: 8px 8px 0 0; }
+
+.move-in-page .data-card > .table-scroll .subscriber-channel-counts { min-width: 0; }
+.move-in-page .subscriber-channel-counts th, .move-in-page .subscriber-channel-counts td { padding: 8px; white-space: normal; }
