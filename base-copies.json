@@ -5013,6 +5013,20 @@
       "originFiles": [
         "foundation/runtime/run-data.d.mts"
       ]
+    },
+    {
+      "path": "migrations/core/0094_owner_mailboxes.sql",
+      "originPath": "modules/operator-auth/accounts/schema/owner-mailboxes.sql",
+      "revision": "4ee9a18c672bbf9b2a076711b7759b5e40923d75",
+      "files": {
+        "migrations/core/0094_owner_mailboxes.sql": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9"
+      },
+      "modes": {
+        "migrations/core/0094_owner_mailboxes.sql": "100644"
+      },
+      "originFiles": [
+        "modules/operator-auth/accounts/schema/owner-mailboxes.sql"
+      ]
     }
   ],
   "ignore": []

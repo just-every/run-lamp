@@ -488,7 +488,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "4e16179fbd81272cc8e486179f4f488929e7e86e63ba32482ab97b68cc01c6ef",
+      "sha256": "fb650a71e27bd75e8a25e0bf76c9d6a39b1e3c5e37cb16d3b2bf4a568fa35be6",
       "executable": false
     },
     "BASELINE.md": {
@@ -1153,6 +1153,10 @@
     },
     "migrations/core/0093_history_min_incident_minutes.sql": {
       "sha256": "37100cb3486763ca9ce9bedb0e3350b998a9061a7bc58aae5d82f0e3f028aa18",
+      "executable": false
+    },
+    "migrations/core/0094_owner_mailboxes.sql": {
+      "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
       "executable": false
     },
     "migrations/ext/0001_statuspage_page_settings.sql": {
