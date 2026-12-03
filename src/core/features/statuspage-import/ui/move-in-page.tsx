@@ -23,7 +23,7 @@ const kindLabels: Record<string, string> = { group: "Component groups", componen
 /** The reviewed disposition of each channel, including records kept inactive. */
 function SubscriberChannels({ report }: { report: MoveInReport }) {
   if (!report.subscriberChannels?.length) return null;
-  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table><thead><tr><th scope="col">Subscriber channel</th><th scope="col">Read</th><th scope="col">Come across subscribed</th><th scope="col">Held</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.inactive ?? 0}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Subscribers by channel"><table className="subscriber-channel-counts"><thead><tr><th scope="col">Channel</th><th scope="col">Read</th><th scope="col">Active</th><th scope="col">Held</th><th scope="col">Not carried</th></tr></thead><tbody>{report.subscriberChannels.map(row => <tr key={row.channel}><th scope="row">{row.channel}</th><td>{row.read}</td><td>{row.carried}</td><td>{row.inactive ?? 0}</td><td>{row.notCarried}</td></tr>)}</tbody></table></div>;
 }
 
 function ReportTable({ report }: { report: MoveInReport }) {

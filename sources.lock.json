@@ -4732,7 +4732,7 @@
       "executable": false
     },
     "src/core/app/client/ui/channels.css": {
-      "sha256": "723e01d40b46025c77d4aacee7844372d04a74671bbd5181cbdea5788eb7d8f5",
+      "sha256": "56bcb68cdaeb91c7f7692dc808ad847048eb4de704a07fa3541e468faa0ecdd2",
       "executable": false
     },
     "src/core/app/client/ui/cn.ts": {
@@ -4744,7 +4744,7 @@
       "executable": false
     },
     "src/core/app/client/ui/components.css": {
-      "sha256": "4d9436b2f915dc3c2df5e4f97b36ddd4b6e671afd03ed6fdf69cb4df2a7f6b23",
+      "sha256": "6d8adeace3f6a30b48d9aa3973b9e5f9e0526dfe96c4795838e167987037d2da",
       "executable": false
     },
     "src/core/app/client/ui/composer.css": {
@@ -5300,7 +5300,7 @@
       "executable": false
     },
     "src/core/features/components/ui/component-history.tsx": {
-      "sha256": "3cf0e3d24908f91c01aa4fd5382b1f30a3a3915ab5f17c8cc016511b3aea2bf3",
+      "sha256": "20caae6f918213f7cbaccde517dea5e45398bcaeebe0bf951f7deddb2cc5e02a",
       "executable": false
     },
     "src/core/features/components/ui/component-list.tsx": {
@@ -7292,7 +7292,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/ui/move-in-page.tsx": {
-      "sha256": "5d5e7d9bfe2b353d0ffa60ebde43980879665c441dacd130a3bfa2f124ce9eb5",
+      "sha256": "f40eb4cd6b03ea64a156611e8357c1ce39fb1b345294fc2fe867ea802baaef26",
       "executable": false
     },
     "src/core/features/statuspage-import/ui/source-help.tsx": {
