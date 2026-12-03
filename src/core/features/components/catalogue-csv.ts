@@ -1,33 +1,8 @@
+import { csvRows } from "../../shared/csv-rows";
 import { createUlid } from "../../shared/ids";
 import { catalogueSchema, type ComponentCatalogue } from "./catalogue-schema";
 
 const COLUMNS = new Set(["id", "name", "group", "description", "display_order", "group_order", "page_order", "internal", "only_show_if_degraded", "uptime_start_date", "note", "action"]);
-
-function csvRows(text: string) {
-  if (text.length > 1_000_000) throw new Error("The CSV must be at most 1 MB.");
-  const rows: string[][] = [];
-  let row: string[] = [], field = "", quoted = false, afterQuote = false;
-  const input = text.replace(/^\uFEFF/u, "");
-  for (let index = 0; index < input.length; index += 1) {
-    const character = input[index]!;
-    if (quoted) {
-      if (character === '"' && input[index + 1] === '"') { field += '"'; index += 1; }
-      else if (character === '"') { quoted = false; afterQuote = true; }
-      else field += character;
-    } else if (character === ",") { row.push(field); field = ""; afterQuote = false; }
-    else if (character === "\n" || character === "\r") {
-      row.push(field); rows.push(row); row = []; field = ""; afterQuote = false;
-      if (character === "\r" && input[index + 1] === "\n") index += 1;
-    } else if (character === '"' && field.length === 0 && !afterQuote) quoted = true;
-    else {
-      if (character === '"' || afterQuote) throw new Error(`CSV row ${rows.length + 1} has an invalid quoted field.`);
-      field += character;
-    }
-  }
-  if (quoted) throw new Error("The CSV has an unclosed quoted field.");
-  if (field || row.length || afterQuote) { row.push(field); rows.push(row); }
-  return rows;
-}
 
 function boolean(value: string, column: string, row: number) {
   if (value === "true" || value === "1") return true;
@@ -42,6 +17,7 @@ function order(value: string, column: string, row: number) {
 
 /** CSV is a merge: existing rows remain unless action=delete explicitly names their ID. */
 export function catalogueFromCsv(csv: string, current: ComponentCatalogue): ComponentCatalogue {
+  if (csv.length > 1_000_000) throw new Error("The CSV must be at most 1 MB.");
   const rows = csvRows(csv);
   const headers = rows.shift()?.map(column => column.trim().toLowerCase()) ?? [];
   if (!headers.includes("name") || new Set(headers).size !== headers.length || headers.some(column => !COLUMNS.has(column))) throw new Error(`CSV needs a name column and unique supported headers: ${[...COLUMNS].join(", ")}.`);

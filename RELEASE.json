@@ -1,12 +1,19 @@
 {
-  "version": "1.11.68",
-  "previousVersion": "1.11.67",
+  "version": "1.11.69",
+  "previousVersion": "1.11.68",
   "date": "2026-12-03",
-  "publicReleaseNotes": "- **Alerts held while mail was off arrive as one summary.** When a mail sender is connected, operator alerts Lamp held for more than a day are no longer sent one by one: each current operator gets one email saying how many were held, between which times, with a link to Overview. Alerts held for less than a day send as usual. Operators removed since the alerts were raised get none of them, and an alert whose failure an operator dismissed on Overview is not sent. Held alerts are marked complete, not deleted. Lamp settles them within a minute of the sender being connected, even when nothing else is due.",
-  "contractChanges": {},
+  "publicReleaseNotes": "- **Move in from Atlassian Statuspage with your rer agent.** Carry page settings, components and groups, incident and maintenance history, and uptime. Lamp reads the original subscriber CSV and preserves email, SMS and webhook consent and component choices. Pending and inactive people stay held. The move sends no notifications.\n\n### Upgrading from 1.11.68\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.69` and run `rer install`. Apply the bundled Statuspage extension migrations before starting the Worker. To roll back, redeploy `v1.11.68`.",
+  "contractChanges": {
+    "MOVE-001": {
+      "change": "changed",
+      "summary": "Statuspage Move in accepts the subscriber CSV and uses the installation’s approved agent sign-in.",
+      "was": "An owner previewed a saved-response or source-account import, and Lamp applied the approved source and destination state.",
+      "now": "An approved rer agent also stages, previews, applies, replays and undoes a Statuspage move. The subscriber CSV can accompany the verified public page and component evidence."
+    }
+  },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.68` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.67`."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.69` and run `rer install`. Apply the bundled Statuspage extension migrations before starting the Worker. To roll back, redeploy `v1.11.68`."
 }

@@ -8,7 +8,7 @@ import type { Json } from '../../../../modules/import-kit/src/types';
 import { businessOwnerTrust } from '../../platform/auth/claim';
 import { authOrigin } from '../../platform/auth/config';
 import { readInstallationOwner } from '../../platform/auth/owner-profile.repository';
-import { sessionAuthority } from '../../platform/auth/authority';
+import { sessionAuthority, statuspageAgentAuthority } from '../../platform/auth/authority';
 import type { AppBindings, AppEnv } from '../../app/types';
 import type { StatuspageImportService } from './service';
 import { attributedStatuspageTargets } from './targets';
@@ -197,22 +197,31 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     return c.json(saved ? { ...planned, subscriberChannels: subscriberChannelCounts(reportFromPlan(saved.plan).items) } : planned, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 
-  // The owner's own Move in: the current owner session, same-origin requests,
-  // one source per request (X-Import-Source), on the same allow-list and door key.
+  // The native Move in door accepts the Owner or the installation's rer agent
+  // for Statuspage. Both use the same origin, reviewed bytes and lineage.
   app.all(`${operatorPrefix}*`,async c=> {
     const session = await auth().getSession(c.req.raw);
     if (!session) return c.json({error:'owner_required'},401);
-    const authority = sessionAuthority(session);
-    if (!await repository.allowed(authority)) return c.json({error:'owner_required'},401);
+    if (c.req.header('Origin') !== authOrigin(bindings)) return c.json({error:'origin_required'},403);
     const name = c.req.header('X-Import-Source') ?? '';
+    const agent = session.operator.role === 'member' && session.operator.email === 'operator@rer.invalid';
+    const key = await repository.key(bindings);
+    const trust = agent && name === 'statuspage' && bindings.RER_IMPORT_DOOR === 'on' ? await businessOwnerTrust(bindings) : null;
+    const authority = agent
+      ? trust?.owner && statuspageAgentAuthority(session,key,trust.owner)
+      : sessionAuthority(session);
+    if (!authority || !await repository.allowed(authority)) {
+      return agent ? c.json({error:'import_authority_required'},403) : c.json({error:'owner_required'},401);
+    }
     if (!isImportSource(name)) return c.json({error:'unknown_import_source'},400);
-    const principal = (await readInstallationOwner(bindings.DB))?.id;
+    const principal = trust?.owner?.id ?? (await readInstallationOwner(bindings.DB))?.id;
     if (!principal) return c.json({error:'owner_required'},409);
     // On a Business-provisioned install the owner's claim opens the door; Move in
     // never records it closed first.
-    await openDoorAtFirstClaim(bindings);
-    const key = await repository.key(bindings);
-    await repository.ensureSettings(key, authority);
+    if (!agent) {
+      await openDoorAtFirstClaim(bindings);
+      await repository.ensureSettings(key, authority);
+    }
     const action = c.req.path.slice(operatorPrefix.length);
     const read = c.req.method === 'POST' && ['plan', 'apply', 'undo'].includes(action) ? await readFirst(c.req.raw) : undefined;
     if (read === null) return c.json({error:'request_too_large'},413);
@@ -257,7 +266,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       if (bytes && bundle && !existing?.started && existing?.complete !== false) {
         try {
           // Move in reports a source it imported before the door as already imported, as it always has.
-          const before = await service.importedBefore(bytes, name, session);
+          const before = await service.importedBefore(bytes, name, session, authority, agent ? principal : undefined);
           if (before) return c.json(before, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
           // A dry run is always of the page as it is now, at the current time: an
           // earlier one of these bytes stands only while it is within its review
@@ -307,6 +316,6 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const plan = await response.json() as { planId?: string };
     if (!plan.planId) return c.json(plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const saved = await repository.planSnapshot(key, plan.planId);
-    return c.json(saved ? { ...plan, ...await service.planReport(saved.plan, saved.jobId, session) } : plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return c.json(saved ? { ...plan, ...await service.planReport(saved.plan, saved.jobId, session, authority) } : plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 }

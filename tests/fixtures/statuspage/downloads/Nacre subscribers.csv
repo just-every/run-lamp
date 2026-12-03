@@ -1,0 +1,9 @@
+Confirmed At,Email,Endpoint,Phone Country,Phone Number,State,"Payments, API (nc0000000001)",Billing (nc0000000002)
+2026-09-12T01:00:00Z,active@nacre.example.test,,,,active,X,
+,webhooks@nacre.example.test,https://receiver.example.test/nacre-hooks,,,active,,X
+2026-09-12T01:00:00Z,,,US,2025550105,active,X,X
+,pending@nacre.example.test,,,,unconfirmed,X,
+2026-09-12T01:00:00Z,inactive@nacre.example.test,,,,inactive,,X
+2026-09-12T01:00:00Z,suspended@nacre.example.test,,,,suspended,X,
+,quarantined@nacre.example.test,,,,quarantined,,
+,unsubscribed@nacre.example.test,,,,unsubscribed,,

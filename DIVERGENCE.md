@@ -2173,3 +2173,12 @@ operators): how many were held, between which times, and a link to Overview. You
 send only to recipients who are still operators; the subscriber's own webhook-deactivated notice keeps its contact.
 Rows an operator dismissed complete unsent. No row is deleted. A held row is marked in its payload when it is
 released, summarised or dismissed, so the step runs once per row whatever error a later send raises.
+
+## The company’s agent moves in from Statuspage (MOVE-001, MOVE-013)
+
+The approved installation’s rer agent uses its separate, audited native member
+account for Statuspage import. A valid current session and the installation’s
+import setting apply to each batch. The agent can stage, review, apply, replay
+and undo without an owner browser. The plan still binds the exact reviewed
+source and current Lamp data. The original subscriber CSV preserves consent
+and component choices alongside the verified public-page responses.

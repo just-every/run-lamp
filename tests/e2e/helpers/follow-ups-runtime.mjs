@@ -26,7 +26,7 @@ export async function eventuallyFollowUp(read, predicate, description) {
 
 /** Disposable migrated Worker. Only the email/webhook network edges are fake;
  * Queue outage injection is the existing queue-outage.worker.ts boundary. */
-export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceiver, pageHost = "status.example.test", extraBindings = {}, providerEdge, builtWorker = false, installation, workerEntry = "tests/e2e/helpers/follow-ups-worker.ts" } = {}) {
+export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceiver, pageHost = "status.example.test", extraBindings = {}, providerEdge, builtWorker = false, installation, signInInitially = true, workerEntry = "tests/e2e/helpers/follow-ups-worker.ts" } = {}) {
   const state = await mkdtemp(join(tmpdir(), "lamp-follow-ups-"));
   const messages = [], webhookRequests = [], channelRequests = [], mailReceipts = [];
   let runtime, db, webhookOutage = true, cookie;
@@ -171,7 +171,7 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       sessions.set(email, cookie);
       consumedSignInMessages.add(ownerMail);
     }
-    await signIn();
+    if (signInInitially) await signIn();
     return {
       get runtime() { return runtime; }, get db() { return db; },
       /** A new Worker over the same storage; `bindings` replace the ones it started with, as a deploy does. */

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { hashToken } from '../../node_modules/@runeditrun/rer/modules/operator-auth/crypto.mjs';
+import { createMoveInClient } from '../../src/core/features/statuspage-import/move-in-client.ts';
 import { test } from 'node:test';
 import { checkCaptureFormats, packFirstUptimePeriods } from './helpers/statuspage-company-invalid.mjs';
 import { openStatusJourney } from './helpers/status-journey.mjs';
@@ -60,6 +63,61 @@ test('MOVE-001 MOVE-002 MOVE-003 — a company carries complete Statuspage respo
     assert.equal(digest(await importedRecordInventory(runtime)), native, 'repeat preserves native identities, children and history');
     assert.equal(digest(await notificationInventory(runtime)), quiet, 'apply and repeat queue and send nothing on any channel');
     t.diagnostic(JSON.stringify(census));
+  } finally { await runtime.close(); }
+});
+
+test('MOVE-001 MOVE-013 — the rer agent can move an original Statuspage subscriber CSV without contacting anyone', async () => {
+  const issuer = 'https://business.example.test';
+  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const secret = randomUUID() + randomUUID();
+  const runtime = await openStatusJourney({ signInInitially: false, extraBindings: {
+    SESSION_SECRET: secret, RER_IMPORT_DOOR: 'on', RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: randomUUID(),
+    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ fixture: publicKey.export({ format: 'jwk' }) }),
+  } });
+  try {
+    const agent = randomUUID(), token = randomBytes(32).toString('base64url'), now = Date.now();
+    await runtime.db.batch([
+      runtime.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,'operator@rer.invalid','rer operator','member','active',?)").bind(agent, now),
+      runtime.db.prepare("INSERT INTO oa_tokens(id,token_hash,kind,operator_id,operator_version,return_to,created_at,expires_at) VALUES(?,?,'magic',?,1,'/app',?,?)")
+        .bind(randomUUID(), await hashToken(secret, 'link', token), agent, now, now + 60_000),
+    ]);
+    const session = await runtime.raw('/auth/confirm', { method: 'POST', headers: { Origin: runtime.appOrigin, 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+    assert.equal(session.status, 303, await session.clone().text());
+    const cookie = session.headers.get('set-cookie').split(';')[0];
+    function client(source) {
+      return createMoveInClient(source, async (action, body) => {
+        const response = await runtime.raw(`/api/operator/import/${action}`, { method: 'POST',
+          headers: { Cookie: cookie, Origin: runtime.appOrigin, 'Content-Type': 'application/json', 'X-Import-Source': source }, body: JSON.stringify(body) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        return result;
+      });
+    }
+    const files = (await captureFiles()).filter(file => ['page.json', 'page-access-groups.json', 'component-groups.json', 'components.json'].includes(file.name));
+    const name = 'Nacre subscribers.csv';
+    const text = await readFile(new URL(`../fixtures/statuspage/downloads/${name}`, import.meta.url), 'utf8');
+    const input = { source: 'statuspage', files: [...files, { name, text }] };
+    const move = client('statuspage');
+    await assert.rejects(move.plan(input), /import_authority_required/, 'a reserved email alone carries no authority');
+    await runtime.db.prepare("INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at) VALUES(?,'rer signin --as operator','operator:rer-added',?,?)").bind(randomUUID(), agent, now).run();
+    await assert.rejects(client('sorry').plan({ ...input, source: 'sorry' }), /import_authority_required/);
+    const quiet = digest(await notificationInventory(runtime));
+    const review = await move.plan(input);
+    assert.deepEqual(review.report.subscriberChannels.map(row => [row.channel, row.carried, row.inactive ?? 0]),
+      [['Email', 1, 5], ['SMS / phone', 1, 0], ['Webhook', 1, 0]]);
+    const applied = await move.apply(review.planId, review.fingerprint);
+    assert.equal(applied.state, 'completed');
+    const subscribers = (await runtime.db.prepare(`SELECT destination,state,deactivation_reason,
+      (SELECT count(*) FROM subscriber_components c WHERE c.subscriber_id=s.id) AS choices
+      FROM subscribers s`).all()).results;
+    assert.ok(subscribers.some(row => row.destination === '+12025550105' && row.state === 'active' && row.choices === 2));
+    assert.ok(subscribers.some(row => row.destination === 'pending@nacre.example.test' && row.state === 'pending' && row.choices === 1));
+    assert.ok(subscribers.some(row => row.destination === 'unsubscribed@nacre.example.test' && row.state === 'deactivated' && row.deactivation_reason === 'Unsubscribed at Statuspage'));
+    assert.equal((await runtime.db.prepare("SELECT operator_id FROM audit_entries WHERE action='import-approved'").first()).operator_id, agent);
+    assert.equal((await move.plan(input)).jobId, applied.id);
+    assert.equal((await move.undo(review.planId)).state, 'undone');
+    assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, 0);
+    assert.equal(digest(await notificationInventory(runtime)), quiet);
   } finally { await runtime.close(); }
 });
 

@@ -182,22 +182,40 @@ empty-destination requirements.
 
 ## Statuspage
 
-An agent with saved responses can use the local owner's Move in screen from a
-terminal. From the checkout, stop the local server with `rer dev --stop`, make
-a restore point with `rer export --output exports/before-statuspage.rer`, and
-start Lamp again with `rer dev`. Then run:
+Use the agent sign-in from the checkout that deployed the approved Lamp
+installation. The one-use credential goes straight from rer to the command.
+The command stages the files, previews the exact import and applies that plan.
 
 ```sh
-node scripts/move-in-statuspage.mjs --responses /path/to/responses
-node scripts/move-in-statuspage.mjs --responses /path/to/responses --apply "$reviewed_fingerprint"
+rer signin --as operator --json | node scripts/move-in-statuspage.mjs \
+  --responses /path/to/statuspage-responses --subscriber-export "/path/to/Statuspage subscribers.csv"
 ```
 
-Use the fingerprint printed by the first command after reviewing its counts and
-exceptions. The script signs in through this checkout’s private local owner
-entry, opens Move in, uploads the files and waits for the reviewed job. On a
-fresh installation it completes the manual first-run screen. The same files on
-a completed job return that job. A fixture and a field-by-field walkthrough
-are in [the synthetic Statuspage trial](../tools/statuspage-move-in.md).
+Add `--preview` for counts alone. Running the same move again returns its
+original job. To undo it, issue a fresh agent sign-in and pass the printed plan ID
+to `node scripts/move-in-statuspage.mjs --undo PLAN_ID`. The agent uses its own
+Lamp member account and the installation's Move in permission. Closing Business
+imports in Lamp also closes that entry.
+
+Use [Atlassian's Export subscribers](https://support.atlassian.com/statuspage/docs/export-subscribers/)
+to select email, SMS and webhook and download the CSV. Give Lamp that file as
+downloaded, alongside the page, access-group and component responses described
+below. These responses identify the public source page and its component IDs.
+You can also select the original CSV and those responses together in Move in.
+Supply the CSV or the page subscriber API files for a single move.
+
+The CSV's State column controls consent. Active records arrive subscribed.
+Pending and inactive records appear as held and receive no confirmation. The
+component columns carry their marked choices. A CSV with no component columns
+comes from a page-wide export. When a component matrix is present, Lamp keeps
+the explicit selections. A blank active row needs a Management API response
+to establish its scope. The CSV does not distinguish a tuned all-components
+selection from consent for future components. Slack, administration roles and
+protected audience membership use different source surfaces and are outside
+this public-page move.
+
+The [synthetic Statuspage trial](../tools/statuspage-move-in.md) describes the
+Management API capture and its field mapping.
 
 Choose **Statuspage**. In that account, open the avatar menu and choose **API
 info**; enter the displayed **page ID** and **API key**. Lamp makes bounded `GET`
