@@ -7576,7 +7576,7 @@
       "executable": false
     },
     "src/core/platform/auth/http.ts": {
-      "sha256": "d1f3c573955a0275e5bf9421a1a6738a0b0eb4b5f1cd193cb47fec2481efd178",
+      "sha256": "bad09bbd45bd5a9861a5090179b8772a906ff35594f6337508be1492286ed563",
       "executable": false
     },
     "src/core/platform/auth/identity-provider-guides.ts": {
@@ -8876,7 +8876,7 @@
       "executable": false
     },
     "tests/demo/owner-claim.test.mjs": {
-      "sha256": "d4979545c385f5fb1c5d5f5f19b06bafc94fade208ba2ad050832fc961e5d61f",
+      "sha256": "cd8bc121929c5573675ab7021d6909b521b56e0e9992b8003b3db3e8544c2bb5",
       "executable": false
     },
     "tests/dev-ingress/runtime.mjs": {

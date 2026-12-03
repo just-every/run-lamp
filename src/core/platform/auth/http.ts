@@ -65,12 +65,17 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
         try {
           await finishInstallerFirstRun(env.DB, services.overview);
         } catch {
-          // Ownership committed, but the installer will never receive this session.
-          const cookie = response.headers.get('Set-Cookie')!.split(';', 1)[0];
-          await auth.signOut(new Request(config.origin + '/auth/signout', {
-            method: 'POST', headers: { Host: new URL(config.origin).host, Origin: config.origin, Cookie: cookie },
-          }));
-          return Response.json({ error: 'first_run_publication_failed' }, { status: 503, headers: securityHeaders() });
+          if (bootstrap && resume) {
+            // The installer will never receive this temporary session.
+            const cookie = response.headers.get('Set-Cookie')!.split(';', 1)[0];
+            await auth.signOut(new Request(config.origin + '/auth/signout', {
+              method: 'POST', headers: { Host: new URL(config.origin).host, Origin: config.origin, Cookie: cookie },
+            }));
+            return Response.json({ error: 'first_run_publication_failed' }, { status: 503, headers: securityHeaders() });
+          }
+          // The browser claim is already consumed. Keep its native session so
+          // the owner retains access while the installer or scheduler retries.
+          console.warn('Lamp could not publish the first status page at owner sign-in. Publication can be retried.');
         }
       } else if (resume && response.status === 409 && (bootstrap || (trust && env.SETUP_TOKEN))) {
         const code = (await response.clone().json() as { error?: string }).error;
