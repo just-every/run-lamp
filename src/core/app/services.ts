@@ -280,6 +280,8 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const aiProvider = demo ? createDemoAiProvider(configuredAi) : configuredAi;
   const aiUnavailable = outboundUnavailable(bindings, "AI suggestions");
   const ai = createAiService(briefs, aiUnavailable ? null : aiProvider, aiUnavailable);
+  const localPreview = !demo && Boolean(bindings.LAMP_LOCAL_ORIGIN &&
+    isLoopbackHostname(new URL(bindings.LAMP_LOCAL_ORIGIN).hostname));
   const overview = createOverviewService(components, incidents, maintenance, createLiveStatusService(createOverviewRepository(bindings.DB), pageSettings, {
     preview: bindings.RER_PREVIEW_OWNER_SIGNIN === '/auth/owner-signin',
     prelaunch: () => readPrelaunch(blobs),
@@ -294,7 +296,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     publishedAt: () => publicSnapshots.publishedAt(),
     pageWorker: bindings.PUBLIC_PAGE_WORKER,
     // A demo's mail transport is local, but its sender reads as a configured one's.
-    sender: { local: mailConfiguration.local || (!demo && isLoopbackHostname(new URL(authOrigin(bindings)).hostname)), ownerOnly: ownerSignInMail?.configured === true, demo, provider: bindings.MAIL_PROVIDER || "resend", apiKey: bindings.MAIL_PROVIDER_API_KEY, mailgunRegion: bindings.MAILGUN_REGION, sesRegion: bindings.SES_REGION, postmarkAccountApiKey: bindings.POSTMARK_ACCOUNT_API_KEY, mail },
+    sender: { local: mailConfiguration.local || localPreview, ownerOnly: ownerSignInMail?.configured === true, demo, provider: bindings.MAIL_PROVIDER || "resend", apiKey: bindings.MAIL_PROVIDER_API_KEY, mailgunRegion: bindings.MAILGUN_REGION, sesRegion: bindings.SES_REGION, postmarkAccountApiKey: bindings.POSTMARK_ACCOUNT_API_KEY, mail },
   }), publicSnapshots.confirmPublication);
 
   const devSiteOrigin = import.meta.env?.DEV && bindings.LAMP_DEV_SITE_ORIGIN?.startsWith("http://127.0.0.1:") ? bindings.LAMP_DEV_SITE_ORIGIN : undefined;
