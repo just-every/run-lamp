@@ -1366,6 +1366,8 @@ test('MOVE-003 — a page catch-up stops prior delivery when a withdrawal omits 
     const csvSms = { id: 'csv-sms', mode: 'sms', phone_country: 'US', phone_number: '+12025550165' };
     const csvWebhook = { id: 'csv-webhook', mode: 'webhook', endpoint: 'https://csv-hooks.example.org/event' };
     const apiReader = email('api-reader');
+    const ownerIdFirst = email('owner-id-first');
+    const ownerIdLast = email('owner-id-last');
     const disabledSms = { id: 'disabled-sms-reader', mode: 'sms', phone_country: 'US', phone_number: '+12025550166', components: [] };
     const native = await runtime.json('/api/app/subscribers', 'POST', {
       channel: 'email', email: 'native-reader@example.org', componentIds: [],
@@ -1394,12 +1396,17 @@ test('MOVE-003 — a page catch-up stops prior delivery when a withdrawal omits 
     assert.equal(csvRecipients.size, 3);
     const csvStates = async () => (await directory()).filter(row => csvRecipients.has(row.id)).map(row => row.state);
     assert.deepEqual(await csvStates(), Array(3).fill('active'));
-    const withdrawFromCsv = () => apply({ subscribers: [unaffected, apiReader], 'subscribers-unsubscribed': [csvReader, csvSms, csvWebhook] }, preview => {
+    const duplicate = row => ({ ...row, id: `${row.id}-again` });
+    const withdrawFromCsv = () => apply({
+      subscribers: [unaffected, apiReader],
+      'subscribers-unsubscribed': [csvReader, duplicate(csvReader), csvSms, csvWebhook],
+    }, preview => {
       for (const row of [csvReader, csvSms, csvWebhook]) {
         const withdrawal = preview.report.items.find(item => item.sourceId === row.id);
         assert.equal(withdrawal?.outcome, 'changed');
         assert.equal(withdrawal.subscriberState, 'deactivated');
       }
+      assert.equal(preview.report.items.find(item => item.sourceId === duplicate(csvReader).id)?.outcome, 'skipped');
     });
     const apiCatchup = await withdrawFromCsv();
     assert.deepEqual(await csvStates(), Array(3).fill('deactivated'),
@@ -1408,9 +1415,9 @@ test('MOVE-003 — a page catch-up stops prior delivery when a withdrawal omits 
     assert.deepEqual(await csvStates(), Array(3).fill('active'));
     await withdrawFromCsv();
     // These subscriptions first arrive in a catch-up whose page itself is unchanged.
-    await apply({ subscribers: [left, quarantined, audienceOnly, unknown, missing, overlapping, changedAddress, changedMode, disabledSms, unaffected] });
+    await apply({ subscribers: [left, quarantined, audienceOnly, unknown, missing, overlapping, changedAddress, changedMode, disabledSms, unaffected, ownerIdFirst, ownerIdLast] });
     const before = await directory();
-    assert.equal(before.length, 16);
+    assert.equal(before.length, 18);
     assert.ok(before.filter(row => !csvRecipients.has(row.id) && !independent.includes(row.id)).every(row => row.state === 'active'));
     await runtime.json('/api/app/sms/settings', 'PUT', { countries: ['CA'], supportContact: 'https://help.example.org/' });
     await apply({
@@ -1419,14 +1426,22 @@ test('MOVE-003 — a page catch-up stops prior delivery when a withdrawal omits 
         { ...missing, components: ['formerly-listed-service'] }, { ...changedMode, mode: 'slack', email: null },
         { ...changedAddress, email: native.subscriber.destination }, disabledSms, unaffected,
       ],
-      'subscribers-unsubscribed': [{ id: left.id, mode: 'email' }, { ...overlapping, email: otherNative.subscriber.destination }],
+      'subscribers-unsubscribed': [
+        { id: left.id, mode: 'email' }, { ...overlapping, email: otherNative.subscriber.destination },
+        ownerIdFirst, duplicate(ownerIdFirst), duplicate(ownerIdLast), ownerIdLast,
+      ],
       'subscribers-quarantined': [{ id: quarantined.id, mode: 'webhook', endpoint: quarantined.endpoint, email: null }],
+    }, preview => {
+      for (const row of [ownerIdFirst, ownerIdLast]) {
+        assert.equal(preview.report.items.find(item => item.sourceId === row.id)?.subscriberState, 'deactivated');
+        assert.equal(preview.report.items.find(item => item.sourceId === duplicate(row).id)?.outcome, 'skipped');
+      }
     });
     await csv([apiReader, 'suspended'], [{ email: native.subscriber.destination }, 'unsubscribed']);
     const after = await directory();
     assert.equal(after.length, before.length);
     const priorRecipients = before.filter(row => row.destination !== unaffected.email && !independent.includes(row.id));
-    assert.deepEqual(priorRecipients.map(old => after.find(row => row.id === old.id)?.state), Array(13).fill('deactivated'),
+    assert.deepEqual(priorRecipients.map(old => after.find(row => row.id === old.id)?.state), Array(15).fill('deactivated'),
       'a formerly deliverable scope cannot survive an incomplete withdrawal, audience restriction or unrepresentable selection');
     assert.equal(after.find(row => row.destination === unaffected.email)?.state, 'active');
     assert.deepEqual(after.filter(row => independent.includes(row.id)), before.filter(row => independent.includes(row.id)),

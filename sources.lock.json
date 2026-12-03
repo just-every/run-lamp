@@ -660,7 +660,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "52e17911c268ea480375bc2db4df4d2038e3523fd483599ce16b337c6aa0c73f",
+      "sha256": "9aac1d63a326efc3b441a54f195648f85e3b514558f549dc66255feb80dd5e81",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -7216,7 +7216,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/rows.ts": {
-      "sha256": "05f2c84d46fab886ae9b82855e819c65581633bb157850512e95ba29aa1552a3",
+      "sha256": "97088c8043f171637c3da77e9bbf251c3accff438e0ab6c337594d98e94661c1",
       "executable": false
     },
     "src/core/features/statuspage-import/service.ts": {
@@ -7272,7 +7272,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/statuspage-subscribers.ts": {
-      "sha256": "6cbc7df8dfecf837aebe9ca93a57970052f3067d696eb3deee1e9dcd85394128",
+      "sha256": "9cce4d2ac3371c513722e5fd5dc5dddbbdf5e2da630ff10c32aa9264b5057837",
       "executable": false
     },
     "src/core/features/statuspage-import/subscriber-export.ts": {
@@ -9776,7 +9776,7 @@
       "executable": false
     },
     "tests/e2e/statuspage-import.test.mjs": {
-      "sha256": "25ddeef150178cd6dfbe1dc041f35fb9a0774d8c3ee64ac3d6493ba53f893782",
+      "sha256": "c8bf1bf41847091a4cbdf78babd6f77538680c7db4c9d895ebc3d0570be3988d",
       "executable": false
     },
     "tests/e2e/subscriber-audit-helper.mjs": {

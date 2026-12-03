@@ -41,7 +41,8 @@ export function statuspageSubscriberAddress(source: SourceSubscriber) {
 
 export function mapStatuspageSubscriber(
   source: SourceSubscriber, components: Map<string, {id: string}>, snapshot: Snapshot,
-  asOf: string, identify: typeof stableId, seen: Map<string, { sourceId: string; choices: string }>, incident?: Row,
+  asOf: string, identify: typeof stableId, seen: Map<string, { sourceId: string; choices: string }>,
+  suppliedPageSubscribers: ReadonlySet<string>, incident?: Row,
 ): Mapped {
   const incidentScope = Boolean(source.incident_id);
   const sourceId = incidentScope ? `incident:${source.incident_id}:${source.id}` : source.id;
@@ -99,10 +100,15 @@ export function mapStatuspageSubscriber(
   const choices = JSON.stringify([mode, cohort, unknownScope ? null : [...selected].sort(), mode === "webhook" ? email : null]);
   const previous = seen.get(destination);
   if (previous && previous.choices !== choices) throw new Error(`Subscriber records ${previous.sourceId} and ${sourceId} have the same destination but disagree on state, scope or contact. Reconcile the source records and review again.`);
-  seen.set(destination, { sourceId, choices });
+  if (!previous) seen.set(destination, { sourceId, choices });
+  const duplicate = (of: string) => `Duplicate of subscriber ${of} with the same destination, state and choices.`;
   if (state === "deactivated" && !incidentScope && !prior) {
     const owned = snapshot.ownedPageSubscribersByDestination?.get(address);
     if (owned && subscriberMode(owned) === mode && snapshot.destinations.get(address) === owned.id) {
+      // Give the exact source record precedence, even when it appears later.
+      // If neither row has that ID, the first identical withdrawal carries it.
+      if (suppliedPageSubscribers.has(owned.sourceId)) return skip(duplicate(owned.sourceId));
+      if (previous) return skip(duplicate(previous.sourceId));
       // The CSV has no vendor ID. Keep the lineage's source key so the door
       // treats this as a replacement and enforces the prior native revision.
       return suspendOrSkip("Statuspage withdrew consent for this destination.", owned, owned.sourceId);
@@ -122,7 +128,7 @@ export function mapStatuspageSubscriber(
     catch { return suspendOrSkip("This SMS country is disabled in Lamp. Enable the country in SMS settings and review the saved responses again."); }
   }
   if ((previous || snapshot.destinations.has(destination)) && snapshot.destinations.get(destination) !== id) {
-    const reason = previous ? `Duplicate of subscriber ${previous.sourceId} with the same destination, state and choices.`
+    const reason = previous ? duplicate(previous.sourceId)
       : "This destination already has a subscription in the same scope.";
     return state === "deactivated" || prior && prior.destination !== destination ? suspendOrSkip(reason) : skip(reason);
   }

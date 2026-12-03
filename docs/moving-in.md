@@ -217,7 +217,10 @@ this public-page move.
 Catch-up can switch between the CSV and the Management API. When Statuspage
 reports a withdrawal, Lamp matches the channel and destination to a subscriber
 already imported from that same page and stops delivery. The dry run shows the
-subscriber as held. Native subscriptions keep their own consent.
+subscriber as held and counts identical withdrawals once. A withdrawal without
+a destination can still match the original source ID. Switching from the CSV
+to the API requires the address because the CSV has no vendor ID. Native
+subscriptions keep their own consent.
 
 The [synthetic Statuspage trial](../tools/statuspage-move-in.md) describes the
 Management API capture and its field mapping.
