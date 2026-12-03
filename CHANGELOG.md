@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.11.66
 
+- Native deploy reuses the brand accent colour saved by `rer setup` in the checkout when `LAMP_ACCENT_COLOR` is omitted, and defaults to `#2563eb` when neither command specifies one.
 - Overview checks the public page through its Worker on workers.dev hosting. When Lamp cannot complete a check, it says the page could not be verified. A page that returns an error still shows as not answering.
 
 ## 1.11.65

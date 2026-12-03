@@ -1,12 +1,12 @@
 {
-  "version": "1.11.65",
-  "previousVersion": "1.11.64",
-  "date": "2026-12-02",
-  "publicReleaseNotes": "- The app host’s `/health` reports the deployment identity of the Worker serving the request as soon as the new version starts serving.\n- Updated the bundled rer CLI to 0.2.180. Custom domains get three minutes to become ready. A backup restore now marks restored teammates who are waiting for a fresh invite as deactivated, so they no longer receive operator alert email.\n\n### Upgrading from 1.11.64\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.65` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.64`.",
+  "version": "1.11.66",
+  "previousVersion": "1.11.65",
+  "date": "2026-12-03",
+  "publicReleaseNotes": "- Native deploy reuses the brand accent colour saved by `rer setup` in the checkout when `LAMP_ACCENT_COLOR` is omitted, and defaults to `#2563eb` when neither command specifies one.\n- Overview checks the public page through its Worker on workers.dev hosting. When Lamp cannot complete a check, it says the page could not be verified. A page that returns an error still shows as not answering.\n\n### Upgrading from 1.11.65\n\nBack up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.66` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.65`.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.65` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.64`."
+  "agentUpdateInstructions": "Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.66` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.65`."
 }
