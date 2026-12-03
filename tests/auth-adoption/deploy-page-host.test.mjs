@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unstable_readConfig } from 'wrangler';
 import { deploymentConfig, renderWranglerToml, resourceNames } from '../../scripts/ops-config.mjs';
-import { withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
+import { withPageCheckBinding, withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
 import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
@@ -139,6 +139,10 @@ test('Native deployment keeps default resources and selects only the explicitly 
       assert.ok(app.queues.consumers.length && app.triggers.crons.length);
       const built = join(directory, 'wrangler.json');
       await writeFile(built, JSON.stringify(app));
+      await withPageCheckBinding(built, planned.resources, async path => {
+        const boundApp = JSON.parse(await readFile(path, 'utf8'));
+        assert.deepEqual(boundApp.services, [{ binding: 'PUBLIC_PAGE_WORKER', service: pageWorker }]);
+      });
       await withPublicWorkerConfig(built, planned.resources, async path => {
         const page = JSON.parse(await readFile(path, 'utf8'));
         assert.equal(page.name, pageWorker);
@@ -150,6 +154,7 @@ test('Native deployment keeps default resources and selects only the explicitly 
         assert.equal(page.queues.consumers, undefined);
         assert.equal(page.triggers, undefined);
         assert.equal(page.migrations, undefined);
+        assert.ok(!page.services?.some(service => service.binding === 'PUBLIC_PAGE_WORKER'));
         assert.ok(page.durable_objects.bindings.every(binding => binding.script_name === app.name));
       });
     }

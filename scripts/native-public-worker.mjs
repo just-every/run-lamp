@@ -18,9 +18,20 @@ export function publicWorkerConfig(config, names) {
 }
 
 export async function withPublicWorkerConfig(builtPath, names, action) {
-  const path = join(dirname(builtPath), 'wrangler.page.json');
+  return withWorkerConfig(builtPath, 'wrangler.page.json', config => publicWorkerConfig(config, names), action);
+}
+
+export async function withPageCheckBinding(builtPath, names, action) {
+  return withWorkerConfig(builtPath, 'wrangler.app.json', config => ({
+    ...config,
+    services: [...(config.services ?? []), { binding: 'PUBLIC_PAGE_WORKER', service: names.publicWorker }],
+  }), action);
+}
+
+async function withWorkerConfig(builtPath, filename, configure, action) {
+  const path = join(dirname(builtPath), filename);
   try {
-    await writeFile(path, JSON.stringify(publicWorkerConfig(JSON.parse(await readFile(builtPath, 'utf8')), names)), { flag: 'wx' });
+    await writeFile(path, JSON.stringify(configure(JSON.parse(await readFile(builtPath, 'utf8')))), { flag: 'wx' });
     return await action(path);
   } finally { await rm(path, { force: true }); }
 }

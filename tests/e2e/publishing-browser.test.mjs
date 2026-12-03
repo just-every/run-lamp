@@ -1225,9 +1225,10 @@ test('SETUP-001 — Overview checks the page without expecting an email form whe
   await previewScreens(page, 'local-page-settings');
 
   const { openStatusJourney } = await import('./helpers/status-journey.mjs');
+  let answerPublicPage = () => new Response('<h1>Checkout status</h1>', { headers: { 'Content-Type': 'text/html' } });
   const hosted = await openStatusJourney({ providerEdge(request) {
     const url = new URL(request.url);
-    if (url.hostname === 'status.example.test') return new Response('<h1>Checkout status</h1>', { headers: { 'Content-Type': 'text/html' } });
+    if (url.hostname === 'status.example.test') return answerPublicPage();
     if (url.hostname === 'api.resend.com' && url.pathname === '/domains') return Response.json({ data: [{ name: 'example.test', status: 'verified' }] });
   } });
   try {
@@ -1237,6 +1238,30 @@ test('SETUP-001 — Overview checks the page without expecting an email form whe
     assert.equal(live.page.ok, true);
     assert.equal(live.subscribe.ok, false, 'a hosted page with working mail still warns when its form is missing');
     assert.match(live.subscribe.reason, /subscribe form/i);
+
+    const recheck = async () => {
+      await hosted.db.prepare("DELETE FROM setup_readiness WHERE step='page-check'").run();
+      return (await hosted.json('/api/app/overview/live')).live;
+    };
+    answerPublicPage = () => {
+      const body = 'error code: 1042\n';
+      return new Response(body, { status: 404, headers: {
+        'Server': 'cloudflare', 'Content-Type': 'text/plain', 'Content-Length': String(body.length),
+      } });
+    };
+    const refused = await recheck();
+    assert.equal(refused.page.ok, null, 'a Cloudflare subrequest refusal says nothing about the page');
+    assert.equal(refused.subscribe, null);
+
+    answerPublicPage = () => new Response('Service unavailable', { status: 503 });
+    assert.equal((await recheck()).page.ok, false, 'an error response from the page is a failed check');
+
+    answerPublicPage = () => new Response('<form action="/subscribe" method="post"><input name="email"><button>Subscribe</button></form>', {
+      headers: { 'Content-Type': 'text/html' },
+    });
+    const recovered = await recheck();
+    assert.equal(recovered.page.ok, true);
+    assert.equal(recovered.subscribe.ok, true);
   } finally { await hosted.close(); }
 });
 

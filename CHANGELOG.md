@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Overview checks the public page through its Worker on workers.dev hosting. When Lamp cannot complete a check, it says the page could not be verified. A page that returns an error still shows as not answering.
+
 ## 1.11.65
 
 - The app host’s `/health` reports the deployment identity of the Worker serving the request as soon as the new version starts serving.
