@@ -1159,6 +1159,10 @@
       "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
       "executable": false
     },
+    "migrations/core/0095_terminal_link_mailbox.sql": {
+      "sha256": "4ae6d71d61dea1f28418b0c7ac0c0ad853b966be275622147315c37a51e63477",
+      "executable": false
+    },
     "migrations/ext/0001_statuspage_page_settings.sql": {
       "sha256": "30fa5e815b111fcacfc5a3adef2358aeafe0e75a7ba5a7ec5291fb47519fffa3",
       "executable": false
