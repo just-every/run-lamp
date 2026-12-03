@@ -23,7 +23,7 @@ export class RerMailSender implements MailSender {
     // owns the RFC ID; all recipients of that first update share its stable key.
     const headers = Object.fromEntries(Object.entries(message.headers).filter(([name]) => name.toLowerCase() !== 'message-id'));
     const logicalId = Object.entries(message.headers).find(([name]) => name.toLowerCase() === 'message-id')?.[1];
-    const messageKey = `lamp:${await hash(logicalId ?? message.idempotencyKey)}`;
+    const messageKey = message.messageKey ?? `lamp:${await hash(logicalId ?? message.idempotencyKey)}`;
     for (const name of Object.keys(headers)) {
       if (!['in-reply-to', 'references'].includes(name.toLowerCase())) continue;
       const rootKey = `lamp:${await hash(headers[name]!)}`;
@@ -47,7 +47,7 @@ export class RerMailSender implements MailSender {
     if (!claimed) {
       const previous = await this.repository.get(id);
       if (!previous || previous.envelope_hash !== envelopeHash) throw failure('Mail idempotency key was reused with a different envelope.');
-      if (previous.state === 'accepted' && previous.provider_receipt) return { providerMessageId: previous.provider_receipt };
+      if (previous.state === 'accepted' && previous.provider_receipt) return { provider: "rer", providerMessageId: previous.provider_receipt };
       if (previous.state === 'sending' && Date.now() - Date.parse(previous.updated_at) < 30_000) throw failure('Managed mail submission is in progress.', true);
       throw failure('Managed mail acceptance is unconfirmed or rejected. Automatic resend is disabled to prevent duplicate mail.', false, id);
     }
@@ -74,6 +74,6 @@ export class RerMailSender implements MailSender {
     }
     try { await this.repository.finish(id, 'accepted', result.providerMessageId); }
     catch { throw failure('Managed mail settlement failed; acceptance is unconfirmed. Automatic resend is disabled to prevent duplicate mail.', false, id, true); }
-    return { providerMessageId: result.providerMessageId };
+    return { provider: "rer", providerMessageId: result.providerMessageId };
   }
 }

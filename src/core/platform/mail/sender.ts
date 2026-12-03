@@ -6,6 +6,7 @@ export interface MailMessage {
   html?: string;
   replyTo?: string;
   headers: Record<string, string>;
+  messageKey?: string;
   /** Stable per recipient/event value. Adapters must enforce idempotence, using provider support or a durable send ledger. */
   idempotencyKey: string;
 }
@@ -14,6 +15,7 @@ export interface MailMessage {
 // its actual HTTP receipt is stored separately in mail_send_ledger.provider_receipt.
 export type SentMail = {
   providerMessageId: string;
+  provider?: "rer";
   disposition?: "accepted";
 } | {
   /** Local development deliberately sends and retains nothing. */
