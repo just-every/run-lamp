@@ -11,6 +11,7 @@ import { maintenance, deliveryRecords, operators, subscriberDirectory as subscri
 import { notificationOutbox } from "./schema";
 import { createUlid } from "../../shared/ids";
 import { createStatuspageWebhookRepository } from "./statuspage-webhook.repository";
+import { createHeldAlertsRepository, type HeldAlertsRepository } from "./held-alerts.repository";
 import type { WebhookFormat } from "../subscribers/webhook-format";
 
 export type DeliveryLogChannel = "email" | "webhook" | "sms";
@@ -99,7 +100,7 @@ export interface DeliveryRepository {
   freezeMailPayload(deliveryId: string, payloadJson: string): Promise<string>;
   ensureNotificationTokens(subscriberId: string, candidates: NotificationTokenCandidates, now: string): Promise<{ manage: string; unsubscribe: string } | null>;
   listOutbox(limit: number, now: string, include: { operatorAlerts: boolean }): Promise<Array<typeof notificationOutbox.$inferSelect>>;
-  releaseMailOffOperatorAlerts(unavailableError: string, now: string): Promise<void>;
+  heldAlerts: HeldAlertsRepository;
   claimOutbox(id: string, now: string, reclaimBefore: string): Promise<boolean>;
   completeOutbox(id: string, now: string): Promise<void>;
   rescheduleOutboxForEvent(eventId: string, now: string): Promise<string | null>;
@@ -350,12 +351,7 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
       return database.select().from(notificationOutbox).where(and(isNull(notificationOutbox.completedAt), isNull(notificationOutbox.failedAt), lte(notificationOutbox.availableAt, now),
         include.operatorAlerts ? undefined : ne(notificationOutbox.kind, "operator-alert"))).orderBy(asc(notificationOutbox.availableAt)).limit(limit).all();
     },
-    async releaseMailOffOperatorAlerts(unavailableError, now) {
-      // Rows failed only because no sender was bound get a fresh retry budget once
-      // one is; last_error stays until the send completes or a new error replaces it.
-      await binding.prepare(`UPDATE notification_outbox SET failed_at=NULL,attempts=0,available_at=?,locked_at=NULL,updated_at=?
-        WHERE kind='operator-alert' AND completed_at IS NULL AND failed_at IS NOT NULL AND last_error=?`).bind(now, now, unavailableError).run();
-    },
+    heldAlerts: createHeldAlertsRepository(binding),
     async claimOutbox(id, now, reclaimBefore) {
       const result = await binding.prepare(`UPDATE notification_outbox SET locked_at = ?, updated_at = ?
         WHERE id = ? AND completed_at IS NULL AND failed_at IS NULL AND available_at <= ?

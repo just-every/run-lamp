@@ -496,7 +496,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9d737fbcd20eec640851c92125cfd3acce6aa1555819e677b216a70c570e4641",
+      "sha256": "b9ec5b196db08c685080f5f08fe39d8336906c54e265b0e1c4dbb8876498453e",
       "executable": false
     },
     "CLAUDE.md": {
@@ -544,11 +544,11 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "4468dfe2af08905e4d16bd9dbeaf6668f363d5292ab49d4860f3a8c04ac4d39a",
+      "sha256": "e2923e8f77a9e78648f8e0875768a6352d5db9bb9f0e4575d73fa7e4377ec919",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "767d4cd4bc681b2a2fd3ef7f0c30426896409fe23bf017ba9c6d433f37c0a46f",
+      "sha256": "816cb4a36455217337aae5aee48380a52465a22dc93aefba69c4e7fba75e42d6",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -2680,7 +2680,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1697eb8d7a88ed2486ae2d975f0132c1aa9f3dbaabf8023639a43236bb7b503a",
+      "sha256": "c3ebaa36f8e37bd6e192cf167474e1461e97011518760151cc33134cd0933bfb",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3348,11 +3348,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "10d6ee534ee2ff9a8846dc64231239432f4a4ab220129f26f32ff92894ed56f2",
+      "sha256": "cc2d81fcbf3faa147429f4e3acf1ed7b4e55fae542b7b07feb990ad9637c6b83",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "e8992e9eaaa893b6796b5f7888b22ba2566f7c13377e266a73076d7934ed9b4c",
+      "sha256": "52b4cd734655b8acaa62b488e45b0e74cb6d69b10a679376f804f42bb12f3004",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4504,7 +4504,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c176382d554553d06155b6ea97359d3f64d529b42aa6684c16ae64c7e5e023f8",
+      "sha256": "db61dc036c19c44109d8c1e796974c0aa0150e1aa2f170e43230b7ed7e2f1dfa",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -4864,11 +4864,11 @@
       "executable": false
     },
     "src/core/app/scheduled-tasks.ts": {
-      "sha256": "1fd6189c945b592a5931012481dfe6319d5861dc2c8b32be079acf7a2453e8ca",
+      "sha256": "3cc86595ead9ee7089ccd8a6d7f1a3252fc276be3bd15faccc67ce8677180cdd",
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "c3f065b3526a64be520d755b151017dec92135eb45dd8f78ac29fdaf31774b67",
+      "sha256": "d026fb40f9a668da4a12d5a95708b63beb8f7d72707293ef100171e949cfc0ef",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -4880,7 +4880,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "a412604d5cec981a44c1104d6accd40f2b031bd0adee8aa2824e2f480fe69374",
+      "sha256": "423cc717dbc7b1c094736a274c32d729c921fc8a71f38f092baf435fc2a59504",
       "executable": false
     },
     "src/core/app/snapshot-services.ts": {
@@ -5288,7 +5288,7 @@
       "executable": false
     },
     "src/core/features/deliveries/mail-off.ts": {
-      "sha256": "cbf3d514ad18cca70dfb73aef04f9b0d2c34dec11da0086d8d9f4ae1e3a5bfeb",
+      "sha256": "6f08fa85355c60d001dfc7fe81a7c5d7dc7ad3942ec5d6fa3e28005eae43a48c",
       "executable": false
     },
     "src/core/features/deliveries/mail-settings.ts": {
@@ -5312,7 +5312,7 @@
       "executable": false
     },
     "src/core/features/deliveries/repository.ts": {
-      "sha256": "8b4ccf8be33355c07314e925e9f96c66b7cdbb622dbdd91a482f8e411ef663b4",
+      "sha256": "e73da2de94783ef2a79a9ab7664c3bbff81a47f57823c789dfd77a7e9d1abf49",
       "executable": false
     },
     "src/core/features/deliveries/retry-policy.ts": {
@@ -5332,7 +5332,7 @@
       "executable": false
     },
     "src/core/features/deliveries/service.ts": {
-      "sha256": "b7bf7094516722787cb835703d46ccf41d50f24704cc6a8db0c0e4fe912f8a80",
+      "sha256": "3146bdf2ba8268a3c64e6ea03264def5db09e00377c82f0757f564ab379182cd",
       "executable": false
     },
     "src/core/features/deliveries/ses-events.ts": {
@@ -6028,7 +6028,7 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/notification.repository.ts": {
-      "sha256": "ae5b265e2188ff5a8357869b9d4615faa942421cac7701ee9f1853f5659469b0",
+      "sha256": "92be131152d82f677d0fdb803f5b3a00c5455ad8b7a97b1f7840f7bf179039ba",
       "executable": false
     },
     "src/core/features/overview/follow-ups/query.repository.ts": {
@@ -9604,7 +9604,7 @@
       "executable": false
     },
     "tests/e2e/rer-mail.test.mjs": {
-      "sha256": "5c93e7c0b26433c0017612d115952c36af5eedbedaeb6b35f6ff96693d851870",
+      "sha256": "6c0beea6938492160d7b5793dceb3011c9e89e0daff3c9f71e15125023e26e74",
       "executable": false
     },
     "tests/e2e/rer-mail.worker.ts": {

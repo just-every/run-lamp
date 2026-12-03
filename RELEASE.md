@@ -1,7 +1,7 @@
-# Lamp 1.11.67
+# Lamp 1.11.68
 
-- **Operator alert email waits quietly while no mail sender is connected.** Lamp no longer queues an operator alert email it cannot send; before, every alert added a failing Operator alert dispatch to Overview's Follow-ups. Alerts already held that way now show there as one line, “Mail is off: N operator alerts held since …”, and are sent once a mail sender is connected. Slack and Teams operator alerts are unchanged.
+- **Alerts held while mail was off arrive as one summary.** When a mail sender is connected, operator alerts Lamp held for more than a day are no longer sent one by one: each current operator gets one email saying how many were held, between which times, with a link to Overview. Alerts held for less than a day send as usual. Operators removed since the alerts were raised get none of them, and an alert whose failure an operator dismissed on Overview is not sent. Held alerts are marked complete, not deleted. Lamp settles them within a minute of the sender being connected, even when nothing else is due.
 
-### Upgrading from 1.11.66
+### Upgrading from 1.11.67
 
-Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.67` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.66`.
+Back up your data and source changes and exercise a restored copy before adopting. Update to `v1.11.68` and run `rer install`. Use the same environment and input file for an existing deployment. This release adds no migrations. To roll back, redeploy `v1.11.67`.

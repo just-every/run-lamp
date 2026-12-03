@@ -31,7 +31,8 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     await changes;
     // A transition or a newly queued operator alert can commit mail after the
     // minute's discovery. Retain the outbox's existing claim and retry rules.
-    if (work.deliveries || changesMayNotify) {
+    // Alerts held while mail was off are settled once a sender is bound, even with nothing else due.
+    if (work.deliveries || changesMayNotify || (work.heldAlerts && services.deliveries.mailBound)) {
       await services.deliveries.dispatchDue(await notificationOrigin(bindings));
     }
   };

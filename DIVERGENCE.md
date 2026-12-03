@@ -2135,3 +2135,11 @@ dispatch per alert (431 on ChargeDesk's Lamp in three days). With no sender boun
 email and logs that once; Slack and Teams operator alerts still post. Rows already held that way are not dropped:
 dispatch leaves them unclaimed while mail is off, Overview folds them into one "Mail is off" line, and once a sender
 is bound they get a fresh retry budget and send with the bound sender's From address.
+
+When a sender is bound after days without one, releasing every held row sent each operator one email per alert
+(431 each on ChargeDesk's Lamp), days late, including operators removed since and alerts an operator had dismissed.
+Now held alerts older than 24 hours go as one digest per current operator (frozen recipients that are still active
+operators): how many were held, between which times, and a link to Overview. Younger held alerts are released once and
+send only to recipients who are still operators; the subscriber's own webhook-deactivated notice keeps its contact.
+Rows an operator dismissed complete unsent. No row is deleted. A held row is marked in its payload when it is
+released, summarised or dismissed, so the step runs once per row whatever error a later send raises.

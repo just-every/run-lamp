@@ -20,7 +20,8 @@ import { statuspageWebhookBody } from "./statuspage-webhook";
 import { defaultPageStatusRollup, type PageStatusRollupPolicy } from "../public-snapshot/policies";
 
 import { RETRY_DELAYS_MS } from "./retry-policy";
-import { MAIL_SENDER_UNAVAILABLE } from "./mail-off";
+import { HELD_RELEASED_AT, MAIL_SENDER_UNAVAILABLE, SUBSCRIBER_NOTICE_PREFIX } from "./mail-off";
+import { settleHeldOperatorAlerts } from "./held-alerts";
 const MAIL_OFF_NOTICE = "Lamp has no mail sender bound, so operator alert emails are not queued until one is.";
 let mailOffLogged = false;
 const RESEND_IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -35,6 +36,8 @@ export interface DeliveriesService {
   list(filter?: { channel?: DeliveryLogChannel; outcome?: DeliveryOutcome; incidentUpdateId?: string; limit?: number; offset?: number }): Promise<DeliveryRow[]>;
   export(filter?: { channel?: DeliveryLogChannel; outcome?: DeliveryOutcome; incidentUpdateId?: string }): Promise<DeliveryRow[]>;
   listSubscriptionMail(limit?: number): Promise<SubscriptionMailRow[]>;
+  /** A mail sender is bound, so operator alert email can be sent. */
+  readonly mailBound: boolean;
   dispatchDue(origin: string, limit?: number): Promise<void>;
   dispatchEvent(eventId: string, origin: string): Promise<string | null>;
   dispatchDelivery(deliveryId: string, origin: string): Promise<void>;
@@ -105,7 +108,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -319,15 +322,22 @@ export function createDeliveriesService(
     } finally { clearTimeout(timeout); }
   }
 
-  async function dispatchOperatorAlert(job: { id: string; payloadJson: string }) {
+  async function dispatchOperatorAlert(job: { id: string; aggregateId: string; payloadJson: string }) {
     if (!options.mail?.configured) throw new Error(MAIL_SENDER_UNAVAILABLE);
-    let payload: { from?: unknown; recipients?: unknown; title?: unknown; text?: unknown };
-    try { payload = JSON.parse(job.payloadJson) as { from?: unknown; recipients?: unknown; title?: unknown; text?: unknown }; } catch { throw permanentDeliveryError("Stored operator alert envelope is invalid."); }
+    type Envelope = { from?: unknown; recipients?: unknown; title?: unknown; text?: unknown; [HELD_RELEASED_AT]?: unknown };
+    let payload: Envelope;
+    try { payload = JSON.parse(job.payloadJson) as Envelope; } catch { throw permanentDeliveryError("Stored operator alert envelope is invalid."); }
     if (typeof payload.from !== "string" || !Array.isArray(payload.recipients) || !payload.recipients.every((recipient) => typeof recipient === "string") || typeof payload.title !== "string" || typeof payload.text !== "string") throw permanentDeliveryError("Stored operator alert envelope is invalid.");
     // Alerts held while no sender was bound froze no From; the bound sender names it now.
     // A distinct error keeps such a row from being released again as "no sender".
     const from = payload.from || await configuredFromAddress().catch(() => { throw new Error("Lamp has no From address for operator alert email."); });
-    for (const recipient of payload.recipients) {
+    // A held alert goes only to recipients who are still operators; the subscriber's own notice keeps its contact.
+    let recipients: string[] = payload.recipients;
+    if (payload[HELD_RELEASED_AT] !== undefined && !job.aggregateId.startsWith(SUBSCRIBER_NOTICE_PREFIX)) {
+      const active = new Set((await repository.listActiveOperatorEmails()).map(email => email.toLowerCase()));
+      recipients = recipients.filter(recipient => active.has(recipient.toLowerCase()));
+    }
+    for (const recipient of recipients) {
       await options.mail.send({
         from, to: recipient, subject: payload.title, text: payload.text,
         headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `operator-alert/${job.id}/${recipient}`,
@@ -384,15 +394,19 @@ export function createDeliveriesService(
     async export(filter) {
       return repository.listDeliveries({ channel: filter?.channel, outcome: filter?.outcome, incidentUpdateId: filter?.incidentUpdateId });
     },
+    mailBound: Boolean(options.mail?.configured),
     async listSubscriptionMail(limit = 20) {
       return repository.listSubscriptionMail(limit);
     },
     async dispatchDue(origin, limit = 100) {
       if (options.effectsPaused) return;
-      // Operator alerts wait, unclaimed and unfailed, until a sender is bound;
-      // then any held while mail was off are due again.
+      // Operator alerts wait, unclaimed and unfailed, until a sender is bound; then those held while mail
+      // was off are settled once: a digest per operator for the old ones, the young ones due again.
       const mailBound = Boolean(options.mail?.configured);
-      if (mailBound) await repository.releaseMailOffOperatorAlerts(MAIL_SENDER_UNAVAILABLE, nowIso());
+      if (mailBound) {
+        if (!options.appOrigin) throw new Error("Lamp needs its app origin to link held operator alerts to Overview.");
+        await settleHeldOperatorAlerts(repository.heldAlerts, { activeOperatorEmails: await repository.listActiveOperatorEmails(), appOrigin: options.appOrigin, now: new Date() });
+      }
       for (const job of await repository.listOutbox(limit, nowIso(), { operatorAlerts: mailBound })) {
         if (!await repository.claimOutbox(job.id, nowIso(), new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString())) continue;
         try {

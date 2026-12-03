@@ -725,22 +725,27 @@ test('A deliberate mail-off deployment passes native configuration and Base pref
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test('Mail-off keeps email unavailable, queues no operator alert email, folds held alerts into one line and keeps status work usable without exposing hosted sign-in shortcuts', { timeout: 120_000 }, async () => {
+test('Mail-off keeps email unavailable, queues no operator alert email, folds held alerts into one line and keeps status work usable without exposing hosted sign-in shortcuts; a sender bound later sends old held alerts as one digest per current operator', { timeout: 120_000 }, async () => {
   const built = await buildMailWorker({ entryPoints: ['tests/e2e/rer-mail-off.worker.ts'] });
   const state = await mkdtemp(join(tmpdir(), 'synthetic-lamp-off-'));
   const secret = 'synthetic-lamp-session-secret-aaaaaaaaaaaa', session = randomBytes(32).toString('base64url');
   const sessionHash = await hashToken(secret, 'session', session);
-  const requests = [];
-  const runtime = new Miniflare(convertV4MiniflareOptions({ name: 'synthetic-lamp-off', modules: true, script: built.outputFiles[0].text,
+  const requests = [], relaySends = [];
+  const runtimeWith = mail => new Miniflare(convertV4MiniflareOptions({ name: 'synthetic-lamp-off', modules: true, script: built.outputFiles[0].text,
     port: 0, inspectorPort: 0, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'],
     bindings: { LAMP_PAGE_HOST: 'status.example.test', LAMP_APP_HOST: 'app.example.test', AUTH_ORIGIN: appOrigin,
-      SETUP_OPERATOR_EMAIL: owner, SESSION_SECRET: secret, MAIL_PROVIDER: 'none', SUBSCRIBER_TOKEN_SECRET: 'synthetic-lamp-subscriber-secret-bbbbbbbb' },
+      SETUP_OPERATOR_EMAIL: owner, SESSION_SECRET: secret, SUBSCRIBER_TOKEN_SECRET: 'synthetic-lamp-subscriber-secret-bbbbbbbb', ...mail },
     d1Databases: ['DB'], r2Buckets: ['SNAPSHOTS'], durableObjects: { SNAPSHOT_CACHE: { className: 'SnapshotCache', useSQLite: true } },
     queueProducers: { JOBS: 'synthetic-lamp-off-jobs' }, resourcePersistencePath: join(state, 'storage'),
-    outboundService: async request => { requests.push(request.url); return new Response('<!doctype html><html><body>Synthetic public check</body></html>', { status: 200, headers: { 'Content-Type': 'text/html' } }); },
+    outboundService: async request => {
+      requests.push(request.url);
+      if (new URL(request.url).host === 'relay.example.test') { relaySends.push(await request.json()); return Response.json({ messageId: `<synthetic-off-${relaySends.length}@relay.example.test>` }, { status: 202 }); }
+      return new Response('<!doctype html><html><body>Synthetic public check</body></html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+    },
   }));
+  let runtime = runtimeWith({ MAIL_PROVIDER: 'none' });
   try {
-    const db = await runtime.getD1Database('DB');
+    let db = await runtime.getD1Database('DB');
     const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
     for (const name of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort()) await execute(await readFile(join('migrations/core', name), 'utf8'));
     const now = Date.now();
@@ -843,6 +848,27 @@ test('Mail-off keeps email unavailable, queues no operator alert email, folds he
     const start = await call(`/api/app/maintenance/${maintenance.id}/start`, {}); assert.equal(start.status, 200);
     assert.equal((await call('/api/app/incidents')).status, 200);
 
+    // A sender binds: held alerts over a day old go as one digest per current operator, younger ones on their own,
+    // and an operator removed since the alerts were frozen gets none of them.
+    const removed = 'removed@example.test', removedId = randomUUID();
+    await db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,'Removed operator','member','active',?)").bind(removedId, removed, now).run();
+    await db.prepare("UPDATE oa_operators SET status='inactive' WHERE id=?").bind(removedId).run();
+    await db.prepare(`INSERT INTO notification_outbox(id,kind,aggregate_id,payload_json,available_at,attempts,locked_at,completed_at,failed_at,last_error,created_at,updated_at)
+      VALUES('synthetic-held-old','operator-alert','synthetic/old',?,?,8,NULL,NULL,?,'mail.sender.v1 is unavailable.',?,?)`).bind(JSON.stringify({ from: '', recipients: [owner, removed], title: 'Synthetic old alert', text: 'Synthetic old alert' }),
+      ...Array(4).fill(new Date(now - 2 * 86400000).toISOString())).run();
+    await db.prepare("UPDATE page_settings SET mail_from_address='status@example.test'").run();
+    await runtime.dispose();
+    runtime = runtimeWith({ MAIL_PROVIDER: 'rer', MAIL_API_KEY: 'synthetic-lamp-managed-key', MAIL_FROM: 'status@example.test', MAIL_FROM_ADDRESS: 'status@example.test', MAIL_RELAY_URL: 'https://relay.example.test/api/managed-mail/send' });
+    db = await runtime.getD1Database('DB');
+    // Two Cron ticks at once on bind still give one digest per operator.
+    assert.deepEqual((await Promise.all([call('/__test/tick'), call('/__test/tick')])).map(response => response.status), [204, 204]);
+    assert.equal((await call('/__test/tick')).status, 204);
+    const heldSends = relaySends.filter(send => /Synthetic (held|old) alert|while mail was off/.test(send.subject));
+    assert.deepEqual(heldSends.map(send => [send.to, send.subject]).sort(), [[owner, 'Lamp held 1 operator alert while mail was off'], [owner, 'Synthetic held alert'], [owner, 'Synthetic held alert']]);
+    assert.match(heldSends.find(send => /while mail was off/.test(send.subject)).text, /https:\/\/app\.example\.test\/app/, 'the digest links to Overview');
+    assert.ok(!relaySends.some(send => send.to === removed), 'a removed operator is mailed nothing');
+    assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM notification_outbox WHERE id LIKE 'synthetic-held-%' AND completed_at IS NOT NULL").first()).count, 3, 'held rows are completed, not deleted');
+    assert.ok(!(await followUps()).some(row => row.kind === 'mail-off'));
   } finally { await runtime.dispose(); await rm(state, { recursive: true, force: true }); }
 });
 

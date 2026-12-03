@@ -138,6 +138,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     pageName: configuredPageName,
     emailBranding: async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { branding: settings.emailBranding, hasLogo: Boolean(settings.logoKey) }; },
     fromAddress: configuredFromAddress,
+    appOrigin: authOrigin(bindings),
     subscriberTokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,
     webhookSigningSecret: webhookSecrets,
     events: {
