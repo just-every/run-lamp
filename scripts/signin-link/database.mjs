@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const run = promisify(execFile);
 
-export function wranglerDatabase({ config, remote, persistence }) {
+export function wranglerDatabase({ config, remote, persistence, cwd, signal }) {
   return async sql => {
     try {
       // Remote --file uses D1 import and returns aggregate statistics, losing
@@ -11,7 +11,7 @@ export function wranglerDatabase({ config, remote, persistence }) {
       const { stdout } = await run('pnpm', ['exec', 'wrangler', 'd1', 'execute', 'DB',
         remote ? '--remote' : '--local', '--config', config,
         ...(!remote ? ['--persist-to', persistence] : []), '--command', sql, '--json'],
-      { encoding: 'utf8', maxBuffer: 1024 * 1024 });
+      { cwd, signal, encoding: 'utf8', maxBuffer: 1024 * 1024 });
       const results = JSON.parse(stdout);
       if (!Array.isArray(results) || results.some(result => result.success === false)) throw new Error();
       return results.flatMap(result => result.results ?? []);

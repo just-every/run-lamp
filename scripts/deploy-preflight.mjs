@@ -10,7 +10,6 @@ export const deployInputs = [
   { name: "LAMP_PAGE_NAME", step: 4, words: "your status page's name, such as Acme Status" },
   { name: "LAMP_PAGE_TAGLINE", step: 4, words: "one sentence under the name, such as Service updates for Acme customers" },
   { name: "LAMP_PAGE_TIMEZONE", step: 4, words: "the time zone your page shows times in, such as Europe/London" },
-  { name: "LAMP_ACCENT_COLOR", step: 4, words: "your brand colour as # and six hex digits, such as #16794C" },
   { name: "SETUP_OPERATOR_EMAIL", step: 5, words: "your email address: you become the page's owner and sign in with it" },
   { name: "MAIL_FROM_ADDRESS", step: 6, words: "the address your page's email comes from, on a domain you authenticated at SendGrid or Resend" },
   { name: "MAIL_DKIM_SELECTOR", step: 6, words: "the DKIM selector your mail provider gave that domain (SendGrid: s1; Resend: resend)" },
