@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "d47d1debe4bf48d668488d4e3047e6ffd53cc301df5145b653fe620f998e6075",
+      "sha256": "443667991274b79582b9cef321051b1b98bd2ec6bded65ebc60cc49d8b8a5f4b",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -3952,7 +3952,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "49ecae0f974f62792f9fff61532adc4367fa7a0ac9c1be0b9f5ac7da59c1ab6c",
+      "sha256": "b35e6ec9cb1f266585e4250852d85a782f46d59a254654ec8e4b7dbdd0124d03",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
