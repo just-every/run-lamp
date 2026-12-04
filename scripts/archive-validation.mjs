@@ -4,10 +4,13 @@ import { basename, join } from "node:path";
 import { ownerMigrationFiles } from "./owner-migrations.mjs";
 import { assertPlatformLedger, platformLedger } from "./platform-ledger.mjs";
 
+// A restored owner confirms the destination mailbox before it can receive owner mail.
+export const localMailProofTables = ["oa_local_mail_authority", "oa_owner_mailboxes"];
+
 export function isRerBookkeepingTable(name) {
   const normalized = name.toLowerCase();
   // Older portability schemas also have bookkeeping without the leading underscore.
-  return normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
+  return localMailProofTables.includes(normalized) || normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
     || normalized === "oa_owner_email_changes" || normalized === "agent_door_replay_aliases"
     || normalized.startsWith("_rer_") || normalized.startsWith("rer_portability_");
 }

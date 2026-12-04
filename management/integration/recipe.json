@@ -628,6 +628,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0103_terminal_link_authority.sql",
+      "sha256": "959482bc27f5d5ca00f8b3c626a3daa85a497c215260d968c196de6f87a06255",
+      "sql": "-- The mailbox and local authority upserts follow the new session in one D1\n-- batch. Terminal sign-in admits the operator without proving mailbox access.\n-- Match the admitted session just as the mailbox guard in 0095 does.\nCREATE TRIGGER lamp_terminal_link_authority BEFORE INSERT ON oa_local_mail_authority\n WHEN EXISTS (SELECT 1 FROM oa_tokens t WHERE t.terminal_issued=1 AND t.id=(\n  SELECT s.source_token_id FROM oa_sessions s WHERE s.operator_id=NEW.operator_id ORDER BY s.rowid DESC LIMIT 1))\n BEGIN SELECT RAISE(IGNORE); END;\n"
+    },
+    {
+      "binding": "DB",
       "name": "setup-initial-page.sql",
       "sha256": "11f3684dd73e42d0d0b5764ba5e5810b3e756a4692850a3e6370298946b33287",
       "sql": "INSERT INTO page_settings (id, page_name, tagline, accent_color, timezone, hostname, feed_id, footer_credit_enabled, widget_allowed_origins, mail_from_address, created_at, updated_at) SELECT 'default', 'RER_RECIPE_NAME', 'RER_RECIPE_TAGLINE', '#112233', 'Australia/Brisbane', 'page.recipe.invalid', lower(hex(randomblob(16))), 1, '[]', 'mail@recipe.invalid', 'RER_RECIPE_TIMESTAMP', 'RER_RECIPE_TIMESTAMP' WHERE NOT EXISTS (SELECT 1 FROM page_settings WHERE id = 'default');"

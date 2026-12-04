@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import { parseArgs } from "./ops-config.mjs";
 import { archivePersistence, openArchivePlatform } from "./archive-runtime.mjs";
-import { isRerBookkeepingTable, readArchive } from "./archive-validation.mjs";
+import { isRerBookkeepingTable, localMailProofTables, readArchive } from "./archive-validation.mjs";
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { assertNewManagedDestination, platformLedgerRows } from "./platform-ledger.mjs";
 
@@ -74,9 +74,12 @@ async function main() {
     // self references and inter-table cycles, while commit still enforces FKs.
     // Trigger removal and restoration are transactional too: failed data cannot
     // leave the destination with altered behavior or partially inserted rows.
+    const installedTables = (await platform.env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results;
+    const proofTables = localMailProofTables.filter(name => installedTables.some(row => row.name === name));
     const statements = [
       platform.env.DB.prepare("PRAGMA defer_foreign_keys = ON"),
       ...triggers.map((trigger) => platform.env.DB.prepare(`DROP TRIGGER ${quotedIdentifier(trigger.name)}`)),
+      ...proofTables.map(name => platform.env.DB.prepare(`DELETE FROM ${quotedIdentifier(name)}`)),
       ...tables.map((table) => platform.env.DB.prepare(`DELETE FROM ${quotedIdentifier(table.name)}`)),
     ];
     for (const table of tables) {

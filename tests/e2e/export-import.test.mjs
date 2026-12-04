@@ -81,12 +81,19 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
 
     const legacyArchive = join(temporary, 'legacy-archive');
     const legacyTarget = join(temporary, 'legacy-target');
+    const legacyProof = [
+      { name: 'oa_owner_mailboxes', dependsOn: [], rows: [{ operator_id: 'source-only', operator_version: 1, email: 'source@example.test' }] },
+      { name: 'oa_local_mail_authority', dependsOn: [], rows: [{ operator_id: 'source-only', operator_version: 1 }] },
+    ];
+    for (const { name } of legacyProof) assert.ok(!exportedNames.includes(name), name);
     const platformRows = await query(source, platformTableNames.map(name => `SELECT * FROM ${name};`).join(' '));
     const legacyTables = platformTableNames.map((name, index) => ({ name, dependsOn: [], rows: platformRows[index] }));
-    await writeArchiveVariant(archive, legacyArchive, [...original.tables, ...legacyTables]);
+    await writeArchiveVariant(archive, legacyArchive, [...original.tables, ...legacyTables, ...legacyProof]);
     await query(legacyTarget, "CREATE TABLE _rer_portability_migrations (destination TEXT); INSERT INTO _rer_portability_migrations VALUES ('Keep this local ledger');");
     await script('import:cloudflare', '--from', legacyArchive, '--persist-to', legacyTarget);
     const [legacyOwnerRows, legacyLedger] = await query(legacyTarget, 'SELECT id,label FROM owner_labels ORDER BY id; SELECT destination FROM _rer_portability_migrations;');
+    const proofCounts = await query(legacyTarget, legacyProof.map(({ name }) => `SELECT COUNT(*) AS n FROM ${name};`).join(' '));
+    assert.deepEqual(proofCounts, [[{ n: 0 }], [{ n: 0 }]]);
     assert.deepEqual(legacyOwnerRows, (await query(target, 'SELECT id,label FROM owner_labels ORDER BY id'))[0]);
     assert.deepEqual(legacyLedger, [{ destination: 'Keep this local ledger' }]);
 

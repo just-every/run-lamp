@@ -263,6 +263,9 @@ test('ACCESS-001 ACCESS-002 TEAM-001 TEAM-002 TEAM-003 TEAM-006 TEAM-007 native 
     await storage.db.prepare("INSERT INTO incidents(id,reference,title,lifecycle,opened_at,created_by_operator_id,created_at,updated_at) VALUES('erasure-rule-incident','INC-9901','Saved rule incident','Investigating',?,?,?,?)").bind(at,ownerSession.operator.id,at,at).run();
     await storage.db.prepare("INSERT INTO incident_updates(id,incident_id,lifecycle,affected_audience,customer_impact,what_still_works,details,next_update_at,published_at,author_operator_id,created_at,updated_at,automation_attribution,automation_receipt_id) VALUES('erasure-rule-update','erasure-rule-incident','Investigating','API customers','Requests are delayed.','','',?,?,?,?,?,?,?)").bind(at,at,ownerSession.operator.id,at,at,`rule API availability, approved by ${ownerName}`,'erasure-alert-receipt').run();
     assert.equal((await call(`/api/app/operators/${ownerSession.operator.id}`, { method: 'DELETE', cookie: proof })).status, 204);
+    for (const table of ['oa_owner_mailboxes', 'oa_local_mail_authority']) {
+      assert.equal(await storage.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE operator_id=?`).bind(ownerSession.operator.id).first('n'), 0, table);
+    }
     const provenance = await storage.db.prepare("SELECT automation_attribution,automation_receipt_id,customer_impact FROM incident_updates WHERE id='erasure-rule-update'").first();
     assert.equal(provenance.automation_attribution, 'rule API availability, approved by Erased operator');
     assert.equal(provenance.automation_receipt_id, 'erasure-alert-receipt');

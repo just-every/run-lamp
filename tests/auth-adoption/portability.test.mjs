@@ -96,7 +96,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assertArchiveHistory(sourceHistory, firstExport);
     for await (const record of fileRecords(join(directory, 'installation.rer'))) {
       if (record.kind !== 'manifest') continue;
-      for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets']) {
+      for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets', 'oa_owner_mailboxes', 'oa_local_mail_authority']) {
         assert.ok(!record.tables.some(row => row.name === table), table + ' stays with local import custody');
       }
       assert.equal(record.tables.find(table => table.name === 'incident_subscriptions')?.count, 2);
@@ -142,7 +142,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     current = await proxy(target);
     const restored = current.env.DB, fresh = authFixture(restored);
     assert.equal(await restored.prepare("SELECT page_name FROM page_settings WHERE id='default'").first('page_name'), 'Moved status page');
-    for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets']) {
+    for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets', 'oa_owner_mailboxes', 'oa_local_mail_authority']) {
       assert.equal(await restored.prepare(`SELECT count(*) AS n FROM ${table}`).first('n'), 0, table + ' is empty after restoring');
     }
     assert.equal((await fresh.handle(fresh.request('/auth/bootstrap', { method: 'POST', body: { token: setupToken, displayName: 'Replacement' } }))).status, 409);

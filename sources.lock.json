@@ -776,7 +776,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "eb3eac36f8c718dc62b8cd40702329c7faed9a851359015aa6ec06d2e220975a",
+      "sha256": "f953720d3cc036b9455d2edb13c35a944ad13286b32ccf5fb62ff4bc8991f296",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -1197,6 +1197,10 @@
     },
     "migrations/core/0102_local_mail_authority.sql": {
       "sha256": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
+      "executable": false
+    },
+    "migrations/core/0103_terminal_link_authority.sql": {
+      "sha256": "959482bc27f5d5ca00f8b3c626a3daa85a497c215260d968c196de6f87a06255",
       "executable": false
     },
     "migrations/ext/0001_statuspage_page_settings.sql": {
@@ -3888,7 +3892,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1dcdc513cc96508253a71304235f3c81d160424eade56b8f6f0aa743f6cb3c9b",
+      "sha256": "c54addd43f6195c329bb7e571054d7933ee8efda7432d6b03b7959c3827370cc",
       "executable": false
     },
     "RELEASE.md": {
@@ -3960,7 +3964,7 @@
       "executable": false
     },
     "scripts/archive-validation.mjs": {
-      "sha256": "a1aee47b00190a5bbe10cf3a87406c256e4788d0d722a184fd0b67026819c071",
+      "sha256": "ba0466ef37e979182259a297555105bb3db051fc741ebef786f26c303c66314d",
       "executable": false
     },
     "scripts/baseline/catalog.mjs": {
@@ -4820,7 +4824,7 @@
       "executable": false
     },
     "scripts/import.mjs": {
-      "sha256": "0f000d27a331cc29eba3313aac4c3e80a4807fd9df2c6e09aa0dcbe0280dec05",
+      "sha256": "53398a3efb8bc3339b0325e4040013d1ec95a5437e6c31dca90419efc47f9984",
       "executable": false
     },
     "scripts/independent-build-setup.sh": {
@@ -9476,7 +9480,7 @@
       "executable": false
     },
     "tests/auth-adoption/dependencies.test.mjs": {
-      "sha256": "52120268dbb512cf756a083c2e3ba78dd7cf79613752e8996df0086d3267b162",
+      "sha256": "7361cf258e68cc43c594b4a1ac83264c0692f324a6aeb9b99133fade9cc77ba3",
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
@@ -9496,7 +9500,7 @@
       "executable": false
     },
     "tests/auth-adoption/portability.test.mjs": {
-      "sha256": "b170dd54daa61452bd92f401621b0afe9afa85c7945d7b22b8d91204cbaf4c20",
+      "sha256": "da0fe95d15a371efe6212b20f94c2d2671b06a98aff43ba123437a6fb74aa99b",
       "executable": false
     },
     "tests/auth-adoption/role-portability.mjs": {
@@ -9612,7 +9616,7 @@
       "executable": false
     },
     "tests/e2e/export-import.test.mjs": {
-      "sha256": "44f3077212520c6f9b51fb7bd8d36ead8ed4aae5300e57d172687eec48b75221",
+      "sha256": "5eb0820b365f96bed5cfb35014df7c2dd709aa11733887ab25d0d28676ba0db8",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {
