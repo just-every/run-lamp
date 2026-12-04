@@ -1,11 +1,11 @@
-# Lamp 1.11.74
+# Lamp 1.11.75
 
-Connect a Business agent to Lamp for private incident drafts, component and maintenance operations, and subscriber counts. A signed policy can require approval for actions that reach customers.
+Lamp now requires a fresh destination owner confirmation after a technical restore. The retained page and existing owner session remain available.
 
-Owner deployments carry the saved Business pairing settings. Run Edit Run can verify the native owner and import-door status with a signed request. When a retry uses saved settings, Lamp checks the installed import setting and stops before upload if it cannot verify it. The owner can still explicitly change the setting.
+### Upgrading from 1.11.74
 
-### Upgrading from 1.11.73
+Use rer 0.2.194 and apply `0102_local_mail_authority.sql` and `0103_terminal_link_authority.sql` in order before starting the updated Worker.
 
-Back up the installation. Run `rer install` and `rer deploy --dry-run` with the retained settings. Use the published rer 0.2.192 for this upgrade. Apply the additive migrations in order before starting Lamp v1.11.74: `0096_agent_door.sql`, `0097_business_settings.sql`, `0098_business_people.sql`, `0099_business_retired.sql`, `0100_maintenance_sms_policy.sql`, `0101_agent_erasure_checkpoint.sql`.
+Signed .74 641019d561c3ff93ee5a7cf797c33e1d8e26a458 is qualified for serving and owner access only on the same D1/R2, original installation settings and signing secrets, applied 0102/0103 and ledgers.
 
-To roll back, pause agents and redeploy v1.11.73 with the existing database and settings. Leave the added schema in place. While on v1.11.73, postpone operator erasure and new archives until you roll forward. The older Worker cannot redact agent and Business records, and its archives can include private replay aliases.
+On .74, hold technical backup/export and restore, sender qualification, and every operation relying on installation-local owner-mail authority. Its exporter carries proof rows and its .192 sender accepts older evidence. Resume those workflows on a qualified forward release after fresh destination confirmation and a successful sender check.
