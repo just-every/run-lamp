@@ -26,7 +26,8 @@ export function lampDeploy() {
    throw Error(`${blank.join(', ')} must be unset or populated. Remove blank settings to keep the Business pairing in ${savedSecretsFile(environment)}.`);
   }
   Object.assign(env, fill);
-  store.addSecrets(pairedBindings.map(name => env[name]).filter(Boolean));
+  const privatePairing = pairedBindings.map(name => env[name]).filter(Boolean);
+  if (privatePairing.length) store.addSecrets(privatePairing);
   if (!options.dryRun && env.LAMP_RESOURCE_PREFIX?.trim() && env.LAMP_RESOURCE_PREFIX.trim() !== `lamp-${environment}`)
    throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const company = await companyFirstRun(root, answerInput?.company);

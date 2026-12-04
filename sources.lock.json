@@ -4396,7 +4396,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "d0f77e7061dd59a843528d2bc5d4594fd4c685eff5032fdb27f8785d972dd6c0",
+      "sha256": "99519bae886cbf43097c307a45fe5198f9c56e55488413ed3c7136372e9353da",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
