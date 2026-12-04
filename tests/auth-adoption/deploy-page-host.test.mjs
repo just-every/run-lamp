@@ -544,9 +544,10 @@ test('Native deploy retry and removal adopt a marked Worker after the provider q
         edge.base.upload(names.worker, {vars, secrets: {}, database: edge.database.uuid,
           message: args.includes('--message') ? args[args.indexOf('--message') + 1] : undefined});
       };
-      await assert.rejects(ownership.upload(false, first, async () => {
+      await assert.rejects(ownership.upload(false, first, async door => {
+        assert.equal(door, 'on', 'saved consent can initialize a genuinely new Worker');
         throw new Error('Cloudflare queue setup failed with code 10500');
-      }), /10500/);
+      }, { requestedDoor: 'on', preserveDoor: true }), /10500/);
       const pending = JSON.parse(await readFile(paths.app, 'utf8'));
       assert.equal(pending.pendingUpload.fingerprint, first.fingerprint);
       assert.ok(!pending.pendingUpload.provider, 'the provider did not show the upload immediately after the failure');
@@ -557,7 +558,25 @@ test('Native deploy retry and removal adopt a marked Worker after the provider q
         const reconciled = JSON.parse(await readFile(paths.app, 'utf8'));
         assert.equal(reconciled.pendingUpload.provider.versionId, partialVersion, 'preflight adopts the exact active version');
         const next = {source: 'synthetic-second-build', fingerprint: hex()};
-        await ownership.upload(false, next, async door => publish(next, door), { requestedDoor: 'on', preserveDoor: true });
+        const localFetch = globalThis.fetch;
+        let missingSettings = false;
+        globalThis.fetch = async (input, init) => {
+          if (!missingSettings && new URL(input).pathname.endsWith(`/workers/scripts/${names.worker}/settings`)) {
+            const { pendingUpload } = JSON.parse(await readFile(paths.app, 'utf8'));
+            if (pendingUpload?.fingerprint === next.fingerprint && pendingUpload.previous?.versionId === partialVersion) {
+              missingSettings = true;
+              return Response.json({ success: false, errors: [{ code: 10404, message: 'Worker does not exist' }] }, { status: 404 });
+            }
+          }
+          return localFetch(input, init);
+        };
+        const retry = () => ownership.upload(false, next, async door => publish(next, door), { requestedDoor: 'on', preserveDoor: true });
+        const versions = edge.base.workers.get(names.worker).versions.length;
+        await assert.rejects(retry(), /could not verify the installed import setting/i);
+        assert.ok(missingSettings, 'settings disappeared after custody verified the installed Worker');
+        assert.equal(edge.base.workers.get(names.worker).versions.length, versions, 'uncertain consent stops before upload');
+        globalThis.fetch = localFetch;
+        await retry();
         const completed = JSON.parse(await readFile(paths.app, 'utf8'));
         assert.equal(completed.receipt.provider.versionId, edge.base.live(names.worker).id);
         assert.equal(completed.receipt.source.sha, next.source);

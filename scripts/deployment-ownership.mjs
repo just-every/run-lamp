@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { cloudflare, definiteProviderRefusal } from '@runeditrun/rer/internal/modules/deploy-kit/provider.mjs';
 import { withStateLock } from '@runeditrun/rer/internal/modules/deploy-kit/owner.mjs';
-import { readOwnerState, writeOwnerState, resourceId } from '@runeditrun/rer/modules/deploy-kit/owner';
+import { readOwnerState, writeOwnerState, resourceId, sameDeployment } from '@runeditrun/rer/modules/deploy-kit/owner';
 import { nativeUpload, nativeWorkerCheck } from '@runeditrun/rer/modules/deploy-kit/native-upload';
 import { activeWorker } from '@runeditrun/rer/internal/modules/deploy-kit/worker.mjs';
 import { importDoor } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
@@ -91,7 +91,12 @@ export function deploymentOwnership(config, env = process.env) {
         receipt: { origin: selected.target.origin, source: { sha: identity.source } },
         upload: async () => {
           if (!preserveDoor) return action(requestedDoor);
+          // nativeUpload records the verified prior identity under its lock before calling us.
+          const { pendingUpload } = await read(page);
           const live = await activeWorker(api, selected.target.worker);
+          if (!sameDeployment(live, pendingUpload.previous)) {
+            throw new Error(`Worker ${selected.target.worker}: could not verify the installed import setting. Retry the deployment.`);
+          }
           if (!live) return action(requestedDoor);
           const held = live.settings.bindings.find(({ name }) => name === importDoor);
           // Saved input can initialize a fresh Worker. An existing Worker

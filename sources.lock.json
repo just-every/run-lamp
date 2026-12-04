@@ -3696,7 +3696,7 @@
       "executable": false
     },
     "scripts/deployment-ownership.mjs": {
-      "sha256": "75caa85a247968a754c281cd22390a29cb3cbe6152c913e1e9cf9417c92cceb5",
+      "sha256": "9922865f3ff886de54c6cee193b87029882a4af8a36f58164d4cc1500f9181d7",
       "executable": false
     },
     "scripts/deployment-secrets.mjs": {
@@ -8936,7 +8936,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "c1bd47a3b0d180f3e299657849a2c8d551196e3f785ca6914850850700fd7129",
+      "sha256": "e717fb03c8f6312f36a410f424c440de3e64b98172a26534f87fcc0fc370a1f6",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
