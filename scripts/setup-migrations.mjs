@@ -67,7 +67,7 @@ export function applyShippedMigrations(wrangler, config) {
     if (count <= previous || pass === 5) {
       assertMigrationsApplied(shipped, applied, count <= previous ? "the latest pass made no progress" : "the five-pass migration budget was reached");
     }
-    console.log(`Cloudflare applied ${count} of ${shipped.length} migrations; continuing with pass ${pass + 1} of 5 to apply the rest.`);
+    console.log(`Cloudflare applied ${count} of ${shipped.length} migrations; setup is continuing with pass ${pass + 1} of 5 to apply the rest.`);
     previous = count;
   }
 }
