@@ -112,8 +112,7 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch",
-      "@runeditrun/rer@0.2.189": "patches/@runeditrun__rer@0.2.189.patch"
+      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch"
     },
     "onlyBuiltDependencies": [
       "esbuild",
