@@ -4,16 +4,23 @@ import { basename, join } from "node:path";
 import { ownerMigrationFiles } from "./owner-migrations.mjs";
 import { assertPlatformLedger, platformLedger } from "./platform-ledger.mjs";
 
-// A restored owner confirms the destination mailbox before it can receive owner mail.
-export const localMailProofTables = ["oa_local_mail_authority", "oa_owner_mailboxes"];
+// Provider callbacks can attest an owner mailbox. Start those exchanges on
+// the destination too, while keeping established provider sessions and pins.
+export const localMailStateTables = ["oa_local_mail_authority", "oa_owner_mailboxes", "oa_oidc_transactions"];
 
 export function isRerBookkeepingTable(name) {
   const normalized = name.toLowerCase();
   // Older portability schemas also have bookkeeping without the leading underscore.
-  return localMailProofTables.includes(normalized) || normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
+  return localMailStateTables.includes(normalized) || normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
     || normalized === "oa_owner_email_changes" || normalized === "agent_door_replay_aliases"
     || normalized.startsWith("_rer_") || normalized.startsWith("rer_portability_");
 }
+
+// Existing sessions retain their source token. Only unused email sign-in
+// links for the installation owner lose their authority in the recovered copy.
+export const pendingOwnerEmailLink = `kind = 'magic' AND terminal_issued = 0
+  AND consumed_at IS NULL AND revoked_at IS NULL
+  AND operator_id IN (SELECT claim_id FROM oa_bootstrap)`;
 
 export function digest(bytes) {
   return createHash("sha256").update(bytes).digest("hex");

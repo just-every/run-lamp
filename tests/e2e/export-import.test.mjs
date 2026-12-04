@@ -63,6 +63,12 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
     await query(source, observationLedgerSql(shippedMigrations(), shippedMigrations()));
     const platformTableNames = ['_rer_portability_migrations', '_rer_archive_fixture', 'rer_portability_state'];
     await query(source, `
+      INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES (1,'archive-owner',1);
+      INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+        VALUES ('archive-owner','owner@example.test','Archive Owner','owner','active',1);
+      INSERT INTO oa_tokens(id,token_hash,kind,operator_id,operator_version,return_to,created_at,expires_at)
+        VALUES ('pending-link','fixture-digest','magic','archive-owner',1,'/',1,4102444800000);
+      INSERT INTO oa_oidc_transactions VALUES ('state','binding','config','fixture',4102444800000);
       CREATE TABLE _rer_portability_migrations (name TEXT PRIMARY KEY, sha256 TEXT, state TEXT);
       INSERT INTO _rer_portability_migrations VALUES ('synthetic-lamp-1', 'synthetic-lamp-hash', 'applied');
       CREATE TABLE _rer_archive_fixture (value TEXT);
@@ -81,19 +87,27 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
 
     const legacyArchive = join(temporary, 'legacy-archive');
     const legacyTarget = join(temporary, 'legacy-target');
+    const archivedLink = original.tables.find(table => table.name === 'oa_tokens').rows.find(row => row.id === 'pending-link');
+    assert.ok(archivedLink.revoked_at > 0, 'the new archive has retired the pending email link');
+    const [sourceLinks] = await query(source, 'SELECT * FROM oa_tokens');
+    assert.equal(sourceLinks.find(row => row.id === 'pending-link').revoked_at, null, 'backup leaves the source usable');
     const legacyProof = [
+      { name: 'oa_oidc_transactions', dependsOn: [], rows: (await query(source, 'SELECT * FROM oa_oidc_transactions'))[0] },
       { name: 'oa_owner_mailboxes', dependsOn: [], rows: [{ operator_id: 'source-only', operator_version: 1, email: 'source@example.test' }] },
       { name: 'oa_local_mail_authority', dependsOn: [], rows: [{ operator_id: 'source-only', operator_version: 1 }] },
     ];
     for (const { name } of legacyProof) assert.ok(!exportedNames.includes(name), name);
     const platformRows = await query(source, platformTableNames.map(name => `SELECT * FROM ${name};`).join(' '));
     const legacyTables = platformTableNames.map((name, index) => ({ name, dependsOn: [], rows: platformRows[index] }));
-    await writeArchiveVariant(archive, legacyArchive, [...original.tables, ...legacyTables, ...legacyProof]);
+    const olderTables = original.tables.map(table => table.name === 'oa_tokens' ? { ...table, rows: sourceLinks } : table);
+    await writeArchiveVariant(archive, legacyArchive, [...olderTables, ...legacyTables, ...legacyProof]);
     await query(legacyTarget, "CREATE TABLE _rer_portability_migrations (destination TEXT); INSERT INTO _rer_portability_migrations VALUES ('Keep this local ledger');");
     await script('import:cloudflare', '--from', legacyArchive, '--persist-to', legacyTarget);
     const [legacyOwnerRows, legacyLedger] = await query(legacyTarget, 'SELECT id,label FROM owner_labels ORDER BY id; SELECT destination FROM _rer_portability_migrations;');
     const proofCounts = await query(legacyTarget, legacyProof.map(({ name }) => `SELECT COUNT(*) AS n FROM ${name};`).join(' '));
-    assert.deepEqual(proofCounts, [[{ n: 0 }], [{ n: 0 }]]);
+    assert.deepEqual(proofCounts, [[{ n: 0 }], [{ n: 0 }], [{ n: 0 }]]);
+    const [restoredLinks] = await query(legacyTarget, "SELECT revoked_at FROM oa_tokens WHERE id='pending-link'");
+    assert.ok(restoredLinks[0].revoked_at > 0, 'legacy restore retires the source email link');
     assert.deepEqual(legacyOwnerRows, (await query(target, 'SELECT id,label FROM owner_labels ORDER BY id'))[0]);
     assert.deepEqual(legacyLedger, [{ destination: 'Keep this local ledger' }]);
 

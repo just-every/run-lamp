@@ -4,7 +4,7 @@ import { basename, join, resolve } from "node:path";
 
 import { parseArgs } from "./ops-config.mjs";
 import { openArchivePlatform } from "./archive-runtime.mjs";
-import { isRerBookkeepingTable } from "./archive-validation.mjs";
+import { isRerBookkeepingTable, pendingOwnerEmailLink } from "./archive-validation.mjs";
 import { ownerMigrationFiles } from "./owner-migrations.mjs";
 import { assertPlatformLedger, platformLedger, platformLedgerRows } from "./platform-ledger.mjs";
 
@@ -106,12 +106,19 @@ async function main() {
     const entities = [];
     // D1 batch executes these reads in one transaction, so related records
     // cannot be captured on opposite sides of a concurrent publication.
-    const ordering = await Promise.all(tables.map(async (name) => {
-      const columns = (await platform.env.DB.prepare(`PRAGMA table_info(${quotedIdentifier(name)})`).all()).results;
+    const reads = await Promise.all(tables.map(async (name) => {
+      const columns = (await platform.env.DB.prepare(`PRAGMA table_xinfo(${quotedIdentifier(name)})`).all()).results;
       const keys = columns.filter((column) => column.pk > 0).sort((left, right) => left.pk - right.pk);
-      return keys.length ? keys.map((column) => quotedIdentifier(column.name)).join(", ") : "rowid";
+      const order = keys.length ? keys.map((column) => quotedIdentifier(column.name)).join(", ") : "rowid";
+      if (name === "oa_tokens") {
+        const fields = columns.filter(column => column.hidden !== 1).map(column => column.name === "revoked_at"
+          ? `CASE WHEN ${pendingOwnerEmailLink} THEN ? ELSE revoked_at END AS revoked_at`
+          : quotedIdentifier(column.name));
+        return platform.env.DB.prepare(`SELECT ${fields.join(", ")} FROM oa_tokens ORDER BY ${order}`).bind(Date.now());
+      }
+      return platform.env.DB.prepare(`SELECT * FROM ${quotedIdentifier(name)} ORDER BY ${order}`);
     }));
-    const snapshot = tables.length ? await platform.env.DB.batch(tables.map((name, index) => platform.env.DB.prepare(`SELECT * FROM ${quotedIdentifier(name)} ORDER BY ${ordering[index]}`))) : [];
+    const snapshot = reads.length ? await platform.env.DB.batch(reads) : [];
     for (const [index, name] of tables.entries()) {
       const rows = snapshot[index].results.map(row => {
         if (name === "public_metrics") return { ...row, sealed_credentials: null, pull_lease_until: null, pull_after: 0 };

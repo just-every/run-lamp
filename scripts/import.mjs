@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 import { parseArgs } from "./ops-config.mjs";
 import { archivePersistence, openArchivePlatform } from "./archive-runtime.mjs";
-import { isRerBookkeepingTable, localMailProofTables, readArchive } from "./archive-validation.mjs";
+import { isRerBookkeepingTable, localMailStateTables, pendingOwnerEmailLink, readArchive } from "./archive-validation.mjs";
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { assertNewManagedDestination, platformLedgerRows } from "./platform-ledger.mjs";
 
@@ -75,11 +75,11 @@ async function main() {
     // Trigger removal and restoration are transactional too: failed data cannot
     // leave the destination with altered behavior or partially inserted rows.
     const installedTables = (await platform.env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results;
-    const proofTables = localMailProofTables.filter(name => installedTables.some(row => row.name === name));
+    const localMailTables = localMailStateTables.filter(name => installedTables.some(row => row.name === name));
     const statements = [
       platform.env.DB.prepare("PRAGMA defer_foreign_keys = ON"),
       ...triggers.map((trigger) => platform.env.DB.prepare(`DROP TRIGGER ${quotedIdentifier(trigger.name)}`)),
-      ...proofTables.map(name => platform.env.DB.prepare(`DELETE FROM ${quotedIdentifier(name)}`)),
+      ...localMailTables.map(name => platform.env.DB.prepare(`DELETE FROM ${quotedIdentifier(name)}`)),
       ...tables.map((table) => platform.env.DB.prepare(`DELETE FROM ${quotedIdentifier(table.name)}`)),
     ];
     for (const table of tables) {
@@ -92,6 +92,9 @@ async function main() {
       const sql = `INSERT INTO ${quotedIdentifier(table.name)} (${columns.map(quotedIdentifier).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`;
       for (const row of table.rows) statements.push(platform.env.DB.prepare(sql).bind(...columns.map((column) => row[column])));
     }
+    // Older exports may still carry live owner email links. Revoke them after
+    // all identity and session rows are in place, in the same D1 transaction.
+    statements.push(platform.env.DB.prepare(`UPDATE oa_tokens SET revoked_at = ? WHERE ${pendingOwnerEmailLink}`).bind(Date.now()));
     // Older archives predate anonymous subscriber trend facts. Begin a fresh
     // baseline at restore time; creation dates cannot reconstruct past changes.
     if (!tables.some(table => table.name === "subscriber_reporting_tracking")) {

@@ -5,9 +5,8 @@ Lamp gives you two kinds of copy:
 - **Page data**, from the app: one JSON file with everything your status page
   holds. Download it any time from **Settings**, and restore it into a new Lamp,
   hosted or local, from the same place. No terminal needed.
-- **A full archive**, from the terminal: every table, file and record of an
-  installation, including sign-in and delivery records, for a like-for-like
-  restore of a local or hosted installation.
+- **A full archive**, from the terminal: installation data and stored files, including
+  sessions and delivery records, for recovering a local or hosted installation.
 
 ## Export your page data from the app
 
@@ -130,7 +129,13 @@ with the archive.
 A full archive restores into a new, empty installation, never over a running
 one. Give it a new environment name, such as `recovery`, and its own input file
 with the original signing secrets, so emailed subscriber links and operator
-sessions keep working. From the Lamp folder that deployed the original:
+sessions keep working. After recovery, request a new owner sign-in email from
+the restored Lamp and follow its link to verify the mailbox for sending.
+Recovery clears the mailbox proofs and revokes pending owner email sign-in links
+from the source, including those in older archives with matching migrations.
+Anyone partway through provider sign-in starts it again on the recovered Lamp.
+
+From the Lamp folder that deployed the original:
 
 ```sh
 cp "$HOME/.config/lamp/production.env" "$HOME/.config/lamp/recovery.env"

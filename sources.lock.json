@@ -568,7 +568,7 @@
       "executable": false
     },
     "docs/backups-and-recovery.md": {
-      "sha256": "525a30bd1cb98717f7705e4010a05fd02e1a77d5400d5f611b13f4121eb139d0",
+      "sha256": "e59270499fa6dad81814bb88f3abbfd0edded8ed9d6a0707fc1e5ebd63031b85",
       "executable": false
     },
     "docs/business-self-host.md": {
@@ -3164,7 +3164,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "cdd5b17e435b1e9c419ab56889300bdbbe3f60214dfa91cf363a717813c06850",
+      "sha256": "9cd343260d596cad8966efd86cc49bcba6901b7f3633126c6641f405ec6e383f",
       "executable": false
     },
     "package.json": {
@@ -3964,7 +3964,7 @@
       "executable": false
     },
     "scripts/archive-validation.mjs": {
-      "sha256": "ba0466ef37e979182259a297555105bb3db051fc741ebef786f26c303c66314d",
+      "sha256": "1f8f8db98c05fe9fe462520f0a4066bd467a7e8fa5360aa362e0594ae489da88",
       "executable": false
     },
     "scripts/baseline/catalog.mjs": {
@@ -4816,7 +4816,7 @@
       "executable": false
     },
     "scripts/export.mjs": {
-      "sha256": "96886b8ffa9439cd0245c379faffe9d30a79db80cd32e0cc478c18e376783096",
+      "sha256": "022398dfa625ce576d5974dfa2727656af2bccf837ae670e3818deffed8a4774",
       "executable": false
     },
     "scripts/generate-sorry-fixture.mjs": {
@@ -4824,7 +4824,7 @@
       "executable": false
     },
     "scripts/import.mjs": {
-      "sha256": "53398a3efb8bc3339b0325e4040013d1ec95a5437e6c31dca90419efc47f9984",
+      "sha256": "3aeaa0e2347b43b6c419e9f3bfb89bb06d21395b2bf3041bf76250f05da3b3c1",
       "executable": false
     },
     "scripts/independent-build-setup.sh": {
@@ -9616,7 +9616,7 @@
       "executable": false
     },
     "tests/e2e/export-import.test.mjs": {
-      "sha256": "5eb0820b365f96bed5cfb35014df7c2dd709aa11733887ab25d0d28676ba0db8",
+      "sha256": "d65e301fdfd707ba1c513d21c5342268db693808c3e9d3aa32e2d387e8c8aa67",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {

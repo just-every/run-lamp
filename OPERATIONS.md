@@ -338,8 +338,11 @@ the running dev or preview server before transferring or resetting, export
 before reset, import only into an empty destination, then run setup with the
 original or restored owner before restarting Lamp.
 
-Export includes every application and owner sidecar table, original R2 bytes,
-HTTP metadata and custom metadata. The database reads run in one D1 transaction.
+Export includes application and owner sidecar data, original R2 bytes, HTTP
+metadata and custom metadata. Owner mailbox proofs stay on the installation
+that verified them. Export and restore revoke pending email sign-in links for
+the original owner in the copied data. Existing sessions keep their sign-in
+records. The database reads run in one D1 transaction.
 Pause operator writes and scheduled work for a coordinated backup: D1 and R2 do
 not share a transaction, so the archive must not be treated as a cross-service
 point-in-time backup while data is changing. If an R2 object disappears during
