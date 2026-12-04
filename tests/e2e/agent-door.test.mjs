@@ -15,7 +15,7 @@ import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
   'lamp.components.list', 'lamp.components.set',
-  'lamp.incidents.declare', 'lamp.incidents.draft', 'lamp.incidents.resolve', 'lamp.incidents.update',
+  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts',
 ];
@@ -100,7 +100,8 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.components.list', 'lamp.incidents.draft', 'lamp.maintenance.list', 'lamp.subscribers.counts',
+    'lamp.components.list', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read',
+    'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
   assert.equal(counts.result.isError, false, errorCode(counts));
@@ -117,6 +118,20 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   assert.equal(incident.title, title);
   assert.equal(incident.draft.customerImpact, body);
   assert.deepEqual(incident.updates, []);
+  const agentRead = await client.tool('lamp.incidents.read', { id }, { token: draftToken });
+  assert.deepEqual(agentRead.result.structuredContent, {
+    id, revision, title, body, lifecycle: 'Investigating', next_update_at: incident.draft.nextUpdateAt,
+  });
+  const duplicate = await client.tool('lamp.incidents.draft', {
+    title: 'Duplicate checkout alert', body, component_ids: [component.id], idempotency_key: randomUUID(),
+  }, { token: draftToken });
+  const draftToDiscard = { ...duplicate.result.structuredContent, idempotency_key: randomUUID() };
+  const stale = await client.tool('lamp.incidents.discard', { ...draftToDiscard, revision: '-:0' }, { token: draftToken });
+  assert.equal(errorCode(stale), 'revision_conflict');
+  const discarded = await client.tool('lamp.incidents.discard', draftToDiscard, { token: draftToken });
+  assert.deepEqual(discarded.result.structuredContent, { id: draftToDiscard.id, discarded: true });
+  assert.deepEqual(discarded.decision.classes.map(item => item.class), ['destructive']);
+  assert.equal(errorCode(await client.tool('lamp.incidents.read', { id: draftToDiscard.id }, { token: draftToken })), 'incident_not_found');
 
   const consolePage = await j.request(`/app/incidents/${id}`);
   assert.equal(consolePage.status, 200);
@@ -143,4 +158,19 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   await j.tick(Date.now());
   assert.ok(!(await j.publicText('/')).includes(title), 'the customer page has no incident');
   await assertNoNewNotificationWork(j, beforeNotifications, 'held declaration');
+  const approved = await client.decideApproval(held);
+  assert.equal(approved.body.approval?.state, 'executed');
+  await j.visible('/', title);
+  const replayed = await client.tool('lamp.incidents.declare', declaration);
+  assert.deepEqual(replayed.result.structuredContent, {
+    id, update_id: (await j.read(id)).updates[0].id, revision: '-:1',
+  });
+  await j.tick(Date.now());
+  await eventually(() => j.messages.filter(mail => mail.text.includes(title)), messages => messages.length === 1, 'one local-recorder delivery after approval');
+  await j.tick(Date.now());
+  assert.equal(j.messages.filter(mail => mail.text.includes(title)).length, 1);
+  assert.equal((await j.read(id)).updates.length, 1);
+  const published = await client.tool('lamp.incidents.discard', { id, revision: '-:1', idempotency_key: randomUUID() }, { token: draftToken });
+  assert.equal(errorCode(published), 'incident_not_found');
+  assert.equal((await j.read(id)).updates.length, 1);
 });

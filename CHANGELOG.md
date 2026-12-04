@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.74
+
+Connect a Business agent to Lamp for private incident drafts, component and maintenance operations, and subscriber counts. A signed policy can require approval for actions that reach customers.
+
+### Upgrading from 1.11.73
+
+Back up the installation. Apply the additive migrations in order before starting Lamp v1.11.74: `0096_agent_door.sql`, `0097_business_settings.sql`, `0098_business_people.sql`, `0099_business_retired.sql`, `0100_maintenance_sms_policy.sql`, `0101_agent_erasure_checkpoint.sql`.
+
+To roll back, pause agents and redeploy v1.11.73 with the existing database and settings. Leave the added schema in place. While on v1.11.73, postpone operator erasure and new archives until you roll forward. The older Worker cannot redact agent and Business records, and its archives can include private replay aliases.
+
 ## 1.11.73
 
 Lamp verifies its managed relay after the installation owner signs in with a verified identity or an emailed sign-in link. Terminal-issued owner links grant access without verifying the mailbox.

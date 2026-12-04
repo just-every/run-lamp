@@ -1,6 +1,6 @@
 {
   "name": "lamp",
-  "version": "1.11.73",
+  "version": "1.11.74",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.12.4",
@@ -112,7 +112,8 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch"
+      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch",
+      "@runeditrun/rer@0.2.189": "patches/@runeditrun__rer@0.2.189.patch"
     },
     "onlyBuiltDependencies": [
       "esbuild",

@@ -18,7 +18,10 @@ catalogue reports the input and output schemas for each available tool.
 | --- | --- | --- | --- |
 ${tools.map(tool => `| \`${tool.name}\` | \`${tool.scope}\` | ${tool.classes.join(', ')} | ${tool.description} |`).join('\n')}
 
-A private draft opens in the owner console and sends no notifications.
+A private draft opens in the owner console and sends no notifications. Use
+the returned ID to read it again. To discard it, pass its current revision.
+Discard requires the sponsoring operator to have native delete permission.
+
 To declare, update or resolve an incident, give the publication tool the ID
 and revision of the saved draft. Each write requires an idempotency key.
 Component claims and maintenance cancellation also use a current revision.

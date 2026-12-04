@@ -1,20 +1,12 @@
 {
-  "version": "1.11.73",
-  "previousVersion": "1.11.72",
-  "date": "2026-12-03",
-  "publicReleaseNotes": "Lamp verifies its managed relay after the installation owner signs in with a verified identity or an emailed sign-in link. Terminal-issued owner links grant access without verifying the mailbox.\n\n### Upgrading from 1.11.72\n\nBack up the installation and apply `migrations/core/0094_owner_mailboxes.sql` and `migrations/core/0095_terminal_link_mailbox.sql` in order before starting Lamp v1.11.73 with rer 0.2.189. To roll back, redeploy v1.11.72 using the existing database and settings.",
+  "version": "1.11.74",
+  "previousVersion": "1.11.73",
+  "date": "2026-12-04",
+  "publicReleaseNotes": "Connect a Business agent to Lamp for private incident drafts, component and maintenance operations, and subscriber counts. A signed policy can require approval for actions that reach customers.\n\n### Upgrading from 1.11.73\n\nBack up the installation. Apply the additive migrations in order before starting Lamp v1.11.74: `0096_agent_door.sql`, `0097_business_settings.sql`, `0098_business_people.sql`, `0099_business_retired.sql`, `0100_maintenance_sms_policy.sql`, `0101_agent_erasure_checkpoint.sql`.\n\nTo roll back, pause agents and redeploy v1.11.73 with the existing database and settings. Leave the added schema in place. While on v1.11.73, postpone operator erasure and new archives until you roll forward. The older Worker cannot redact agent and Business records, and its archives can include private replay aliases.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
-    {
-      "id": "0094_owner_mailboxes.sql",
-      "buyerSteps": "Apply first to store verified owner mailboxes."
-    },
-    {
-      "id": "0095_terminal_link_mailbox.sql",
-      "buyerSteps": "Apply after 0094 before starting the Worker."
-    },
     {
       "id": "0096_agent_door.sql",
       "buyerSteps": "Create the agent policy, approvals, audit, decision relay and replay tables."
@@ -41,5 +33,5 @@
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and apply `migrations/core/0094_owner_mailboxes.sql` and `migrations/core/0095_terminal_link_mailbox.sql` in order before starting Lamp v1.11.73 with rer 0.2.189. To roll back, redeploy v1.11.72 using the existing database and settings."
+  "agentUpdateInstructions": "Back up the installation. Apply the additive migrations in order before starting Lamp v1.11.74: `0096_agent_door.sql`, `0097_business_settings.sql`, `0098_business_people.sql`, `0099_business_retired.sql`, `0100_maintenance_sms_policy.sql`, `0101_agent_erasure_checkpoint.sql`.\n\nTo roll back, pause agents and redeploy v1.11.73 with the existing database and settings. Leave the added schema in place. While on v1.11.73, postpone operator erasure and new archives until you roll forward. The older Worker cannot redact agent and Business records, and its archives can include private replay aliases."
 }

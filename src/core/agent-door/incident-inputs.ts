@@ -3,7 +3,7 @@ import { ToolRefusal, type JsonSchemaObject } from "../../../modules/agent-door/
 import { INCIDENT_LIFECYCLES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
 
-const revision = z.string().regex(/^(?:[0-9A-HJKMNP-TV-Z]{26}|-):\d+$/).max(42)
+export const revision = z.string().regex(/^(?:[0-9A-HJKMNP-TV-Z]{26}|-):\d+$/).max(42)
   .describe("The native incident revision returned by the last incident operation.");
 const wording = {
   body: z.string().trim().min(1).max(250).describe("The impact on customers."),
@@ -33,7 +33,7 @@ export const publicationInput = z.strictObject({
     .describe("Optional ordinary subscriber channels. Native incident and component subscriptions still apply."),
 });
 
-export function schema(input: typeof draftInput | typeof publicationInput): JsonSchemaObject {
+export function schema(input: z.ZodType): JsonSchemaObject {
   return z.toJSONSchema(input, { io: "input" }) as JsonSchemaObject;
 }
 

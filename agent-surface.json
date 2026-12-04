@@ -55,6 +55,31 @@
       "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident."
     },
     {
+      "name": "lamp.incidents.read",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AGENT-008"
+      ],
+      "description": "Read your own unpublished, unscheduled incident draft by ID."
+    },
+    {
+      "name": "lamp.incidents.discard",
+      "scope": "lamp:draft",
+      "readOnly": false,
+      "classes": [
+        "destructive"
+      ],
+      "clauses": [
+        "INCIDENT-012",
+        "AGENT-008"
+      ],
+      "description": "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone."
+    },
+    {
       "name": "lamp.incidents.declare",
       "scope": "lamp:publish",
       "readOnly": false,
@@ -268,6 +293,21 @@
       }
     },
     {
+      "id": "read-draft",
+      "tool": "lamp.incidents.read",
+      "args": {
+        "id": {
+          "$from": "draft",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "declare",
       "tool": "lamp.incidents.declare",
       "args": {
@@ -473,6 +513,44 @@
       "expect": [
         {
           "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "draft-to-discard",
+      "tool": "lamp.incidents.draft",
+      "args": {
+        "title": "Duplicate checkout alert",
+        "body": "The monitoring system reported a duplicate alert.",
+        "component_ids": [
+          {
+            "$fixture": "component",
+            "pointer": "/id"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "discard-draft",
+      "tool": "lamp.incidents.discard",
+      "args": {
+        "id": {
+          "$from": "draft-to-discard",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "draft-to-discard",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "destructive"
         }
       ]
     }

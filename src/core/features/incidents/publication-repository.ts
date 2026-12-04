@@ -46,7 +46,7 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
   // Capture the reservation counter in the same transaction. A snapshot
   // with a higher generation must reserve before reading this committed data.
   const scopeGuard = statements.length;
-  statements.push(binding.prepare(`SELECT CASE WHEN EXISTS (SELECT 1 FROM incidents WHERE id = ? AND public_hidden = ?)
+  statements.push(binding.prepare(`SELECT CASE WHEN EXISTS (SELECT 1 FROM incidents WHERE id = ? AND public_hidden = ? AND deleted_at IS NULL)
     THEN 1 ELSE json('Publication scope changed') END
     ${observeGeneration ? ", (SELECT next_generation FROM snapshot_build_control WHERE id = 'default') AS generation" : ""}`).bind(input.incidentId, Number(input.publicHidden)));
   const notificationHistoryIds: string[] = [];

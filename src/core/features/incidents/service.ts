@@ -17,7 +17,7 @@ import { defaultUpdateDuePolicy, defaultUpdateReviewPolicy, type UpdateDuePolicy
 import { updateDueState } from "./reminders";
 import { DraftConflictError } from "./repository";
 import { checkRecovery, RecoveryCheckError, type RecoveryCheck } from "../brief/recovery-check";
-import type { IncidentPublishRecord, IncidentRepository, PublishingDraft, StoredIncident, StoredIncidentComponent, StoredIncidentDraft, StoredIncidentUpdate } from "./repository";
+import type { DraftDiscardCondition, IncidentPublishRecord, IncidentRepository, PublishingDraft, StoredIncident, StoredIncidentComponent, StoredIncidentDraft, StoredIncidentUpdate } from "./repository";
 
 import type { PublicationTarget } from "./publication-status";
 import type { RuleAutomationPublication } from "../intake/rule-schema";
@@ -91,7 +91,7 @@ export interface IncidentsService extends IncidentTemplateService {
   markCorrection(incidentId: string, updateId: string, expectedVersion: string): Promise<boolean>;
   addInternalNote(incidentId: string, body: string, operatorId: string): Promise<boolean>;
   publishDue(now?: string): Promise<{ published: string[]; heldForReview: string[]; heldForRecovery: string[] }>;
-  delete(incidentId: string, reason: string, operatorId: string): Promise<string | null>;
+  delete(incidentId: string, reason: string, operatorId: string, discard?: DraftDiscardCondition): Promise<string | null>;
   finishPublication(update: StoredIncidentUpdate, publicEvent?: boolean, agentPublication?: boolean): Promise<void>;
   finishDeletion(incidentId: string, operatorId: string, deletedAt: string): Promise<void>;
 }
@@ -482,7 +482,7 @@ export function createIncidentsService(
       }
       return { published, heldForReview, heldForRecovery };
     },
-    async delete(incidentId, reason, operatorId) {
+    async delete(incidentId, reason, operatorId, discard) {
       if (!reason.trim()) throw new Error("A deletion reason is required.");
       const deletedAt = nowIso();
       const components = await repository.listComponents(incidentId);
@@ -496,7 +496,7 @@ export function createIncidentsService(
         createdAt: deletedAt,
         updatedAt: deletedAt,
       }] : []);
-      if (!(await repository.softDelete(incidentId, reason.trim(), operatorId, deletedAt, createUlid(), claimEvents))) return null;
+      if (!(await repository.softDelete(incidentId, reason.trim(), operatorId, deletedAt, createUlid(), claimEvents, discard))) return null;
       return deletedAt;
     },
     ...createIncidentTemplateService(repository, componentsService),

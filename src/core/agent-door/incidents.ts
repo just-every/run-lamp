@@ -7,6 +7,8 @@ import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, Invalid
 import { allowIncidentOperation, incidentDraftTool, incidentRevision } from "./incident-drafts";
 import { incidentResult, publicationInput, readInput, schema } from "./incident-inputs";
 
+import { privateIncidentTools } from "./private-incident";
+
 const publications = [
   { action: "declare", title: "Declare an incident", description: "Publish a saved first incident notice on the public status page." },
   { action: "update", title: "Publish an incident update", description: "Publish the saved non-resolution draft for a public incident." },
@@ -15,7 +17,7 @@ const publications = [
 
 export function incidentTools(runtime: ReturnType<typeof createApp>, execution: Pick<ExecutionContext, "waitUntil">): ToolDefinition[] {
   const incidents = runtime.services.incidents;
-  return [incidentDraftTool(runtime), ...publications.map(({ action, title, description }): ToolDefinition => {
+  return [incidentDraftTool(runtime), ...privateIncidentTools(incidents), ...publications.map(({ action, title, description }): ToolDefinition => {
     async function load(args: Record<string, unknown>) {
       const input = readInput(publicationInput, args);
       const incident = await incidents.get(input.id);

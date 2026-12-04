@@ -1,7 +1,7 @@
 import { rewordPublishedUpdate, type RewordResult } from "./published-update.repository";
 import type { PublishedUpdateWording } from "../../shared/schemas";
 import { resolvePageSelection } from "../page-settings/status-page.repository";
-import { createOperatorRolesRepository } from '../operators/roles.repository';
+import { activePublishingOperatorSql, createOperatorRolesRepository } from '../operators/roles.repository';
 import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import { publishes } from '../operators/permissions';
 import { createCommunicationOwnerRepository } from "./communication-owner.repository";
@@ -86,6 +86,11 @@ export interface IncidentPublishRecord {
   recovery?: { snapshot: string; result: RecoveryCheck; overrideReason: string | null };
 }
 
+export interface DraftDiscardCondition {
+  id: string;
+  updatedAt: string;
+}
+
 export interface IncidentRepository {
   canPublish(operator: string): Promise<boolean>;
   communicationOwners: ReturnType<typeof createCommunicationOwnerRepository>;
@@ -120,7 +125,7 @@ export interface IncidentRepository {
   setDraftCorrection(incidentId: string, correctsUpdateId: string, updatedAt: string, expectedVersion: string): Promise<boolean>;
   listDueScheduledDrafts(now: string): Promise<PublishingDraft[]>;
   publishDraft(input: IncidentPublishRecord, recipientStatements: D1PreparedStatement[], observeGeneration: boolean): Promise<number | null>;
-  softDelete(incidentId: string, reason: string, operatorId: string, deletedAt: string, auditId: string, claimEvents: ComponentClaimEventInput[]): Promise<boolean>;
+  softDelete(incidentId: string, reason: string, operatorId: string, deletedAt: string, auditId: string, claimEvents: ComponentClaimEventInput[], discard?: DraftDiscardCondition): Promise<boolean>;
   listTemplates(): Promise<Array<IncidentTemplateRecord & { components: IncidentTemplateComponentRecord[] }>>;
   saveTemplate(input: IncidentTemplateRecord, components: IncidentTemplateComponentRecord[]): Promise<void>;
   updateTemplate(input: IncidentTemplateRecord, components: IncidentTemplateComponentRecord[] | undefined, operatorId: string): Promise<void>;
@@ -277,8 +282,15 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
         throw cause;
       }
     },
-    async softDelete(incidentId, reason, operatorId, deletedAt, auditId, claimEvents) {
-      const mutation = binding.prepare(`UPDATE incidents SET deleted_at = ?, deletion_reason = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`).bind(deletedAt, reason, deletedAt, incidentId);
+    async softDelete(incidentId, reason, operatorId, deletedAt, auditId, claimEvents, discard) {
+      const draftGuard = `AND public_hidden = 1 AND created_by_operator_id = ?
+        AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id = incidents.id)
+        AND EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id = incidents.id AND id = ?
+          AND updated_at = ? AND author_operator_id = ? AND scheduled_publish_at IS NULL)
+        AND ${activePublishingOperatorSql}`;
+      const mutation = binding.prepare(`UPDATE incidents SET deleted_at = ?, deletion_reason = ?, updated_at = ?
+        WHERE id = ? AND deleted_at IS NULL ${discard ? draftGuard : ""}`)
+        .bind(deletedAt, reason, deletedAt, incidentId, ...(discard ? [operatorId, discard.id, discard.updatedAt, operatorId, operatorId] : []));
       const audit = binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, reason, payload_json, created_at, updated_at)
         SELECT ?, 'incident', ?, 'deleted', ?, ?, '{}', ?, ? WHERE changes() = 1`).bind(auditId, incidentId, operatorId, reason, deletedAt, deletedAt);
       const releases = claimEvents.map((event) => binding.prepare(`INSERT INTO component_claim_events (id, component_id, cause_type, cause_id, state, changed_at, created_at, updated_at)

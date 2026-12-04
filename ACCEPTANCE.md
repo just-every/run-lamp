@@ -3705,8 +3705,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-001, BASE-AGENT-002, BAS
 1. A token restricted to reads and incident drafts creates an unpublished update visible in the composer.
 2. That token is offered no publication tool; a broader owner-granted publication scope still follows the issuer's TEAM-004 rights and UPDATE-007 review under the company's policy.
 
-**Evidence.** `tests/e2e/agent-door.test.mjs` exercises the hosted Worker with signed Business policy, a scoped catalogue, a silent draft visible in the owner console and a held declaration.
-**Gap.** Incident and brief reads, evidence attachment and hosted company acceptance remain open.
+**Evidence.** `tests/e2e/agent-door.test.mjs` exercises the hosted Worker with signed Business policy, a scoped catalogue, a silent draft visible in the owner console, scoped reads and discard of private drafts, and a held declaration with recorder-only delivery after approval.
+**Gap.** Published incident and brief reads, evidence attachment and hosted company acceptance remain open.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 
