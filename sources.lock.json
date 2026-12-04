@@ -4848,7 +4848,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "702467a59b67be23a60cb6183ccffc982eb6d0b410097abb36d3db0c8b402185",
+      "sha256": "72392685e42712def01b5821616c56e2226705e32788c2f23afbfe29280104d2",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -4872,11 +4872,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "c22356db6bf179e956874dfe7607958bfff16d006fe2f9191765453cadcbad0d",
+      "sha256": "750cf25b347758ffd54c92d46d3bfcd229242b70640a11b763d841ba484c0231",
       "executable": false
     },
     "scripts/installer/postal-address.mjs": {
-      "sha256": "14465b105923677f1f14ef866023a48944c207034ee67ab8af84f776960addc7",
+      "sha256": "950adf085c05b996f5eef026b05cce46026dfd56a7da0ab5f9597013e9d5e94f",
       "executable": false
     },
     "scripts/installer/README.md": {
@@ -11844,11 +11844,11 @@
       "executable": false
     },
     "tests/helpers/native-postal-content.mjs": {
-      "sha256": "83d30deb0f095bcb855f7ae6514a1d18a88f9702f582cd2168c74f39e9f1f18e",
+      "sha256": "57e009494f66bab28abc880f86418ebff96ac8e4e42d837bfbeeaad088397aff",
       "executable": false
     },
     "tests/helpers/native-postal-edge.mjs": {
-      "sha256": "2c4b4d87af259b7b46933d1d1997a78d5338aaf46d8ecd6ef4a192108e9652f4",
+      "sha256": "f3cc86ce81a61ef3ff72c4472628916767da4620174cf3d7c0581c2868526948",
       "executable": false
     },
     "tests/helpers/native-transfer.mjs": {
@@ -11896,7 +11896,7 @@
       "executable": false
     },
     "tests/native-sender-postal.mjs": {
-      "sha256": "9d8c1303fc2f6ac6c4d2041541934fb746ee206f4c3c31ad6aff6109c70c24a8",
+      "sha256": "a93bb145f65504fd7c47580c0f44e061ea70ebbdc6fa54a3c038c72bbfc4c655",
       "executable": false
     },
     "tests/operator-readiness/runtime.mjs": {

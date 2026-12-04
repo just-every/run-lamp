@@ -1,7 +1,7 @@
 // Only the remote Wrangler operations are replaced. Local setup and production
 // builds run normally. No uploaded credentials are retained by this recorder.
 import './cloudflare-edge-preload.mjs';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 const [, program = '', ...args] = process.argv;
 if (['wrangler.js', 'wrangler'].includes(basename(program))) {
@@ -13,8 +13,10 @@ if (['wrangler.js', 'wrangler'].includes(basename(program))) {
     const read = flag => JSON.parse(readFileSync(args[args.indexOf(flag) + 1], 'utf8'));
     const postal = read('--secrets-file').MAIL_PHYSICAL_ADDRESS;
     const config = read('--config');
+    const privateFile = (statSync(args[args.indexOf('--secrets-file') + 1]).mode & 0o777) === 0o600;
+    const visibleValue = Boolean(postal && JSON.stringify(config).includes(postal));
     writeFileSync(process.env.LAMP_POSTAL_RECEIPT, JSON.stringify({
-      postal, stashed: !existsSync('.dev.vars'), publicPostal: Object.hasOwn(config.vars, 'MAIL_PHYSICAL_ADDRESS'),
+      postal, privateFile, visibleValue, stashed: !existsSync('.dev.vars'), publicPostal: Object.hasOwn(config.vars, 'MAIL_PHYSICAL_ADDRESS'),
     }), { flag: 'wx', mode: 0o600 });
     // Refuse the upload at the edge. There is no deployed Worker to claim.
     process.exit(71);

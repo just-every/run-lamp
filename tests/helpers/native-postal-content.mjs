@@ -7,7 +7,7 @@ import { eventually } from '../e2e/helpers/status-journey.mjs';
 const require = createRequire(import.meta.url);
 const { Miniflare, convertV4MiniflareOptions } = createRequire(require.resolve('wrangler'))('miniflare');
 
-export async function nativePostalContent({ bindings, address, databaseDirectory }) {
+export async function nativePostalContent({ bindings, address, stale, databaseDirectory }) {
   const { externalWorkers, ...worker } = await reachBuiltWorkerOptions();
   const proxy = randomUUID(), sends = [], reader = 'reader@example.test';
   const app = 'https://app.example.test', page = 'https://status.example.test';
@@ -59,6 +59,7 @@ export async function nativePostalContent({ bindings, address, databaseDirectory
     await api('/api/app/maintenance', maintenance, 201);
     await tick();
     await eventually(async () => sends.length, count => count === 1, 'one native maintenance delivery');
+    if (stale) assert.ok(!JSON.stringify([draft.preview.email, planned.preview.email, sends[0]]).includes(stale), 'stale address absent throughout');
     assert.ok(sends[0].text.includes(address) && sends[0].html.includes(address));
   } finally { await runtime.dispose(); }
 }

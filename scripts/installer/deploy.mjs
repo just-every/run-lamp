@@ -4,11 +4,19 @@ import { join } from 'node:path';
 import { accentColor, deploymentConfig } from '../ops-config.mjs';
 import { claimDeploymentOwner } from './deploy-owner.mjs';
 import { companyFirstRun, savedCompany } from './first-run.mjs';
-import { deploymentPostalAddress } from './postal-address.mjs';
+import { deploymentPostalAddress, installedPostalAddress } from './postal-address.mjs';
 import { pageDefaults } from './defaults.mjs';
 
 // Lamp serves two hostnames, which are separate Workers on workers.dev.
 export function lampDeploy() {
+ // rer checks local inputs under its checkout lock, before isolating the build.
+ // Keep only the legacy postal scalar for this checkout's custom deploy hook.
+ let priorSetup;
+ const deployPolicy = async ({ root, options }) => {
+  priorSetup = undefined;
+  if (options.remove || options.setSecret || options.unsetSecret || options.rotateSecret || options.reopenInstallationKey) return;
+  priorSetup = { root, postal: await installedPostalAddress(root) };
+ };
  const deploy = async ({ root, options, input = {}, answerInput, store, signal, operationToken }) => {
   const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN', 'MAIL_RECIPIENTS', 'MAIL_SUBSCRIBE_SITE_KEY'];
   const accepted = { ...input, ...answerInput?.answers };
@@ -23,7 +31,8 @@ export function lampDeploy() {
   if (!options.dryRun && env.LAMP_RESOURCE_PREFIX?.trim() && env.LAMP_RESOURCE_PREFIX.trim() !== `lamp-${environment}`)
    throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const companyAnswers = answerInput?.company ?? await savedCompany(root);
-  const postalAddress = await deploymentPostalAddress(root, env.MAIL_PHYSICAL_ADDRESS, answerInput?.postalAddress, companyAnswers?.address);
+  const postalAddress = await deploymentPostalAddress(root, env.MAIL_PHYSICAL_ADDRESS, answerInput?.postalAddress, companyAnswers?.address, priorSetup?.root === root ? priorSetup.postal : undefined);
+  priorSetup = undefined;
   if (postalAddress) {
    store.addSecrets?.([postalAddress]);
    env.MAIL_PHYSICAL_ADDRESS = postalAddress;
@@ -48,5 +57,5 @@ export function lampDeploy() {
    await rm(temporary, { recursive: true, force: true });
   }
  };
- return Object.assign(deploy, { acceptsDeployAnswers: true });
+ return Object.assign(deploy, { acceptsDeployAnswers: true, deployPolicy });
 }

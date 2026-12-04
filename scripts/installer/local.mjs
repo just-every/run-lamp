@@ -104,6 +104,7 @@ const transfer={
 // docs. Read the publishing manifest so new pages enter hydration checks too.
 const docs=JSON.parse(await readFile(new URL('../../docs/site.json',import.meta.url),'utf8'));
 
+const deploy = lampDeploy();
 export const commandAdapter=createCommandAdapter(adapter,{
  product:model.product.name,
  async dev(context) {
@@ -114,7 +115,7 @@ export const commandAdapter=createCommandAdapter(adapter,{
  },
  preview,mailOffSignIn:"rer signin",
  publicPages:['/','/docs',...docs.sections.flatMap(section=>section.pages.map(page=>`/docs/${page.slug}`))],
- devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeploy(),
+ devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy,deployPolicy:deploy.deployPolicy,
  portability:transfer,generatedOutputs:['src/routeTree.gen.ts'],
  site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},
  setup:{manifestFile:'rer-setup.json'},browserModule:'scripts/installer/ui/seed.mjs',
