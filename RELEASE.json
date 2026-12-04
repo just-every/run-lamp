@@ -30,6 +30,10 @@
     {
       "id": "0101_agent_erasure_checkpoint.sql",
       "buyerSteps": "Fence erased operator evidence and retain the archive checkpoint."
+    },
+    {
+      "id": "0102_local_mail_authority.sql",
+      "buyerSteps": "Apply this additive migration to the existing D1 before starting the updated Worker. Confirm a fresh emailed owner sign-in link before testing enabled mail. Retain the migration and ledger on put-back."
     }
   ],
   "breaking": false,

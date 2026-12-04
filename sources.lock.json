@@ -776,7 +776,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "35463eeffa5e682c1a2c5cc92f149e9d2db5fa9b54f5bf6f21c85649d377f757",
+      "sha256": "eb3eac36f8c718dc62b8cd40702329c7faed9a851359015aa6ec06d2e220975a",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -1193,6 +1193,10 @@
     },
     "migrations/core/0101_agent_erasure_checkpoint.sql": {
       "sha256": "fe5ae9c123cc2f3641f4bac9c422f03f4d70810be8d85c6912646acf34c78ffb",
+      "executable": false
+    },
+    "migrations/core/0102_local_mail_authority.sql": {
+      "sha256": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
       "executable": false
     },
     "migrations/ext/0001_statuspage_page_settings.sql": {
@@ -3884,7 +3888,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "70bbacf2779649dd40a1931e73dac6b9995d20779ad27c873427c88607d30656",
+      "sha256": "1dcdc513cc96508253a71304235f3c81d160424eade56b8f6f0aa743f6cb3c9b",
       "executable": false
     },
     "RELEASE.md": {
