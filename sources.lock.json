@@ -11876,7 +11876,7 @@
       "executable": false
     },
     "tests/release/installation-runtime.mjs": {
-      "sha256": "d12fb392288af5c41edfa2afe4b9c2c17487ceb2c2ea5d61c4123a83ea19e974",
+      "sha256": "bc87ca48384de28726675197c48da0d252c16f8a6942500ab8c3e1997fab82f2",
       "executable": false
     },
     "tests/release/journeys.mjs": {

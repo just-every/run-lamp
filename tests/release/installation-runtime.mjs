@@ -24,6 +24,7 @@ export async function installation(mode, guide) {
     ...Object.fromEntries([
       "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS",
       "SSL_CERT_FILE", "PLAYWRIGHT_BROWSERS_PATH", "RER_OWNER_BROWSER_HOME",
+      "LAMP_SITE_PUBLISHED_RELEASE_TAG",
     ].filter(key => process.env[key]).map(key => [key, process.env[key]])),
     HOME: home,
     PATH: [join(home, ".local/bin"), join(home, ".local/node/bin"), process.env.PATH].join(delimiter),
