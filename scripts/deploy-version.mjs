@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { nativePutBack, nativeVersionUpdate, versionText } from "@runeditrun/rer/internal/modules/deploy-kit/native-version.mjs";
+import { nativePutBack, nativeVersionUpdate, servedVersion, versionText } from "@runeditrun/rer/internal/modules/deploy-kit/native-version.mjs";
 import { importDoor } from "@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs";
 import { resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
 import { deploymentOwnership } from "./deployment-ownership.mjs";
@@ -84,6 +84,8 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
   if (putBack) receipt = await nativePutBack(base);
   else {
     if (recorded?.status !== "created") throw new Error(`This checkout has no recorded D1 database for ${names.worker}, so there is no installation to update and nothing was changed. ${commands.install}`);
+    // Read-only, before building: the serving version must be this installation's. The update repeats it under the record's lock.
+    await check(await servedVersion(ownership.api, names.worker));
     const cpuLimitMs = await nativeWorkerCpuLimit(ownership.api);
     await writeGeneratedWrangler(resolve("wrangler.toml"), config, { ...names, databaseId: recorded.id }, { cpuLimitMs });
     const { path: builtConfig, config: built } = await buildGeneratedWorker(resolve("wrangler.toml"), config);
