@@ -1,6 +1,8 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { savedSecrets, savedSecretsFile } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs';
+import { pairedBindings, savedPairing } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { accentColor, deploymentConfig } from '../ops-config.mjs';
 import { claimDeploymentOwner } from './deploy-owner.mjs';
 import { companyFirstRun } from './first-run.mjs';
@@ -18,6 +20,13 @@ export function lampDeploy() {
   };
   if (options.ownerName !== undefined) env.OWNER_DISPLAY_NAME = input.OWNER_DISPLAY_NAME;
   const environment = options.environment ?? 'production';
+  // The native deploy hook runs outside rer's hosted-owner controller.
+  const { fill, blank } = savedPairing(env, await savedSecrets(root, environment));
+  if (blank.length) {
+   throw Error(`${blank.join(', ')} must be unset or populated. Remove blank settings to keep the Business pairing in ${savedSecretsFile(environment)}.`);
+  }
+  Object.assign(env, fill);
+  store.addSecrets(pairedBindings.map(name => env[name]).filter(Boolean));
   if (!options.dryRun && env.LAMP_RESOURCE_PREFIX?.trim() && env.LAMP_RESOURCE_PREFIX.trim() !== `lamp-${environment}`)
    throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const company = await companyFirstRun(root, answerInput?.company);

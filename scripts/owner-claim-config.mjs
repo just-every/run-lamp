@@ -22,3 +22,16 @@ export function validateOwnerClaim(env, appOrigin, expectedEmail) {
     throw new Error('RER_OWNER_CLAIM_PUBLIC_KEYS must be a nonempty JSON object of public ES256 P-256 JWKs, with a valid RER_OWNER_CLAIM_ISSUER and RER_OWNER_CLAIM_INSTALLATION_ID.');
   }
 }
+
+export function ownerPairingVars({ ownerClaim, businessTrust, importDoor }) {
+  return {
+    ...(ownerClaim && {
+      RER_OWNER_CLAIM_ISSUER: ownerClaim.issuer,
+      RER_OWNER_CLAIM_INSTALLATION_ID: ownerClaim.installationId,
+      RER_OWNER_CLAIM_APP_ORIGIN: ownerClaim.appOrigin,
+      RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(ownerClaim.publicKeys),
+    }),
+    ...(businessTrust && { RER_BUSINESS_TRUST: businessTrust }),
+    ...(importDoor && { RER_IMPORT_DOOR: importDoor }),
+  };
+}

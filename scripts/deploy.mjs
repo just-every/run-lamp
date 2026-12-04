@@ -16,6 +16,8 @@ import { wranglerDatabase } from './signin-link/database.mjs';
 import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
+import { ownerPairingSettings, pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
+import { ownerPairingVars } from './owner-claim-config.mjs';
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: "inherit", ...options });
@@ -32,6 +34,10 @@ async function buildGeneratedWorker(configPath, expected) {
   if (built.config.vars?.MAIL_RECIPIENTS !== (expected.mailRecipients === "any" ? undefined : expected.mailRecipients)
     || built.config.vars?.MAIL_SUBSCRIBE_SITE_KEY !== expected.mailSubscribeSiteKey) throw new Error("The compiled Worker configuration did not retain MAIL_RECIPIENTS.");
   if (expected.mailProvider === "rer" && (built.config.vars?.MAIL_FROM !== expected.mailFromAddress || built.config.vars?.MAIL_RELAY_URL !== expected.mailRelayUrl)) throw new Error("The compiled Worker configuration did not retain managed mail bindings.");
+  const pairing = ownerPairingVars(expected);
+  for (const name of ownerPairingSettings) {
+    if (built.config.vars?.[name] !== pairing[name]) throw new Error(`The compiled Worker configuration did not retain the intended ${name} binding.`);
+  }
   return built;
 }
 
@@ -53,6 +59,10 @@ async function main() {
     return;
   }
   const config = deploymentConfig(process.env, environment);
+  const pairing = ownerPairingVars(config);
+  // Wrangler displays text variables, including truncated values that evade full-value redaction.
+  const wranglerOptions = pairedBindings.some(name => Object.hasOwn(pairing, name))
+    ? { env: { ...process.env, WRANGLER_LOG: 'warn', WRANGLER_WRITE_LOGS: 'false' } } : {};
   if (config.ignoredSettings.length) console.log(`Lamp ignored the setting ${config.ignoredSettings.join(", ")} and does not deploy it, because only MAIL_RECIPIENTS=subscribers uses it.`);
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const restoreArgs = flags.get("restore-from") ? ["--restore-from", flags.get("restore-from")] : [];
@@ -65,11 +75,12 @@ async function main() {
       const { path: builtConfig, config: builtWorker } = await buildGeneratedWorker(dryRunConfig, config);
       if (builtWorker.limits?.cpu_ms !== cpuLimitMs) throw new Error('The compiled Worker configuration did not retain the configured CPU limit.');
       const identity = identityVars({ source: deploySource(), fingerprint: await deployFingerprint() });
-      const validate = path => run("pnpm", ["exec", "wrangler", "deploy", "--dry-run", "--config", path, ...identity]);
+      const validate = path => run("pnpm", ["exec", "wrangler", "deploy", "--dry-run", "--config", path, ...identity], wranglerOptions);
       if (config.hosting === "workers-dev") {
         await withPageCheckBinding(builtConfig, names, validate);
         await withPublicWorkerConfig(builtConfig, names, validate);
       } else validate(builtConfig);
+      for (const name of Object.keys(pairing)) console.log(`  ${name} = [set] (Worker variable)`);
     } finally {
       await rm(dryRunConfig, { force: true });
     }
@@ -93,7 +104,7 @@ async function main() {
     if (ignored) console.log(ignored);
     await withDeploymentSecrets(config, kept, file => ownership.upload(page, identity, () => deploy(file)));
   };
-  const deployWorker = (page, path) => upload(page, file => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)]));
+  const deployWorker = (page, path) => upload(page, file => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)], wranglerOptions));
   if (config.hosting === "workers-dev") {
     // The page needs the app's Durable Objects, and the app can only bind an
     // existing page Worker. A fresh install first creates the unbound app.
