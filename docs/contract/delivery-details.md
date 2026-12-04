@@ -53,3 +53,17 @@ The release shipping SUB-020 records MOVE-001 as changed. NOTIFY-017's release r
 ## Email branding profile
 
 NOTIFY-019's sample is display name “Acme status,” subject prefix `[Acme status]`, configured `Reply-To`, same-public-host logo with page-name alt text and a text part without image reference. Owner plain-text footer edits never remove appended unsubscribe/management/other required links or mandatory List headers. Settings, templates, page-data restore and API overrides preserve these guarantees; a logo URL at another host is refused. An optional postal-address line is suggested for CAN-SPAM-sensitive lists.
+
+## Business relay mail
+
+Management must carry the Business's chosen recipient scope through installation
+and configuration changes. The public signup Worker and the Worker that contacts
+the relay must agree on the sender before Lamp passes a visitor's address,
+challenge response or IP address to the relay. During sender rotation, signup
+resumes once the Workers agree and Lamp has current proof for that sender.
+The incident composer reports subscriber delivery as suppressed while that proof
+is missing or refused. Incident and maintenance email previews include the same
+company postal address readers receive. An installation used to prove inbox
+delivery must isolate the recorder from customer traffic.
+
+Management keeps an automatic recipient selection across configuration revisions. An explicit owner-only selection stays in force when a Business sitekey is added. Queued subscriber updates retain the unsubscribe authority of their original sender. A retry suppresses the update when the current sender cannot honor it.

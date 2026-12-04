@@ -202,6 +202,50 @@
       "ownerVisible": true
     },
     {
+      "name": "MAIL_RECIPIENTS",
+      "label": "Managed mail recipients",
+      "kind": "select",
+      "required": false,
+      "group": "mail",
+      "when": {
+        "field": "MAIL_PROVIDER",
+        "equals": "rer"
+      },
+      "options": [
+        {
+          "value": "owner",
+          "label": "Owner only"
+        },
+        {
+          "value": "subscribers",
+          "label": "Owner and confirmed subscribers"
+        }
+      ],
+      "help": "Leave unset to use the relay's sender answer. Selecting subscribers requires the relay's subscribe sitekey."
+    },
+    {
+      "name": "MAIL_SUBSCRIBE_SITE_KEY",
+      "label": "Relay subscribe form sitekey",
+      "kind": "text",
+      "required": false,
+      "group": "mail",
+      "when": {
+        "field": "MAIL_PROVIDER",
+        "equals": "rer"
+      },
+      "help": "Use the sitekey from the relay's mail.sender answer. With no recipient selection, a sitekey enables confirmed subscribers. An explicit owner-only selection keeps the form off."
+    },
+    {
+      "name": "MAIL_PHYSICAL_ADDRESS",
+      "label": "Business postal address",
+      "kind": "secret",
+      "required": false,
+      "group": "mail",
+      "help": "Use the postal address published on the company's website. Lamp includes it in subscriber updates when the page has no postal line of its own.",
+      "input": "entered",
+      "ownerVisible": true
+    },
+    {
       "name": "MAIL_FROM_ADDRESS",
       "label": "Verified sender address",
       "kind": "email",

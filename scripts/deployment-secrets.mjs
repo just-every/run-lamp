@@ -54,6 +54,7 @@ export async function withDeploymentSecrets(config, kept, action) {
     RER_MAIL_RELAY_SECRET: config.relaySecret ?? "",
     MAIL_PROVIDER_API_KEY: config.mailProviderApiKey ?? "",
     MAIL_API_KEY: config.mailApiKey ?? "",
+    ...(config.mailPhysicalAddress ? { MAIL_PHYSICAL_ADDRESS: config.mailPhysicalAddress } : {}),
     SESSION_SECRET: config.sessionSecret,
     [installationKeySecret]: config.installationKey,
     SETUP_TOKEN: config.setupToken,

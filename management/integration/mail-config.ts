@@ -8,14 +8,26 @@ export function mailConfiguration(config:Record<string,unknown>){
   return value.trim();
  };
  const provider=required('MAIL_PROVIDER',/^(none|rer|resend|sendgrid|mailgun|ses|postmark)$/);
+ const scope=config.MAIL_RECIPIENTS;
+ if(scope!==undefined&&typeof scope!=='string')throw Error('Invalid MAIL_RECIPIENTS');
+ const siteKey=config.MAIL_SUBSCRIBE_SITE_KEY;
+ if(siteKey!==undefined&&typeof siteKey!=='string')throw Error('Invalid MAIL_SUBSCRIBE_SITE_KEY');
+ const recipients=scope?.trim()||(provider==='rer'?(siteKey?.trim()?'subscribers':'owner'):'any');
+ if(!['any','owner','subscribers'].includes(recipients))throw Error('MAIL_RECIPIENTS must be any, owner or subscribers');
+ if(recipients==='subscribers'&&provider!=='rer')throw Error('MAIL_RECIPIENTS=subscribers requires MAIL_PROVIDER=rer');
+ if(recipients==='owner'&&provider==='none')throw Error('MAIL_RECIPIENTS=owner requires a mail provider');
+ const publicVariables:Record<string,string>={MAIL_PROVIDER:provider};
+ // An empty selection follows the current sitekey, including after a revision.
+ if(scope?.trim()||provider==='rer')publicVariables.MAIL_RECIPIENTS=scope?.trim()??'';
+ if(recipients==='subscribers')publicVariables.MAIL_SUBSCRIBE_SITE_KEY=required('MAIL_SUBSCRIBE_SITE_KEY',/^[A-Za-z0-9_-]{1,100}$/);
  if(provider==='none'){
   const sendingInputs=['MAIL_API_KEY','SENDGRID_API_KEY','RESEND_API_KEY','MAIL_PROVIDER_API_KEY','MAIL_ACCOUNT_ID','MAIL_RELAY_URL','MAIL_SECONDARY_PROVIDER','MAIL_SECONDARY_API_KEY','POSTMARK_ACCOUNT_API_KEY'];
   const conflicts=sendingInputs.filter(name=>typeof config[name]==='string'&&config[name].trim());
   if(conflicts.length)throw Error(`MAIL_PROVIDER=none conflicts with ${conflicts.join(', ')}`);
-  return {provider,from:'',dkimSelector:undefined,publicVariables:{MAIL_PROVIDER:provider} as Record<string,string>,secondary:undefined,webhookSecrets:[] as string[],secretName:undefined};
+  return {provider,from:'',dkimSelector:undefined,publicVariables,secondary:undefined,webhookSecrets:[] as string[],secretName:undefined};
  }
  const from=required(provider==='rer'?'MAIL_FROM':'MAIL_FROM_ADDRESS',email);
- const publicVariables:Record<string,string>={MAIL_PROVIDER:provider,MAIL_FROM_ADDRESS:from};
+ publicVariables.MAIL_FROM_ADDRESS=from;
  let dkimSelector:string|undefined;
  if(provider==='rer'){
   const relay=required('MAIL_RELAY_URL');

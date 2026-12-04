@@ -239,7 +239,11 @@
           "type": "boolean"
         },
         "prefill": {
-          "const": "account-email"
+          "enum": [
+            "account-email",
+            "company-website",
+            "company-address"
+          ]
         },
         "options": {
           "type": "array",

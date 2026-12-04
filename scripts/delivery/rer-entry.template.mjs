@@ -1,5 +1,20 @@
-import worker from './index.js';
+import worker, { HealthWorker as AppHealthWorker, MoveInWorker as AppMoveInWorker, SnapshotCache as AppSnapshotCache } from './index.js';
+import { mailRecipientsFor } from './mail-recipients.mjs';
 export * from './index.js';
+
+function mailBindings(env) {
+  return { ...env, MAIL_RECIPIENTS: mailRecipientsFor(env) };
+}
+
+// The host constructs each Durable Object with its original deployment bindings.
+function scopedObject(AppObject) {
+  return class extends AppObject {
+    constructor(ctx, env) { super(ctx, mailBindings(env)); }
+  };
+}
+export const HealthWorker = scopedObject(AppHealthWorker);
+export const MoveInWorker = scopedObject(AppMoveInWorker);
+export const SnapshotCache = scopedObject(AppSnapshotCache);
 
 const cookieName = '__Host-rer_preview';
 function decode(value) {
@@ -46,11 +61,11 @@ export default {
       if (!env.RER_RELEASE_DIGEST || !env.RER_VERSION_METADATA?.id) return new Response('Release identity unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
       return Response.json({ releaseDigest: env.RER_RELEASE_DIGEST, versionId: env.RER_VERSION_METADATA.id }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    return worker.fetch(request, env, ctx);
+    return worker.fetch(request, mailBindings(env), ctx);
   },
   async scheduled(controller, env, ctx) {
     if (env.RER_PREVIEW_TOKEN) return;
-    if (worker.scheduled) return worker.scheduled(controller, { ...env, LAMP_QUEUE_SCHEDULED: "1" }, ctx);
+    if (worker.scheduled) return worker.scheduled(controller, { ...mailBindings(env), LAMP_QUEUE_SCHEDULED: "1" }, ctx);
   },
   async queue(batch, env, ctx) {
     if (!worker.queue) throw new Error('Worker has no queue handler');
@@ -61,9 +76,9 @@ export default {
         for (const message of batch.messages) if (!publication.includes(message)) message.retry();
         console.error('Preview queue effects are disabled');
       }
-      if (publication.length) return worker.queue({ queue: batch.queue, messages: publication }, env, ctx);
+      if (publication.length) return worker.queue({ queue: batch.queue, messages: publication }, mailBindings(env), ctx);
       return;
     }
-    return worker.queue(batch, env, ctx);
+    return worker.queue(batch, mailBindings(env), ctx);
   },
 };

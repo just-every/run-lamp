@@ -3572,7 +3572,16 @@
       },
       "originFiles": [
         "schema/setup-validation.mjs"
-      ]
+      ],
+      "adapted": {
+        "schema/setup-validation.mjs": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "schema/setup-validation.mjs": {
+          "sha256": "4c1bec49b801473d4b0de229e7fe5969436f3517a2b66e9c03991b8f622bd26c",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "schema/validate.mjs",
@@ -3861,7 +3870,16 @@
       },
       "originFiles": [
         "schema/setup-validation.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/delivery/base/schema/setup-validation.mjs": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "scripts/delivery/base/schema/setup-validation.mjs": {
+          "sha256": "4c1bec49b801473d4b0de229e7fe5969436f3517a2b66e9c03991b8f622bd26c",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/delivery/base/schema/SETUP.schema.json",
@@ -3875,7 +3893,16 @@
       },
       "originFiles": [
         "schema/SETUP.schema.json"
-      ]
+      ],
+      "adapted": {
+        "scripts/delivery/base/schema/SETUP.schema.json": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        "scripts/delivery/base/schema/SETUP.schema.json": {
+          "sha256": "66f5fdb28c646113c0eb0f9aeb1db8d5672735f7ecbefaf5040df33684ed674c",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/delivery/base/sign-in.mjs",

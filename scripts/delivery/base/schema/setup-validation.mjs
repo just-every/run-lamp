@@ -180,7 +180,9 @@ export function setupManifestSemanticErrors(data) {
         try { validateSetupValue(field, field.default); }
         catch (error) { fail(`${path}.default`, error.message); }
       }
-      if (field.prefill !== undefined && field.kind !== 'email') fail(`${path}.prefill`, 'account-email prefill requires an email field');
+      if (field.prefill === 'account-email' && field.kind !== 'email') fail(`${path}.prefill`, 'account-email prefill requires an email field');
+      if (field.prefill === 'company-website' && field.kind !== 'url') fail(`${path}.prefill`, 'company-website prefill requires a url field');
+      if (field.prefill === 'company-address' && field.kind !== 'text') fail(`${path}.prefill`, 'company-address prefill requires a text field');
       if (field.kind === 'select') {
         const options = Array.isArray(field.options) ? field.options : [];
         const values = new Set();

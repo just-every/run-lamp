@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The relay sender's answer works as given.** With `MAIL_PROVIDER=rer` and no `MAIL_RECIPIENTS`, native deploy, company setup and the independent Worker artifact pick relay subscribers when `mail.sender`'s `MAIL_SUBSCRIBE_SITE_KEY` is present and owner-only mail when it is not. Before, they fell back to ordinary mail, which the relay refuses for anyone but the owner, and dropped the sitekey, so the public page never took subscribers. Setup accepts `MAIL_SUBSCRIBE_SITE_KEY` from the Business.
+- **`/health` reports current relay proof for the configured sender.** A failed refresh, a sender change or proof ten minutes old gives `relay-unknown`. Setup agents verify inbox delivery on an isolated installation with a single eligible recorder.
+- Management installations retain the selected recipient scope and the company's postal address. Signup pauses during a sender rotation until the public Worker and the receiving Worker agree on the sender and Lamp verifies it.
+- Incident email previews show when the relay has refused subscriber delivery. Both incident and maintenance previews include the postal address used in subscriber updates.
+- Adding a Business sitekey enables signup on installations using automatic recipient selection. Native deployment keeps the private setup postal address. Queued subscriber updates are suppressed when a sender change would lose consent controls.
+
 ## 1.11.74
 
 Connect a Business agent to Lamp for private incident drafts, component and maintenance operations, and subscriber counts. A signed policy can require approval for actions that reach customers.

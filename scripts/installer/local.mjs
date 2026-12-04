@@ -12,6 +12,7 @@ import {localPortability} from '@runeditrun/rer/portability';
 import {coreMigrationPrefix,pageInitializer} from '../platform-ledger.mjs';
 import {nativeOwner} from './bootstrap.mjs';
 import {localSignIn} from './signin.mjs';
+import {saveSetupPostalAddress} from './postal-address.mjs';
 import {lampDeploy} from './deploy.mjs';
 import {installerDefaults} from './defaults.mjs';
 import {savedSetupAnswers} from '@runeditrun/rer/internal/cli/setup-answers.mjs';
@@ -75,7 +76,7 @@ export const adapter=localInstaller({
  },
  // Transfers have no setup answers; preserve saved settings and check legacy state.
  prepareData:legacyState,
- secrets:{keepExisting:true,originKey:'LAMP_LOCAL_ORIGIN',values:context=>({LAMP_LOCAL_ORIGIN:context.origin,AUTH_LOCAL:'true'})},
+ secrets:{afterWrite:saveSetupPostalAddress,keepExisting:true,originKey:'LAMP_LOCAL_ORIGIN',values:context=>({LAMP_LOCAL_ORIGIN:context.origin,AUTH_LOCAL:'true'})},
  build:['pnpm',['run','build:app']],
  migrate:context=>['node',['scripts/migrate-local.mjs'],{env:environment(context)}],
  start:preview,owner:nativeOwner,signIn:localSignIn,

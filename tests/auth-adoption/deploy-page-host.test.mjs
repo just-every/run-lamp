@@ -15,6 +15,7 @@ import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { awaitPageHostSnapshot } from '../../scripts/page-host-readiness.mjs';
+import { saveSetupPostalAddress } from '../../scripts/installer/postal-address.mjs';
 import { lampDeploy } from '../../scripts/installer/deploy.mjs';
 import { claimDeploymentOwner } from '../../scripts/installer/deploy-owner.mjs';
 
@@ -24,8 +25,10 @@ test('The native deploy hook takes the saved company answers across to hosted se
     LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability',
     LAMP_PAGE_TIMEZONE: 'Europe/London', LAMP_ACCENT_COLOR: '#176b66',
     LAMP_FIRST_RUN: JSON.stringify({ components: ['Checkout'] }),
+    MAIL_RECIPIENTS: 'owner', MAIL_SUBSCRIBE_SITE_KEY: 'public-recorder-sitekey',
   };
   const env = { ...process.env };
+  delete env.MAIL_PHYSICAL_ADDRESS;
   for (const name of Object.keys(input)) delete env[name];
   env.LAMP_PAGE_NAME = 'Hosted page title';
   const original = process.env;
@@ -41,6 +44,29 @@ test('The native deploy hook takes the saved company answers across to hosted se
   for (const [name, value] of Object.entries(input)) assert.equal(projected[name], env[name] ?? value);
   assert.equal(Object.hasOwn(projected, 'unrelated'), false);
 
+  const root = await mkdtemp(join(tmpdir(), 'lamp-company-postal-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'src'));
+  const address = '15 Recorder Lane, Brisbane';
+  await writeFile(join(root, 'src/first-run.json'), JSON.stringify({ content: { address: '15 Recorder Lane\nBrisbane' } }));
+  await hook({ root, options: { dryRun: true }, store, input });
+  assert.equal(projected.MAIL_PHYSICAL_ADDRESS, address, 'a prior company setup supplies its address');
+  const answerInput = { answers: {}, company: { address: '26 Recorder Lane' }, postalAddress: '26 Recorder Lane' };
+  await hook({ root, options: { dryRun: true }, store, input, answerInput });
+  assert.equal(projected.MAIL_PHYSICAL_ADDRESS, '26 Recorder Lane', 'direct deploy takes the new company answer');
+  env.MAIL_PHYSICAL_ADDRESS = address;
+  await assert.rejects(hook({ root, options: { dryRun: true }, store, input, answerInput }), /company.address.*conflicts/);
+  delete env.MAIL_PHYSICAL_ADDRESS;
+  const privateDirectory = join(root, '.seed/installer');
+  await mkdir(privateDirectory, { recursive: true });
+  await writeFile(join(privateDirectory, 'setup-answers.json'), JSON.stringify({ MAIL_PHYSICAL_ADDRESS: '9 Previous Road' }), { mode: 0o600 });
+  await hook({ root, options: { dryRun: true }, store, input });
+  assert.equal(projected.MAIL_PHYSICAL_ADDRESS, '9 Previous Road', 'legacy explicit postal settings survive upgrade');
+  await assert.rejects(hook({ root, options: { dryRun: true }, store, input, answerInput }), /conflicts with the saved setup address/);
+
+  await saveSetupPostalAddress({ root, vars: { MAIL_PHYSICAL_ADDRESS: '3 Saved Court' } });
+  await hook({ root, options: { dryRun: true }, store, input });
+  assert.equal(projected.MAIL_PHYSICAL_ADDRESS, '3 Saved Court', 'a private postal setup answer overrides the company default');
   // rer omits every answer equal to the checkout default from saved setup.
   const sparse = { SETUP_OPERATOR_EMAIL: input.SETUP_OPERATOR_EMAIL };
   await hook({ root: process.cwd(), options: { dryRun: true }, store, input: sparse });

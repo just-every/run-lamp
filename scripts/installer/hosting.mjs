@@ -11,6 +11,7 @@ export async function hostLamp({root,input,store,signal}) {
   CLOUDFLARE_API_TOKEN:input.apiToken,
   MAIL_PROVIDER_API_KEY:input.MAIL_PROVIDER_API_KEY,
   MAIL_API_KEY:input.MAIL_API_KEY,
+   MAIL_PHYSICAL_ADDRESS:input.MAIL_PHYSICAL_ADDRESS??process.env.MAIL_PHYSICAL_ADDRESS,
  };
  store.addSecrets(Object.fromEntries(Object.entries(credentials).filter(([,value])=>typeof value==='string'&&value)));
  const missing=['LAMP_PAGE_HOST','LAMP_HOSTING','MAIL_PROVIDER',...mailEnvironmentNames(input)].filter(key=>typeof input[key]!=='string'||!input[key].trim());
@@ -35,6 +36,8 @@ export async function hostLamp({root,input,store,signal}) {
    MAIL_PROVIDER:input.MAIL_PROVIDER,MAIL_FROM_ADDRESS:input.MAIL_FROM_ADDRESS,
    MAIL_DKIM_SELECTOR:input.MAIL_DKIM_SELECTOR,
    MAIL_FROM:input.MAIL_FROM,MAIL_RELAY_URL:input.MAIL_RELAY_URL,
+   // mail.sender's subscribe sitekey selects relay subscribers (ops-config mailRecipientsFor); an exported value stays when the answers omit it.
+   MAIL_RECIPIENTS:input.MAIL_RECIPIENTS??process.env.MAIL_RECIPIENTS,MAIL_SUBSCRIBE_SITE_KEY:input.MAIL_SUBSCRIBE_SITE_KEY??process.env.MAIL_SUBSCRIBE_SITE_KEY,
   };
  }catch{
   await store.step('In Hosting & connections, supply a Cloudflare account and API token, resource name and exact HTTPS operator address without a path or port. Select an Online hosting mode in Online page settings. See OPERATIONS.md.');
@@ -44,7 +47,7 @@ export async function hostLamp({root,input,store,signal}) {
   const secrets=await nativeSecrets(root,store,'hosting');
   Object.assign(env,secrets);
   try{config=deploymentConfig(env);}catch(error){
-   const fields=['LAMP_PAGE_HOST','LAMP_APP_HOST','LAMP_HOSTING','LAMP_RESOURCE_PREFIX','LAMP_PAGE_WORKER','SETUP_OPERATOR_EMAIL','OWNER_DISPLAY_NAME','LAMP_PAGE_NAME','LAMP_PAGE_TAGLINE','LAMP_PAGE_TIMEZONE','LAMP_ACCENT_COLOR','MAIL_PROVIDER',...mailEnvironmentNames(input)];
+   const fields=['LAMP_PAGE_HOST','LAMP_APP_HOST','LAMP_HOSTING','LAMP_RESOURCE_PREFIX','LAMP_PAGE_WORKER','SETUP_OPERATOR_EMAIL','OWNER_DISPLAY_NAME','LAMP_PAGE_NAME','LAMP_PAGE_TAGLINE','LAMP_PAGE_TIMEZONE','LAMP_ACCENT_COLOR','MAIL_PROVIDER','MAIL_RECIPIENTS','MAIL_SUBSCRIBE_SITE_KEY','MAIL_PHYSICAL_ADDRESS',...mailEnvironmentNames(input)];
    const field=fields.find(name=>error.message.startsWith(name));
    await store.step(field?`Correct ${field} in Online settings before deploying; see its requirements in OPERATIONS.md.`:'Correct the distinct public and operator hostnames for the selected hosting mode; see OPERATIONS.md.');
    throw installationFailure('command_failed',{step:'deploy'});
