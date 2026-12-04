@@ -42,7 +42,14 @@ test('ordinary host configuration carries public Business trust into a read-only
    const input=`${json64({alg:'ES256',typ:'rer-import-grant+jwt',kid})}.${json64(payload)}`;
    return {jti:payload.jti,token:`${input}.${sign('sha256',Buffer.from(input),{key,dsaEncoding:'ieee-p1363'}).toString('base64url')}`};
   };
-  const read=(g=grant())=>call('/api/rer/owner-claim-status',{method:'POST',headers:{Authorization:`Bearer ${g.token}`,'Content-Type':'application/json'},body:'{}'});
+  const path='/api/rer/owner-claim-status';
+  const read=(g=grant(),body='{}')=>call(path,{method:'POST',headers:{Authorization:`Bearer ${g.token}`,'Content-Type':'application/json'},body});
+  const unpaired={...env,RER_OWNER_CLAIM_PUBLIC_KEYS:undefined};
+  assert.equal((await createApp(unpaired).app.request(origin+path,{method:'POST',body:'{}'},unpaired)).status,404);
+  const wrongMethod=await call(path);
+  assert.equal(wrongMethod.status,405);assert.equal(wrongMethod.headers.get('allow'),'POST');
+  assert.equal((await call(path,{method:'POST',body:'{}'})).status,401);
+  assert.equal((await read(grant(),'{"unexpected":true}')).status,400);
   assert.equal((await read()).status,409,'trust alone cannot establish a native owner');
   assert.equal((await storage.db.prepare('SELECT COUNT(*) AS n FROM ik_door_settings').first()).n,0,'read creates no settings');
   const bootstrap=await call('/auth/bootstrap',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:inputs.SETUP_TOKEN,displayName:'Acme Owner'})});
@@ -54,7 +61,7 @@ test('ordinary host configuration carries public Business trust into a read-only
   assert.equal(body.owner.role,'owner');assert.equal(body.importDoor.enabled,true);
   assert.deepEqual(body.deployment,{sourceSha:null,fingerprint:null,versionId:null});
   assert.deepEqual(await (await read(g)).json(),body,'read grants remain repeatable');
-  for(const patch of [{action:'cutover-status'},{installationId:randomUUID()},{email:'other@example.com'},{exp:0},{namespace:'statuspage'}])assert.equal((await read(grant(patch))).status,403);
+  for(const patch of [{action:'cutover-status'},{installationId:randomUUID()},{email:'other@example.com'},{aud:'https://other.example.com'},{exp:0},{namespace:'statuspage'}])assert.equal((await read(grant(patch))).status,403);
   assert.equal((await read(grant({},generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey))).status,403);
   const settings=await call('/api/app/import-door/settings',{method:'PUT',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({enabled:false})});
   assert.equal(settings.status,200);

@@ -17,6 +17,7 @@ import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { awaitPageHostSnapshot } from '../../scripts/page-host-readiness.mjs';
 import { lampDeploy } from '../../scripts/installer/deploy.mjs';
 import { claimDeploymentOwner } from '../../scripts/installer/deploy-owner.mjs';
+import { saveSecrets } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs';
 
 test('The native deploy hook takes the saved company answers across to hosted setup', async t => {
   const input = {
@@ -31,9 +32,9 @@ test('The native deploy hook takes the saved company answers across to hosted se
   const original = process.env;
   process.env = env;
   t.after(() => { process.env = original; });
-  let projected;
+  let projected, command;
   const store = {
-    run(_label, _program, _args, options) { projected = options.env; },
+    run(_label, _program, args, options) { command = args; projected = options.env; },
     report() {},
   };
   const hook = lampDeploy();
@@ -59,6 +60,20 @@ test('The native deploy hook takes the saved company answers across to hosted se
   assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
   assert.equal(projected.SETUP_OPERATOR_EMAIL, sparse.SETUP_OPERATOR_EMAIL);
   assert.equal(projected.LAMP_PAGE_TAGLINE, undefined);
+
+  const root = await mkdtemp(join(tmpdir(), 'lamp-pairing-inputs-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'src'));
+  await writeFile(join(root, 'src/first-run.json'), await readFile(new URL('../../src/first-run.json', import.meta.url)));
+  delete env.RER_IMPORT_DOOR;
+  await saveSecrets(root, 'production', { RER_IMPORT_DOOR: 'on' });
+  await hook({ root, options: { dryRun: true }, store });
+  assert.equal(projected.RER_IMPORT_DOOR, 'on');
+  assert.ok(command.includes('--import-door-source'));
+  env.RER_IMPORT_DOOR = 'off';
+  await hook({ root, options: { dryRun: true }, store });
+  assert.equal(projected.RER_IMPORT_DOOR, 'off');
+  assert.ok(!command.includes('--import-door-source'));
 });
 
 test('Native deploy confirms publication after the owner claim and honors a staged review', async t => {
@@ -522,30 +537,55 @@ test('Native deploy retry and removal adopt a marked Worker after the provider q
       globalThis.fetch = edgeFetch({edge: edge.origin, hosts: ['api.cloudflare.com'], fetch: originalFetch});
       const ownership = deploymentOwnership(fixture.config, fixture.credentials);
       const first = {source: 'synthetic-first-build', fingerprint: hex()};
-      const publish = identity => {
+      const publish = (identity, door) => {
         const args = identityVars(identity);
         const vars = Object.fromEntries(args.flatMap((arg, index) => arg === '--var' ? [args[index + 1].split(':')] : []));
+        if (door !== undefined) vars.RER_IMPORT_DOOR = door;
         edge.base.upload(names.worker, {vars, secrets: {}, database: edge.database.uuid,
           message: args.includes('--message') ? args[args.indexOf('--message') + 1] : undefined});
       };
-      await assert.rejects(ownership.upload(false, first, async () => {
+      await assert.rejects(ownership.upload(false, first, async door => {
+        assert.equal(door, 'on', 'saved consent can initialize a genuinely new Worker');
         throw new Error('Cloudflare queue setup failed with code 10500');
-      }), /10500/);
+      }, { requestedDoor: 'on', preserveDoor: true }), /10500/);
       const pending = JSON.parse(await readFile(paths.app, 'utf8'));
       assert.equal(pending.pendingUpload.fingerprint, first.fingerprint);
       assert.ok(!pending.pendingUpload.provider, 'the provider did not show the upload immediately after the failure');
-      publish(first);
+      publish(first, 'off');
       const partialVersion = edge.base.live(names.worker).id;
       if (recovery === 'retry') {
         await ownership.checkWorkers();
         const reconciled = JSON.parse(await readFile(paths.app, 'utf8'));
         assert.equal(reconciled.pendingUpload.provider.versionId, partialVersion, 'preflight adopts the exact active version');
         const next = {source: 'synthetic-second-build', fingerprint: hex()};
-        await ownership.upload(false, next, async () => publish(next));
+        const localFetch = globalThis.fetch;
+        let missingSettings = false;
+        globalThis.fetch = async (input, init) => {
+          if (!missingSettings && new URL(input).pathname.endsWith(`/workers/scripts/${names.worker}/settings`)) {
+            const { pendingUpload } = JSON.parse(await readFile(paths.app, 'utf8'));
+            if (pendingUpload?.fingerprint === next.fingerprint && pendingUpload.previous?.versionId === partialVersion) {
+              missingSettings = true;
+              return Response.json({ success: false, errors: [{ code: 10404, message: 'Worker does not exist' }] }, { status: 404 });
+            }
+          }
+          return localFetch(input, init);
+        };
+        const retry = () => ownership.upload(false, next, async door => publish(next, door), { requestedDoor: 'on', preserveDoor: true });
+        const versions = edge.base.workers.get(names.worker).versions.length;
+        await assert.rejects(retry(), /could not verify the installed import setting/i);
+        assert.ok(missingSettings, 'settings disappeared after custody verified the installed Worker');
+        assert.equal(edge.base.workers.get(names.worker).versions.length, versions, 'uncertain consent stops before upload');
+        globalThis.fetch = localFetch;
+        await retry();
         const completed = JSON.parse(await readFile(paths.app, 'utf8'));
         assert.equal(completed.receipt.provider.versionId, edge.base.live(names.worker).id);
         assert.equal(completed.receipt.source.sha, next.source);
         assert.ok(!completed.pendingUpload);
+        const installedDoor = () => edge.base.live(names.worker).bindings.find(({ name }) => name === 'RER_IMPORT_DOOR')?.text;
+        assert.equal(installedDoor(), 'off');
+        const reopened = { source: 'synthetic-owner-input', fingerprint: hex() };
+        await ownership.upload(false, reopened, async door => publish(reopened, door), { requestedDoor: 'on' });
+        assert.equal(installedDoor(), 'on');
       }
       const result = await fixture.run();
       assert.equal(result.code, 0, result.output);

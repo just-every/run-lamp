@@ -492,7 +492,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "a40d8b20bef146a1748a55d3db25b4b026fefff1a9c2a122869d5eeb5fad2ca0",
+      "sha256": "d45f1d4de09722e6aeeebc7c5eaef618a401560595d472ad7a15ac26f8e2f2b5",
       "executable": false
     },
     "BASELINE.md": {
@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e9601cd9f9a3be9f200efac7033e5fdd97d740da9aff3c9417c550fc5ecf043f",
+      "sha256": "f28ccf802fa2847ad3c4cf8e324e5452ce56236b75794d4068ca92a90e735dd0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3160,10 +3160,10 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1c1f85a0b6a7d6cd9ea0c196e9820986450e26f4fb893381d36ff816dd8f9bf8",
+      "sha256": "e845b5eb911f541a324e5838db27bb32264a5b285ab5eab1fc0e94064b7dbd4f",
       "executable": false
     },
-    "patches/@runeditrun__rer@0.2.189.patch": {
+    "patches/@runeditrun__rer@0.2.190.patch": {
       "sha256": "57afd81eea2159d9595d76a25f98ebcf8827b6c5062e1aa04ed79856c712636c",
       "executable": false
     },
@@ -3172,7 +3172,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "05baae727fbe8ecc8e8a990420ec1bb2c3b75b13b883169fc94b72a5ca9729c4",
+      "sha256": "9d78a0c60a9580c8fa8da5dd7bcc8e40b1adc5a889949686ee8d77bbb90b121e",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -3888,11 +3888,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d9119f6f40108683857b79c4b471e7905e1e98dd220027be68df5486c8f39053",
+      "sha256": "708a0280394fedefbf1e1c1414a2af2d59d050a0a6c2ca300bfbe0724e8782f4",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "4eff4280f31ba8d0b2426c50f2bfb53e2f4c73cf1ca81d42f0f9b522c51f9051",
+      "sha256": "9472441e4d2329f4f5359fd21db64eeed8f77c7bcc5b6525c5bd98bfb8a09393",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4132,7 +4132,7 @@
       "executable": false
     },
     "scripts/deploy.mjs": {
-      "sha256": "c9b065041af70470c646554205e24a39ef56da2e99f10ca2ef41edc846f2c103",
+      "sha256": "094e0838f65ab30bc701c3c11a491247125cf737b884e6ea6a194c31b4761c4b",
       "executable": false
     },
     "scripts/deployment-cpu-limit.mjs": {
@@ -4144,7 +4144,7 @@
       "executable": false
     },
     "scripts/deployment-ownership.mjs": {
-      "sha256": "a71a13154b73dfc9d41cbc0ae1dad37d0aa5d6d3d36e08baa5df3f4257554c8e",
+      "sha256": "9922865f3ff886de54c6cee193b87029882a4af8a36f58164d4cc1500f9181d7",
       "executable": false
     },
     "scripts/deployment-secrets.mjs": {
@@ -4844,7 +4844,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "317fac106dda9c3d55ccd9e95e9b727f90ac6c6a4da4f24ea15a7f6de92b2b08",
+      "sha256": "cd93aa24751e112dc0d5ee48ba7c8a076fd775b13278ceaaa9b905c4308c2bfe",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -4952,11 +4952,11 @@
       "executable": false
     },
     "scripts/ops-config.mjs": {
-      "sha256": "fe53750af8623ddeb602fb66d6b2d7f92b8ed87b1300dd51ab98ea832aed4d78",
+      "sha256": "61cb69616e7a4e24cb7e3a211b9efc7a7d5e29f84e36229de19d570246547048",
       "executable": false
     },
     "scripts/owner-claim-config.mjs": {
-      "sha256": "2b3a9a6c15e7d7c8471c810a20478e9c08341ece8930780fdf3ed59387e572a7",
+      "sha256": "8d298651042b4b61f666efb14ec16c83ff9cfd81062a8a523d1469cff67baa2a",
       "executable": false
     },
     "scripts/owner-migrations.mjs": {
@@ -5157,6 +5157,10 @@
     },
     "src/base/lobby.ts": {
       "sha256": "90187c5f448e14ac40ce08d24fd0cd0dc86b8f4af4133122bc18b2fd6e392858",
+      "executable": false
+    },
+    "src/base/owner-claim-status.ts": {
+      "sha256": "c4cecefeb05b1e3d9f329a51a676b3fbedf0258ccbb6398e81100f43a0234b26",
       "executable": false
     },
     "src/base/page-style.ts": {
@@ -6755,12 +6759,8 @@
       "sha256": "c338b2124b7127f1f3fe19b9ee96bdc9bb5762893677c9427af7952441044d44",
       "executable": false
     },
-    "src/core/features/owner-claim/repository.ts": {
-      "sha256": "3244acde09f7c649d05346506308a0111c20ea52aae99028ec3608141af0ad09",
-      "executable": false
-    },
     "src/core/features/owner-claim/status.ts": {
-      "sha256": "8964f9f3f10b88346540bf11cf57e75a97a5fe201066f66a04355a7e0cb20c11",
+      "sha256": "19673a42d29128b9e5b31dfc52e70fa2de83dfb6f996a24f646fb28cba368317",
       "executable": false
     },
     "src/core/features/page-export/format.ts": {
@@ -9464,7 +9464,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "5a147464de69029eb8fc6e233f70826a0cf8c961cdadd68d26a71a635159160b",
+      "sha256": "e717fb03c8f6312f36a410f424c440de3e64b98172a26534f87fcc0fc370a1f6",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
@@ -9552,7 +9552,7 @@
       "executable": false
     },
     "tests/demo/owner-claim-status.test.mjs": {
-      "sha256": "bd6ba3bc6cb0ad5c6d904ac4a9be6fb267e987be2698e53ed017a7eb86f2eccb",
+      "sha256": "740e8b14691348331f2a0e4b5a467f91c1a507dc1c5386bc8c921042b80bd359",
       "executable": false
     },
     "tests/demo/owner-claim.test.mjs": {
