@@ -4,6 +4,7 @@ import { withStateLock } from '@runeditrun/rer/internal/modules/deploy-kit/owner
 import { readOwnerState, writeOwnerState, resourceId } from '@runeditrun/rer/modules/deploy-kit/owner';
 import { nativeUpload, nativeWorkerCheck } from '@runeditrun/rer/modules/deploy-kit/native-upload';
 import { activeWorker } from '@runeditrun/rer/internal/modules/deploy-kit/worker.mjs';
+import { importDoor } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { resourceNames } from './ops-config.mjs';
 
 export function deploymentCommands(environment) {
@@ -82,13 +83,22 @@ export function deploymentOwnership(config, env = process.env) {
         return made;
       });
     },
-    async upload(page, identity, action) {
+    async upload(page, identity, action, { requestedDoor, preserveDoor = false } = {}) {
       const selected = uploadTarget(page);
       await nativeUpload({
         ...selected,
         fingerprint: identity.fingerprint,
         receipt: { origin: selected.target.origin, source: { sha: identity.source } },
-        upload: action,
+        upload: async () => {
+          if (!preserveDoor) return action(requestedDoor);
+          const live = await activeWorker(api, selected.target.worker);
+          if (!live) return action(requestedDoor);
+          const held = live.settings.bindings.find(({ name }) => name === importDoor);
+          // Saved input can initialize a fresh Worker. An existing Worker
+          // only opens on an explicit input or a verified installed on value.
+          if (!held) return action(requestedDoor === 'on' ? 'off' : requestedDoor);
+          return action(held.type === 'plain_text' && held.text === 'on' ? 'on' : 'off');
+        },
       });
     },
   };

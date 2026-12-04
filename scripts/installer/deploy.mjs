@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { savedSecrets, savedSecretsFile } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs';
-import { pairedBindings, savedPairing } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
+import { importDoor, pairedBindings, savedPairing } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { accentColor, deploymentConfig } from '../ops-config.mjs';
 import { claimDeploymentOwner } from './deploy-owner.mjs';
 import { companyFirstRun } from './first-run.mjs';
@@ -36,6 +36,7 @@ export function lampDeploy() {
   const resultFile = join(temporary, 'result.json');
   try {
    const args = ['run', 'deploy:cloudflare', '--', '--environment', environment, '--result-file', resultFile, ...(options.dryRun ? ['--dry-run'] : [])];
+   if (Object.hasOwn(fill, importDoor)) args.push('--import-door-source', 'saved');
    await store.run(options.dryRun ? 'Validating the Lamp deployment locally' : 'Deploying Lamp to Cloudflare', 'pnpm', args, { cwd: root, signal, env });
    if (options.dryRun) {
     store.report('deploy: dry run complete; no deployment occurred and no provider request was made.');

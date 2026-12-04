@@ -16,7 +16,7 @@ import { wranglerDatabase } from './signin-link/database.mjs';
 import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
-import { ownerPairingSettings, pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
+import { importDoor, ownerPairingSettings, pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { ownerPairingVars } from './owner-claim-config.mjs';
 
 function run(command, args, options = {}) {
@@ -96,15 +96,19 @@ async function main() {
   const identity = { source: deploySource(), fingerprint: await deployFingerprint() };
   const ownership = deploymentOwnership(config);
   const replace = replacedSecrets();
+  const preserveDoor = config.importDoor === undefined || flags.get('import-door-source') === 'saved';
   // Each Worker keeps the signing secrets it already holds (deployment-secrets.mjs).
   const upload = async (page, deploy) => {
     const kept = keptSecrets(await ownership.heldSecrets(page), replace);
     if (kept.length) console.log(`Kept ${kept.join(", ")} on ${page ? names.publicWorker : names.worker}, so existing subscriber links, operator sessions and sign-ins in progress keep working.`);
     const ignored = ignoredOidcSecretNotice(config, kept);
     if (ignored) console.log(ignored);
-    await withDeploymentSecrets(config, kept, file => ownership.upload(page, identity, () => deploy(file)));
+    await withDeploymentSecrets(config, kept, file => ownership.upload(page, identity, door => deploy(file, door), { requestedDoor: config.importDoor, preserveDoor }));
   };
-  const deployWorker = (page, path) => upload(page, file => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)], wranglerOptions));
+  const deployWorker = (page, path) => upload(page, (file, door) => {
+    const doorOverride = door === config.importDoor ? [] : ['--var', `${importDoor}:${door}`];
+    run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...doorOverride, ...identityVars(identity)], wranglerOptions);
+  });
   if (config.hosting === "workers-dev") {
     // The page needs the app's Durable Objects, and the app can only bind an
     // existing page Worker. A fresh install first creates the unbound app.

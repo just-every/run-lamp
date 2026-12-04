@@ -3684,7 +3684,7 @@
       "executable": false
     },
     "scripts/deploy.mjs": {
-      "sha256": "9c551728235d25e9826a4ce8b6e7c94b171b64eeff9fead35bf3f76b041c00ea",
+      "sha256": "094e0838f65ab30bc701c3c11a491247125cf737b884e6ea6a194c31b4761c4b",
       "executable": false
     },
     "scripts/deployment-cpu-limit.mjs": {
@@ -3696,7 +3696,7 @@
       "executable": false
     },
     "scripts/deployment-ownership.mjs": {
-      "sha256": "a71a13154b73dfc9d41cbc0ae1dad37d0aa5d6d3d36e08baa5df3f4257554c8e",
+      "sha256": "75caa85a247968a754c281cd22390a29cb3cbe6152c913e1e9cf9417c92cceb5",
       "executable": false
     },
     "scripts/deployment-secrets.mjs": {
@@ -4396,7 +4396,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "99519bae886cbf43097c307a45fe5198f9c56e55488413ed3c7136372e9353da",
+      "sha256": "cd93aa24751e112dc0d5ee48ba7c8a076fd775b13278ceaaa9b905c4308c2bfe",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -8936,7 +8936,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "5a147464de69029eb8fc6e233f70826a0cf8c961cdadd68d26a71a635159160b",
+      "sha256": "c1bd47a3b0d180f3e299657849a2c8d551196e3f785ca6914850850700fd7129",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
