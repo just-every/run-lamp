@@ -648,7 +648,7 @@
       "executable": false
     },
     "docs/first-run.md": {
-      "sha256": "9ec1dd4ed574a6ddae78dd33f961f4f134f4f1d70993fd7eda43d88301c00056",
+      "sha256": "b09071a3da1932f2eb8de03b7efd5052bd2e7fc7bc6ec9df02c45cfa459cd1b8",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -4832,7 +4832,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "317fac106dda9c3d55ccd9e95e9b727f90ac6c6a4da4f24ea15a7f6de92b2b08",
+      "sha256": "db62e997ebba1290743b601919e938509c01867b3c5ae1bd7256afb3ce2fe13d",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {

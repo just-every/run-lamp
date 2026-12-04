@@ -83,16 +83,17 @@ Components section at all, so a missing section means no component is visible.
 
 A Business gives the tool its sender with `mail.sender`. Write that answer into
 the private deploy input file as given (`MAIL_PROVIDER=rer`, `MAIL_FROM`,
-`MAIL_RELAY_URL`, `MAIL_SUBSCRIBE_SITE_KEY` and the private `MAIL_API_KEY`; Lamp
-ignores `TEXT_RELAY_URL`) and run `rer deploy`. Setup answers take the same names.
+`MAIL_RELAY_URL`, `MAIL_SUBSCRIBE_SITE_KEY` and the private `MAIL_API_KEY`) and
+run `rer deploy --answers company.json --env-file deploy.env`. The browser
+installer takes the same mail settings under **Online mail settings**.
 With the relay's sitekey present and no `MAIL_RECIPIENTS`, Lamp deploys
 `MAIL_RECIPIENTS=subscribers`: visitors subscribe on the public page and confirm
 in the relay's own mail, and every other email goes to the owner only. Without the
 sitekey it deploys `owner`. Use the postal address published on the company's
-website in `company.address` in the company answers, or set
-`MAIL_PHYSICAL_ADDRESS` in the private deploy inputs. Lamp includes it in
-subscriber updates when the page has no postal line of its own. The relay adds
-the unsubscribe footer and header to each update.
+website in `company.address`, or set `MAIL_PHYSICAL_ADDRESS` in the private
+deploy inputs. Ask for the address once if the site omits it. Lamp includes it
+in subscriber updates when the page has no postal line of its own. The relay
+adds the unsubscribe footer and header to each update.
 
 `GET <app address>/health` answers `subscriberMail`. It reads `relay-waiting` until the
 relay takes the company's subscribers, which happens once the Business has proved its domain

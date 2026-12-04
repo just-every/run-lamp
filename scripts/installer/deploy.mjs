@@ -10,7 +10,8 @@ import { pageDefaults } from './defaults.mjs';
 export function lampDeploy() {
  const deploy = async ({ root, options, input = {}, answerInput, store, signal, operationToken }) => {
   const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN'];
-  const answers = Object.fromEntries(fields.filter(name => typeof input[name] === 'string').map(name => [name, input[name]]));
+  const accepted = { ...input, ...answerInput?.answers };
+  const answers = Object.fromEntries(fields.filter(name => typeof accepted[name] === 'string').map(name => [name, accepted[name]]));
   const env = {
    ...(answers.SETUP_OPERATOR_EMAIL ? pageDefaults : {}), ...answers, ...process.env,
    LAMP_ACCENT_COLOR: accentColor(process.env.LAMP_ACCENT_COLOR, answerInput?.answers.LAMP_ACCENT_COLOR ?? answers.LAMP_ACCENT_COLOR),
