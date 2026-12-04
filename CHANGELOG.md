@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The relay sender's answer works as given.** With `MAIL_PROVIDER=rer` and no `MAIL_RECIPIENTS`, deploy and company setup now pick relay subscribers when `mail.sender`'s `MAIL_SUBSCRIBE_SITE_KEY` is present and owner-only mail when it is not. Before, they fell back to ordinary mail, which the relay refuses for anyone but the owner, and dropped the sitekey, so the public page never took subscribers. Setup accepts `MAIL_SUBSCRIBE_SITE_KEY` from the Business.
+- **`/health` says whether the page takes relay subscribers.** With relay subscribers, `subscriberMail` reads `relay-waiting` until the relay takes the company's subscribers and then `relay-ready`. The first-run guide gives set-up agents the subscribe, confirm and update check against a recorder before they report Lamp open.
+
 ## 1.11.73
 
 Lamp verifies its managed relay after the installation owner signs in with a verified identity or an emailed sign-in link. Terminal-issued owner links grant access without verifying the mailbox.

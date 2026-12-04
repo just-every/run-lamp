@@ -108,7 +108,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; subscriberPostalAddress?: string; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -239,7 +239,8 @@ export function createDeliveriesService(
       const pageName = options.pageName ? await options.pageName() : lampConfig.pageName;
       const statusUrl = new URL("/", origin).href;
       const brand = options.emailBranding ? await options.emailBranding() : { branding: defaultEmailBranding, hasLogo: false };
-      const branded = brandEmail(rendered.email, { ...brand, pageName, fromAddress, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
+      const postalLine = brand.branding.postalLine || (relay ? options.subscriberPostalAddress : undefined);
+      const branded = brandEmail(rendered.email, { ...brand, branding: { ...brand.branding, postalLine }, pageName, fromAddress, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
       const candidate: FrozenMailPayload = {
         // The relay names the sender (the company) and sets no Reply-To.
         frozenAt: nowIso(), from: relay ? fromAddress : branded.from, ...(branded.replyTo && !relay ? { replyTo: branded.replyTo } : {}), to: delivery.destination, subject: branded.subject,

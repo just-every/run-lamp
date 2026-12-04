@@ -486,7 +486,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         SUBSCRIBER_TOKEN_SECRET: 'synthetic-lamp-subscriber-secret-bbbbbbbb',
         MAIL_FROM_ADDRESS: 'status@example.test', MAIL_FROM: 'status@example.test',
         ...(ready ? { MAIL_API_KEY: 'synthetic-lamp-managed-key' } : {}),
-        ...(recipients ? { MAIL_RECIPIENTS: recipients, MAIL_SUBSCRIBE_SITE_KEY: '1x00000000000000000000AA' } : {}),
+        ...(recipients ? { MAIL_RECIPIENTS: recipients, MAIL_SUBSCRIBE_SITE_KEY: '1x00000000000000000000AA', MAIL_PHYSICAL_ADDRESS: '1 Recorder Road, Brisbane' } : {}),
         MAIL_RELAY_URL: 'https://relay.example.test/api/managed-mail/send' },
       d1Databases: ['DB'], r2Buckets: ['SNAPSHOTS'],
       durableObjects: { SNAPSHOT_CACHE: { className: 'SnapshotCache', useSQLite: true } },
@@ -553,11 +553,14 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.equal(confirms().length, 0);
         const publicForm = async () => (await (await runtime.dispatchFetch(pageOrigin + '/', { headers: { Host: 'status.example.test' } })).text()).includes('action="/subscribe"');
         assert.equal(await publicForm(), false, 'no email form while the relay takes no subscribers');
+        const subscriberMailState = async () => (await (await runtime.dispatchFetch(appOrigin + '/health', { headers: { Host: 'app.example.test' } })).json()).subscriberMail;
+        assert.equal(await subscriberMailState(), 'relay-waiting', 'a set-up agent reads that the page takes no subscribers yet');
         relayDomainProved = true;
         await db.prepare("DELETE FROM setup_readiness WHERE step = 'relay-subscribers'").run();
         await tick();
         await tick();
         assert.equal(await publicForm(), true, 'the page offers the form once the relay takes subscribers');
+        assert.equal(await subscriberMailState(), 'relay-ready');
         const challenge = await (await runtime.dispatchFetch(pageOrigin + '/subscribe/challenge', { headers: { Host: 'status.example.test', Accept: 'application/json' } })).json();
         assert.equal(challenge.siteKey, '1x00000000000000000000AA', 'the form renders the relay\'s widget');
         assert.equal(challenge.action, 'subscribe');
@@ -610,6 +613,8 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.equal(sends[0]?.body.inReplyTo, undefined);
         assert.deepEqual(sends.map(row => row.body.to), [reader], 'only the confirmed address is sent the update');
         assert.ok(sends[0].body.text.includes('Synthetic payments are delayed.'));
+        assert.ok(sends[0].body.text.includes('1 Recorder Road, Brisbane'));
+        assert.ok(sends[0].body.html.includes('1 Recorder Road, Brisbane'));
         assert.doesNotMatch(sends[0].body.text, /\/unsubscribe\/|\/manage\//, 'the relay\'s unsubscribe is the only one');
         assert.equal(sends[0].body.listUnsubscribe, undefined);
         // Not confirmed with the relay right now (asking again): the send is refused and the subscription is kept.
@@ -702,13 +707,21 @@ test('A deliberate mail-off deployment passes native configuration and Base pref
       delete sending[provider === 'rer' ? 'MAIL_API_KEY' : 'MAIL_PROVIDER_API_KEY'];
       assert.throws(() => deploymentConfig(sending), /required/);
     }
-    // mail.sender's answer as given (owner-only mail): the subscribe sitekey is ignored and never deployed.
-    const relayAnswer = { ...env, MAIL_PROVIDER: 'rer', MAIL_RECIPIENTS: 'owner', MAIL_FROM: 'status@example.test', MAIL_RELAY_URL: 'https://relay.example.test/send',
+    // mail.sender's answer as given, with no MAIL_RECIPIENTS: its subscribe sitekey turns on relay subscribers.
+    const relayAnswer = { ...env, MAIL_PROVIDER: 'rer', MAIL_FROM: 'status@example.test', MAIL_RELAY_URL: 'https://relay.example.test/send',
       TEXT_RELAY_URL: 'https://relay.example.test/text', MAIL_SUBSCRIBE_SITE_KEY: '1x00000000000000000000AA', MAIL_API_KEY: randomBytes(32).toString('hex'), OWNER_EMAIL: owner };
-    const relayConfig = deploymentConfig(relayAnswer);
+    const relayRendered = config => renderWranglerToml(config, { ...resourceNames('production'), databaseId: '00000000-0000-0000-0000-000000000000' });
+    const answered = deploymentConfig(relayAnswer);
+    assert.equal(answered.mailRecipients, 'subscribers');
+    assert.equal(answered.mailSubscribeSiteKey, '1x00000000000000000000AA');
+    assert.match(relayRendered(answered), /MAIL_RECIPIENTS = "subscribers"/);
+    assert.ok(mailEnvironmentNames(relayAnswer).includes('MAIL_SUBSCRIBE_SITE_KEY'));
+    const noSiteKey = { ...relayAnswer }; delete noSiteKey.MAIL_SUBSCRIBE_SITE_KEY;
+    assert.equal(deploymentConfig(noSiteKey).mailRecipients, 'owner', 'a relay sender without a form sitekey mails the owner only');
+    // Owner-only chosen over the answer: the sitekey is ignored and never deployed.
+    const relayConfig = deploymentConfig({ ...relayAnswer, MAIL_RECIPIENTS: 'owner' });
     assert.deepEqual(relayConfig.ignoredSettings, ['MAIL_SUBSCRIBE_SITE_KEY']);
-    assert.doesNotMatch(renderWranglerToml(relayConfig, { ...resourceNames('production'), databaseId: '00000000-0000-0000-0000-000000000000' }), /MAIL_SUBSCRIBE_SITE_KEY/);
-    assert.equal(deploymentConfig({ ...relayAnswer, MAIL_RECIPIENTS: 'subscribers' }).mailSubscribeSiteKey, '1x00000000000000000000AA');
+    assert.doesNotMatch(relayRendered(relayConfig), /MAIL_SUBSCRIBE_SITE_KEY/);
     for (const name of ['MAIL_API_KEY','MAIL_PROVIDER_API_KEY','MAIL_RELAY_URL','MAIL_SECONDARY_API_KEY','RESEND_API_KEY','SENDGRID_API_KEY','MAIL_ACCOUNT_ID']) {
       assert.throws(() => deploymentConfig({ ...env, [name]: 'synthetic-lamp-credential' }), /conflicts/);
     }

@@ -182,7 +182,7 @@ the installation owner asks for on the sign-in page. The owner is the active
 Owner account created by the setup claim (`SETUP_OPERATOR_EMAIL`, or the
 address the owner later changed it to). Any other address, known or not, gets
 the same answer on the page and no mail. The link is single use and expires
-after 20 minutes. The default, `any`, keeps ordinary email.
+after 20 minutes. With a direct provider, `any` is the default.
 
 ```text
 MAIL_PROVIDER=sendgrid
@@ -194,16 +194,18 @@ MAIL_PROVIDER_API_KEY=synthetic-your-mail-provider-api-key
 
 First check: open the sign-in page signed out, enter the owner address, and
 open the link in that inbox. Entering any other address must send nothing.
-Remove `MAIL_RECIPIENTS` and redeploy to turn ordinary email on.
+With a direct provider, remove `MAIL_RECIPIENTS` and redeploy to turn ordinary email on.
 
 ### Or let visitors subscribe through the Run Edit Run relay
 
 With Run Edit Run's managed relay (`MAIL_PROVIDER=rer`), set
-`MAIL_RECIPIENTS=subscribers` and `MAIL_SUBSCRIBE_SITE_KEY` (the relay's public
-form sitekey, in the relay sender's answer). Everything stays owner-only as
-above, except the public page's email form. With any other `MAIL_RECIPIENTS`,
-deploy ignores `MAIL_SUBSCRIBE_SITE_KEY` and says so, so the relay sender's
-answer can go into the env file as given.
+`MAIL_SUBSCRIBE_SITE_KEY`, the relay's public form sitekey from the relay
+sender's answer. With the relay, an unset `MAIL_RECIPIENTS` means
+`subscribers` when that sitekey is present and `owner` when it is not, so the
+relay sender's answer can go into the env file as given. Everything stays
+owner-only as above, except the public page's email form. With
+`MAIL_RECIPIENTS=owner`, deploy ignores `MAIL_SUBSCRIBE_SITE_KEY` and says so.
+The relay mails the owner and visitors who confirmed in its mail.
 
 - the form carries the relay's Cloudflare Turnstile check, and Lamp passes the
   visitor's token to the relay unverified; a submit without a passing check is
@@ -227,15 +229,16 @@ with the relay.
 
 ```text
 MAIL_PROVIDER=rer
-MAIL_RECIPIENTS=subscribers
 MAIL_FROM=…
 MAIL_RELAY_URL=…
 MAIL_API_KEY=…
 MAIL_SUBSCRIBE_SITE_KEY=…
 ```
 
-First check: subscribe an address you own on the public page signed out,
-press Confirm in the relay's mail, then publish an update with Email selected.
+First check: `GET /health` on the app address reads `subscriberMail: "relay-ready"`.
+Then subscribe an address you own on the public page while signed out, press
+Confirm in the relay's mail, and publish an update with Email selected. Set-up
+agents follow [the recorder check](first-run.md#subscriber-mail-from-a-business).
 
 
 Lamp sends mail through SendGrid or Resend from an address on a domain you have

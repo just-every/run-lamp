@@ -202,6 +202,28 @@
       "ownerVisible": true
     },
     {
+      "name": "MAIL_SUBSCRIBE_SITE_KEY",
+      "label": "Relay subscribe form sitekey",
+      "kind": "text",
+      "required": false,
+      "group": "mail",
+      "when": {
+        "field": "MAIL_PROVIDER",
+        "equals": "rer"
+      },
+      "help": "From the relay's mail.sender answer. With it, visitors subscribe on the public page and confirm in the relay's own mail; without it, mail goes to the owner only."
+    },
+    {
+      "name": "MAIL_PHYSICAL_ADDRESS",
+      "label": "Business postal address",
+      "kind": "text",
+      "required": false,
+      "audience": "developer",
+      "prefill": "company-address",
+      "group": "mail",
+      "help": "Use the postal address published on the company's website. Lamp includes it in subscriber updates when the page has no postal line of its own."
+    },
+    {
       "name": "MAIL_FROM_ADDRESS",
       "label": "Verified sender address",
       "kind": "email",

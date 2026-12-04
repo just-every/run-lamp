@@ -79,6 +79,42 @@ signed-out window: it shows the overall status and a Components section with
 every component you did not hide. A page with no visible components has no
 Components section at all, so a missing section means no component is visible.
 
+## Subscriber mail from a Business
+
+A Business gives the tool its sender with `mail.sender`. Write that answer into
+the private deploy input file as given (`MAIL_PROVIDER=rer`, `MAIL_FROM`,
+`MAIL_RELAY_URL`, `MAIL_SUBSCRIBE_SITE_KEY` and the private `MAIL_API_KEY`; Lamp
+ignores `TEXT_RELAY_URL`) and run `rer deploy`. Setup answers take the same names.
+With the relay's sitekey present and no `MAIL_RECIPIENTS`, Lamp deploys
+`MAIL_RECIPIENTS=subscribers`: visitors subscribe on the public page and confirm
+in the relay's own mail, and every other email goes to the owner only. Without the
+sitekey it deploys `owner`. Use the postal address published on the company's
+website in `company.address` in the company answers, or set
+`MAIL_PHYSICAL_ADDRESS` in the private deploy inputs. Lamp includes it in
+subscriber updates when the page has no postal line of its own. The relay adds
+the unsubscribe footer and header to each update.
+
+`GET <app address>/health` answers `subscriberMail`. It reads `relay-waiting` until the
+relay takes the company's subscribers, which happens once the Business has proved its domain
+(`business.domain.prove`). Lamp asks every five minutes, then the field reads `relay-ready` and the
+public page shows its email form. If the Business proved the domain after your
+last `mail.sender`, ask again and redeploy. Its sitekey then also works on
+the domain and on the connected account's workers.dev name.
+
+Subscriber mail is proved only end to end, with a recorder or test inbox named
+for the run. Never use the owner's own inbox. Report `subscriber email` as unproved,
+and Lamp as not open, until all four steps pass:
+
+1. On the public page, signed out, subscribe the recorder address. Complete
+   the form's Cloudflare Turnstile check in the browser. A successful submission
+   returns HTTP 202 and tells the visitor to look for a confirmation.
+2. The recorder receives the relay's "Confirm updates from <domain>" message.
+   Open its Confirm link once.
+3. Within a minute, Settings → Subscribers lists the address as active.
+4. Publish an incident update with Email selected. The recorder receives it,
+   and `mail.sends` for the tool lists it with recipient `subscriber` and outcome
+   `handed_on`. Then resolve the incident, or delete it if it was only a check.
+
 ## Nothing else to set up
 
 In browser review, **Open Lamp** keeps setup open while Lamp publishes your components. If a

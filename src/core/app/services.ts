@@ -135,6 +135,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     effectsPaused: bindings.EFFECTS_PAUSED === "1",
     mail,
     relaySubscribers: relaySubscribers?.configured ? relaySubscribers : undefined,
+    subscriberPostalAddress: bindings.MAIL_PHYSICAL_ADDRESS,
     pageName: configuredPageName,
     emailBranding: async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { branding: settings.emailBranding, hasLogo: Boolean(settings.logoKey) }; },
     fromAddress: configuredFromAddress,

@@ -64,6 +64,7 @@ export interface AppBindings {
   MAIL_RECIPIENTS?: "any" | "owner" | "subscribers";
   /** The relay's public Turnstile sitekey for the visitor subscribe form (mail.sender's answer). */
   MAIL_SUBSCRIBE_SITE_KEY?: string;
+  MAIL_PHYSICAL_ADDRESS?: string;
   MAIL_SECONDARY_PROVIDER?: "resend" | "sendgrid" | "mailgun" | "ses" | "postmark";
   MAIL_SECONDARY_API_KEY?: string;
   SES_REGION?: string;
