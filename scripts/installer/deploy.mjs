@@ -38,7 +38,10 @@ export function lampDeploy() {
    const args = ['run', 'deploy:cloudflare', '--', '--environment', environment, '--result-file', resultFile, ...(options.dryRun ? ['--dry-run'] : [])];
    if (Object.hasOwn(fill, importDoor)) args.push('--import-door-source', 'saved');
    // An existing installation changes only its serving version (scripts/deploy-version.mjs).
-   const existing = options.dryRun ? [] : [options.versionOnly && '--version-only', options.putBack && '--put-back'].filter(Boolean);
+   const existing = options.dryRun ? [] : [
+    ...(options.versionOnly ? ['--version-only'] : []),
+    ...(options.putBack ? ['--put-back', options.putBack] : []),
+   ];
    args.push(...existing);
    await store.run(options.dryRun ? 'Validating the Lamp deployment locally' : options.putBack ? 'Putting back the recorded Lamp version' : options.versionOnly ? 'Updating the Lamp version in place' : 'Deploying Lamp to Cloudflare', 'pnpm', args, { cwd: root, signal, env });
    if (options.dryRun) {
@@ -56,5 +59,5 @@ export function lampDeploy() {
    await rm(temporary, { recursive: true, force: true });
   }
  };
- return Object.assign(deploy, { acceptsDeployAnswers: true, acceptsVersionOnly: true });
+ return Object.assign(deploy, { acceptsDeployAnswers: true, acceptsVersionOnly: true, acceptsPutBackVersion: true });
 }

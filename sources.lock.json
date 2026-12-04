@@ -4136,7 +4136,7 @@
       "executable": false
     },
     "scripts/deploy-version.mjs": {
-      "sha256": "fd453eeaad9907ccbbbf060c369670cac74789514c35b301c4044c5c6e6beb01",
+      "sha256": "674ddcc1073f712e3722c2e201404185c9eb4262c86d4f280d3846191c297ba8",
       "executable": false
     },
     "scripts/deploy.mjs": {
@@ -4856,7 +4856,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "fea44c532f99122d1744ccdc809f1278f1f6f5492f95fae25eb94e843d2f3e8c",
+      "sha256": "e42d8008ccd5ed45a4fb702bfff6c701f3f3fa731898ece1ccedbe50e2316d5c",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -4964,7 +4964,7 @@
       "executable": false
     },
     "scripts/ops-config.mjs": {
-      "sha256": "399d4a0f7af11f88e6dd42676ce043e944823928a19f29fc13c373a0a19b8a99",
+      "sha256": "2c14b27164dee7d3ef21b57f50d46fdda1f2d44d26bf75429ccca55fffeb7926",
       "executable": false
     },
     "scripts/owner-claim-config.mjs": {

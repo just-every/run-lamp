@@ -121,7 +121,7 @@ export function parseArgs(argv) {
     const value = argv[index];
     if (value === "--") continue;
     if (!value.startsWith("--")) throw new Error(`Unknown argument ${value}.`);
-    if (["--dry-run", "--remote", "--local", "--force", "--version-only", "--put-back"].includes(value)) flags.set(value.slice(2), true);
+    if (["--dry-run", "--remote", "--local", "--force", "--version-only"].includes(value)) flags.set(value.slice(2), true);
     else {
       const next = argv[index + 1];
       if (!next || next.startsWith("--")) throw new Error(`${value} requires a value.`);

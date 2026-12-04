@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { nativePutBack, nativeVersionUpdate, servedVersion, versionText } from "@runeditrun/rer/internal/modules/deploy-kit/native-version.mjs";
-import { importDoor } from "@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs";
+import { importDoor, pairedBindings } from "@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs";
 import { resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
+import { ownerPairingVars } from "./owner-claim-config.mjs";
 import { deploymentOwnership } from "./deployment-ownership.mjs";
 import { nativeWorkerCpuLimit } from "./deployment-cpu-limit.mjs";
 import { replacedSecrets } from "./deployment-secrets.mjs";
@@ -14,15 +15,14 @@ import { applyShippedMigrations } from "./setup-migrations.mjs";
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { wrangler } from "./checkout-wrangler.mjs";
 
-/* `rer deploy --version-only` and `rer deploy --put-back` for an existing custom-domain
+/* `rer deploy --version-only` and `rer deploy --put-back VERSION_ID` for an existing custom-domain
  * installation. The standard deploy runs setup and `wrangler deploy`, which reconciles the
  * generated routes and custom domain and writes page and first-run settings. This path changes
  * only what serves: it applies the release's migrations to the installation's own D1, uploads
  * a Worker version that is not yet deployed, and activates exactly that version through Base's
  * native-version steps, which journal the change and keep rer's ownership record. Routes, the
- * custom domain, cron, queue consumer, workers.dev setting, held secrets and the installed
- * import setting stay as they are. A put-back activates the version recorded before the
- * current one. */
+ * custom domain, cron, queue consumer, workers.dev setting, held secrets, Business pairing and
+ * import setting stay as they are. A put-back names the recorded version to serve. */
 
 const HEALTH_WAIT_MS = 180_000;
 
@@ -42,11 +42,11 @@ async function servedEverywhere(config, { source, fingerprint, versionId }) {
 }
 
 // Wrangler names the version it uploaded in its machine-readable output.
-async function uploadVersion(builtConfig, door, identity, wranglerOptions) {
+async function uploadVersion(builtConfig, identity, wranglerOptions) {
   const directory = await mkdtemp(join(tmpdir(), "lamp-version-"));
   const output = join(directory, "wrangler.jsonl");
   try {
-    run("pnpm", ["exec", "wrangler", "versions", "upload", "--config", builtConfig, "--var", `${importDoor}:${door}`, ...identityVars(identity)],
+    run("pnpm", ["exec", "wrangler", "versions", "upload", "--config", builtConfig, ...identityVars(identity)],
       { env: { ...process.env, ...wranglerOptions.env, WRANGLER_OUTPUT_FILE_PATH: output } });
     const uploads = (await readFile(output, "utf8")).split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.type === "version-upload");
     if (uploads.length !== 1 || typeof uploads[0].version_id !== "string") throw new Error("Wrangler did not report the uploaded Worker version.");
@@ -57,7 +57,7 @@ async function uploadVersion(builtConfig, door, identity, wranglerOptions) {
 }
 
 export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
-  const putBack = Boolean(flags.get("put-back"));
+  const putBack = flags.get("put-back");
   const flag = putBack ? "--put-back" : "--version-only";
   if (flags.get("version-only") && putBack) throw new Error("Use --version-only and --put-back on separate runs.");
   if (flags.get("restore-from")) throw new Error(`${flag} keeps the installation's data; a restore needs a fresh environment.`);
@@ -67,28 +67,41 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
   const ownership = deploymentOwnership(config);
   const [target, statePath] = [ownership.target(false), ownership.path(false)];
   const recorded = (await ownership.read(false)).owned.d1[names.database];
-  const command = `rer deploy ${flag} --environment ${config.environment}`;
+  const command = `rer deploy ${flag}${putBack ? ` ${putBack}` : ""} --environment ${config.environment}`;
   const commands = {
     again: command, deploy: `rer deploy --environment ${config.environment}`,
     install: `Install it with rer deploy --environment ${config.environment}, or run ${command} from the checkout that installed it.`,
   };
-  // This installation and no other: its recorded D1, and the hosts these settings name.
-  const check = version => {
+  const pairing = ownerPairingVars(config);
+  const wrongPairing = (version, names) => Object.assign(new Error(`Worker ${target.worker} version ${version.versionId} has different installed pairing or import settings (${names.join(", ")}). Use matching deployment settings and a version that preserves them. Change these settings with the standard rer deploy.`), { code: "wrong-installation" });
+  // Check the serving version before preparation and each candidate before activation.
+  const check = (version, serving) => {
     const expected = { DB: recorded?.id, LAMP_APP_HOST: config.appHost, LAMP_PAGE_HOST: config.pageHost };
     const found = { DB: version.bindings.find(row => row.type === "d1" && row.name === "DB")?.id, LAMP_APP_HOST: versionText(version, "LAMP_APP_HOST"), LAMP_PAGE_HOST: versionText(version, "LAMP_PAGE_HOST") };
     const wrong = Object.keys(expected).filter(name => !expected[name] || found[name] !== expected[name]);
     if (wrong.length) throw Object.assign(new Error(`Worker ${names.worker} version ${version.versionId} is not the installation these deployment settings describe (${wrong.map(name => `${name} is ${found[name] ?? "unset"}, expected ${expected[name] ?? "a recorded database"}`).join("; ")}), so nothing was changed. Use the settings and checkout this installation was deployed with.`), { code: "wrong-installation" });
+    const wrongTrust = pairedBindings.filter(name => {
+      const binding = version.bindings.find(row => row.name === name);
+      return binding ? binding.type !== "plain_text" || typeof binding.text !== "string" || binding.text !== pairing[name] : pairing[name] !== undefined;
+    });
+    if (wrongTrust.length) throw wrongPairing(version, wrongTrust);
+    const door = version.bindings.find(row => row.name === importDoor);
+    const held = door?.text;
+    if ((door && (door.type !== "plain_text" || (held !== "on" && held !== "off")))
+      || (config.importDoor !== undefined && config.importDoor !== (held ?? "off"))
+      || (serving && held !== versionText(serving, importDoor))) throw wrongPairing(version, [importDoor]);
+    return held;
   };
   const base = { api: ownership.api, target, statePath, commands, check, notice: line => console.log(line) };
   let receipt;
-  if (putBack) receipt = await nativePutBack(base);
+  if (putBack) receipt = await nativePutBack({ ...base, versionId: putBack });
   else {
     if (recorded?.status !== "created") throw new Error(`This checkout has no recorded D1 database for ${names.worker}, so there is no installation to update and nothing was changed. ${commands.install}`);
     // Read-only, before building: the serving version must be this installation's. The update repeats it under the record's lock.
-    await check(await servedVersion(ownership.api, names.worker));
+    const deployment = { ...config, importDoor: check(await servedVersion(ownership.api, names.worker)) };
     const cpuLimitMs = await nativeWorkerCpuLimit(ownership.api);
-    await writeGeneratedWrangler(resolve("wrangler.toml"), config, { ...names, databaseId: recorded.id }, { cpuLimitMs });
-    const { path: builtConfig, config: built } = await buildGeneratedWorker(resolve("wrangler.toml"), config);
+    await writeGeneratedWrangler(resolve("wrangler.toml"), deployment, { ...names, databaseId: recorded.id }, { cpuLimitMs });
+    const { path: builtConfig, config: built } = await buildGeneratedWorker(resolve("wrangler.toml"), deployment);
     const identity = { source: deploySource(), fingerprint: await deployFingerprint() };
     // A version upload cannot add Durable Object classes; that release needs the standard deploy.
     // Cloudflare names a script's applied migration tag only in the account's script list.
@@ -97,21 +110,19 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
     if (releaseTag !== installedTag) throw new Error(`This release's Durable Object migration ${releaseTag ?? "none"} differs from the installation's ${installedTag ?? "none"}; a version upload cannot apply it, so nothing was changed. Use the standard rer deploy.`);
     receipt = await nativeVersionUpdate({
       ...base, fingerprint: identity.fingerprint, receipt: { origin: target.origin, source: { sha: identity.source } },
+      check: (version, serving) => {
+        if (check(version, serving) !== deployment.importDoor) throw wrongPairing(version, [importDoor]);
+      },
       prepare: async () => {
         const count = applyShippedMigrations(wrangler, "wrangler.toml");
         await applyOwnerMigrations("wrangler.toml", ["--remote"]);
         console.log(`The installation's D1 holds all ${count} core migrations of this release.`);
       },
-      upload: served => {
-        // The installed import setting is kept: a version-only update never opens or closes it.
-        const held = versionText(served, importDoor) === "on" ? "on" : "off";
-        if (config.importDoor !== undefined && config.importDoor !== held) throw new Error(`${flag} keeps the installed ${importDoor}=${held}; change it with the standard rer deploy.`);
-        return uploadVersion(builtConfig, held, identity, wranglerOptions);
-      },
+      upload: () => uploadVersion(builtConfig, identity, wranglerOptions),
     });
   }
   const served = { source: receipt.source.sha, fingerprint: receipt.fingerprint, versionId: receipt.provider.versionId };
   await servedEverywhere(config, served);
   if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment: config.environment, origin: `https://${config.appHost}`, versionId: served.versionId, ...(receipt.unchanged ? { unchanged: true } : {}) }) + "\n", { mode: 0o600, flag: "wx" });
-  console.log(`${putBack ? "Put back" : receipt.unchanged ? "Already serving" : "Activated"} Worker ${names.worker} version ${served.versionId} (deployment ${receipt.provider.deploymentId}); routes, custom domain, schedule, queue consumer, secrets and import setting unchanged.`);
+  console.log(`${receipt.unchanged ? "Already serving" : putBack ? "Put back" : "Activated"} Worker ${names.worker} version ${served.versionId} (deployment ${receipt.provider.deploymentId}). Kept routes, custom domain, schedule, queue consumer, secrets, Business pairing and import setting.`);
 }
