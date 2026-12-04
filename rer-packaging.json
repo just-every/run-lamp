@@ -69,6 +69,8 @@
         "LAMP_APP_HOST",
         "MAIL_FROM_ADDRESS",
         "MAIL_PROVIDER",
+        "MAIL_RECIPIENTS",
+        "MAIL_SUBSCRIBE_SITE_KEY",
         "LAMP_RESOURCE_PREFIX",
         "SENDGRID_WEBHOOK_PUBLIC_KEY",
         "AI_PROVIDER_URL",
@@ -104,6 +106,7 @@
         "AUTH_PROVIDERS",
         "OIDC_TRANSACTION_SECRET",
         "MAIL_API_KEY",
+        "MAIL_PHYSICAL_ADDRESS",
         "MAIL_PROVIDER_API_KEY",
         "SLACK_SIGNING_SECRET",
         "SLACK_CLIENT_ID",
@@ -140,6 +143,11 @@
         "name": "rer-entry.js",
         "type": "esm",
         "path": "scripts/delivery/rer-entry.template.mjs"
+      },
+      {
+        "name": "mail-recipients.mjs",
+        "type": "esm",
+        "path": "scripts/delivery/mail-recipients.mjs"
       }
     ]
   },

@@ -3,14 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { accentColor, deploymentConfig } from '../ops-config.mjs';
 import { claimDeploymentOwner } from './deploy-owner.mjs';
-import { companyFirstRun } from './first-run.mjs';
+import { companyFirstRun, savedCompany } from './first-run.mjs';
+import { deploymentPostalAddress } from './postal-address.mjs';
 import { pageDefaults } from './defaults.mjs';
 
 // Lamp serves two hostnames, which are separate Workers on workers.dev.
 export function lampDeploy() {
  const deploy = async ({ root, options, input = {}, answerInput, store, signal, operationToken }) => {
-  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN'];
-  const answers = Object.fromEntries(fields.filter(name => typeof input[name] === 'string').map(name => [name, input[name]]));
+  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN', 'MAIL_RECIPIENTS', 'MAIL_SUBSCRIBE_SITE_KEY'];
+  const accepted = { ...input, ...answerInput?.answers };
+  const answers = Object.fromEntries(fields.filter(name => typeof accepted[name] === 'string').map(name => [name, accepted[name]]));
   const env = {
    ...(answers.SETUP_OPERATOR_EMAIL ? pageDefaults : {}), ...answers, ...process.env,
    LAMP_ACCENT_COLOR: accentColor(process.env.LAMP_ACCENT_COLOR, answerInput?.answers.LAMP_ACCENT_COLOR ?? answers.LAMP_ACCENT_COLOR),
@@ -20,7 +22,13 @@ export function lampDeploy() {
   const environment = options.environment ?? 'production';
   if (!options.dryRun && env.LAMP_RESOURCE_PREFIX?.trim() && env.LAMP_RESOURCE_PREFIX.trim() !== `lamp-${environment}`)
    throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
-  const company = await companyFirstRun(root, answerInput?.company);
+  const companyAnswers = answerInput?.company ?? await savedCompany(root);
+  const postalAddress = await deploymentPostalAddress(root, env.MAIL_PHYSICAL_ADDRESS, answerInput?.postalAddress, companyAnswers?.address);
+  if (postalAddress) {
+   store.addSecrets?.([postalAddress]);
+   env.MAIL_PHYSICAL_ADDRESS = postalAddress;
+  }
+  const company = companyAnswers && await companyFirstRun(root, companyAnswers);
   if (company) env.LAMP_FIRST_RUN_COMPANY = JSON.stringify(company);
   const temporary = await mkdtemp(join(tmpdir(), 'lamp-deploy-'));
   const resultFile = join(temporary, 'result.json');

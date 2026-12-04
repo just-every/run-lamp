@@ -79,6 +79,11 @@
       "optional": true
     },
     {
+      "binding": "MAIL_PHYSICAL_ADDRESS",
+      "environment": "MAIL_PHYSICAL_ADDRESS",
+      "optional": true
+    },
+    {
       "binding": "SUBSCRIBER_TOKEN_SECRET",
       "environment": "SUBSCRIBER_TOKEN_SECRET"
     },

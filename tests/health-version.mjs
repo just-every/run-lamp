@@ -27,7 +27,7 @@ async function installedVersionPublicDoorProof() {
     const candidate = join(directory, 'candidate');
     await mkdir(join(candidate, 'scripts/delivery'), { recursive: true });
     for (const name of ['dist', 'migrations']) await cp(name, join(candidate, name), { recursive: true });
-    for (const name of ['edition.json', 'rer-setup.json', 'scripts/delivery/rer-entry.template.mjs']) await copyFile(name, join(candidate, name));
+    for (const name of ['edition.json', 'rer-setup.json', 'scripts/delivery/rer-entry.template.mjs', 'scripts/delivery/mail-recipients.mjs']) await copyFile(name, join(candidate, name));
     const artifactPath = await produceArtifact({ root: candidate });
     const artifact = JSON.parse(await readFile(artifactPath, 'utf8'));
     const payloads = new Map(await Promise.all([...artifact.modules, ...artifact.assets].map(async item =>

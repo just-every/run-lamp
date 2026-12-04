@@ -68,6 +68,26 @@ test('setup accepts an empty public page, an ordered layout, or an explicit requ
     LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability',
     LAMP_PAGE_TIMEZONE: 'UTC', LAMP_ACCENT_COLOR: '#163c60', SETUP_OPERATOR_EMAIL: 'owner@harbor.test', MAIL_PROVIDER: 'none',
   };
+  const { revisePlan } = await loadTypescript('management/integration/revision.ts');
+  const relay = { ...variables, MAIL_PROVIDER: 'rer', MAIL_FROM: 'status@harbor.test', MAIL_RELAY_URL: 'https://relay.harbor.test/send' };
+  const siteKey = 'fixture-public-sitekey';
+  const plan = await generatePlan('harbor', 'production', { ...relay, MAIL_RECIPIENTS: 'owner', MAIL_SUBSCRIBE_SITE_KEY: siteKey });
+  assert.equal(plan.publicVariables.MAIL_RECIPIENTS, 'owner');
+  assert.equal(plan.publicVariables.MAIL_SUBSCRIBE_SITE_KEY, undefined, 'an owner limit ignores a supplied sitekey');
+  assert.ok(plan.optionalSecretNames.includes('MAIL_PHYSICAL_ADDRESS'));
+  const revise = values => revisePlan(plan, { publicVariables: values, secretNames: [] });
+  await assert.rejects(revise({ MAIL_RECIPIENTS: 'subscribers' }), /MAIL_SUBSCRIBE_SITE_KEY/);
+  assert.equal(plan.publicVariables.MAIL_RECIPIENTS, 'owner', 'a refused change preserves owner-only mail');
+  await revise({ MAIL_RECIPIENTS: 'subscribers', MAIL_SUBSCRIBE_SITE_KEY: siteKey });
+  assert.equal(plan.publicVariables.MAIL_RECIPIENTS, 'subscribers');
+  assert.equal(plan.publicVariables.MAIL_SUBSCRIBE_SITE_KEY, siteKey);
+  plan.secretNames.push('MAIL_PHYSICAL_ADDRESS'); // Management has stored the optional address and bound it.
+  await revise({ MAIL_RECIPIENTS: 'owner' });
+  assert.ok(plan.secretNames.includes('MAIL_PHYSICAL_ADDRESS'));
+  assert.ok(!plan.optionalSecretNames.includes('MAIL_PHYSICAL_ADDRESS'));
+  assert.equal(plan.publicVariables.MAIL_SUBSCRIBE_SITE_KEY, undefined, 'revocation also removes the form sitekey');
+  await assert.rejects(generatePlan('harbor', 'production', { ...variables, MAIL_RECIPIENTS: 'subscribers' }), /requires MAIL_PROVIDER=rer/);
+  await assert.rejects(generatePlan('harbor', 'production', { ...relay, MAIL_RECIPIENTS: 'subscribers' }), /MAIL_SUBSCRIBE_SITE_KEY/);
   for (const answer of [undefined, 'review', JSON.stringify({ components: ["Harbor's API"], groups: [] })]) {
     const plan = await generatePlan('harbor', 'production', { ...variables, LAMP_FIRST_RUN: answer });
     // The exported recipe builds the database the signed claim actually uses.

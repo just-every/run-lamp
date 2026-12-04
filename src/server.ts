@@ -10,6 +10,7 @@ import { answerPublishedLogo } from "./core/features/public-snapshot/logo";
 import { publicAccessibilityReportPath } from "./core/features/public-snapshot/public-footer";
 import { isPublicSnapshotRead, publicSnapshotObject, publicSubscribeObject } from "./core/features/public-snapshot/publication-request-path";
 import { answerPublicSubscribeChallenge } from "./core/features/subscribers/public-subscribe-check";
+import { subscriberSenderIdentity } from "./core/platform/mail/subscriber-sender-identity";
 import { runQueue } from "./core/app/worker-lifecycle";
 import { runScheduled } from "./core/app/scheduled-worker";
 export { HealthWorker } from "./core/features/health/worker";
@@ -91,8 +92,9 @@ export default withDemo({
             SUBSCRIBER_TOKEN_SECRET: bindings.SUBSCRIBER_TOKEN_SECRET,
             TURNSTILE_SITE_KEY: bindings.TURNSTILE_SITE_KEY,
             TURNSTILE_SECRET_KEY: bindings.TURNSTILE_SECRET_KEY,
-            MAIL_RECIPIENTS: bindings.MAIL_RECIPIENTS,
-            MAIL_SUBSCRIBE_SITE_KEY: bindings.MAIL_SUBSCRIBE_SITE_KEY,
+            // A preceding object interprets this field as its effective scope. It must refuse the signup.
+            MAIL_RECIPIENTS: "owner",
+            senderIdentity: await subscriberSenderIdentity(bindings),
           });
         }
       }

@@ -101,6 +101,7 @@
         "AUTH_PROVIDERS",
         "OIDC_TRANSACTION_SECRET",
         "MAIL_API_KEY",
+        "MAIL_PHYSICAL_ADDRESS",
         "MAIL_PROVIDER_API_KEY",
         "TWILIO_ACCOUNT_SID",
         "TWILIO_AUTH_TOKEN",
@@ -130,6 +131,11 @@
         "name": "rer-entry.js",
         "type": "esm",
         "path": "scripts/delivery/rer-entry.template.mjs"
+      },
+      {
+        "name": "mail-recipients.mjs",
+        "type": "esm",
+        "path": "scripts/delivery/mail-recipients.mjs"
       }
     ]
   },

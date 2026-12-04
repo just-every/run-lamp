@@ -41,7 +41,7 @@ import {
 
 export interface SnapshotRepository {
   /** Non-secret Worker configuration that affects the rendered source. */
-  sourceConfiguration?: string;
+  sourceConfiguration?: string | Promise<string>;
   createPlanReader?(): typeof readPublicPlans;
   load(readPlans?: typeof readPublicPlans): Promise<PublicSnapshotSource | null>;
   loadArchive?(context: PublicSnapshotSource, key: string, generatedAt: string, readPlans?: typeof readPublicPlans): Promise<PublicSnapshotSource | null>;
@@ -130,14 +130,14 @@ export interface PublicSnapshotSource {
 export function createSnapshotRepository(
   binding: D1Database,
   publicOrigin?: string,
-  configuration: PublicSubscriptionChannels & { mailFromAddress?: string; relayGated?: boolean } = noPublicSubscriptionChannels,
+  configuration: PublicSubscriptionChannels & { mailFromAddress?: string; relayIdentity?: Promise<string> } = noPublicSubscriptionChannels,
   scope?: { path: string; pages: ReturnType<typeof createStatusPageRepository> },
 ): SnapshotRepository {
-  const { mailFromAddress, relayGated, ...channels } = configuration;
+  const { mailFromAddress, relayIdentity, ...channels } = configuration;
   /** relayTakes: with MAIL_RECIPIENTS=subscribers, the relay takes this Business's subscribers (its domain is proved). */
   function subscriptionChannels(settings: PublicSnapshotSource["settings"], relayTakes = false): PublicSubscriptionChannels {
     const from = Boolean(settings.mailFromAddress ?? mailFromAddress);
-    const email = channels.email && from && (!relayGated || relayTakes), lampEmail = channels.lampEmail && from;
+    const email = channels.email && from && (!relayIdentity || relayTakes), lampEmail = channels.lampEmail && from;
     // Webhook deliveries still require the subscriber to confirm in Lamp's own email.
     return { ...channels, email, lampEmail, webhook: lampEmail && channels.webhook };
   }
@@ -156,7 +156,9 @@ export function createSnapshotRepository(
 
   const loadMetrics = async () => scope ? [] : createMetricsRepository(binding).publicSeries();
   return {
-    sourceConfiguration: JSON.stringify([publicOrigin, channels, Boolean(mailFromAddress)]),
+    sourceConfiguration: relayIdentity
+      ? relayIdentity.then(identity => JSON.stringify([publicOrigin, channels, identity]))
+      : JSON.stringify([publicOrigin, channels, Boolean(mailFromAddress)]),
     createPlanReader: createPublicPlanReader,
     async load(readPlans = readPublicPlans) {
       const settings = await database.select().from(pageSettings).where(eq(pageSettings.id, "default")).get();
@@ -292,17 +294,17 @@ export function createSnapshotRepository(
         scope ? [] : readImportedPublicRecords(binding, readPlans),
         scope ? [] : readImportedNamespaces(binding),
         // On Managed mail the relay mails only addresses it confirmed itself, so a carried list is not yet reachable there.
-        scope || relayGated ? [] : readCarriedSubscriberNamespaces(binding),
+        scope || relayIdentity ? [] : readCarriedSubscriberNamespaces(binding),
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
-        relayGated ? createRelayReadinessRepository(binding).proved() : false,
+        relayIdentity ? createRelayReadinessRepository(binding).state(await relayIdentity) : "unknown",
       ]);
       const sourceCatalogue = await importedComponentFacts(binding, componentRows.map(c => c.id), [...new Set(componentRows.flatMap(c => c.groupId ? [c.groupId] : []))]);
       return {
         bounded: true,
         protectedPage: scope?.path,
         websiteUrl: website?.url ?? null,
-        subscriptionChannels: subscriptionChannels(settings, relayTakes),
+        subscriptionChannels: subscriptionChannels(settings, relayTakes === "proved"),
         incidentIncludeReport: incidentFollow.includeReport,
         publicOrigin,
         publicApiIds, incidentImpacts: Object.fromEntries(incidentRowsWithImpact.flatMap(({ id, peakImpact }) => peakImpact === null ? [] : [[id, peakImpact]])),

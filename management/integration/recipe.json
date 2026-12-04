@@ -662,6 +662,7 @@
     "WEBHOOK_SIGNING_SECRET"
   ],
   "optionalSecretNames": [
+    "MAIL_PHYSICAL_ADDRESS",
     "SLACK_SIGNING_SECRET",
     "SLACK_CLIENT_ID",
     "SLACK_CLIENT_SECRET",

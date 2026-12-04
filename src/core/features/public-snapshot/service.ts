@@ -193,7 +193,7 @@ export function createPublicSnapshotService(
         // A backup/restore can reuse revision numbers under a retained bucket.
         // Reuse inputs only when their publication also exists in this D1.
         const saved = clockSource?.buildId && await repository.hasPublishedBuild?.(clockSource.buildId, clockSource.version)
-          ? await readBuildSource(blobs, clockSource.version, generatedAt, repository.sourceConfiguration)
+          ? await readBuildSource(blobs, clockSource.version, generatedAt, await repository.sourceConfiguration)
           : null;
         const previous = saved?.source.reliabilityHistory && saved.source.reliabilityNotices ? saved : null;
         // Metric points change every minute without a source revision. A timed
@@ -377,7 +377,7 @@ export function createPublicSnapshotService(
       if (afterGeneration === null) {
         // If the prior selector was unreadable at commit time, only immutable
         // build input can distinguish the update from a cold archive read.
-        const input = await readBuildSource(blobs, pointer.version, pointer.generatedAt, repository.sourceConfiguration);
+        const input = await readBuildSource(blobs, pointer.version, pointer.generatedAt, await repository.sourceConfiguration);
         if (!input?.source.updates.some(update => update.id === updateId)) continue;
       }
       // Reader routes revalidate this selector. A missing artifact cannot

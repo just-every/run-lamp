@@ -3,13 +3,12 @@ import { resolveSlackWebhook } from "../../../../modules/integrations/slack/prot
 import { classifySlackIncomingWebhook } from "../../../../modules/integrations/slack/classify.ts";
 import { renderSubscriberSlackMessage } from "./slack-message";
 import { formatTime } from "../public-snapshot/format";
-import { lampConfig } from "../../../ext/config";
 import type { DeliveryChannel, DeliveryOutcome } from "../../shared/domain";
 import { createUlid, nowIso } from "../../shared/ids";
 import { parsePublishedComponentChanges } from "../../shared/incident-component-changes";
 import { renderNotificationUpdate } from "../../shared/update-renderer";
 import { impactLabel } from "../../shared/incident-impact";
-import { brandEmail, defaultEmailBranding, type EmailBranding } from "../../shared/email-branding";
+import { brandEmail, type EmailBranding } from "../../shared/email-branding";
 import { type MailMessage, type MailSender, type RelaySubscriberMail } from "../../platform/mail";
 import { hmacSha256 } from "../../platform/security/opaque-tokens";
 import { hasSafeWebhookDestination as isSafeWebhookDestination } from "../subscribers/destination";
@@ -30,7 +29,7 @@ const PROVIDER_CALLBACK_CLAIM_MS = 5 * 60 * 1000;
 // Three callback leases: a callback no send of ours has claimed by then leaves the minute sweep.
 const UNMATCHED_PROVIDER_CALLBACK_MS = 3 * PROVIDER_CALLBACK_CLAIM_MS;
 
-type FrozenMailPayload = MailMessage & { frozenAt: string };
+type FrozenMailPayload = MailMessage & { frozenAt: string; relayIdentity?: string };
 
 export interface DeliveriesService {
   list(filter?: { channel?: DeliveryLogChannel; outcome?: DeliveryOutcome; incidentUpdateId?: string; limit?: number; offset?: number }): Promise<DeliveryRow[]>;
@@ -63,7 +62,12 @@ function permanentDeliveryError(message: string) {
 }
 
 function parseFrozenMailPayload(value: string): FrozenMailPayload {
-  const payload = JSON.parse(value) as Partial<FrozenMailPayload>;
+  const { relayFrozenAt, ...payload } = JSON.parse(value) as Partial<FrozenMailPayload> & { relayFrozenAt?: string };
+  // A Worker predating relay identity checks must also refuse this relay envelope.
+  if (relayFrozenAt !== undefined) {
+    if (!payload.relayIdentity || payload.frozenAt !== undefined) throw permanentDeliveryError("Stored relay delivery envelope is invalid.");
+    payload.frozenAt = relayFrozenAt;
+  }
   if (typeof payload.frozenAt !== "string" || typeof payload.from !== "string" || typeof payload.to !== "string" || typeof payload.subject !== "string" || typeof payload.text !== "string" || typeof payload.idempotencyKey !== "string" || !payload.headers || typeof payload.headers !== "object") throw permanentDeliveryError("Stored delivery envelope is invalid.");
   return payload as FrozenMailPayload;
 }
@@ -108,7 +112,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; subscriberEmailPresentation: () => Promise<{ branding: EmailBranding; hasLogo: boolean; pageName: string; fromAddress: string }>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents },
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -215,18 +219,17 @@ export function createDeliveriesService(
     const relay = options.relaySubscribers;
     const mail = relay?.sender ?? options.mail;
     if (!mail?.configured) throw new Error("mail.sender.v1 is unavailable.");
-    let envelope: FrozenMailPayload;
-    if (delivery.mailPayloadJson) {
-      envelope = parseFrozenMailPayload(delivery.mailPayloadJson);
-    } else {
-      const fromAddress = await configuredFromAddress();
-      const links = relay ? null : await stableTokens(delivery.subscriberId);
+    let envelope = delivery.mailPayloadJson ? parseFrozenMailPayload(delivery.mailPayloadJson) : null;
+    const lampControls = !relay && (!envelope || (!envelope.relayIdentity && envelope.headers["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click"));
+    const links = lampControls ? await stableTokens(delivery.subscriberId) : null;
+    const manageUrl = links ? new URL(`/manage/${encodeURIComponent(links.manage)}`, origin).href : null;
+    const unsubscribeUrl = links ? new URL(`/unsubscribe/${encodeURIComponent(links.unsubscribe)}`, origin).href : null;
+    const relayIdentity = relay && await relay.identity;
+    if (!envelope) {
       if (!relay && !links) {
         await repository.markOutcome(delivery.id, "suppressed", nowIso(), nowIso());
         return;
       }
-      const manageUrl = links ? new URL(`/manage/${encodeURIComponent(links.manage)}`, origin).toString() : null;
-      const unsubscribeUrl = links ? new URL(`/unsubscribe/${encodeURIComponent(links.unsubscribe)}`, origin).toString() : null;
       const rendered = delivery.componentEventId
         ? { email: { subject: `${delivery.componentName}: ${delivery.newComponentState}`, plainText: `${delivery.componentName}: ${delivery.previousComponentState} → ${delivery.newComponentState}\n\nChanged: ${displayNotificationTime(delivery.componentChangedAt!, delivery.timezone)}\nClaimant: ${delivery.componentClaimantKind}` } }
         : delivery.incidentReportId && delivery.incidentReference && delivery.incidentTitle
@@ -236,13 +239,15 @@ export function createDeliveriesService(
           : renderMaintenanceNotice(delivery);
       if (!rendered) throw permanentDeliveryError("This notification event has no supported rendered content.");
       const host = new URL(origin).host;
-      const pageName = options.pageName ? await options.pageName() : lampConfig.pageName;
       const statusUrl = new URL("/", origin).href;
-      const brand = options.emailBranding ? await options.emailBranding() : { branding: defaultEmailBranding, hasLogo: false };
-      const branded = brandEmail(rendered.email, { ...brand, pageName, fromAddress, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
-      const candidate: FrozenMailPayload = {
+      const presentation = await options.subscriberEmailPresentation();
+      const { fromAddress } = presentation;
+      if (!fromAddress) throw new Error(MAIL_SENDER_UNAVAILABLE);
+      const branded = brandEmail(rendered.email, { ...presentation, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
+      const candidate = {
         // The relay names the sender (the company) and sets no Reply-To.
-        frozenAt: nowIso(), from: relay ? fromAddress : branded.from, ...(branded.replyTo && !relay ? { replyTo: branded.replyTo } : {}), to: delivery.destination, subject: branded.subject,
+        ...(relayIdentity ? { relayIdentity, relayFrozenAt: nowIso() } : { frozenAt: nowIso() }),
+        from: relay ? fromAddress : branded.from, ...(branded.replyTo && !relay ? { replyTo: branded.replyTo } : {}), to: delivery.destination, subject: branded.subject,
         text: `${branded.plainText}\n\n${manageUrl && unsubscribeUrl ? `Manage this subscription: ${manageUrl}\nUnsubscribe: ${unsubscribeUrl}\n` : ""}Return to status: ${statusUrl}`,
         html: branded.html,
         headers: {
@@ -256,7 +261,21 @@ export function createDeliveriesService(
       envelope = parseFrozenMailPayload(await repository.freezeMailPayload(delivery.id, JSON.stringify(candidate)));
     }
     if (Date.now() - new Date(envelope.frozenAt).getTime() >= RESEND_IDEMPOTENCY_WINDOW_MS) throw permanentDeliveryError("The mail provider idempotency window expired before delivery could be confirmed.");
-    const { frozenAt: _frozenAt, ...messageInput } = envelope;
+    // Historical direct mail carries Lamp's recipient-specific links. Historical
+    // relay mail relied on the relay to add them and has no proof of sender identity.
+    const compatible = relay
+      ? envelope.relayIdentity === relayIdentity
+      : envelope.relayIdentity === undefined && unsubscribeUrl && manageUrl
+        && envelope.headers["List-Unsubscribe"]?.split(", ").includes(`<${unsubscribeUrl}>`)
+        && envelope.headers["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click"
+        && envelope.headers["List-Help"] === manageUrl
+        && envelope.text.includes(`Unsubscribe: ${unsubscribeUrl}`)
+        && envelope.html?.includes(`href="${unsubscribeUrl}"`);
+    if (!compatible || envelope.to !== delivery.destination || envelope.idempotencyKey !== `notification/${delivery.id}`) {
+      await repository.markOutcome(delivery.id, "suppressed", nowIso(), nowIso());
+      return;
+    }
+    const { frozenAt: _frozenAt, relayIdentity: _identity, ...messageInput } = envelope;
     let message;
     try { message = await mail.send(messageInput); }
     catch (error) {

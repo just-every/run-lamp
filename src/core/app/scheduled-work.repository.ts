@@ -62,7 +62,8 @@ const dueSql = `
     EXISTS(SELECT 1 FROM subscribers WHERE state='pending' AND channel='email') AS relaySubscribers,
     (EXISTS(SELECT 1 FROM subscribers WHERE state='active' AND channel='email')
       AND NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-active-check' AND checked_at>?12)) AS relayActive,
-    NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12) AS relayReadiness,
+    NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12 AND checked_at<=?9
+      AND evidence_key IN ('proved:' || ?18, 'unproved:' || ?18, 'unknown:' || ?18)) AS relayReadiness,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason IN ('held for Sorry cutover','held for Business cutover')
       AND created_at<?8) AS heldExpiry,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason='held for page data confirmation'
@@ -107,7 +108,7 @@ const dueSql = `
       AND NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step IN ('sender','sender-failed') AND checked_at>?6)) AS sender
 `;
 
-export async function scheduledWork(db: D1Database, scheduledAt: number, now: number): Promise<ScheduledWork> {
+export async function scheduledWork(db: D1Database, scheduledAt: number, now: number, relayIdentity: string | null = null): Promise<ScheduledWork> {
   const iso = (at: number) => new Date(at).toISOString();
   const policies: LampServerExtensions["policies"] = lampServerExtensions.policies;
   const lead = policies?.["incident.update-due.v1"] ?? defaultUpdateDuePolicy;
@@ -122,7 +123,7 @@ export async function scheduledWork(db: D1Database, scheduledAt: number, now: nu
       iso(scheduledAt - 3 * DAY_MS), iso(scheduledAt - DAY_MS), iso(scheduledAt - 30 * DAY_MS),
       iso(scheduledAt - HELD_SORRY_DAYS * DAY_MS), iso(now), iso(now + DAY_MS), iso(scheduledAt + lead.leadMinutes() * 60_000),
       iso(now - REFRESH_MS), iso(now - PAGE_CHECK_MS), Math.floor(scheduledAt / DAY_MS) * DAY_MS - 90 * DAY_MS,
-      iso(scheduledAt - escalation.overdueMinutes() * 60_000), Number(Boolean(policies?.["postmortem.due.v1"])), iso(scheduledAt),
+      iso(scheduledAt - escalation.overdueMinutes() * 60_000), Number(Boolean(policies?.["postmortem.due.v1"])), iso(scheduledAt), relayIdentity,
     ),
   ]);
   const work = result[1].results[0];

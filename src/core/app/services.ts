@@ -93,6 +93,18 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     if (!settings) throw new Error("Page settings are not configured.");
     return publicBrand(settings);
   };
+  const subscriberEmailPresentation = async () => {
+    const settings = await pageSettings.get();
+    if (!settings) throw new Error("Page settings are not configured.");
+    const branding = settings.emailBranding;
+    return {
+      pageName: settings.pageName, hasLogo: Boolean(settings.logoKey), timezone: settings.timezone,
+      fromAddress: mailConfiguration.subscribers ? bindings.MAIL_FROM_ADDRESS : settings.mailFromAddress,
+      branding: mailConfiguration.subscribers
+        ? { ...branding, displayName: "", replyTo: "", postalLine: branding.postalLine || bindings.MAIL_PHYSICAL_ADDRESS }
+        : branding,
+    };
+  };
   const formatPreviewTimestamp = async (timestamp: string) => {
     const settings = await pageSettings.get();
     if (!settings) throw new Error("Lamp cannot render an update preview before page settings are configured.");
@@ -135,8 +147,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     effectsPaused: bindings.EFFECTS_PAUSED === "1",
     mail,
     relaySubscribers: relaySubscribers?.configured ? relaySubscribers : undefined,
-    pageName: configuredPageName,
-    emailBranding: async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { branding: settings.emailBranding, hasLogo: Boolean(settings.logoKey) }; },
+    subscriberEmailPresentation,
     fromAddress: configuredFromAddress,
     appOrigin: authOrigin(bindings),
     subscriberTokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,
@@ -177,9 +188,17 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   extensions.updateDuePolicy,
   { selectedGeneration: path => (path === "public" ? publicSnapshots : scopedSnapshots.forPage(path)).selectedGeneration(),
     trafficRecovery: trafficAlerts.recovery, events: extensions.events, formatPreviewTimestamp, formatPreviewEmail: async (email, displayBody) => {
-    const settings = await pageSettings.get();
-    if (!settings) throw new Error("Page settings are not configured.");
-    return { ...brandEmail(email, { branding: settings.emailBranding, pageName: settings.pageName, fromAddress: settings.mailFromAddress, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), hasLogo: Boolean(settings.logoKey), displayBody }), deliverySuppressed: local || !mail.configured, deliveryNotice: local || isLoopbackHostname(new URL(authOrigin(bindings)).hostname) ? "This computer does not send email. A hosted page uses your sender address." : "Email is not set up. This preview will not be sent." };
+    const presentation = await subscriberEmailPresentation();
+    const branded = brandEmail(email, { ...presentation, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), displayBody });
+    if (relaySubscribers?.configured && !await relaySubscribers.ready()) {
+      return { ...branded, deliverySuppressed: true, deliveryNotice: "Subscriber email is off until the relay confirms this sender can send updates." };
+    }
+    const deliverySuppressed = local || mailConfiguration.primaryProvider === null;
+    if (!deliverySuppressed) return { ...branded, deliverySuppressed };
+    const deliveryNotice = local || isLoopbackHostname(new URL(authOrigin(bindings)).hostname)
+      ? "This computer does not send email. A hosted page uses your sender address."
+      : "Email is not set up. This preview will not be sent.";
+    return { ...branded, deliverySuppressed, deliveryNotice };
   }, afterPublished: async (update, agentPublication) => {
     const results = await Promise.allSettled([
       // Inline publication shares the durable retry eligibility and outbox
@@ -204,14 +223,9 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       : kind === "escalation" ? { eventId: `incident-escalation/${updateId}`, title: `Lamp communication escalation: ${reference}`, text: `${reference} ${title} is at least ${extensions.incidentEscalationPolicy.overdueMinutes()} minutes past its next-update commitment of ${committed}. Every active operator can publish until TEAM-004 roles ship. Write the update here: ${link}` }
       : { eventId: `incident-overdue/${updateId}`, recipients, title: `Lamp incident is overdue for an update: ${reference}`, text: `${reference} ${title} passed its next-update commitment of ${committed} with no newer update. The public page still shows that time. Write the update here: ${link}` });
   }, extensions.incidentEscalationPolicy, createPromiseDraftPreparer(createPromiseDraftRepository(bindings.DB), briefs));
-  const maintenance = createMaintenanceService(createMaintenanceRepository(bindings.DB), components, publicSnapshots.rebuild, async () => {
-    const settings = await pageSettings.get();
-    if (!settings) throw new Error("Page settings are not configured.");
-    return {
-      timezone: settings.timezone, branding: settings.emailBranding, pageName: settings.pageName,
-      fromAddress: settings.mailFromAddress, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), hasLogo: Boolean(settings.logoKey),
-    };
-  }, {
+  const maintenance = createMaintenanceService(createMaintenanceRepository(bindings.DB), components, publicSnapshots.rebuild, async () => ({
+    ...await subscriberEmailPresentation(), origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST),
+  }), {
     reminderChannelConfigured: (channel) => {
       if (channel === "sms") return sms.configured();
       const signingConfigured = Boolean(bindings.WEBHOOK_SIGNING_SECRET?.split(",").some(secret => secret.trim()));

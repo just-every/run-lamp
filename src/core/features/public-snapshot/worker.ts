@@ -5,8 +5,10 @@ import { SnapshotCache as RetainedReplica } from "../../platform/blobs/snapshot-
 import { isPublicSnapshotRead, publicSnapshotObject, publicSubscribeObject, publicAssetTrafficObject } from "./publication-request-path";
 import { answerStoredPublicArtifact } from "./home";
 import { createTrafficStorage } from "../traffic-alerts/storage";
+import { subscriberSenderIdentity } from "../../platform/mail/subscriber-sender-identity";
 
-type SubscribeBindings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY" | "MAIL_RECIPIENTS" | "MAIL_SUBSCRIBE_SITE_KEY">;
+type SubscribeBindings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY">
+  & { MAIL_RECIPIENTS: "owner"; senderIdentity: string };
 
 /** Publication writes, sign-in, console requests, background builds and retained replicas
  * have separate named instances in the installed namespace. Only replicas use
@@ -29,13 +31,16 @@ export class SnapshotCache extends RetainedReplica<AppBindings> {
       || !this.ctx.id.equals(this.env.SNAPSHOT_CACHE.idFromName(publicSubscribeObject))) {
       return new Response("Not found.", { status: 404 });
     }
+    if (pageBindings.senderIdentity !== await subscriberSenderIdentity(this.env)) {
+      await request.body?.cancel();
+      return new Response("Email subscriptions are unavailable while the sender configuration changes.", {
+        status: 409, headers: { "Cache-Control": "no-store" },
+      });
+    }
     // Split installations can retain different signing keys on their two
     // Workers. Use the same key as the public form and subscriber link pages.
-    const { SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, MAIL_RECIPIENTS, MAIL_SUBSCRIBE_SITE_KEY } = pageBindings;
-    const bindings = {
-      ...this.env, SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, MAIL_SUBSCRIBE_SITE_KEY,
-      MAIL_RECIPIENTS: this.env.MAIL_RECIPIENTS === "owner" ? "owner" as const : MAIL_RECIPIENTS,
-    };
+    const { SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY } = pageBindings;
+    const bindings = { ...this.env, SUBSCRIBER_TOKEN_SECRET, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY };
     const execution = { waitUntil: promise => this.ctx.waitUntil(promise) } as ExecutionContext;
     const { fetchApplication } = await import("../../../server-fetch");
     const response = await fetchApplication(request, bindings, execution, url, "page");
