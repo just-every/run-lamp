@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f28ccf802fa2847ad3c4cf8e324e5452ce56236b75794d4068ca92a90e735dd0",
+      "sha256": "87c771baf020eb03c8ee4d3a69a883e06eb9f07ec6e65b2b856fbb3cc7b77793",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3160,11 +3160,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e845b5eb911f541a324e5838db27bb32264a5b285ab5eab1fc0e94064b7dbd4f",
-      "executable": false
-    },
-    "patches/@runeditrun__rer@0.2.190.patch": {
-      "sha256": "57afd81eea2159d9595d76a25f98ebcf8827b6c5062e1aa04ed79856c712636c",
+      "sha256": "1c189e29a952c8474b79b96759c7c6f43835d3e62f22817d25d3f8c4e3042ac4",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3172,7 +3168,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "9d78a0c60a9580c8fa8da5dd7bcc8e40b1adc5a889949686ee8d77bbb90b121e",
+      "sha256": "2eb998c704a0952def6a995f21679ce8a1783fc5a78f9f320dec67b8c7b3cc7d",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -3888,11 +3884,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "708a0280394fedefbf1e1c1414a2af2d59d050a0a6c2ca300bfbe0724e8782f4",
+      "sha256": "70bbacf2779649dd40a1931e73dac6b9995d20779ad27c873427c88607d30656",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "9472441e4d2329f4f5359fd21db64eeed8f77c7bcc5b6525c5bd98bfb8a09393",
+      "sha256": "fba4c310a7cd4c4bb55a3602329a6c60042ae213e1b2133dacb5ba7444757f55",
       "executable": false
     },
     "rer-packaging.json": {

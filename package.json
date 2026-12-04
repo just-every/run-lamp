@@ -87,7 +87,7 @@
     "@cloudflare/vite-plugin": "1.54.5",
     "@cloudflare/workers-types": "5.20260908.1",
     "@playwright/test": "1.63.0",
-    "@runeditrun/rer": "0.2.190",
+    "@runeditrun/rer": "0.2.192",
     "@simplewebauthn/server": "14.0.3",
     "@tailwindcss/vite": "^4.3.3",
     "@types/css-tree": "^3.2.0",
@@ -112,8 +112,7 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch",
-      "@runeditrun/rer@0.2.190": "patches/@runeditrun__rer@0.2.190.patch"
+      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch"
     },
     "onlyBuiltDependencies": [
       "esbuild",
