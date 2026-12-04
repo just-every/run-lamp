@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- **The relay sender's answer works as given.** With `MAIL_PROVIDER=rer` and no `MAIL_RECIPIENTS`, deploy and company setup now pick relay subscribers when `mail.sender`'s `MAIL_SUBSCRIBE_SITE_KEY` is present and owner-only mail when it is not. Before, they fell back to ordinary mail, which the relay refuses for anyone but the owner, and dropped the sitekey, so the public page never took subscribers. Setup accepts `MAIL_SUBSCRIBE_SITE_KEY` from the Business.
-- **`/health` says whether the page takes relay subscribers.** With relay subscribers, `subscriberMail` reads `relay-waiting` until the relay takes the company's subscribers and then `relay-ready`. The first-run guide gives set-up agents the subscribe, confirm and update check against a recorder before they report Lamp open.
+- **The relay sender's answer works as given.** With `MAIL_PROVIDER=rer` and no `MAIL_RECIPIENTS`, native deploy, company setup and the independent Worker artifact pick relay subscribers when `mail.sender`'s `MAIL_SUBSCRIBE_SITE_KEY` is present and owner-only mail when it is not. Before, they fell back to ordinary mail, which the relay refuses for anyone but the owner, and dropped the sitekey, so the public page never took subscribers. Setup accepts `MAIL_SUBSCRIBE_SITE_KEY` from the Business.
+- **`/health` reports current relay proof for the configured sender.** A failed refresh, a sender change or proof ten minutes old gives `relay-unknown`. Setup agents verify inbox delivery on an isolated installation with a single eligible recorder.
+- **Incident email preview follows subscriber delivery.** It shows when a confirmed subscriber can receive the update and includes the same company postal address as the published email.
 
 ## 1.11.73
 

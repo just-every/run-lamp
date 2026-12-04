@@ -156,7 +156,7 @@ export function createSnapshotRepository(
 
   const loadMetrics = async () => scope ? [] : createMetricsRepository(binding).publicSeries();
   return {
-    sourceConfiguration: JSON.stringify([publicOrigin, channels, Boolean(mailFromAddress)]),
+    sourceConfiguration: JSON.stringify([publicOrigin, channels, relayGated ? mailFromAddress : Boolean(mailFromAddress)]),
     createPlanReader: createPublicPlanReader,
     async load(readPlans = readPublicPlans) {
       const settings = await database.select().from(pageSettings).where(eq(pageSettings.id, "default")).get();
@@ -295,14 +295,14 @@ export function createSnapshotRepository(
         scope || relayGated ? [] : readCarriedSubscriberNamespaces(binding),
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
-        relayGated ? createRelayReadinessRepository(binding).proved() : false,
+        relayGated ? createRelayReadinessRepository(binding).state(mailFromAddress) : "unknown",
       ]);
       const sourceCatalogue = await importedComponentFacts(binding, componentRows.map(c => c.id), [...new Set(componentRows.flatMap(c => c.groupId ? [c.groupId] : []))]);
       return {
         bounded: true,
         protectedPage: scope?.path,
         websiteUrl: website?.url ?? null,
-        subscriptionChannels: subscriptionChannels(settings, relayTakes),
+        subscriptionChannels: subscriptionChannels(settings, relayTakes === "proved"),
         incidentIncludeReport: incidentFollow.includeReport,
         publicOrigin,
         publicApiIds, incidentImpacts: Object.fromEntries(incidentRowsWithImpact.flatMap(({ id, peakImpact }) => peakImpact === null ? [] : [[id, peakImpact]])),

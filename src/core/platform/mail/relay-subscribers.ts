@@ -29,6 +29,8 @@ export class RelaySubscriberMail {
     this.configured = this.sender.configured && Boolean(this.siteKey);
   }
 
+  get fromAddress() { return this.configuration.fromAddress; }
+
   /** The relay answers every subscriber call with 409 until the Business's owner proves its domain. Read with the
    * installation's own sender address, which no visitor owns. */
   async takesSubscribers() {

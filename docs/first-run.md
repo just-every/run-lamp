@@ -95,26 +95,37 @@ deploy inputs. Ask for the address once if the site omits it. Lamp includes it
 in subscriber updates when the page has no postal line of its own. The relay
 adds the unsubscribe footer and header to each update.
 
-`GET <app address>/health` answers `subscriberMail`. It reads `relay-waiting` until the
-relay takes the company's subscribers, which happens once the Business has proved its domain
-(`business.domain.prove`). Lamp asks every five minutes, then the field reads `relay-ready` and the
-public page shows its email form. If the Business proved the domain after your
-last `mail.sender`, ask again and redeploy. Its sitekey then also works on
-the domain and on the connected account's workers.dev name.
+Lamp checks the relay every five minutes. On the app host, `GET /health`
+reports `subscriberMail` for the configured relay sender. A successful check
+that finds the domain still awaiting proof reports `relay-waiting`. Once the
+relay accepts subscribers, it reports `relay-ready` and the public page offers
+email signup. A failed check, a sender change or proof ten minutes old leaves
+the state `relay-unknown` until another successful check. If the Business
+proved its domain after your last `mail.sender`, request a fresh answer and
+redeploy so the sitekey works on the domain and the connected workers.dev host.
 
-Subscriber mail is proved only end to end, with a recorder or test inbox named
-for the run. Never use the owner's own inbox. Report `subscriber email` as unproved,
-and Lamp as not open, until all four steps pass:
+**Run the recorder check on an isolated test installation.** Use a fresh
+subscriber list and a dedicated recorder inbox. Keep customer traffic,
+imports and integrations off this installation throughout the check. Publishing
+and resolving an incident can each notify subscribers, including incident
+followers. Leave subscriber email unproved if you cannot isolate the run.
 
-1. On the public page, signed out, subscribe the recorder address. Complete
-   the form's Cloudflare Turnstile check in the browser. A successful submission
-   returns HTTP 202 and tells the visitor to look for a confirmation.
-2. The recorder receives the relay's "Confirm updates from <domain>" message.
-   Open its Confirm link once.
-3. Within a minute, Settings → Subscribers lists the address as active.
-4. Publish an incident update with Email selected. The recorder receives it,
-   and `mail.sends` for the tool lists it with recipient `subscriber` and outcome
-   `handed_on`. Then resolve the incident, or delete it if it was only a check.
+1. On the test page, signed out, subscribe the recorder address and complete
+   the form’s Cloudflare Turnstile check. Expect HTTP 202 and a prompt to
+   look for a confirmation.
+2. Open the Confirm link in the relay’s confirmation email to the recorder. Use a recorder address distinct from the owner’s sign-in address.
+3. In Settings → Subscribers, check the full list across channels and verify
+   the recorder is the only active recipient. It should appear within a minute.
+   Stop if anyone else could receive the test update.
+4. Select a public component followed by the recorder and publish an incident
+   update with Email selected. Check the recorder inbox and the tool’s
+   `mail.sends` entry for recipient `subscriber` and outcome `handed_on`.
+   Before resolving, recheck that the recorder is still the only eligible
+   recipient, including incident followers. If you cannot confirm that, leave
+   the incident in the isolated installation and stop.
+
+Report which installation you tested. Keep subscriber email unproved and Lamp's
+opening check pending until all four steps pass for the installation being checked.
 
 ## Nothing else to set up
 

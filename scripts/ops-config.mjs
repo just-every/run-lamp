@@ -2,6 +2,7 @@ import { randomBytes, createPublicKey } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { resolveFirstRun } from './installer/first-run.mjs';
+import { mailRecipientsFor as selectMailRecipients } from './delivery/mail-recipients.mjs';
 import { validateOwnerClaim } from './owner-claim-config.mjs';
 import setupManifest from "../rer-setup.json" with { type: "json" };
 
@@ -132,21 +133,14 @@ export function parseArgs(argv) {
   return flags;
 }
 
+export const mailRecipientsFor = (env = process.env) => selectMailRecipients(env);
+
 export function mailEnvironmentNames(env = process.env) {
   if (!env.MAIL_PROVIDER?.trim()) return [];
   if (env.MAIL_PROVIDER.trim() === "none") return ["MAIL_PROVIDER"];
   return env.MAIL_PROVIDER?.trim() === "rer"
     ? ["MAIL_PROVIDER", "MAIL_FROM", "MAIL_RELAY_URL", "MAIL_API_KEY", ...(mailRecipientsFor(env) === "subscribers" ? ["MAIL_SUBSCRIBE_SITE_KEY"] : [])]
     : ["MAIL_FROM_ADDRESS", "MAIL_DKIM_SELECTOR", "MAIL_PROVIDER_API_KEY"];
-}
-
-// The relay mails the owner and the visitors who confirmed in its own mail, nobody else, so with MAIL_PROVIDER=rer
-// an unset MAIL_RECIPIENTS follows mail.sender's answer: its subscribe sitekey means subscribers, none means owner.
-// Every other provider keeps the ordinary default, any.
-export function mailRecipientsFor(env = process.env) {
-  const stated = optional(env.MAIL_RECIPIENTS);
-  if (stated !== undefined || optional(env.MAIL_PROVIDER) !== "rer") return stated ?? "any";
-  return optional(env.MAIL_SUBSCRIBE_SITE_KEY) ? "subscribers" : "owner";
 }
 
 // Provisioning alone never claims an owner, so it can run without the setup token.

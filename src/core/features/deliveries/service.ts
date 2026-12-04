@@ -3,13 +3,12 @@ import { resolveSlackWebhook } from "../../../../modules/integrations/slack/prot
 import { classifySlackIncomingWebhook } from "../../../../modules/integrations/slack/classify.ts";
 import { renderSubscriberSlackMessage } from "./slack-message";
 import { formatTime } from "../public-snapshot/format";
-import { lampConfig } from "../../../ext/config";
 import type { DeliveryChannel, DeliveryOutcome } from "../../shared/domain";
 import { createUlid, nowIso } from "../../shared/ids";
 import { parsePublishedComponentChanges } from "../../shared/incident-component-changes";
 import { renderNotificationUpdate } from "../../shared/update-renderer";
 import { impactLabel } from "../../shared/incident-impact";
-import { brandEmail, defaultEmailBranding, type EmailBranding } from "../../shared/email-branding";
+import { brandEmail, type EmailBranding } from "../../shared/email-branding";
 import { type MailMessage, type MailSender, type RelaySubscriberMail } from "../../platform/mail";
 import { hmacSha256 } from "../../platform/security/opaque-tokens";
 import { hasSafeWebhookDestination as isSafeWebhookDestination } from "../subscribers/destination";
@@ -108,7 +107,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; subscriberPostalAddress?: string; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; subscriberEmailPresentation: () => Promise<{ branding: EmailBranding; hasLogo: boolean; pageName: string; fromAddress: string }>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents },
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -219,7 +218,6 @@ export function createDeliveriesService(
     if (delivery.mailPayloadJson) {
       envelope = parseFrozenMailPayload(delivery.mailPayloadJson);
     } else {
-      const fromAddress = await configuredFromAddress();
       const links = relay ? null : await stableTokens(delivery.subscriberId);
       if (!relay && !links) {
         await repository.markOutcome(delivery.id, "suppressed", nowIso(), nowIso());
@@ -236,11 +234,11 @@ export function createDeliveriesService(
           : renderMaintenanceNotice(delivery);
       if (!rendered) throw permanentDeliveryError("This notification event has no supported rendered content.");
       const host = new URL(origin).host;
-      const pageName = options.pageName ? await options.pageName() : lampConfig.pageName;
       const statusUrl = new URL("/", origin).href;
-      const brand = options.emailBranding ? await options.emailBranding() : { branding: defaultEmailBranding, hasLogo: false };
-      const postalLine = brand.branding.postalLine || (relay ? options.subscriberPostalAddress : undefined);
-      const branded = brandEmail(rendered.email, { ...brand, branding: { ...brand.branding, postalLine }, pageName, fromAddress, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
+      const presentation = await options.subscriberEmailPresentation();
+      const { fromAddress } = presentation;
+      if (!fromAddress) throw new Error(MAIL_SENDER_UNAVAILABLE);
+      const branded = brandEmail(rendered.email, { ...presentation, origin, ...(manageUrl && unsubscribeUrl ? { subscriptionLinks: { manageUrl, unsubscribeUrl } } : {}) });
       const candidate: FrozenMailPayload = {
         // The relay names the sender (the company) and sets no Reply-To.
         frozenAt: nowIso(), from: relay ? fromAddress : branded.from, ...(branded.replyTo && !relay ? { replyTo: branded.replyTo } : {}), to: delivery.destination, subject: branded.subject,

@@ -53,3 +53,11 @@ The release shipping SUB-020 records MOVE-001 as changed. NOTIFY-017's release r
 ## Email branding profile
 
 NOTIFY-019's sample is display name “Acme status,” subject prefix `[Acme status]`, configured `Reply-To`, same-public-host logo with page-name alt text and a text part without image reference. Owner plain-text footer edits never remove appended unsubscribe/management/other required links or mandatory List headers. Settings, templates, page-data restore and API overrides preserve these guarantees; a logo URL at another host is refused. An optional postal-address line is suggested for CAN-SPAM-sensitive lists.
+
+## Business relay mail
+
+Native and packaged installations honor the same sender and recipient scope.
+Operators need current proof for the configured sender before reporting relay
+readiness. The incident composer must show whether subscriber email will go out
+and include the same company postal address readers receive. An installation
+used to prove inbox delivery must isolate the recorder from customer traffic.

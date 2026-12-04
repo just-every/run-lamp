@@ -24,34 +24,36 @@ export function healthServiceFor(bindings: AppBindings) {
   });
 }
 
-export type HealthBindings = Pick<AppBindings, "RER_DEPLOY_SOURCE" | "RER_DEPLOY_FINGERPRINT" | "RER_DEPLOY_VERSION" | "RER_VERSION"> & Partial<Pick<AppBindings, "DB" | "MAIL_RECIPIENTS">>;
+export type HealthBindings = Pick<AppBindings, "RER_DEPLOY_SOURCE" | "RER_DEPLOY_FINGERPRINT" | "RER_DEPLOY_VERSION" | "RER_VERSION">
+  & Partial<Pick<AppBindings, "DB" | "MAIL_RECIPIENTS" | "MAIL_FROM" | "MAIL_PROVIDER" | "MAIL_API_KEY" | "MAIL_RELAY_URL" | "MAIL_SUBSCRIBE_SITE_KEY">>;
 
-/** With relay subscribers (MAIL_RECIPIENTS=subscribers), whether the public page takes them yet: relay-waiting until the
- * relay answers that the company's domain is proved (checked every five minutes), then relay-ready. A set-up agent reads
- * it before its subscribe, confirm and update check; other mail modes answer nothing here. */
 async function subscriberMail(bindings: HealthBindings) {
-  if (bindings.MAIL_RECIPIENTS !== "subscribers" || !bindings.DB) return {};
-  const proved = await createRelayReadinessRepository(bindings.DB).proved().catch(() => undefined);
-  return { subscriberMail: proved === undefined ? "relay-unknown" : proved ? "relay-ready" : "relay-waiting" };
+  if (bindings.MAIL_RECIPIENTS !== "subscribers") return {};
+  const configured = bindings.MAIL_PROVIDER === "rer" && bindings.MAIL_API_KEY && bindings.MAIL_RELAY_URL && bindings.MAIL_SUBSCRIBE_SITE_KEY?.trim();
+  const state = bindings.DB && configured ? await createRelayReadinessRepository(bindings.DB).state(bindings.MAIL_FROM).catch(() => "unknown") : "unknown";
+  return { subscriberMail: state === "proved" ? "relay-ready" : state === "unproved" ? "relay-waiting" : "relay-unknown" };
 }
 
 export async function withWorkerHealthIdentity(response: Response, bindings: HealthBindings) {
-  const health = await response.json<object>();
-  // The Durable Object can still be serving from the preceding upload.
+  // A Durable Object serving the preceding upload can still report that upload's sender and release.
+  const { subscriberMail: _oldMail, ...health } = await response.json<{ subscriberMail?: string }>();
   return Response.json({
     ...health,
     buildVersion,
-    ...(response.ok ? deploymentHealth(bindings) : {}),
+    ...(response.ok ? { ...deploymentHealth(bindings), ...await subscriberMail(bindings) } : {}),
   }, response);
 }
 
-export async function answerHealth(bindings: HealthBindings, execution: Pick<ExecutionContext, "waitUntil">, service: HealthService = healthServiceFor(bindings as AppBindings)) {
-  const [health, schemaObservation, mail] = await Promise.all([service.check(), observeSchema(bindings.DB), subscriberMail(bindings)]);
+export async function probeWorkerHealth(bindings: HealthBindings, execution: Pick<ExecutionContext, "waitUntil">, service: HealthService = healthServiceFor(bindings as AppBindings)) {
+  const [health, schemaObservation] = await Promise.all([service.check(), observeSchema(bindings.DB)]);
   if (health.status === "ok") execution.waitUntil(service.publish());
   const ageMs = Math.max(0, Date.now() - Date.parse(schemaObservation.observedAt));
-  const payload = { ...health, buildVersion, schemaObservation: { ...schemaObservation, ageMs } };
-  return Response.json(health.status === "ok" ? { ...payload, ...mail, ...deploymentHealth(bindings) } : payload, {
+  return Response.json({ ...health, schemaObservation: { ...schemaObservation, ageMs } }, {
     status: health.status === "ok" ? 200 : 503,
     headers: { "Cache-Control": "no-store" },
   });
+}
+
+export async function answerHealth(bindings: HealthBindings, execution: Pick<ExecutionContext, "waitUntil">, service?: HealthService) {
+  return withWorkerHealthIdentity(await probeWorkerHealth(bindings, execution, service), bindings);
 }

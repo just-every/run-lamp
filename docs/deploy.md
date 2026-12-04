@@ -235,11 +235,11 @@ MAIL_API_KEY=…
 MAIL_SUBSCRIBE_SITE_KEY=…
 ```
 
-First check: `GET /health` on the app address reads `subscriberMail: "relay-ready"`.
-Then subscribe an address you own on the public page while signed out, press
-Confirm in the relay's mail, and publish an update with Email selected. Set-up
-agents follow [the recorder check](first-run.md#subscriber-mail-from-a-business).
-
+Check `subscriberMail` at `GET /health` on the app host for current relay
+readiness. To verify delivery, use an isolated test installation with the
+recorder as its only eligible recipient. Follow the
+[recorder check](first-run.md#subscriber-mail-from-a-business) before publishing
+or resolving a test incident.
 
 Lamp sends mail through SendGrid or Resend from an address on a domain you have
 authenticated there. Authenticate the exact domain of your sender address: for

@@ -343,10 +343,19 @@ export function createSubscribersService(
       return answer;
     },
     async checkRelayReadiness() {
-      if (!options.relay?.configured) return;
-      await repository.relayReadiness.record(await options.relay.takesSubscribers(), nowIso());
+      const relay = options.relay;
+      if (!relay?.configured || !relay.fromAddress) return;
+      const checkedAt = nowIso();
+      let proved: boolean;
+      try {
+        proved = await relay.takesSubscribers();
+      } catch (error) {
+        await repository.relayReadiness.record(relay.fromAddress, "unknown", checkedAt);
+        throw error;
+      }
+      await repository.relayReadiness.record(relay.fromAddress, proved ? "proved" : "unproved", checkedAt);
     },
-    relayTakesSubscribers: () => repository.relayReadiness.proved(),
+    relayTakesSubscribers: async () => await repository.relayReadiness.state(options.relay?.fromAddress) === "proved",
     async reconcileRelaySubscribers() {
       if (!options.relay?.configured) return;
       const failures: unknown[] = [];

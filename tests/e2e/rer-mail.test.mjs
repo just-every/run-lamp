@@ -1,3 +1,4 @@
+import { verifyRelayProofRefresh } from './helpers/relay-proof-refresh.mjs';
 import { submitPublicSubscription, submitPublicSubscriptionAt } from './helpers/public-subscribe-request.mjs';
 import { completeRoute } from './helpers/complete-route.mjs';
 import assert from 'node:assert/strict';
@@ -477,8 +478,8 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
     const { provider, ready, recipients } = configuration;
     const state = await mkdtemp(join(tmpdir(), 'synthetic-lamp-sender-'));
     const submissions = [], relayCalls = [], relayStates = new Map();
-    let relayDomainProved = false, relayBusy = false;
-    const runtime = new Miniflare(convertV4MiniflareOptions({
+    let relayDomainProved = false, relayBusy = false, relayOffline = false;
+    const workerOptions = {
       name: 'synthetic-lamp-sender', modules: true, script: built.outputFiles[0].text,
       port: 0, inspectorPort: 0, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'],
       bindings: { LAMP_PAGE_HOST: 'status.example.test', LAMP_APP_HOST: 'app.example.test', AUTH_ORIGIN: appOrigin,
@@ -499,6 +500,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           assert.equal(url.origin, 'https://relay.example.test');
           assert.equal(request.headers.get('Authorization'), 'Bearer synthetic-lamp-managed-key');
           relayCalls.push({ door: url.pathname.slice('/api/managed-mail/subscribers/'.length), body });
+          if (relayOffline) return new Response(null, { status: 503 });
           if (!relayDomainProved) return Response.json({ code: 'business_mail_subscribers_domain_unproved' }, { status: 409 });
           if (url.pathname.endsWith('/confirm') && relayBusy) return Response.json({ code: 'subscriber_confirm_busy' }, { status: 429, headers: { 'Retry-After': '7200' } });
           if (url.pathname.endsWith('/confirm')) return body.turnstileToken === 'synthetic-turnstile-pass' ? Response.json({ accepted: true }, { status: 202 }) : Response.json({ code: 'subscriber_check_failed' }, { status: 403 });
@@ -510,7 +512,8 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         submissions.push(body);
         return Response.json({ messageId: '<synthetic-lamp-sender-1@relay.example.test>' }, { status: 202 });
       },
-    }));
+    };
+    const runtime = new Miniflare(convertV4MiniflareOptions(workerOptions));
     try {
       const db = await runtime.getD1Database('DB');
       const execute = sql => db.batch(unstable_splitSqlQuery(sql).map(statement => db.prepare(statement)));
@@ -561,6 +564,12 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         await tick();
         assert.equal(await publicForm(), true, 'the page offers the form once the relay takes subscribers');
         assert.equal(await subscriberMailState(), 'relay-ready');
+        await verifyRelayProofRefresh({
+          db, subscriberMailState, publicForm, tick: () => raw('/__test/tick'),
+          setOffline: offline => { relayOffline = offline; },
+          submit: () => subscribe(reader, 'synthetic-turnstile-pass'),
+        });
+        assert.equal(confirms().length, 0, 'the public form refuses uncertain proof before contacting the relay');
         const challenge = await (await runtime.dispatchFetch(pageOrigin + '/subscribe/challenge', { headers: { Host: 'status.example.test', Accept: 'application/json' } })).json();
         assert.equal(challenge.siteKey, '1x00000000000000000000AA', 'the form renders the relay\'s widget');
         assert.equal(challenge.action, 'subscribe');
@@ -595,11 +604,15 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         const incidentResponse = await call('/api/app/incidents', { title: 'Synthetic payment delays', components: [{ componentId: component.id, state: 'Partially unavailable', relationship: 'Primary' }] });
         assert.equal(incidentResponse.status, 201); const incident = (await incidentResponse.json()).incident;
         const publish = async customerImpact => {
-          const saved = await call(`/api/app/incidents/${incident.id}/draft`, { lifecycle: 'Monitoring', affectedAudience: 'Payment customers', customerImpact, whatStillWorks: 'Balances remain readable.', details: 'Operators are restoring service.', nextUpdateAt: new Date(Date.now() + 3600000).toISOString() }, 'PUT');
+          const draft = { lifecycle: 'Monitoring', affectedAudience: 'Payment customers', customerImpact, whatStillWorks: 'Balances remain readable.', details: 'Operators are restoring service.', nextUpdateAt: new Date(Date.now() + 3600000).toISOString() };
+          const preview = await call(`/api/app/incidents/${incident.id}/draft/preview`, draft);
+          assert.equal(preview.status, 200, await preview.clone().text());
+          const saved = await call(`/api/app/incidents/${incident.id}/draft`, draft, 'PUT');
           assert.equal(saved.status, 200, await saved.clone().text());
           const published = await call(`/api/app/incidents/${incident.id}/publish`, { channels: ['email'] });
           assert.equal(published.status, 200, await published.clone().text());
           await tick();
+          return (await preview.json()).preview.email;
         };
         await publish('Synthetic payments are slow.');
         assert.equal(relayCalls.filter(row => row.door === 'send').length, 0, 'an unconfirmed address is sent nothing');
@@ -608,10 +621,16 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']], 'the relay\'s confirmation makes the address active');
         // The confirmed subscriber gets the next update, through the relay's subscriber door, with no Lamp unsubscribe link and
         // no thread to a first update nobody was sent.
-        await publish('Synthetic payments are delayed.');
+        const preview = await publish('Synthetic payments are delayed.');
         const sends = relayCalls.filter(row => row.door === 'send');
         assert.equal(sends[0]?.body.inReplyTo, undefined);
         assert.deepEqual(sends.map(row => row.body.to), [reader], 'only the confirmed address is sent the update');
+        assert.equal(preview.deliverySuppressed, false, 'the composer shows subscriber mail is enabled');
+        assert.equal(preview.from, 'status@example.test');
+        assert.equal(sends[0].body.from, undefined, 'the relay selects the sender from the installation credential');
+        assert.equal(preview.subject, sends[0].body.subject);
+        assert.equal(preview.plainText, sends[0].body.text.split('\n\nReturn to status:')[0]);
+        assert.ok(preview.html.includes('1 Recorder Road, Brisbane'));
         assert.ok(sends[0].body.text.includes('Synthetic payments are delayed.'));
         assert.ok(sends[0].body.text.includes('1 Recorder Road, Brisbane'));
         assert.ok(sends[0].body.html.includes('1 Recorder Road, Brisbane'));
@@ -644,6 +663,10 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           { method: 'POST', headers: visitor, body: new URLSearchParams({ incidentId: incident.id, channel: 'email', email: 'follower@example.test' }) });
         assert.equal(follow.status, 503);
         assert.equal((await listed()).length, 2);
+        await runtime.setOptions(convertV4MiniflareOptions({ ...workerOptions,
+          bindings: { ...workerOptions.bindings, MAIL_FROM: 'rotated@example.test' } }));
+        assert.equal(await subscriberMailState(), 'relay-unknown', 'a different deployed sender needs its own observation');
+        assert.equal((await subscribe(reader, 'synthetic-turnstile-pass')).status, 409);
         continue;
       }
       const before = await live();

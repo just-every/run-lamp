@@ -62,7 +62,7 @@ const dueSql = `
     EXISTS(SELECT 1 FROM subscribers WHERE state='pending' AND channel='email') AS relaySubscribers,
     (EXISTS(SELECT 1 FROM subscribers WHERE state='active' AND channel='email')
       AND NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-active-check' AND checked_at>?12)) AS relayActive,
-    NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12) AS relayReadiness,
+    NOT EXISTS(SELECT 1 FROM setup_readiness WHERE step='relay-subscribers' AND checked_at>?12 AND checked_at<=?9) AS relayReadiness,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason IN ('held for Sorry cutover','held for Business cutover')
       AND created_at<?8) AS heldExpiry,
     EXISTS(SELECT 1 FROM subscribers WHERE state='deactivated' AND deactivation_reason='held for page data confirmation'

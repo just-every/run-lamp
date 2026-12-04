@@ -131,6 +131,11 @@
         "name": "rer-entry.js",
         "type": "esm",
         "path": "scripts/delivery/rer-entry.template.mjs"
+      },
+      {
+        "name": "mail-recipients.mjs",
+        "type": "esm",
+        "path": "scripts/delivery/mail-recipients.mjs"
       }
     ]
   },
