@@ -4,6 +4,7 @@ import { createUlid, nowIso } from "../../shared/ids";
 import type { ComponentGroupInput, ComponentHistoryCorrectionInput, ComponentInput, ComponentUpdateInput, ComponentGroupUpdateInput } from "../../shared/schemas";
 
 import type { HistoryCursor, CorrectionCursor, ComponentClaimEventInput, ComponentHistoryCorrection, ComponentHistoryEntry, ComponentRepository, ComponentStateHistoryInput, StateClaimCause, StoredComponent, StoredComponentGroup } from "./repository";
+import type { StandingClaimPolicy } from "./repository";
 import { defaultComponentEvents, type ComponentEvents } from "./events";
 
 export type ComponentView = StoredComponent & {
@@ -20,9 +21,12 @@ export type ComponentHistoryView = {
   correctionsPage: { limit: number; nextCursor: string | null };
 };
 
+export class StandingClaimRevisionConflict extends Error {}
+
 export interface ComponentsService {
   move(kind: "components" | "groups", id: string, direction: "up" | "down", expectedIds: string[], groupId: string | null, scope?: "page"): Promise<void>;
   list(): Promise<ComponentView[]>;
+  standingClaimRevisions(componentId?: string): Promise<Map<string, string>>;
   listGroups(): Promise<StoredComponentGroup[]>;
   history(componentId: string, page?: { limit: number; history: HistoryCursor | null; corrections: CorrectionCursor | null }): Promise<ComponentHistoryView | null>;
   get(componentId: string): Promise<ComponentView | null>;
@@ -32,7 +36,7 @@ export interface ComponentsService {
   createGroup(input: ComponentGroupInput): Promise<{ id: string; name: string; displayOrder: number }>;
   updateGroup(groupId: string, input: ComponentGroupUpdateInput): Promise<boolean>;
   removeGroup(groupId: string, operatorId: string): Promise<boolean>;
-  setStandingClaim(componentId: string, state: ComponentState | null, operatorId: string): Promise<ComponentView | null>;
+  setStandingClaim(componentId: string, state: ComponentState | null, operatorId: string, policy?: StandingClaimPolicy): Promise<ComponentView | null>;
   correctHistory(componentId: string, input: ComponentHistoryCorrectionInput, operatorId: string): Promise<void>;
   canReconstructHistoricalState(componentId: string, instant: string): Promise<boolean>;
   incidentClaimStateAt(componentId: string, incidentId: string, instant: string): Promise<ComponentState | null>;
@@ -102,6 +106,7 @@ export function createComponentsService(
     async listGroups() {
       return repository.listGroups();
     },
+    standingClaimRevisions: (componentId) => repository.standingClaimRevisions(componentId),
     async history(componentId, page = { limit: 50, history: null, corrections: null }) {
       if (!await repository.findComponent(componentId)) return null;
       const [history, corrections, ranges] = await Promise.all([
@@ -168,21 +173,26 @@ export function createComponentsService(
       if (removed) await onPublicDataChanged();
       return removed;
     },
-    async setStandingClaim(componentId, state, operatorId) {
+    async setStandingClaim(componentId, state, operatorId, policy) {
       const component = await repository.findComponent(componentId);
       if (!component) return null;
 
       const timestamp = nowIso();
-      await repository.replaceStandingClaim({
+      const { changed, transition } = await repository.replaceStandingClaim({
         id: createUlid(),
         componentId,
         state,
         operatorId,
         createdAt: timestamp,
         updatedAt: timestamp,
+        policy,
         event: { id: createUlid(), componentId, causeType: "standing-claim", causeId: null, state, changedAt: timestamp, createdAt: timestamp, updatedAt: timestamp },
       });
-      await recomputePublicState(componentId, { type: "standing-claim", id: null, operatorId });
+      if (!changed) {
+        if (policy) throw new StandingClaimRevisionConflict();
+        return null;
+      }
+      if (transition) await events.componentStatusChanged({ componentId, previousState: transition.previousState, state: transition.newState, changedAt: timestamp, cause: "standing-claim" });
       await onPublicDataChanged();
       return toView(repository, { ...component, groupName: null });
     },

@@ -14,6 +14,30 @@
     {
       "id": "0095_terminal_link_mailbox.sql",
       "buyerSteps": "Apply after 0094 before starting the Worker."
+    },
+    {
+      "id": "0096_agent_door.sql",
+      "buyerSteps": "Create the agent policy, approvals, audit, decision relay and replay tables."
+    },
+    {
+      "id": "0097_business_settings.sql",
+      "buyerSteps": "Store signed Business settings and the installation pairing."
+    },
+    {
+      "id": "0098_business_people.sql",
+      "buyerSteps": "Bind Business people to existing native operator identities."
+    },
+    {
+      "id": "0099_business_retired.sql",
+      "buyerSteps": "Retain value-free suppression for erased Business roster entries."
+    },
+    {
+      "id": "0100_maintenance_sms_policy.sql",
+      "buyerSteps": "Persist SMS eligibility for maintenance notices."
+    },
+    {
+      "id": "0101_agent_erasure_checkpoint.sql",
+      "buyerSteps": "Fence erased operator evidence and retain the archive checkpoint."
     }
   ],
   "breaking": false,

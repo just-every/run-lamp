@@ -8,7 +8,7 @@ export function isRerBookkeepingTable(name) {
   const normalized = name.toLowerCase();
   // Older portability schemas also have bookkeeping without the leading underscore.
   return normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
-    || normalized === "oa_owner_email_changes"
+    || normalized === "oa_owner_email_changes" || normalized === "agent_door_replay_aliases"
     || normalized.startsWith("_rer_") || normalized.startsWith("rer_portability_");
 }
 
@@ -33,6 +33,7 @@ export async function readArchive(input) {
   for (const table of entities.tables) {
     if (typeof table?.name !== "string" || !table.name || names.has(table.name) || !Array.isArray(table.dependsOn) || table.dependsOn.some((name) => typeof name !== "string") || !Array.isArray(table.rows)) throw new Error("The export has an invalid or duplicate D1 table record.");
     names.add(table.name);
+    if (table.name.toLowerCase() === "agent_door_replay_aliases" && table.rows.length) throw new Error("An archive cannot carry installation-private agent replay aliases.");
     let columns;
     for (const row of table.rows) {
       if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error(`Invalid row in ${table.name}.`);

@@ -91,7 +91,7 @@ export function registerOperatorRoutes(app:Hono<AppEnv>,auth:()=>OperatorAuth,pu
       ? await auth().cancelInvitation(request,id.data)
       : await auth().setOperatorStatus(request,id.data,'inactive');
     if(!before||target.status!=='inactive'||target.version!==before.version+(before.status==='inactive'?0:1))throw new AuthError('authority_changed',409);
-    const publicAutomationChanged=await repository.erase(target,c.get('operatorSession'));
+    const publicAutomationChanged=await repository.erase(target,c.get('operatorSession'),c.env.SESSION_SECRET!);
     if(publicAutomationChanged)await options.onErased?.();return c.body(null,204);
   });
 }

@@ -33,6 +33,7 @@ export const PAGE_DATA_TABLES = [
   { table: "vendor_dependencies", order: ["id"] },
   { table: "vendor_evidence", order: ["id"] },
   { table: "maintenance", order: ["id"] },
+  { table: "maintenance_sms_disabled", order: ["maintenance_id"] },
   { table: "maintenance_components", order: ["id"] },
   { table: "maintenance_notices", order: ["id"] },
   { table: "import_maintenance_updates", order: ["id"] },
@@ -102,7 +103,7 @@ export const pageDataFileSchema = z.object({
   }).strict(),
   statusPageLogos: z.array(pageDataLogoSchema.extend({ path: statusPagePathSchema }).strict()).max(12).optional(),
   people: z.array(z.object({ email: z.string().min(3).max(320), displayName: z.string().min(1).max(120) }).strict()),
-  records: z.object(Object.fromEntries(PAGE_DATA_TABLES.map(({ table }) => [table, z.array(row)])) as Record<PageDataTable, z.ZodArray<typeof row>>).partial({ incident_impact_changes: true, incident_templates: true, incident_template_components: true, incident_subscriptions: true, incident_follow_settings: true, status_pages: true, incident_status_pages: true, maintenance_status_pages: true, vendor_dependencies: true, vendor_source_reads: true, vendor_evidence: true }).strict(),
+  records: z.object(Object.fromEntries(PAGE_DATA_TABLES.map(({ table }) => [table, z.array(row)])) as Record<PageDataTable, z.ZodArray<typeof row>>).partial({ incident_impact_changes: true, incident_templates: true, incident_template_components: true, incident_subscriptions: true, incident_follow_settings: true, status_pages: true, incident_status_pages: true, maintenance_status_pages: true, maintenance_sms_disabled: true, vendor_dependencies: true, vendor_source_reads: true, vendor_evidence: true }).strict(),
   // Files from earlier Lamp releases have none; see integrity.ts.
   integrity: z.object({ algorithm: z.literal("HMAC-SHA256"), value: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict().optional(),
 }).strict();

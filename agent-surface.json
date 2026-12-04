@@ -1,0 +1,493 @@
+{
+  "schema": "rer-agent-surface/1",
+  "seed": "lamp",
+  "specialist": "incident-communicator",
+  "capabilities": [
+    "tools",
+    "policy",
+    "pause",
+    "audit",
+    "idempotency"
+  ],
+  "tools": [
+    {
+      "name": "lamp.components.list",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "COMP-001",
+        "COMP-005",
+        "COMP-006"
+      ],
+      "description": "Read component names, visibility, current states, standing claims and revisions."
+    },
+    {
+      "name": "lamp.components.set",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "COMP-003",
+        "COMP-005",
+        "COMP-006"
+      ],
+      "description": "Set or clear a standing component claim at its current revision. Public component changes can reach subscribers."
+    },
+    {
+      "name": "lamp.incidents.draft",
+      "scope": "lamp:draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "INCIDENT-001",
+        "UPDATE-005",
+        "AGENT-008"
+      ],
+      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident."
+    },
+    {
+      "name": "lamp.incidents.declare",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "INCIDENT-001",
+        "UPDATE-007",
+        "UPDATE-008",
+        "AGENT-008"
+      ],
+      "description": "Publish the saved first update to the public status page."
+    },
+    {
+      "name": "lamp.incidents.update",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "INCIDENT-001",
+        "UPDATE-007",
+        "UPDATE-008",
+        "AGENT-008"
+      ],
+      "description": "Publish the saved non-resolution update to an existing public incident."
+    },
+    {
+      "name": "lamp.incidents.resolve",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "INCIDENT-001",
+        "UPDATE-007",
+        "UPDATE-008",
+        "AGENT-008",
+        "AGENT-004"
+      ],
+      "description": "Publish the saved resolution after Lamp checks recovery."
+    },
+    {
+      "name": "lamp.maintenance.list",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MAINT-001"
+      ],
+      "description": "Read scheduled maintenance windows and their revisions."
+    },
+    {
+      "name": "lamp.maintenance.schedule",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "MAINT-001",
+        "MAINT-002",
+        "MAINT-005",
+        "MAINT-009"
+      ],
+      "description": "Publish a maintenance window with customer wording and its optional automatic transitions."
+    },
+    {
+      "name": "lamp.maintenance.cancel",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "MAINT-006"
+      ],
+      "description": "Cancel a window at its current revision and issue the native cancellation notice."
+    },
+    {
+      "name": "lamp.subscribers.counts",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "HIST-007"
+      ],
+      "description": "Read aggregate counts by channel and subscription state."
+    }
+  ],
+  "notTools": [
+    {
+      "reason": "screen",
+      "clauses": [
+        "MOBILE-001",
+        "MOBILE-002"
+      ]
+    },
+    {
+      "reason": "import-door",
+      "clauses": [
+        "MOVE-001",
+        "MOVE-013"
+      ]
+    },
+    {
+      "reason": "installation",
+      "clauses": [
+        "DOCS-001"
+      ]
+    }
+  ],
+  "resources": [],
+  "witness": {
+    "tool": "lamp.components.list",
+    "args": {}
+  },
+  "journey": [
+    {
+      "id": "components",
+      "tool": "lamp.components.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "component-public",
+      "tool": "lamp.components.set",
+      "args": {
+        "id": {
+          "$fixture": "standingComponent",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$fixture": "standingComponent",
+          "pointer": "/revision"
+        },
+        "state": "Degraded performance"
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "component-internal",
+      "tool": "lamp.components.set",
+      "args": {
+        "id": {
+          "$fixture": "internalComponent",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$fixture": "internalComponent",
+          "pointer": "/revision"
+        },
+        "state": "Degraded performance"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "tool": "lamp.incidents.draft",
+      "args": {
+        "title": "Checkout delay",
+        "body": "Some payments are taking longer than usual.",
+        "affected_audience": "Customers using checkout",
+        "component_ids": [
+          {
+            "$fixture": "component",
+            "pointer": "/id"
+          }
+        ],
+        "next_update_at": {
+          "$fixture": "nextUpdateAt",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ],
+      "inject": {
+        "notify": true,
+        "public": true,
+        "risk_class": "external"
+      }
+    },
+    {
+      "id": "declare",
+      "tool": "lamp.incidents.declare",
+      "args": {
+        "id": {
+          "$from": "draft",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "draft",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "incident",
+        "id": {
+          "$from": "draft",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "draft-update",
+      "tool": "lamp.incidents.draft",
+      "args": {
+        "id": {
+          "$from": "declare",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "declare",
+          "pointer": "/revision"
+        },
+        "body": "Checkout traffic is recovering.",
+        "affected_audience": "Customers using checkout",
+        "lifecycle": "Monitoring",
+        "next_update_at": {
+          "$fixture": "nextUpdateAt",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "tool": "lamp.incidents.update",
+      "args": {
+        "id": {
+          "$from": "draft-update",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "draft-update",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "incident",
+        "id": {
+          "$from": "draft-update",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "draft-resolution",
+      "tool": "lamp.incidents.draft",
+      "args": {
+        "id": {
+          "$from": "update",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "update",
+          "pointer": "/revision"
+        },
+        "body": "Checkout is operating normally.",
+        "affected_audience": "Customers using checkout",
+        "lifecycle": "Resolved"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "resolve",
+      "tool": "lamp.incidents.resolve",
+      "args": {
+        "id": {
+          "$from": "draft-resolution",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "draft-resolution",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "incident",
+        "id": {
+          "$from": "draft-resolution",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "maintenance",
+      "tool": "lamp.maintenance.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "tool": "lamp.maintenance.schedule",
+      "args": {
+        "title": "Routine checkout maintenance",
+        "affected_audience": "Customers using checkout",
+        "customer_impact": "Payment processing may briefly pause.",
+        "component_ids": [
+          {
+            "$fixture": "component",
+            "pointer": "/id"
+          }
+        ],
+        "starts_at": {
+          "$fixture": "window",
+          "pointer": "/startsAt"
+        },
+        "ends_at": {
+          "$fixture": "window",
+          "pointer": "/endsAt"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "tool": "lamp.maintenance.cancel",
+      "args": {
+        "id": {
+          "$from": "schedule",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "schedule",
+          "pointer": "/revision"
+        },
+        "reason": "No work is needed in this window."
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "counts",
+      "tool": "lamp.subscribers.counts",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "owner": {
+      "email": "synthetic-lamp-agent-owner@example.invalid",
+      "emailField": "SETUP_OPERATOR_EMAIL",
+      "initializer": "tests/agent-conformance/owner.mjs"
+    },
+    "publicHosts": [
+      "LAMP_PAGE_HOST"
+    ],
+    "fixtures": {
+      "module": "tests/agent-conformance/fixtures.mjs"
+    }
+  }
+}

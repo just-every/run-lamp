@@ -180,14 +180,14 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     const settings = await pageSettings.get();
     if (!settings) throw new Error("Page settings are not configured.");
     return { ...brandEmail(email, { branding: settings.emailBranding, pageName: settings.pageName, fromAddress: settings.mailFromAddress, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), hasLogo: Boolean(settings.logoKey), displayBody }), deliverySuppressed: local || !mail.configured, deliveryNotice: local || isLoopbackHostname(new URL(authOrigin(bindings)).hostname) ? "This computer does not send email. A hosted page uses your sender address." : "Email is not set up. This preview will not be sent." };
-  }, afterPublished: async (update) => {
+  }, afterPublished: async (update, agentPublication) => {
     const results = await Promise.allSettled([
       // Inline publication shares the durable retry eligibility and outbox
       // wakeup used by Cron and Queue; it cannot spend an early retry.
       notificationOrigin(bindings).then(origin => deliveries.dispatchEvent(update.id, origin)),
-      channels.dispatchPending(),
-      social.dispatchPending(),
-      sms.dispatchPending(),
+      // Agent admission applies to this update's delivery. Cron handles
+      // unrelated pending messages and captured component notifications.
+      ...(!agentPublication ? [channels.dispatchPending(), social.dispatchPending(), sms.dispatchPending()] : []),
       responders.dispatchPublication(update.id).catch(() => { console.error("Lamp could not finish a responder note receipt."); }),
     ]);
     const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
@@ -221,7 +221,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       ...notificationPublicationStatements(bindings.DB, { eventId: input.eventId, eventType: "maintenance-notice", maintenanceId: input.maintenanceId, componentIds: input.componentIds, channels: ["email", "webhook"], queuedAt: input.queuedAt, recipientScope: input.recipientScope, previousEventIds: input.previousEventIds }),
       ...channels.maintenanceStatements(input),
       ...(input.social ? social.maintenanceStatements(input) : []),
-      ...sms.publicationStatements({...input,kind:"maintenance-notice"}),
+      ...(input.sms ? sms.publicationStatements({...input,kind:"maintenance-notice"}) : []),
     ],
   }, extensions.maintenanceRemindersPolicy,
   async ({ maintenanceId, endsAt }) => deliveries.queueOperatorAlert({ eventId: `maintenance-overrun/${maintenanceId}/${endsAt}`, title: "Lamp maintenance is running longer than planned", text: `Maintenance ${maintenanceId} is still in progress more than fifteen minutes after its scheduled end.` }),

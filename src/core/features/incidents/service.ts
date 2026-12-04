@@ -40,6 +40,8 @@ export interface IncidentView extends StoredIncident, CommunicationOwnership {
 }
 
 export class InvalidIncidentUpdateError extends Error {}
+export class IncidentReviewRequiredError extends Error {}
+export class IncidentPublicationAuthorityError extends Error {}
 
 export type IncidentComponentChange =
   | { action: "attach"; componentId: string; state: ComponentState; relationship: "Primary" | "Dependent" }
@@ -56,6 +58,7 @@ export interface IncidentComponentChangePreview {
 }
 
 interface PublishInput {
+  agentPublication?: IncidentPublishRecord["agentPublication"];
   channels: UpdateChannel[];
   publishedAt?: string;
   componentStates?: Record<string, IncidentClaimState>;
@@ -74,11 +77,11 @@ export interface IncidentsService extends IncidentTemplateService {
   listPage(query: IncidentPageQuery): Promise<{ incidents: IncidentView[]; total: number; activeTotal: number; resolvedTotal: number; limit: number; nextCursor: string | null }>;
   get(incidentId: string): Promise<IncidentView | null>;
   recoveryCheck(incidentId: string): Promise<RecoveryCheck | null>;
-  saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string): Promise<StoredIncidentDraft | null>;
+  saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: boolean): Promise<StoredIncidentDraft | null>;
   preview(incidentId: string, input: IncidentDraftInput): Promise<RenderedIncidentUpdate | null>;
   /** The first update of an incident that is not created yet, as it would publish. */
   previewNew(input: { title: string; components: Array<{ componentId: string; state: IncidentClaimState }>; update: IncidentFirstUpdateInput }): Promise<RenderedIncidentUpdate>;
-  create(input: { title: string; openedAt?: string; components: Array<{ componentId: string; state: ComponentState; relationship: "Primary" | "Dependent" }>; update?: IncidentFirstUpdateInput; pagePaths?: string[] }, operatorId: string): Promise<IncidentView>;
+  create(input: { title: string; openedAt?: string; components: Array<{ componentId: string; state: ComponentState; relationship: "Primary" | "Dependent" }>; update?: IncidentFirstUpdateInput; pagePaths?: string[] }, operatorId: string, agentDraft?: boolean): Promise<IncidentView>;
   publish(incidentId: string, operatorId: string, input: PublishInput): Promise<StoredIncidentUpdate | null>;
   rewordUpdate: IncidentRepository["rewordUpdate"];
   finishReword(): Promise<void>;
@@ -89,7 +92,7 @@ export interface IncidentsService extends IncidentTemplateService {
   addInternalNote(incidentId: string, body: string, operatorId: string): Promise<boolean>;
   publishDue(now?: string): Promise<{ published: string[]; heldForReview: string[]; heldForRecovery: string[] }>;
   delete(incidentId: string, reason: string, operatorId: string): Promise<string | null>;
-  finishPublication(update: StoredIncidentUpdate, publicEvent?: boolean): Promise<void>;
+  finishPublication(update: StoredIncidentUpdate, publicEvent?: boolean, agentPublication?: boolean): Promise<void>;
   finishDeletion(incidentId: string, operatorId: string, deletedAt: string): Promise<void>;
 }
 
@@ -103,7 +106,7 @@ export interface IncidentRuntimeHooks {
   trafficRecovery?: (check: RecoveryCheck) => Promise<RecoveryCheck>;
   events?: Pick<LampEventDispatcher, "incidentOpened" | "incidentUpdatePublished" | "incidentResolved">;
   /** After publication: dispatch its durable subscriber and channel notifications. */
-  afterPublished?: (update: StoredIncidentUpdate) => Promise<void>;
+  afterPublished?: (update: StoredIncidentUpdate, agentPublication: boolean) => Promise<void>;
   formatPreviewEmail?: (email: RenderedIncidentUpdate["email"], displayBody: string) => Promise<RenderedIncidentUpdate["email"]>;
   formatPreviewTimestamp?: (timestamp: string) => Promise<{ offset: string; name: string }>;
 }
@@ -160,11 +163,11 @@ export function createIncidentsService(
     return { pagePaths, firstPublication: !hasPublished, publicHidden: !pagePaths.includes("public") };
   };
 
-  const finishPublication = async (update: StoredIncidentUpdate, publicEvent?: boolean) => {
+  const finishPublication = async (update: StoredIncidentUpdate, publicEvent?: boolean, agentPublication = false) => {
     publicEvent ??= await repository.isPublic(update.incidentId);
     if (publicEvent && !update.isRetroactive) await componentsService.announceCommittedTransitions(update.componentSnapshot.flatMap(component => component.componentId ? [component.componentId] : []), update.incidentId, update.publishedAt, update.createdAt);
     await onPublicDataChanged();
-    if (publicEvent) await runtime.afterPublished?.(update);
+    if (publicEvent) await runtime.afterPublished?.(update, agentPublication);
   };
 
   const finishDeletion = async (incidentId: string, operatorId: string, deletedAt: string) => {
@@ -175,10 +178,11 @@ export function createIncidentsService(
     await onPublicDataChanged();
   };
   const commitPublication = async (incidentId: string, operatorId: string, input: PublishInput, scheduled: boolean, observeGeneration: boolean) => {
-    if (!input.automation && !await repository.canPublish(operatorId)) throw new Error("Your role does not permit publication.");
+    if (!input.automation && !await repository.canPublish(operatorId)) throw new IncidentPublicationAuthorityError("Your role does not permit publication.");
     const [incident, draft, baselineComponents] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
     if (!incident || !draft) return null;
     if (input.expectedVersion.split(":")[0] !== draft.id) throw new DraftConflictError();
+    if (input.agentPublication && input.agentPublication.draftUpdatedAt !== draft.updatedAt) throw new DraftConflictError();
     const selection = await publicationSelection(incident, draft, input.pagePaths);
     const requestedChoices = new Map<string, IncidentComponentChoice>(draft.componentChanges.map(change => [change.componentId, change]));
     for (const [componentId, state] of Object.entries(input.componentStates ?? {})) requestedChoices.set(componentId, { ...requestedChoices.get(componentId), componentId, state });
@@ -187,7 +191,7 @@ export function createIncidentsService(
     assertPublishableDraft(draft, components);
     const requiresReview = reviewPolicy.requiresReview({ authorOperatorId: draft.authorOperatorId, draft: { ...draft, componentChanges: stagedChanges } });
     if (requiresReview && JSON.stringify(stagedChanges) !== JSON.stringify(draft.componentChanges)) throw new DraftConflictError("Save and review these component states before publishing.");
-    if (requiresReview && !draft.reviewedAt) throw new Error("This update requires review by another operator.");
+    if (requiresReview && !draft.reviewedAt) throw new IncidentReviewRequiredError("This update requires review by another operator.");
     if (!publicationStatements) throw new Error("Incident publication requires the notification transaction wiring.");
     const timestamp = nowIso();
     let recovery: IncidentPublishRecord["recovery"];
@@ -246,7 +250,7 @@ export function createIncidentsService(
     const historyEntries: ComponentStateHistoryInput[] = isRetroactive && !selection.publicHidden
       ? (await Promise.all(claimEvents.map((claimEvent) => componentsService.prepareHistoricalStateTransitions({ componentId: claimEvent.componentId, cause: { type: "incident", id: incidentId, operatorId }, claimEvent })))).flat()
       : [];
-    const record: IncidentPublishRecord = { id: draft.id, incidentId, ...selection, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateAt: draft.lifecycle === "Resolved" ? null : draft.nextUpdateAt, publishedAt, isRetroactive, authorOperatorId: operatorId, correctsUpdateId: draft.correctsUpdateId, peakImpact, createdAt: timestamp, updatedAt: timestamp, components, baselineComponents, stagedChanges, componentChanges, componentSnapshot, claimEventCounts, claimEvents, historyEntries, recovery, automation: input.automation };
+    const record: IncidentPublishRecord = { id: draft.id, incidentId, ...selection, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateAt: draft.lifecycle === "Resolved" ? null : draft.nextUpdateAt, publishedAt, isRetroactive, authorOperatorId: operatorId, correctsUpdateId: draft.correctsUpdateId, peakImpact, createdAt: timestamp, updatedAt: timestamp, components, baselineComponents, stagedChanges, componentChanges, componentSnapshot, claimEventCounts, claimEvents, historyEntries, recovery, automation: input.automation, agentPublication: input.agentPublication };
     const channels = isRetroactive || hasRetroactiveUpdate ? [] : input.channels;
     const recipientStatements = selection.publicHidden ? [] : await publicationStatements.forIncidentUpdate({ updateId: record.id, incidentId, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), channels, queuedAt: publishedAt });
     // The object store can outlive a restored or reset D1 generation counter.
@@ -353,7 +357,7 @@ export function createIncidentsService(
       const incident = await repository.findIncident(incidentId);
       return incident ? toIncidentView(repository, incident, updateDuePolicy.leadMinutes()) : null;
     },
-    async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId) {
+    async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId, agentDraft) {
       const [incident, currentDraft, currentComponents] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
       if (!incident) return null;
       const componentChanges = await stageComponentChoices(input.componentChanges ?? currentDraft?.componentChanges ?? [], currentDraft?.componentChanges ?? [], currentComponents, componentsService);
@@ -368,7 +372,7 @@ export function createIncidentsService(
         createdAt: timestamp,
         updatedAt: timestamp,
       };
-      await repository.upsertDraft(draft, expectedVersion);
+      await repository.upsertDraft(draft, expectedVersion, agentDraft);
       return draft;
     },
     async preview(incidentId, input) {
@@ -412,7 +416,7 @@ export function createIncidentsService(
       rendered.email = await previewEmail({ ...renderInput, incidentImpact: incidentImpact(null, null, components.map(component => component.state)).effectiveImpact }, time?.name);
       return rendered;
     },
-    async create(input, operatorId) {
+    async create(input, operatorId, agentDraft) {
       if (!input.title.trim() || input.title.length > 250) throw new Error("Incident title is required and must be at most 250 characters.");
       if (!input.components.length) throw new Error("Attach at least one component to an incident.");
       const pagePaths = input.pagePaths ?? ["public"];
@@ -424,7 +428,7 @@ export function createIncidentsService(
       const components = matched.map(({ claim, component }) => ({ id: createUlid(), incidentId: id, componentId: claim.componentId, componentName: component!.name, state: claim.state, relationship: claim.relationship, createdAt: timestamp, updatedAt: timestamp }));
       // The first update written beside the title becomes the incident's saved draft; publication still checks it (UPDATE-001).
       const update = input.update ?? { lifecycle: "Investigating", affectedAudience: "", customerImpact: "", whatStillWorks: "", details: "", nextUpdateAt: null };
-      const reference = await repository.create({ id, title: input.title.trim(), lifecycle: "Investigating", openedAt, resolvedAt: null, createdByOperatorId: operatorId, deletedAt: null, deletionReason: null, publicHidden, createdAt: timestamp, updatedAt: timestamp }, components, { id: createUlid(), incidentId: id, ...update, nextUpdateAt: update.lifecycle === "Resolved" ? null : update.nextUpdateAt, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp }, pagePaths);
+      const reference = await repository.create({ id, title: input.title.trim(), lifecycle: "Investigating", openedAt, resolvedAt: null, createdByOperatorId: operatorId, deletedAt: null, deletionReason: null, publicHidden, createdAt: timestamp, updatedAt: timestamp }, components, { id: createUlid(), incidentId: id, ...update, nextUpdateAt: update.lifecycle === "Resolved" ? null : update.nextUpdateAt, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp }, pagePaths, agentDraft);
       if (!publicHidden) await runtime.events?.incidentOpened({ incidentId: id, reference, openedAt });
       return (await this.get(id))!;
     },

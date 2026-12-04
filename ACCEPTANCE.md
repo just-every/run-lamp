@@ -8,10 +8,10 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 66 | 124 | 51 | 241 |
-| Agent surface | 0 | 0 | 5 | 5 |
+| Core | 66 | 125 | 50 | 241 |
+| Agent surface | 0 | 2 | 3 | 5 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 66 | 124 | 56 | 246 |
+| Full target | 66 | 127 | 53 | 246 |
 
 Judged from the code and tests at commit `d116690d2db42e82ef085086429887f2a1c28839` (30 October 2026). Field proof register: 19 rows; 0 passed, 0 failed, 19 not run.
 
@@ -3000,7 +3000,7 @@ Core · target · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGEN
 5. Rule edits appear in the audit view with actor and time.
 
 **Evidence.** `tests/e2e/channels-and-presets.test.mjs` (AUTO-001 INTAKE-014 INTAKE-011 INTAKE-010 INTAKE-009 INTAKE-008 INTAKE-005 INTAKE-006 INTAKE-007 UPTIME-008 UPTIME-009 — Connect monitors, review private alert drafts, publish and recover with durable integration evidence; delivery shard), loading `tests/e2e/helpers/automation-rules-flow.mjs` (automationRulesFlow) and `tests/e2e/helpers/automation-rules-browser-flow.mjs` (automationRulesBrowserFlow). The native intake and operator journeys prove default and explicit draft silence; immediate configured claims and recovery without updates or subscriber deliveries; saved firing and Resolved template fields and selected channels exactly once through UPDATE-008 despite alert and Queue redelivery; private rule and approving-owner attribution; a working link from the incident timeline to the causing alert; and rule edits in the audit view with actor and time. Settings values survive reload, invalid approval and incomplete templates are refused, source erasure releases claims, and durable publication retries resume through Cron.
-**Gap.** Agent calls still need server-computed standard, live and external classes, company-policy decisions and agent-for-person attribution under BASE-AGENT-006, BASE-AGENT-007 and BASE-AGENT-008. The held Base pin has no company-policy decision API. Agent automation stays unavailable; owner and admin approval remains the conservative default. SURFACE-002 and SURFACE-003 retain these inherited duties.
+**Gap.** Agent calls still need server-computed standard, live and external classes, company-policy decisions and agent-for-person attribution under BASE-AGENT-006, BASE-AGENT-007 and BASE-AGENT-008. Agent intake automation and company-rule evaluation through MCP remain open; owner and admin approval remains the conservative default. SURFACE-002 and SURFACE-003 retain these inherited duties.
 
 #### AUTO-002 — Flap guard and undo for automatic changes
 
@@ -3697,7 +3697,7 @@ Core · push-further · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007
 
 #### AGENT-008 — Scoped MCP tools for outside agents
 
-Core · push-further · **missing** · Cites BASE-AGENT-001, BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-009
+Core · push-further · **partial** · Cites BASE-AGENT-001, BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-009
 
 **Requirement.** Outside agents can read components, incidents, briefs and subscriber counts, draft updates, propose maintenance and attach evidence through Lamp's scoped MCP jobs. Public publication carries external/live and follows the company's policy.
 
@@ -3705,8 +3705,8 @@ Core · push-further · **missing** · Cites BASE-AGENT-001, BASE-AGENT-002, BAS
 1. A token restricted to reads and incident drafts creates an unpublished update visible in the composer.
 2. That token is offered no publication tool; a broader owner-granted publication scope still follows the issuer's TEAM-004 rights and UPDATE-007 review under the company's policy.
 
-**Evidence.** None.
-**Gap.** Not built.
+**Evidence.** `tests/e2e/agent-door.test.mjs` exercises the hosted Worker with signed Business policy, a scoped catalogue, a silent draft visible in the owner console and a held declaration.
+**Gap.** Incident and brief reads, evidence attachment and hosted company acceptance remain open.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 
@@ -3729,7 +3729,7 @@ Core · push-further · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007
 
 #### SURFACE-001 — Lamp jobs and records in the registry
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-002, BASE-AGENT-003, BASE-AGENT-006, BASE-AGENT-013 · Register R-100
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-002, BASE-AGENT-003, BASE-AGENT-006, BASE-AGENT-013 · Register R-100
 
 **Requirement.** The incident communicator exposes the Core jobs in the tool table, and the Lamp records, specialist prompts and non-tool reasons below are its manifest.
 
@@ -3739,12 +3739,12 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-002, BASE
 3. The specialist prompts prepare an incident story, keep an update commitment, check recovery, prepare a report and plan maintenance using those records.
 4. The on-site agent guide and discovery manifest agree with the Lamp table, resource templates, event types and each computed-class fixture.
 
-**Evidence.** None.
-**Gap.** The Lamp MCP registry, server-computed risk classifiers and company-policy conformance journey are not built.
+**Evidence.** `agent-surface.json` declares the incident, component, maintenance and subscriber-count tools. `docs/agents.md` is generated from it.
+**Gap.** The rest of the target jobs, native resource templates, specialist prompts, events and agent-client acceptance remain open.
 
 #### SURFACE-002 — Draft, exposure and sign-off classes
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008
 
 **Requirement.** Lamp computes the standard, external and commitment classes from the proposed incident work and current publication and recipient records.
 
@@ -3755,8 +3755,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-006, BASE
 4. A review or report sign-off carries commitment and its exact revision and relying counterparty. The company’s policy decides how an agent’s sign-off proceeds.
 5. An outside-provider credential or intake-authentication change carries security and names the setting and provider; editing customer wording does not add that class.
 
-**Evidence.** None.
-**Gap.** The Lamp MCP registry, server-computed risk classifiers and company-policy conformance journey are not built.
+**Evidence.** `tests/e2e/agent-door.test.mjs` exercises a standard draft and a held customer-visible declaration.
+**Gap.** Audience publication, sign-off and outside destination actions remain open.
 
 #### SURFACE-003 — Authority, removal and provider-step classes
 

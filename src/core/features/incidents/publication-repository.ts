@@ -5,6 +5,7 @@ import { createUlid } from "../../shared/ids";
 import { currentStateHistoryStatement } from "../components/state-history-repository";
 import { publicationComponentsGuard } from "./component-claims";
 import { recoverySnapshotGuard } from "./recovery-repository";
+import { agentPublicationDeliveryGuard, AgentPublicationDeliveryError } from "./agent-publication.repository";
 import type { IncidentPublishRecord } from "./repository";
 
 export function assignIncidentPages(binding: D1Database, incidentId: string, pagePaths: string[]) {
@@ -23,6 +24,16 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
     binding.prepare(`SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id=o.id
       WHERE o.id=? AND o.status='active' AND (o.role IN ('owner','admin') OR (o.role='member' AND r.role='communicator')))
       THEN 1 ELSE json('Publication authority changed') END`).bind(input.authorOperatorId),
+  );
+  if (input.agentPublication) statements.push(
+    publicationComponentsGuard(binding, input.incidentId, input.agentPublication.components),
+    binding.prepare(`
+      SELECT CASE WHEN EXISTS (SELECT 1 FROM incident_drafts WHERE id = ? AND incident_id = ? AND updated_at = ?
+        AND reviewed_at IS ? AND reviewed_by_operator_id IS ? AND corrects_update_id IS ?)
+        AND (SELECT count(*) FROM incident_updates WHERE incident_id = ?) = ?
+        THEN 1 ELSE json('Agent publication revision changed') END
+    `).bind(input.id, input.incidentId, input.agentPublication.draftUpdatedAt, input.agentPublication.reviewedAt,
+      input.agentPublication.reviewedByOperatorId, input.agentPublication.correctsUpdateId, input.incidentId, input.agentPublication.updateCount),
   );
   // A competing first publication must not replace a newly committed scope.
   if (input.firstPublication) statements.push(
@@ -104,6 +115,16 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
     ...notificationHistoryIds.flatMap(historyId => componentNotificationStatements(binding, historyId, input.createdAt)),
   );
   if(automation)statements.push(...automation.after);
-  const results = await binding.batch<{ generation?: number }>(statements);
-  return results[scopeGuard].results[0]?.generation ?? null;
+  if (input.agentPublication) statements.push(agentPublicationDeliveryGuard(binding, input.id, notificationHistoryIds, input.agentPublication.recipientLimit));
+  try {
+    const results = await binding.batch<{ generation?: number }>(statements);
+    return results[scopeGuard].results[0]?.generation ?? null;
+  } catch (error) {
+    if (input.agentPublication && error instanceof Error) {
+      const rejection = (["paid_notification_requires_operator", "publication_audience_changed"] as const)
+        .find(code => error.message.includes(`$[${code}`));
+      if (rejection) throw new AgentPublicationDeliveryError(rejection);
+    }
+    throw error;
+  }
 }

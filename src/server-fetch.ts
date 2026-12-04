@@ -12,6 +12,7 @@ import { withOperatorRequest } from "./core/platform/operator-request.server";
 import type { AppBindings } from "./core/app/types";
 import { ensureDevelopmentSnapshot } from "./core/app/development-snapshot";
 import { queueDueWork } from "./core/app/request-work";
+import { isAgentDoorPath } from "./core/agent-door/paths";
 import { appHostRobots, noindexAppDocument } from "./core/features/prelaunch/app-host";
 
 function isHonoRequest(surface: LampSurface, request: Request, pathname: string) {
@@ -91,6 +92,11 @@ export async function fetchApplication(request: Request, bindings: AppBindings, 
   const runtime = createApp(appBindings, request, options);
   if (surface === "app" && (url.pathname === "/signin" || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/.well-known/rer-"))) {
     return authResponse(request, bindings, runtime.services);
+  }
+  if (surface === "app" && isAgentDoorPath(url.pathname)) {
+    const { lampAgentResponse } = await import("./core/agent-door/index");
+    return await lampAgentResponse(request, appBindings, runtime, executionContext)
+      ?? new Response("Not found.", { status: 404 });
   }
   await ensureDevelopmentSnapshot(runtime);
 

@@ -1,6 +1,7 @@
 import { importedComponentFacts } from "./imported-catalogue.repository";
 import type { StatuspageUptime } from "../statuspage-import/component-uptime";
 import { componentNotificationStatements } from "../deliveries/component-notifications.repository";
+import { activePublishingOperatorSql } from "../operators/roles.repository";
 import { currentStateHistoryStatement } from "./state-history-repository";
 import { deletionAudit } from "./deletion-audit";
 import { and, desc, eq, isNull, lte, ne, sql } from "drizzle-orm";
@@ -36,6 +37,8 @@ export type ComponentStateHistoryInput = { id: string; componentId: string; prev
 export type HistoryCursor = [changedAt: string, createdAt: string, id: string];
 export type CorrectionCursor = [createdAt: string, id: string];
 export type ComponentReadPage<T> = { limit: number; before: T | null };
+export type StandingClaimPolicy = { revision: string; recipientLimit: number };
+type StateTransition = { previousState: ComponentState; newState: ComponentState };
 
 export interface ComponentRepository {
   listComponents(): Promise<Array<StoredComponent & { groupName: string | null }>>;
@@ -46,6 +49,7 @@ export interface ComponentRepository {
   statuspageUptime(componentId: string): Promise<StatuspageUptime[]>;
   findComponent(componentId: string): Promise<StoredComponent | null>;
   findStandingClaimState(componentId: string): Promise<ComponentState | null>;
+  standingClaimRevisions(componentId?: string): Promise<Map<string, string>>;
   listClaims(componentId: string): Promise<ComponentState[]>;
   listClaimEventsAt(componentId: string, instant: string): Promise<ComponentClaimEvent[]>;
   listClaimEventTimes(componentId: string, startsAt: string, endsAt: string): Promise<string[]>;
@@ -59,7 +63,7 @@ export interface ComponentRepository {
   listCorrections(componentId: string, page?: ComponentReadPage<CorrectionCursor>): Promise<ComponentHistoryCorrection[]>;
   appendCorrection(input: typeof componentStateCorrections.$inferInsert): Promise<void>;
   appendCorrectionAudit(input: { id: string; historyId: string; operatorId: string; reason: string; payloadJson: string; createdAt: string; updatedAt: string }): Promise<void>;
-  replaceStandingClaim(input: { id: string; componentId: string; state: ComponentState | null; operatorId: string; createdAt: string; updatedAt: string; event: ComponentClaimEventInput }): Promise<void>;
+  replaceStandingClaim(input: { id: string; componentId: string; state: ComponentState | null; operatorId: string; createdAt: string; updatedAt: string; event: ComponentClaimEventInput; policy?: StandingClaimPolicy }): Promise<{ changed: boolean; transition: StateTransition | null }>;
   insertGroup(input: typeof componentGroups.$inferInsert): Promise<void>;
   updateGroup(groupId: string, input: ComponentGroupUpdateInput & { updatedAt: string }): Promise<boolean>;
   deleteGroup(groupId: string, operatorId: string): Promise<boolean>;
@@ -67,6 +71,12 @@ export interface ComponentRepository {
   updateComponent(componentId: string, input: ComponentUpdateInput & { updatedAt: string }): Promise<boolean>;
   deleteComponent(componentId: string, operatorId: string): Promise<boolean>;
 }
+
+// Metadata changes can change whether a claim is public. Include them along
+// with the append-only standing-claim ledger in the same native revision.
+const standingClaimRevision = `json_array(c.updated_at, c.internal, c.name, (
+  SELECT count(*) FROM component_claim_events e WHERE e.component_id = c.id AND e.cause_type = 'standing-claim'
+))`;
 
 export function createComponentRepository(binding: D1Database): ComponentRepository {
   const database = createDatabase(binding);
@@ -142,6 +152,11 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
         .where(eq(componentStandingClaims.componentId, componentId))
         .get();
       return claim?.state ?? null;
+    },
+    async standingClaimRevisions(componentId) {
+      const query = binding.prepare(`SELECT c.id, ${standingClaimRevision} AS revision FROM components c${componentId === undefined ? "" : " WHERE c.id = ?"}`);
+      const { results } = await (componentId === undefined ? query : query.bind(componentId)).all<{ id: string; revision: string }>();
+      return new Map(results.map(({ id, revision }) => [id, revision]));
     },
     async listClaims(componentId) {
       const [standing, incident, scheduledMaintenance] = await Promise.all([
@@ -344,19 +359,40 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
         .bind(input.id, input.historyId, input.operatorId, input.reason, input.payloadJson, input.createdAt, input.updatedAt).run();
     },
     async replaceStandingClaim(input) {
+      const expected = input.policy?.revision;
+      const guard = expected === undefined ? "" : ` AND ${standingClaimRevision} = ? AND ${activePublishingOperatorSql}`;
+      const event = binding.prepare(`INSERT INTO component_claim_events (id, component_id, cause_type, cause_id, state, changed_at, created_at, updated_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM components c WHERE c.id = ?${guard} RETURNING id`)
+        .bind(input.event.id, input.event.componentId, input.event.causeType, input.event.causeId, input.event.state,
+          input.event.changedAt, input.event.createdAt, input.event.updatedAt, input.componentId, ...(expected === undefined ? [] : [expected, input.operatorId]));
+      const accepted = "EXISTS (SELECT 1 FROM component_claim_events WHERE id = ?)";
       const audit = input.state === null
         ? binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, payload_json, created_at, updated_at)
             SELECT ?, 'component-standing-claim', component_id, 'deleted', ?, json_object('state', state), ?, ?
-            FROM component_standing_claims WHERE component_id = ?`)
-          .bind(createUlid(), input.operatorId, input.updatedAt, input.updatedAt, input.componentId)
+            FROM component_standing_claims WHERE component_id = ? AND ${accepted}`)
+          .bind(createUlid(), input.operatorId, input.updatedAt, input.updatedAt, input.componentId, input.event.id)
         : null;
       const claim = input.state
-        ? binding.prepare(`INSERT INTO component_standing_claims (id, component_id, state, operator_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(component_id) DO UPDATE SET state = excluded.state, operator_id = excluded.operator_id, updated_at = excluded.updated_at`)
-          .bind(input.id, input.componentId, input.state, input.operatorId, input.createdAt, input.updatedAt)
-        : binding.prepare(`DELETE FROM component_standing_claims WHERE component_id = ?`).bind(input.componentId);
-      const event = binding.prepare(`INSERT INTO component_claim_events (id, component_id, cause_type, cause_id, state, changed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(input.event.id, input.event.componentId, input.event.causeType, input.event.causeId, input.event.state, input.event.changedAt, input.event.createdAt, input.event.updatedAt);
-      await binding.batch([...(audit ? [audit] : []), claim, event]);
+        ? binding.prepare(`INSERT INTO component_standing_claims (id, component_id, state, operator_id, created_at, updated_at)
+            SELECT ?, ?, ?, ?, ?, ? WHERE ${accepted}
+            ON CONFLICT(component_id) DO UPDATE SET state = excluded.state, operator_id = excluded.operator_id, updated_at = excluded.updated_at`)
+          .bind(input.id, input.componentId, input.state, input.operatorId, input.createdAt, input.updatedAt, input.event.id)
+        : binding.prepare(`DELETE FROM component_standing_claims WHERE component_id = ? AND ${accepted}`).bind(input.componentId, input.event.id);
+      const history = createUlid();
+      const transition = currentStateHistoryStatement(binding, {
+        id: history, componentId: input.componentId, cause: { type: "standing-claim", id: null, operatorId: input.operatorId },
+        changedAt: input.updatedAt, createdAt: input.createdAt, updatedAt: input.updatedAt,
+      }, input.event.id);
+      const ceiling = input.policy ? [binding.prepare(`SELECT CASE WHEN (
+        (SELECT count(*) FROM notification_delivery_records WHERE component_event_id = ?)
+        + (SELECT count(*) FROM channel_subscriber_events WHERE event_id = ? AND kind = 'component')
+      ) <= ? THEN 1 ELSE json('Agent recipient scope changed') END`).bind(history, history, input.policy.recipientLimit)] : [];
+      const claimStatements = [event, ...(audit ? [audit] : []), claim];
+      const results = await binding.batch<StateTransition>([
+        ...claimStatements, transition,
+        ...componentNotificationStatements(binding, history, input.updatedAt), ...ceiling,
+      ]);
+      return { changed: results[0].results.length === 1, transition: results[claimStatements.length].results[0] ?? null };
     },
     async insertGroup(input) {
       await database.insert(componentGroups).values(input);

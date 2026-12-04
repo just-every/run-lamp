@@ -2,6 +2,7 @@ import { createOperatorRolesRepository } from './roles.repository';
 import { sessionAuthority } from '../../platform/auth/authority';
 import { createUlid, nowIso } from '../../shared/ids';
 import { AuthError, type Operator, type Session, type AuthAuditEvent, type AuthAuditStatement } from '@runeditrun/rer/modules/operator-auth';
+import { eraseOperatorAgentArtifacts } from './agent-artifacts.repository';
 export interface StoredOperator { id: string; email: string; displayName: string; isSetupOperator: boolean; role: import('./permissions').OperatorRole }
 export interface StoredFormerOperator extends StoredOperator { deactivatedAt: string }
 export function createOperatorRepository(db: D1Database) {
@@ -37,7 +38,7 @@ export function createOperatorRepository(db: D1Database) {
     // captures the complete target/actor fence inside the same atomic D1 batch
     // as every erasure write. Later statements use that transaction's receipt:
     // removing the actor's own provider/session data cannot cut erasure short.
-    async erase(target: Operator, session: Session) {
+    async erase(target: Operator, session: Session, secret: string) {
       const id = target.id, actor = session.operator.id;
       if (id === actor && target.version !== session.operator.version + 1) throw new AuthError('authority_changed', 409);
       const authority = sessionAuthority(session, id === actor ? target.version : undefined);
@@ -47,6 +48,7 @@ export function createOperatorRepository(db: D1Database) {
       const now = nowIso(), revokedAt = Date.now(), receipt = createUlid();
       const witnessed = "EXISTS(SELECT 1 FROM audit_entries WHERE id=? AND entity_type='operator' AND entity_id=? AND action='deleted' AND operator_id=?)";
       const witness = [receipt, id, actor];
+      const agentArtifacts = await eraseOperatorAgentArtifacts(db, secret, target, { erasure_id: receipt, at: now });
       const results = await db.batch([
         db.prepare("INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at) SELECT ?,'operator',?,'deleted',?,'{}',?,? WHERE " + fence).bind(receipt, id, actor, now, now, ...args),
         db.prepare("UPDATE oa_operators SET email='deleted-' || lower(id) || '@operator.invalid',display_name='Erased operator',version=version+1 WHERE id=? AND " + witnessed).bind(id, ...witness),
@@ -64,7 +66,14 @@ export function createOperatorRepository(db: D1Database) {
         db.prepare('DELETE FROM oa_step_up_challenges WHERE operator_id=? AND ' + witnessed).bind(id, ...witness),
         db.prepare('UPDATE oa_sessions SET revoked_at=COALESCE(revoked_at,?) WHERE operator_id=? AND ' + witnessed).bind(revokedAt, id, ...witness),
         db.prepare("UPDATE audit_entries SET reason=NULL,payload_json='{}',updated_at=? WHERE entity_type='operator' AND entity_id=? AND " + witnessed).bind(now, id, ...witness),
-      ]);
+        // Base's statements are compiled from a snapshot and must only run
+        // inside this exact native deletion transaction.
+        db.prepare("INSERT INTO rer_portability_guard(value) SELECT 0 WHERE NOT " + witnessed).bind(...witness),
+        ...agentArtifacts,
+      ]).catch((cause: unknown) => {
+        if (cause instanceof Error && /CHECK constraint failed: value\s*=\s*1/.test(cause.message)) throw new AuthError('authority_changed', 409);
+        throw cause;
+      });
       if (!results[0].meta.changes) throw new AuthError('authority_changed', 409);
       return Boolean(results[2].meta.changes);
     },

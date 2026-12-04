@@ -1,4 +1,5 @@
 import { isImportAliasPath } from "../features/statuspage-import/public-addresses";
+import { isAgentDoorPath } from "../agent-door/paths";
 import { publicAccessibilityReportPath } from "../features/public-snapshot/public-footer";
 export type LampSurface = "page" | "app" | "protected-page";
 
@@ -93,7 +94,7 @@ export function createHostDispatch(bindings: HostDispatchBindings) {
     if (matches(pathname, pageExactPaths, pagePathPrefixes)) {
       return requestHost === pageHost ? "page" : null;
     }
-    if (matches(pathname, appExactPaths, appPathPrefixes) || (allowDevelopmentAssets && isDevelopmentAppPath(pathname))) {
+    if (isAgentDoorPath(pathname) || matches(pathname, appExactPaths, appPathPrefixes) || (allowDevelopmentAssets && isDevelopmentAppPath(pathname))) {
       return requestHost === appHost ? "app" : null;
     }
     return requestHost === pageHost && (method === "GET" || method === "HEAD") && isImportAliasPath(pathname) ? "page" : null;

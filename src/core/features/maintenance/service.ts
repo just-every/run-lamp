@@ -10,14 +10,21 @@ import type { ComponentsService } from "../components";
 import { defaultMaintenanceRemindersPolicy, type MaintenanceRemindersPolicy } from "./policies";
 import type { MaintenanceNotice, MaintenanceReminderChannel, MaintenanceRepository, StoredMaintenance, StoredMaintenanceComponent } from "./repository";
 
-export type MaintenanceView = StoredMaintenance & MaintenanceAutomation & { pagePaths: string[]; components: StoredMaintenanceComponent[]; notices: MaintenanceNotice[]; importedUpdates: Awaited<ReturnType<MaintenanceRepository["listImportedUpdates"]>>; overrunning: boolean };
+export type MaintenanceView = StoredMaintenance & MaintenanceAutomation & { pagePaths: string[]; components: StoredMaintenanceComponent[]; notices: MaintenanceNotice[]; importedUpdates: Awaited<ReturnType<MaintenanceRepository["listImportedUpdates"]>>; overrunning: boolean; smsNotifications: boolean };
 
 export interface MaintenanceNotificationStatements {
-  forMaintenanceNotice(input: { eventId: string; maintenanceId: string; componentIds: string[]; kind: MaintenanceNotice["kind"]; queuedAt: string; recipientScope: "eligible" | "previous"; previousEventIds: string[]; social?: boolean }): Promise<D1PreparedStatement[]>;
+  forMaintenanceNotice(input: { eventId: string; maintenanceId: string; componentIds: string[]; kind: MaintenanceNotice["kind"]; queuedAt: string; recipientScope: "eligible" | "previous"; previousEventIds: string[]; social?: boolean; sms: boolean }): Promise<D1PreparedStatement[]>;
   reminderChannelConfigured(channel: MaintenanceReminderChannel): boolean;
 }
 
-export interface MaintenanceInput extends Partial<MaintenanceAutomation> { social?:boolean; affectedAudience: string; customerImpact: string; title: string; startsAt: string; endsAt: string; componentIds: string[]; pagePaths?: string[]; }
+export interface MaintenanceInput extends Partial<MaintenanceAutomation> { social?: boolean; affectedAudience: string; customerImpact: string; title: string; startsAt: string; endsAt: string; componentIds: string[]; pagePaths?: string[]; }
+
+export class MaintenanceRevisionConflict extends Error {}
+export class MaintenancePublisherChanged extends Error {}
+
+export function maintenanceRevision(record: Pick<StoredMaintenance, "updatedAt" | "startsAt" | "endsAt" | "state">) {
+  return JSON.stringify([record.updatedAt, record.startsAt, record.endsAt, record.state]);
+}
 
 type MaintenancePreviewPresentation = Parameters<typeof brandEmail>[1] & { timezone: string };
 export interface ScheduledNoticePreview {
@@ -35,16 +42,17 @@ export interface MaintenanceOverrunAlertEvent {
 export type MaintenanceRuntimeEvents = Pick<LampEventDispatcher, "maintenanceScheduled" | "maintenanceStarted" | "maintenanceCompleted">;
 
 export interface MaintenanceService {
-  list(): Promise<MaintenanceView[]>;
+  list(options?: { reportOverruns: boolean }): Promise<MaintenanceView[]>;
+  get(maintenanceId: string): Promise<MaintenanceView | null>;
   listReminderChannels(): Promise<MaintenanceReminderChannel[]>;
   previewScheduled(input: MaintenanceInput): Promise<ScheduledNoticePreview>;
   getAutomationDefault(): Promise<MaintenanceAutomation>;
   saveAutomationDefault(value: MaintenanceAutomation): Promise<MaintenanceAutomation>;
-  create(input: MaintenanceInput, operatorId: string): Promise<MaintenanceView>;
+  create(input: MaintenanceInput, operatorId: string, recipientLimit?: number): Promise<MaintenanceView>;
   start(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
   reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "affectedAudience" | "customerImpact">>, operatorId: string): Promise<MaintenanceView | null>;
   reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt">, operatorId: string): Promise<MaintenanceView | null>;
-  cancel(maintenanceId: string, operatorId: string, reason?: string): Promise<MaintenanceView | null>;
+  cancel(maintenanceId: string, operatorId: string, reason?: string, options?: { expectedRevision: string; recipientLimit: number }): Promise<MaintenanceView | null>;
   complete(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
   finishCompletion(maintenanceId: string, operatorId: string): Promise<void>;
   runDue(now?: string): Promise<{ started: string[]; completed: string[]; reminded: string[] }>;
@@ -101,17 +109,19 @@ export function createMaintenanceService(
     return { title, wording, pagePaths, components };
   };
   const view = async (record: StoredMaintenance): Promise<MaintenanceView> => {
-    const [components, notices, importedUpdates, automation, additionalPaths] = await Promise.all([
+    const [components, notices, importedUpdates, automation, additionalPaths, smsDisabled] = await Promise.all([
       repository.listComponents(record.id), repository.listNotices(record.id), repository.listImportedUpdates(record.id), repository.automation.get(record.id), repository.listPagePaths(record.id),
+      repository.smsDisabled(record.id),
     ]);
-    return { ...record, ...automation, pagePaths: maintenancePagePaths(record.publicHidden, additionalPaths), components, notices, importedUpdates, overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now() };
+    return { ...record, ...automation, pagePaths: maintenancePagePaths(record.publicHidden, additionalPaths), components, notices, importedUpdates, smsNotifications: !smsDisabled, overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now() };
   };
   const prepareNotice = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, recipientScope: "eligible" | "previous", social=false, explanation?: string) => {
     if (!notificationStatements) throw new Error("Maintenance notification transaction wiring is required.");
     const timestamp = nowIso(); const notice: MaintenanceNotice = { id: createUlid(), maintenanceId: record.id, kind, body: [renderMaintenanceWording(record), explanation].filter(Boolean).join("\n\n"), publishedAt: timestamp, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp };
     if (record.publicHidden) return { notice, statements: [] };
     const previousEventIds = recipientScope === "previous" ? (await repository.listNotices(record.id)).map((prior) => prior.id) : [];
-    const statements = await notificationStatements.forMaintenanceNotice({ eventId: notice.id, maintenanceId: record.id, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), kind, queuedAt: timestamp, recipientScope, previousEventIds, social });
+    const sms = !await repository.smsDisabled(record.id);
+    const statements = await notificationStatements.forMaintenanceNotice({ eventId: notice.id, maintenanceId: record.id, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), kind, queuedAt: timestamp, recipientScope, previousEventIds, social, sms });
     return { notice, statements };
   };
   const notify = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, recipientScope: "eligible" | "previous") => {
@@ -138,7 +148,11 @@ export function createMaintenanceService(
         : null;
       return { title, window: { startsAt, endsAt, ...formatMaintenanceWindow(startsAt, endsAt, presentation.timezone) }, fields, email: email && { subject: email.subject, html: email.html } };
     },
-    async list() {
+    async get(maintenanceId) {
+      const record = await repository.find(maintenanceId);
+      return record ? view(record) : null;
+    },
+    async list({ reportOverruns } = { reportOverruns: true }) {
       const [records, details, automation] = await Promise.all([repository.listMaintenance(), repository.listCollectionDetails(), repository.automation.list()]);
       const components = groupByMaintenance(details.components);
       const notices = groupByMaintenance(details.notices);
@@ -147,16 +161,17 @@ export function createMaintenanceService(
       const result = records.map((record): MaintenanceView => ({
         ...record,
         ...(automation.get(record.id) ?? defaultMaintenanceAutomation),
+        smsNotifications: !details.smsDisabled.has(record.id),
         pagePaths: maintenancePagePaths(record.publicHidden, pages.get(record.id)?.map(page => page.path) ?? []),
         components: components.get(record.id) ?? [],
         notices: notices.get(record.id) ?? [],
         importedUpdates: (importedUpdates.get(record.id) ?? []).map(({ maintenanceId, ...update }) => update),
         overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now(),
       }));
-      await Promise.all(result.filter((record) => record.overrunning).map((record) => onOverrun({ maintenanceId: record.id, endsAt: record.endsAt })));
+      if (reportOverruns) await Promise.all(result.filter((record) => record.overrunning).map((record) => onOverrun({ maintenanceId: record.id, endsAt: record.endsAt })));
       return result;
     },
-    async create(input, operatorId) {
+    async create(input, operatorId, recipientLimit) {
       const { title, wording, pagePaths, components } = await validateSchedule(input);
       if (!notificationStatements) throw new Error("Maintenance notification transaction wiring is required.");
       const publicHidden = !pagePaths.includes("public");
@@ -165,9 +180,10 @@ export function createMaintenanceService(
       const record: StoredMaintenance = { id: maintenanceId, reference, title, ...wording, state: "Scheduled", startsAt: input.startsAt, endsAt: input.endsAt, completedAt: null, createdByOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp, publicHidden };
       const attached = components.map((component) => ({ id: createUlid(), maintenanceId, componentId: component!.id, componentName: component!.name, state: "Under maintenance" as const, createdAt: timestamp, updatedAt: timestamp }));
       const notice: MaintenanceNotice = { id: createUlid(), maintenanceId, kind: "scheduled", body: renderMaintenanceWording(record), publishedAt: timestamp, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp };
-      const statements = publicHidden ? [] : await notificationStatements.forMaintenanceNotice({ eventId: notice.id, maintenanceId, componentIds: attached.flatMap(component => component.componentId ? [component.componentId] : []), kind: notice.kind, queuedAt: timestamp, recipientScope: "eligible", previousEventIds: [], social: input.social });
+      const statements = publicHidden ? [] : await notificationStatements.forMaintenanceNotice({ eventId: notice.id, maintenanceId, componentIds: attached.flatMap(component => component.componentId ? [component.componentId] : []), kind: notice.kind, queuedAt: timestamp, recipientScope: "eligible", previousEventIds: [], social: input.social, sms: recipientLimit === undefined });
       const defaults = await repository.automation.getDefault();
-      await repository.create(record, attached, notice, statements, { autoStart: input.autoStart ?? defaults.autoStart, autoComplete: input.autoComplete ?? defaults.autoComplete }, pagePaths);
+      const created = await repository.create(record, attached, notice, statements, { autoStart: input.autoStart ?? defaults.autoStart, autoComplete: input.autoComplete ?? defaults.autoComplete }, pagePaths, recipientLimit);
+      if (!created) throw new MaintenancePublisherChanged();
       if (!record.publicHidden) await events?.maintenanceScheduled({ maintenanceId, reference: record.reference, state: "Scheduled", occurredAt: timestamp });
       return view(record);
     },
@@ -215,12 +231,16 @@ export function createMaintenanceService(
       if (!(await repository.reinstateWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements))) throw new Error("The maintenance changed before it could be reinstated. Refresh and try again.");
       return view((await repository.find(maintenanceId))!);
     },
-    async cancel(maintenanceId, operatorId, reason) {
+    async cancel(maintenanceId, operatorId, reason, options) {
       const record = await repository.find(maintenanceId); if (!record) return null;
+      if (options && maintenanceRevision(record) !== options.expectedRevision) throw new MaintenanceRevisionConflict();
       const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, state: "Cancelled" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "cancelled", operatorId, "previous", false, reason?.trim() ? `Reason: ${reason.trim()}` : undefined);
-      if (!(await repository.cancelWithNotice(maintenanceId, timestamp, notice, statements))) throw new Error("Only scheduled maintenance can be cancelled.");
+      if (!(await repository.cancelWithNotice(maintenanceId, timestamp, notice, statements, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
+        if (options) throw new MaintenanceRevisionConflict();
+        throw new Error("Only scheduled maintenance can be cancelled.");
+      }
       return view((await repository.find(maintenanceId))!);
     },
     async complete(maintenanceId, operatorId) {

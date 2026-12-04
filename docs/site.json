@@ -63,6 +63,12 @@
           "summary": "Create, group, order and update the services on your page."
         },
         {
+          "slug": "agents",
+          "title": "Agents in Lamp",
+          "source": "docs/agents.md",
+          "summary": "Connect a Business agent to the incident, component and maintenance tools."
+        },
+        {
           "slug": "incidents-and-updates",
           "title": "Incidents and updates",
           "source": "docs/incidents-and-updates.md",

@@ -2,7 +2,8 @@ import { COMPONENT_STATE_SEVERITY } from "../../shared/domain";
 import type { ComponentStateHistoryInput } from "./repository";
 
 /** Aggregate claims and append one transition inside the caller's transaction. */
-export function currentStateHistoryStatement(binding: D1Database, input: Omit<ComponentStateHistoryInput, "previousState" | "newState">) {
+export function currentStateHistoryStatement(binding: D1Database, input: Omit<ComponentStateHistoryInput, "previousState" | "newState">, claimEventId?: string) {
+  const claimGuard = claimEventId === undefined ? "" : " AND EXISTS (SELECT 1 FROM component_claim_events WHERE id = ?)";
   return binding.prepare(`WITH claims(state) AS (
     SELECT state FROM vendor_dependencies WHERE component_id = ? AND state IS NOT NULL
     UNION ALL SELECT state FROM component_standing_claims WHERE component_id = ?
@@ -16,8 +17,9 @@ export function currentStateHistoryStatement(binding: D1Database, input: Omit<Co
     SELECT new_state AS state FROM component_state_history WHERE component_id = ? ORDER BY changed_at DESC,created_at DESC,id DESC LIMIT 1
   ) INSERT INTO component_state_history (id,component_id,previous_state,new_state,cause_type,cause_id,operator_id,changed_at,created_at,updated_at)
     SELECT ?,?,COALESCE((SELECT state FROM previous),'Operational'),current.state,?,?,?,?,?,? FROM current
-    WHERE COALESCE((SELECT state FROM previous),'Operational') IS NOT current.state AND EXISTS (SELECT 1 FROM components WHERE id = ?)
+    WHERE COALESCE((SELECT state FROM previous),'Operational') IS NOT current.state AND EXISTS (SELECT 1 FROM components WHERE id = ?)${claimGuard}
     RETURNING previous_state AS previousState,new_state AS newState`)
     .bind(input.componentId,input.componentId,input.componentId,input.componentId,JSON.stringify(COMPONENT_STATE_SEVERITY),input.componentId,
-      input.id,input.componentId,input.cause.type,input.cause.id,input.cause.operatorId,input.changedAt,input.createdAt,input.updatedAt,input.componentId);
+      input.id,input.componentId,input.cause.type,input.cause.id,input.cause.operatorId,input.changedAt,input.createdAt,input.updatedAt,input.componentId,
+      ...(claimEventId === undefined ? [] : [claimEventId]));
 }

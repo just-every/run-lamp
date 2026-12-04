@@ -8,6 +8,8 @@ import { createUlid } from "../../shared/ids";
 import { maintenance, maintenanceComponents } from "../../shared/schema";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 import type { SubscriberChannel } from "../subscribers/limits";
+import { activePublishingOperatorSql } from "../operators/roles.repository";
+import { paidMaintenanceRecipients } from "./notice-policy.repository";
 
 export type StoredMaintenance = typeof maintenance.$inferSelect;
 export type MaintenanceWording = Pick<StoredMaintenance, "affectedAudience" | "customerImpact">;
@@ -22,6 +24,7 @@ export interface MaintenanceCollectionDetails {
   notices: MaintenanceNotice[];
   pages: Array<{ maintenanceId: string; path: string }>;
   importedUpdates: Array<ImportedMaintenanceUpdate & { maintenanceId: string }>;
+  smsDisabled: Set<string>;
 }
 
 export interface MaintenanceRepository {
@@ -34,11 +37,12 @@ export interface MaintenanceRepository {
   listPagePaths(maintenanceId: string): Promise<string[]>;
   validatePagePaths(pagePaths: string[]): Promise<void>;
   find(maintenanceId: string): Promise<StoredMaintenance | null>;
-  create(input: typeof maintenance.$inferInsert & MaintenanceWording, components: Array<typeof maintenanceComponents.$inferInsert>, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation: Partial<MaintenanceAutomation>, pagePaths: string[]): Promise<void>;
+  smsDisabled(maintenanceId: string): Promise<boolean>;
+  create(input: typeof maintenance.$inferInsert & MaintenanceWording, components: Array<typeof maintenanceComponents.$inferInsert>, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation: Partial<MaintenanceAutomation>, pagePaths: string[], recipientLimit?: number): Promise<boolean>;
   updateWindowWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording): Promise<boolean>;
   extendInProgressWithNotice(maintenanceId: string, startsAt: string, previousEndsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording): Promise<boolean>;
   transitionWithNotice(maintenanceId: string, from: "Scheduled" | "In progress", to: "In progress" | "Completed", completedAt: string | null, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expectedWindow?: Pick<StoredMaintenance, "startsAt" | "endsAt"> & Partial<MaintenanceAutomation>): Promise<boolean>;
-  cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
+  cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expected?: Pick<StoredMaintenance, "updatedAt" | "startsAt" | "endsAt"> & { publisher: string; recipientLimit: number }): Promise<boolean>;
   reinstateWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   listDue(now: string): Promise<StoredMaintenance[]>;
   listReminderDue(now: string): Promise<StoredMaintenance[]>;
@@ -51,6 +55,12 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
   const database = createDatabase(binding);
   const noticeStatement = (notice: MaintenanceNotice) => binding.prepare(`INSERT OR IGNORE INTO maintenance_notices (id,maintenance_id,kind,body,published_at,author_operator_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)`)
     .bind(notice.id, notice.maintenanceId, notice.kind, notice.body, notice.publishedAt, notice.authorOperatorId, notice.createdAt, notice.updatedAt);
+  const deliveryCeiling = (noticeId: string, limit: number) => binding.prepare(`SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM sms_deliveries WHERE event_id = ? AND outcome = 'queued'
+  ) AND (
+    (SELECT count(*) FROM notification_deliveries WHERE notification_event_id = ?)
+    + (SELECT count(*) FROM channel_subscriber_events WHERE event_id = ? AND kind = 'maintenance')
+  ) <= ? THEN 1 ELSE json('Agent recipient scope changed or requires a paid channel') END`).bind(noticeId, noticeId, noticeId, limit);
   const writeMutationWithNotice = async (mutation: D1PreparedStatement, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>) => {
     const auditId = createUlid();
     const guard = binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, reason, payload_json, created_at, updated_at)
@@ -87,13 +97,15 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       return database.select().from(maintenance).orderBy(asc(maintenance.startsAt)).all();
     },
     async listCollectionDetails() {
-      const [components, notices, importedUpdates, pages] = await Promise.all([
+      const [components, notices, importedUpdates, pages, smsDisabled] = await Promise.all([
         database.select().from(maintenanceComponents).orderBy(maintenanceComponents.maintenanceId).all(),
         binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt, author_operator_id AS authorOperatorId, created_at AS createdAt, updated_at AS updatedAt FROM maintenance_notices ORDER BY maintenance_id, published_at DESC`).all<MaintenanceNotice>(),
         binding.prepare(`SELECT id, maintenance_id AS maintenanceId, body, published_at AS publishedAt, source_states AS sourceStates FROM import_maintenance_updates ORDER BY maintenance_id, published_at DESC, id`).all<ImportedMaintenanceUpdate & { maintenanceId: string }>(),
         binding.prepare("SELECT maintenance_id AS maintenanceId, page_path AS path FROM maintenance_status_pages ORDER BY page_path").all<{ maintenanceId: string; path: string }>(),
+        binding.prepare("SELECT maintenance_id AS maintenanceId FROM maintenance_sms_disabled").all<{ maintenanceId: string }>(),
       ]);
-      return { components, notices: notices.results, importedUpdates: importedUpdates.results, pages: pages.results };
+      return { components, notices: notices.results, importedUpdates: importedUpdates.results, pages: pages.results,
+        smsDisabled: new Set(smsDisabled.results.map(row => row.maintenanceId)) };
     },
     async listComponents(maintenanceId) {
       return database.select().from(maintenanceComponents).where(eq(maintenanceComponents.maintenanceId, maintenanceId)).all();
@@ -106,16 +118,24 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       const item = await database.select().from(maintenance).where(eq(maintenance.id, maintenanceId)).get();
       return item ?? null;
     },
-    async create(input, attached, notice, notificationStatements, automation, pagePaths) {
-      await binding.batch([
-        binding.prepare(`INSERT INTO maintenance (id,reference,title,state,starts_at,ends_at,completed_at,created_by_operator_id,created_at,updated_at,affected_audience,customer_impact,public_hidden) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(input.id, input.reference, input.title, input.state, input.startsAt, input.endsAt, input.completedAt, input.createdByOperatorId, input.createdAt, input.updatedAt, input.affectedAudience, input.customerImpact, Number(input.publicHidden ?? false)),
-        ...pagePaths.filter(path => path !== "public").map(path => binding.prepare("INSERT INTO maintenance_status_pages (maintenance_id, page_path) VALUES (?, ?)").bind(input.id, path)),
-        ...attached.map((component) => binding.prepare(`INSERT INTO maintenance_components (id,maintenance_id,component_id,component_name,state,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`).bind(component.id, component.maintenanceId, component.componentId, component.componentName, component.state, component.createdAt, component.updatedAt)),
-        binding.prepare(`INSERT INTO maintenance_notices (id,maintenance_id,kind,body,published_at,author_operator_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)`).bind(notice.id, notice.maintenanceId, notice.kind, notice.body, notice.publishedAt, notice.authorOperatorId, notice.createdAt, notice.updatedAt),
-        binding.prepare("INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, payload_json, created_at, updated_at) VALUES (?, 'maintenance', ?, 'notice-published', ?, ?, ?, ?)").bind(`${notice.id}-audit`, input.id, notice.authorOperatorId, JSON.stringify({ kind: notice.kind }), notice.createdAt, notice.updatedAt),
+    async smsDisabled(maintenanceId) {
+      return (await binding.prepare("SELECT 1 FROM maintenance_sms_disabled WHERE maintenance_id = ?").bind(maintenanceId).first()) !== null;
+    },
+    async create(input, attached, notice, notificationStatements, automation, pagePaths, recipientLimit) {
+      const publisherGuard = recipientLimit === undefined ? "" : ` WHERE ${activePublishingOperatorSql}`;
+      const windowExists = "EXISTS (SELECT 1 FROM maintenance WHERE id = ?)";
+      const [result] = await binding.batch([
+        binding.prepare(`INSERT INTO maintenance (id,reference,title,state,starts_at,ends_at,completed_at,created_by_operator_id,created_at,updated_at,affected_audience,customer_impact,public_hidden) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?${publisherGuard} RETURNING id`).bind(input.id, input.reference, input.title, input.state, input.startsAt, input.endsAt, input.completedAt, input.createdByOperatorId, input.createdAt, input.updatedAt, input.affectedAudience, input.customerImpact, Number(input.publicHidden ?? false), ...(recipientLimit === undefined ? [] : [input.createdByOperatorId])),
+        ...(recipientLimit === undefined ? [] : [binding.prepare(`INSERT INTO maintenance_sms_disabled (maintenance_id) SELECT ? WHERE ${windowExists}`).bind(input.id, input.id)]),
+        ...pagePaths.filter(path => path !== "public").map(path => binding.prepare(`INSERT INTO maintenance_status_pages (maintenance_id, page_path) SELECT ?, ? WHERE ${windowExists}`).bind(input.id, path, input.id)),
+        ...attached.map((component) => binding.prepare(`INSERT INTO maintenance_components (id,maintenance_id,component_id,component_name,state,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${windowExists}`).bind(component.id, component.maintenanceId, component.componentId, component.componentName, component.state, component.createdAt, component.updatedAt, input.id)),
+        binding.prepare(`INSERT INTO maintenance_notices (id,maintenance_id,kind,body,published_at,author_operator_id,created_at,updated_at) SELECT ?,?,?,?,?,?,?,? WHERE ${windowExists}`).bind(notice.id, notice.maintenanceId, notice.kind, notice.body, notice.publishedAt, notice.authorOperatorId, notice.createdAt, notice.updatedAt, input.id),
+        binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, payload_json, created_at, updated_at) SELECT ?, 'maintenance', ?, 'notice-published', ?, ?, ?, ? WHERE ${windowExists}`).bind(`${notice.id}-audit`, input.id, notice.authorOperatorId, JSON.stringify({ kind: notice.kind }), notice.createdAt, notice.updatedAt, input.id),
         automationStatement(binding,input.id,automation,notice.id),
         ...notificationStatements,
+        ...(recipientLimit === undefined ? [] : [deliveryCeiling(notice.id, recipientLimit)]),
       ]);
+      return result.results.length === 1;
     },
     async updateWindowWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements, automation, wording) {
       return writeMutationWithNotice(
@@ -143,11 +163,15 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
         notificationStatements,
       );
     },
-    async cancelWithNotice(maintenanceId, updatedAt, notice, notificationStatements) {
+    async cancelWithNotice(maintenanceId, updatedAt, notice, notificationStatements, expected) {
+      const guard = expected ? ` AND updated_at = ? AND starts_at = ? AND ends_at = ? AND ${activePublishingOperatorSql}
+        AND (public_hidden = 1 OR EXISTS (SELECT 1 FROM maintenance_sms_disabled WHERE maintenance_id = ?)
+          OR NOT EXISTS (${paidMaintenanceRecipients}))` : "";
+      const values = expected ? [expected.updatedAt, expected.startsAt, expected.endsAt, expected.publisher, maintenanceId, maintenanceId] : [];
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET state = 'Cancelled', updated_at = ? WHERE id = ? AND state = 'Scheduled'`).bind(updatedAt, maintenanceId),
+        binding.prepare(`UPDATE maintenance SET state = 'Cancelled', updated_at = ? WHERE id = ? AND state = 'Scheduled'${guard}`).bind(updatedAt, maintenanceId, ...values),
         notice,
-        notificationStatements,
+        expected ? [...notificationStatements, deliveryCeiling(notice.id, expected.recipientLimit)] : notificationStatements,
       );
     },
     async reinstateWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements) {

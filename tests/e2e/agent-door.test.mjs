@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { randomUUID, webcrypto } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import {
+  accessToken, autonomousPolicy, policyEnvelope, seconds, signJws,
+} from '../../modules/agent-door/conformance/crypto.mjs';
+import { APPROVAL, createProtocol, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
+import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
+import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
+import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
+import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
+import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
+
+const ownerEmail = 'synthetic-lamp-owner@example.test';
+const catalogue = [
+  'lamp.components.list', 'lamp.components.set',
+  'lamp.incidents.declare', 'lamp.incidents.draft', 'lamp.incidents.resolve', 'lamp.incidents.update',
+  'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
+  'lamp.subscribers.counts',
+];
+
+async function pairBusiness(j) {
+  const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const origin = j.appOrigin;
+  const issuer = 'https://business.example.test', kid = 'lamp-door-test';
+  const installationId = randomUUID(), business = randomUUID(), sub = randomUUID();
+  const keys = { [kid]: await webcrypto.subtle.exportKey('jwk', pair.publicKey) };
+  await j.restart({ bindings: {
+    RER_OWNER_CLAIM_ISSUER: issuer,
+    RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
+    RER_OWNER_CLAIM_APP_ORIGIN: origin,
+    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
+    RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer, audience: origin, subject: installationId, keys }),
+  } });
+  assert.equal(j.appOrigin, origin, 'the test Worker retains its canonical origin on restart');
+  const iat = seconds();
+  const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+    v: 1, iss: issuer, aud: origin, sub: installationId, business, email: ownerEmail, owner_id: sub,
+    jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null,
+  });
+  const post = (path, body) => j.raw(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const paired = await post('/api/rer/business-settings', { settings });
+  assert.equal(paired.status, 200, 'Lamp accepts settings signed by its installation Business');
+  assert.equal((await paired.json()).rev, 1);
+
+  const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
+  const client = createProtocol({
+    fetch: j.raw, origin, surface, business, signer: { privateKey: pair.privateKey, issuer, kid, installationId },
+    person: { email: ownerEmail, cookie: j.cookie, sub }, consent: randomUUID(), agentId: randomUUID(),
+    points: [], seq: 0, revision: 0,
+  });
+  const policy = autonomousPolicy();
+  policy.rules.push({ id: 'hold-customer-publication', class: 'external', do: 'approval', approver: ['sponsor'], wait: 'PT1H' });
+  const signed = await policyEnvelope(client, policy);
+  const adopted = await post('/api/rer/agent-policy', { policy: signed.policy });
+  assert.equal(adopted.status, 200, 'Lamp accepts the signed policy before admitting a Business agent');
+  assert.deepEqual((await adopted.json()).adopted, { seq: 1, revision: 1 });
+  return client;
+}
+
+async function addSubscriber(j, component) {
+  const email = 'synthetic-lamp-door-subscriber@example.test';
+  const started = await submitPublicSubscription(j.raw, new URL('/subscribe', j.publicOrigin).href, {
+    method: 'POST', body: new URLSearchParams({ email, componentId: component.id }),
+  });
+  assert.equal(started.status, 202);
+  const message = await eventually(() => j.messages.find(mail => mail.to.includes(email)), Boolean, 'public subscription confirmation');
+  const response = await j.raw(message.text.match(/https?:\/\/\S+\/confirm-subscription\/\S+/)[0]);
+  assert.equal(response.status, 200, 'a real confirmed follower could receive a declaration');
+  await response.body?.cancel();
+}
+
+test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, and waits for approval to declare', async t => {
+  const j = await openStatusJourney({ builtWorker: true });
+  t.after(() => j.close());
+  await checkAgentArtifacts(j.db, operatorAgentArtifacts);
+  const client = await pairBusiness(j);
+  const unauthenticated = await client.mcp('tools/list', {}, { token: null });
+  assert.equal(unauthenticated.status, 401);
+  const metadata = `${j.appOrigin}/.well-known/oauth-protected-resource/mcp`;
+  assert.equal(unauthenticated.headers.get('www-authenticate'), `Bearer resource_metadata="${metadata}"`);
+  const protectedResource = await j.raw(metadata);
+  assert.equal(protectedResource.status, 200);
+  assert.equal((await protectedResource.json()).resource, `${j.appOrigin}/mcp`);
+
+  const listed = await client.mcp('tools/list');
+  assert.equal(listed.status, 200);
+  assert.deepEqual(listed.result.tools.map(tool => tool.name), catalogue);
+  assert.deepEqual(client.surface.tools.map(tool => tool.name).sort(), catalogue);
+
+  const component = await j.component('Checkout API');
+  await addSubscriber(j, component);
+  const beforeNotifications = await undoNotificationInventory(j);
+  const title = 'Checkout requests are failing';
+  const body = 'Some shoppers cannot complete checkout while we investigate.';
+  const draftToken = await accessToken(client, { scope: 'lamp:read lamp:draft' });
+  const restricted = await client.mcp('tools/list', {}, { token: draftToken });
+  assert.equal(restricted.status, 200);
+  assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
+    'lamp.components.list', 'lamp.incidents.draft', 'lamp.maintenance.list', 'lamp.subscribers.counts',
+  ]);
+  const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
+  assert.equal(counts.result.isError, false, errorCode(counts));
+  assert.deepEqual(counts.result.structuredContent, { total: 1, counts: [{ channel: 'email', state: 'active', count: 1 }] });
+  const drafted = await client.tool('lamp.incidents.draft', {
+    title, body, component_ids: [component.id], affected_audience: 'Shoppers at checkout',
+    next_update_at: new Date(Date.now() + 3_600_000).toISOString(), idempotency_key: randomUUID(),
+  }, { token: draftToken });
+  assert.equal(drafted.status, 200);
+  assert.equal(drafted.result.isError, false, errorCode(drafted));
+  assert.deepEqual(drafted.decision.classes.map(item => item.class), ['standard']);
+  const { id, revision } = drafted.result.structuredContent;
+  const incident = await j.read(id);
+  assert.equal(incident.title, title);
+  assert.equal(incident.draft.customerImpact, body);
+  assert.deepEqual(incident.updates, []);
+
+  const consolePage = await j.request(`/app/incidents/${id}`);
+  assert.equal(consolePage.status, 200);
+  const consoleHtml = await consolePage.text();
+  assert.ok(consoleHtml.includes(title) && consoleHtml.includes(body), 'the existing owner composer loads the saved incident and wording');
+  await assertNoNewNotificationWork(j, beforeNotifications, 'private draft');
+
+  const declaration = { id, revision, channels: ['email'], idempotency_key: randomUUID() };
+  const denied = await client.tool('lamp.incidents.declare', declaration, { token: draftToken });
+  assert.equal(denied.status, 403);
+  assert.equal(errorCode(denied), 'insufficient_scope');
+
+  const held = await client.tool('lamp.incidents.declare', declaration);
+  assert.equal(held.status, 200);
+  assert.equal(held.result.resultType, 'input_required');
+  assert.equal(held.decision.disposition, 'approval');
+  assert.ok(held.decision.classes.some(item => item.class === 'external' && item.rule === 'hold-customer-publication' && item.do === 'approval'));
+  const approval = held.result._meta[APPROVAL];
+  assert.equal(new URL(approval.url).origin, j.appOrigin);
+  const pending = (await client.personJson(`/agents/api/approvals/${approval.id}`)).approval;
+  assert.equal(pending.state, 'pending');
+  assert.equal(pending.tool, 'lamp.incidents.declare');
+  assert.deepEqual(await j.read(id), incident, 'a pending approval leaves the entire incident unchanged');
+  await j.tick(Date.now());
+  assert.ok(!(await j.publicText('/')).includes(title), 'the customer page has no incident');
+  await assertNoNewNotificationWork(j, beforeNotifications, 'held declaration');
+});

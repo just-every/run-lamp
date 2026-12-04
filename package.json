@@ -54,7 +54,7 @@
     "test:imports": "node --test --test-concurrency=1 tests/e2e/statuspage-import.test.mjs tests/e2e/statuspage-company-move.test.mjs tests/e2e/cutover-browser.test.mjs tests/e2e/sorry-import.test.mjs tests/e2e/sorry-reconciliation.test.mjs tests/e2e/sorry-documented-export.test.mjs",
     "test:composer": "node --test --test-concurrency=1 tests/e2e/publishing-browser.test.mjs tests/e2e/maintenance-timezone.test.mjs tests/e2e/unsaved-work-browser.test.mjs",
     "test:delivery": "node --test --test-concurrency=1 tests/e2e/delivery-contract.test.mjs",
-    "test:publishing": "node --test --test-concurrency=1 tests/e2e/publishing-contract.test.mjs tests/e2e/incident-brief.test.mjs tests/e2e/update-reminders.test.mjs",
+    "test:publishing": "node --test --test-concurrency=1 tests/e2e/publishing-contract.test.mjs tests/e2e/incident-brief.test.mjs tests/e2e/update-reminders.test.mjs tests/e2e/agent-door.test.mjs",
     "test:public": "node --test --test-concurrency=1 tests/e2e/public-contract.test.mjs tests/e2e/snapshot-retained.test.mjs",
     "test:runtime": "node --test --test-concurrency=1 tests/e2e/start-runtime.test.mjs tests/e2e/independent-release.test.mjs tests/e2e/scheduled-read-budget.test.mjs",
     "test:site": "node --test --test-concurrency=1 tests/lamp-site/browser.test.mjs tests/e2e/website-onboarding.test.mjs tests/e2e/site-reader-security.test.mjs",
@@ -65,7 +65,7 @@
     "test:mail": "node --test --test-concurrency=1 tests/e2e/rer-mail.test.mjs",
     "build:site": "rer build --site",
     "test:owner-backup": "node --test --test-concurrency=1 tests/e2e/export-import.test.mjs",
-    "check:contract-docs": "node src/base/contract-docs.mjs check"
+    "check:contract-docs": "node src/base/contract-docs.mjs check && node scripts/agent-docs.mjs check"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.3.3",
@@ -112,7 +112,8 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch"
+      "picomatch@4.0.7": "patches/picomatch@4.0.7.patch",
+      "@runeditrun/rer@0.2.189": "patches/@runeditrun__rer@0.2.189.patch"
     },
     "onlyBuiltDependencies": [
       "esbuild",

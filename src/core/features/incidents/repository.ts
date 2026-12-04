@@ -47,6 +47,15 @@ export type PublishingDraft = StoredIncidentDraft & {
 };
 
 export interface IncidentPublishRecord {
+  agentPublication?: {
+    draftUpdatedAt: string;
+    reviewedAt: string | null;
+    reviewedByOperatorId: string | null;
+    correctsUpdateId: string | null;
+    components: StoredIncidentComponent[];
+    updateCount: number;
+    recipientLimit: number;
+  };
   automation?: import("../intake/rule-schema").RuleAutomationPublication;
   id: string;
   incidentId: string;
@@ -103,9 +112,9 @@ export interface IncidentRepository {
   hasRetroactiveUpdate(incidentId: string): Promise<boolean>;
   listInternalNotes(incidentId: string): Promise<Array<typeof incidentInternalNotes.$inferSelect>>;
   addInternalNote(input: typeof incidentInternalNotes.$inferInsert): Promise<void>;
-  create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[]): Promise<string>;
+  create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[], agentDraft?: boolean): Promise<string>;
   nextReference(): Promise<string>;
-  upsertDraft(input: typeof incidentDrafts.$inferInsert, expectedVersion: string): Promise<void>;
+  upsertDraft(input: typeof incidentDrafts.$inferInsert, expectedVersion: string, agentDraft?: boolean): Promise<void>;
   scheduleDraft(incidentId: string, scheduledPublishAt: string | null, channels: Array<UpdateChannel>, updatedAt: string, expectedVersion: string, replacementDraftId: string, pagePaths: string[]): Promise<boolean>;
   reviewDraft(incidentId: string, reviewerOperatorId: string, reviewedAt: string, expectedVersion: string): Promise<boolean>;
   setDraftCorrection(incidentId: string, correctsUpdateId: string, updatedAt: string, expectedVersion: string): Promise<boolean>;
@@ -122,6 +131,9 @@ export interface IncidentRepository {
 export class DraftConflictError extends Error {
   constructor(message = "This draft changed in another tab. Reload to continue with the saved update.") { super(message); }
 }
+
+const activeDrafter = `EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id = o.id
+  WHERE o.id = ? AND o.status = 'active' AND (o.role IN ('owner', 'admin') OR (o.role = 'member' AND r.role IN ('communicator', 'responder'))))`;
 
 export function createIncidentRepository(binding: D1Database): IncidentRepository {
   const database = createDatabase(binding);
@@ -207,9 +219,10 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
     async addInternalNote(input) {
       await database.insert(incidentInternalNotes).values(input);
     },
-    async create(input, attached, draft, pagePaths) {
+    async create(input, attached, draft, pagePaths, agentDraft) {
       const reference = await allocateReference(binding, "INC");
       await binding.batch([
+        ...(agentDraft ? [binding.prepare(`SELECT CASE WHEN ${activeDrafter} THEN 1 ELSE json('Draft authority changed') END`).bind(draft.authorOperatorId)] : []),
         binding.prepare(`INSERT INTO incidents (id,reference,title,lifecycle,opened_at,resolved_at,created_by_operator_id,deleted_at,deletion_reason,created_at,updated_at,public_hidden) VALUES (?,?,?,'Investigating',?,NULL,?,NULL,NULL,?,?,?)`).bind(input.id, reference, input.title, input.openedAt, input.createdByOperatorId, input.createdAt, input.updatedAt, Number(input.publicHidden ?? false)),
         ...assignIncidentPages(binding, input.id, pagePaths),
         ...attached.map((component) => binding.prepare(`INSERT INTO incident_components (id,incident_id,component_id,component_name,state,relationship,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)`).bind(component.id, component.incidentId, component.componentId, component.componentName, component.state, component.relationship, component.createdAt, component.updatedAt)),
@@ -218,15 +231,16 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
       return reference;
     },
     nextReference: () => peekReference(binding, "INC"),
-    async upsertDraft(input, expectedVersion) {
+    async upsertDraft(input, expectedVersion, agentDraft) {
       const [draftId, count] = expectedVersion.split(":");
       const mutation = binding.prepare(`INSERT INTO incident_drafts (id,incident_id,lifecycle,affected_audience,customer_impact,what_still_works,details,next_update_at,author_operator_id,created_at,updated_at,component_changes_json)
         SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE
         COALESCE((SELECT id FROM incident_drafts WHERE incident_id = ?), '-') = ?
         AND (SELECT count(*) FROM incident_updates WHERE incident_id = ?) = ?
         AND EXISTS (SELECT 1 FROM incidents WHERE id = ? AND deleted_at IS NULL)
+        ${agentDraft ? `AND ${activeDrafter}` : ""}
         ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=NULL,component_changes_json=excluded.component_changes_json RETURNING id`)
-        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.incidentId,draftId,input.incidentId,Number(count),input.incidentId);
+        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId] : []));
       const [result] = await binding.batch([
         mutation,
         binding.prepare(`UPDATE incident_agent_draft_preparations SET active=0 WHERE incident_id=? AND changes()=1`).bind(input.incidentId),

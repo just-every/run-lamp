@@ -1,12 +1,16 @@
 import { AuthError, type Operator, type Session } from '@runeditrun/rer/modules/operator-auth';
 import { sessionAuthority } from '../../platform/auth/authority';
 import { createUlid, nowIso } from '../../shared/ids';
-import { OPERATOR_ROLES, type OperatorRole } from './permissions';
+import { OPERATOR_ROLES, publishes, type OperatorRole } from './permissions';
+
+const productRole = "CASE WHEN o.role IN ('owner','admin') THEN o.role ELSE COALESCE(r.role,'viewer') END";
+export const activePublishingOperatorSql = `EXISTS (SELECT 1 FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id = o.id
+  WHERE o.id = ? AND o.status = 'active' AND (${productRole}) IN (${OPERATOR_ROLES.filter(publishes).map(role => `'${role}'`).join(',')}))`;
 
 export function createOperatorRolesRepository(db: D1Database) {
   return {
     async role(id: string): Promise<OperatorRole | null> {
-      const row = await db.prepare("SELECT CASE WHEN o.role IN ('owner','admin') THEN o.role ELSE COALESCE(r.role,'viewer') END AS role FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id=o.id WHERE o.id=? AND o.status='active'").bind(id).first<{ role: OperatorRole }>();
+      const row = await db.prepare(`SELECT ${productRole} AS role FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id=o.id WHERE o.id=? AND o.status='active'`).bind(id).first<{ role: OperatorRole }>();
       return row?.role ?? null;
     },
     async denied(operator: string, method: string, path: string) {

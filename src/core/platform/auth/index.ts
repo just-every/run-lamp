@@ -1,4 +1,5 @@
 import { AuthError, createAuthHandler, createOperatorAuth, normalizeEmail, type AuthConfig } from '@runeditrun/rer/modules/operator-auth';
+import { lampBusinessSettings } from '../../agent-door/business-settings';
 import type { AppBindings } from '../../app/types';
 import { productMailOff } from '../../app/mail';
 import type { MailSender } from '../mail';
@@ -21,6 +22,7 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
       if (invitationsOff && event.action === 'operators.invite') throw new AuthError('mail_unavailable', 503);
       return invitationRole ? repository.invitationRoleStatements(event, invitationRole) : [];
     } } } : {}),
+    ...(env.RER_BUSINESS_TRUST ? { businessSettings: lampBusinessSettings(env) } : {}),
     clientIp: request => config.local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '',
     rolePolicy: async input => {
       if (input.actor.status !== 'active') return false;

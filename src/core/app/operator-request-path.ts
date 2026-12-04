@@ -1,3 +1,4 @@
+import { isAgentDoorPath } from "../agent-door/paths";
 import { isPublicationWrite } from "../features/public-snapshot/publication-request-path";
 import type { AppBindings } from "./types";
 
@@ -9,7 +10,7 @@ export function operatorRequestObject(method: string, path: string, bindings: Ap
   if (path === "/signin" || path.startsWith("/auth/") || path.startsWith("/.well-known/rer-")) return authObject;
 
   const hostedPublication = bindings.LAMP_QUEUE_SCHEDULED === "1" || bindings.RER_RELEASE_DIGEST || bindings.RER_DEPLOY_FINGERPRINT;
-  if (hostedPublication && isPublicationWrite(method, path)) return publicationObject;
+  if (hostedPublication && (isPublicationWrite(method, path) || isAgentDoorPath(path))) return publicationObject;
 
   if (method === "GET" || method === "HEAD") {
     if (path === "/setup" || path === "/app" || path.startsWith("/app/")

@@ -891,6 +891,14 @@ invitations remain authoritative throughout.
 
 [Link a self-hosted Lamp to Business](docs/business-self-host.md) documents the ordinary setup/deploy trust file, native-owner verification door and existing-owner recovery. Standalone configuration leaves Business trust and its import door unconfigured.
 
+## Agent decisions and backups
+
+Lamp's agent door records the agent and its native sponsor in decisions, holds and retained results. Completed calls have a 30-day replay window. Expiry also deletes their installation-private replay aliases. Both archive formats exclude those aliases.
+
+The paired Business may pull the shared 17-field decision projection through its signed relay door. The Business owner can read that projection, including native record identifiers. Lamp retains the underlying audit and a bounded relay feed. Erasure redacts the live projection on a tombstone pull. Stopping, unpairing or re-pairing Lamp removes the installation's Business copy according to the shared relay contract. [Base relay contract](modules/agent-door/README.md#business-decision-relay-w-r1w-r5)
+
+Deleting an operator retires the operator's local policy references and redacts linked agent evidence in the native erasure transaction. Value-free suppression digests travel with the native archive. A previously signed policy envelope stays intact until Business delivers a revision without the retired reference. The native archive's trusted redaction checkpoint fences older copies. Remote directory archives are independent private backups and require their own retention and deletion handling.
+
 <!-- Run Edit Run fleet, 2026-11-16: clarify the checkout rer pin and installed CLI version. -->
 
 <!-- Run Edit Run fleet, 2026-11-16: deploy-fault documentation follow-up. -->

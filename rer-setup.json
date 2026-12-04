@@ -398,6 +398,11 @@
       "help": "Optional Messaging Service identifier used instead of the sending number."
     }
   ],
+  "business": {
+    "settings": 1,
+    "values": ["display_name"],
+    "team": { "roles": { "admin": "admin", "member": "member" } }
+  },
   "steps": [
     {
       "type": "extension",

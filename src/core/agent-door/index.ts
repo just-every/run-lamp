@@ -1,0 +1,58 @@
+import { CORE_CAPABILITIES, createAgentDoor } from '../../../modules/agent-door/index.ts';
+import { rpcError } from '../../../modules/agent-door/wire.ts';
+import type { createApp } from '../app/server.ts';
+import type { AppBindings } from '../app/types.ts';
+import { drafts, publishes, OPERATOR_ROLES } from '../features/operators/permissions.ts';
+import { ownerClaimConfig } from '../platform/auth/claim.ts';
+import { authOrigin } from '../platform/auth/config.ts';
+import { agentSponsorErased } from '../features/operators/agent-artifacts.repository.ts';
+import { lampBusinessSettings } from './business-settings.ts';
+import { catalogueTools } from './catalogue.ts';
+import { incidentTools } from './incidents.ts';
+import { businessSettingsPath } from './paths.ts';
+import { lampAgentPeople } from './people.ts';
+import { boundedPolicyRequest } from './policy-request.ts';
+
+export async function lampAgentResponse(
+  request: Request, bindings: AppBindings, runtime: ReturnType<typeof createApp>, execution: ExecutionContext,
+) {
+  const url = new URL(request.url);
+  const origin = authOrigin(bindings);
+  if (url.origin !== origin) return new Response('Not found.', { status: 404 });
+  if (url.pathname === '/mcp' && url.searchParams.has('access_token')) {
+    return rpcError(null, -32001, 'Unauthorized', 401, undefined, {
+      'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+    });
+  }
+
+  if (url.pathname === businessSettingsPath) {
+    return lampBusinessSettings(bindings, runtime.services.auth().businessTeam).handle(request);
+  }
+
+  const claim = ownerClaimConfig(bindings);
+  const trust = claim && {
+    issuer: claim.issuer, installationId: claim.installationId,
+    appOrigin: claim.appOrigin, publicKeys: claim.publicKeys,
+  };
+  const door = createAgentDoor({
+    db: bindings.DB, origin, trust, seed: 'lamp', name: 'Lamp', specialist: 'incident-communicator',
+    capabilities: CORE_CAPABILITIES,
+    ...(bindings.SESSION_SECRET ? { erasure: {
+      secret: bindings.SESSION_SECRET,
+      fenced: (_name, _args, ctx) => agentSponsorErased(bindings.DB, ctx.person.id),
+    } } : {}),
+    people: lampAgentPeople(bindings, runtime.services),
+    tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, work => execution.waitUntil(work))],
+    async currentScopes({ person }) {
+      const role = OPERATOR_ROLES.find(candidate => candidate === person.role);
+      if (!role) return [];
+      return ['lamp:read', ...(drafts(role) ? ['lamp:draft'] : []), ...(publishes(role) ? ['lamp:publish'] : [])];
+    },
+  });
+  if (url.pathname === '/api/rer/agent-policy' && request.method === 'POST' && trust) {
+    const bounded = await boundedPolicyRequest(request);
+    if (!bounded) return Response.json({ code: 'policy_too_large' }, { status: 413, headers: { 'cache-control': 'no-store' } });
+    return door.handle(bounded);
+  }
+  return door.handle(request);
+}

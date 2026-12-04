@@ -1,0 +1,95 @@
+import { z } from "zod";
+import { ToolRefusal, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import { StandingClaimRevisionConflict, type ComponentsService, type ComponentView } from "../features/components/service.ts";
+import { COMPONENT_STATES } from "../shared/domain.ts";
+import { ulidSchema } from "../shared/ids.ts";
+import { currentNoticeRecipients } from "./audience.repository.ts";
+import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
+
+const state = z.enum(COMPONENT_STATES);
+const change = z.strictObject({ id: ulidSchema, state: state.nullable(), revision: z.string().min(1).max(512) });
+const component = z.strictObject({ id: z.string(), name: z.string(), internal: z.boolean(), state, standing_claim: state.nullable(), revision: z.string() });
+
+function record(component: ComponentView, revision: string) {
+  return { id: component.id, name: component.name, internal: component.internal, state: component.publicState, standing_claim: component.standingClaimState, revision };
+}
+
+export function componentTools(components: ComponentsService): ToolDefinition[] {
+  const plans = new WeakMap<Record<string, unknown>, { item: ComponentView; recipientLimit: number }>();
+  const lists = new WeakMap<Record<string, unknown>, ReturnType<typeof record>[]>();
+  const requireChange = (ctx: ToolContext) => requireOperatorAction(ctx, "PUT", "components/component/standing-claim");
+  const resolved = async (id: string) => {
+    const item = await components.get(id);
+    if (!item) throw new ToolRefusal("not_found");
+    return item;
+  };
+  return [
+    {
+      name: "lamp.components.list", title: "List components", description: "Read component states and the revision for each standing claim.",
+      scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["COMP-001", "COMP-005", "COMP-006"],
+      inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ components: z.array(component) })), untrusted: true,
+      async classify(args, ctx) {
+        requireOperatorAction(ctx, "GET", "components");
+        const revisions = await components.standingClaimRevisions();
+        const listed = (await components.list()).flatMap(item => {
+          const revision = revisions.get(item.id);
+          return revision === undefined ? [] : [record(item, revision)];
+        });
+        lists.set(args, listed);
+        return [{ class: "standard", facts: { measure: listed.length } }];
+      },
+      async run(args, ctx) {
+        requireOperatorAction(ctx, "GET", "components");
+        const listed = lists.get(args);
+        if (!listed) throw new ToolRefusal("read_plan_missing");
+        return { result: { components: listed } };
+      },
+    },
+    {
+      name: "lamp.components.set", title: "Set a standing component claim", description: "Set or clear the operator's standing claim without replacing incident and maintenance claims.",
+      scope: "lamp:publish", readOnly: false, classes: ["standard", "external", "live"], clauses: ["COMP-003", "COMP-005", "COMP-006"],
+      inputSchema: z.toJSONSchema(change) as JsonSchemaObject, outputSchema: z.toJSONSchema(component), untrusted: true,
+      async target(args, ctx) {
+        requireChange(ctx);
+        return { kind: "component", id: (await resolved(parseInput(change, args).id)).id };
+      },
+      async classify(args, ctx, completed) {
+        requireChange(ctx);
+        if (completed) return [...completed];
+        const { id, revision } = parseInput(change, args);
+        if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw new ToolRefusal("revision_conflict");
+        const item = await resolved(id);
+        const recipientLimit = item.internal ? 0 : await currentNoticeRecipients(ctx.db, [id], "components");
+        plans.set(args, { item, recipientLimit });
+        return item.internal ? [standard] : customerVisibleClasses(recipientLimit);
+      },
+      async summary(args, ctx) {
+        requireChange(ctx);
+        const { id, state } = parseInput(change, args);
+        const plan = plans.get(args);
+        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        return {
+          target: { id, name: plan.item.name }, items: [state ?? "Clear the standing claim"],
+          recipients: plan.item.internal ? [] : ["Public status page", `${plan.recipientLimit} eligible subscriptions`],
+        };
+      },
+      async run(args, ctx) {
+        requireChange(ctx);
+        const { id, state, revision } = parseInput(change, args);
+        const plan = plans.get(args);
+        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        try {
+          const updated = await components.setStandingClaim(id, state, ctx.person.id, { revision, recipientLimit: plan.recipientLimit });
+          if (!updated) throw new ToolRefusal("not_found");
+          const current = (await components.standingClaimRevisions(id)).get(id);
+          if (current === undefined) throw new ToolRefusal("not_found");
+          return { result: record(updated, current) };
+        } catch (cause) {
+          if (cause instanceof StandingClaimRevisionConflict) throw new ToolRefusal("revision_conflict");
+          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
+          throw cause;
+        }
+      },
+    },
+  ];
+}
