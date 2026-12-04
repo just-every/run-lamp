@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { hookState } from '@runeditrun/rer/internal/cli/deploy-hook-record.mjs';
 import { accentColor, deploymentConfig } from '../ops-config.mjs';
 import { claimDeploymentOwner } from './deploy-owner.mjs';
 import { companyFirstRun, savedCompany } from './first-run.mjs';
@@ -14,7 +15,12 @@ export function lampDeploy() {
  let priorSetup;
  const deployPolicy = async ({ root, options }) => {
   priorSetup = undefined;
-  if (options.remove || options.setSecret || options.unsetSecret || options.rotateSecret || options.reopenInstallationKey) return;
+  if (options.remove || options.setSecret || options.unsetSecret || options.reopenInstallationKey) return;
+  // Pinned rer routes installation-key rotation and rotations with a returned
+  // kit-state pointer to its owner controller. Private key custody alone does
+  // not establish that pointer: the custom upload still needs its postal input.
+  if (options.rotateSecret && (options.rotateSecret.split(',').includes('INSTALLATION_KEY')
+    || await hookState(root, options.environment ?? 'production'))) return;
   priorSetup = { root, postal: await installedPostalAddress(root) };
  };
  const deploy = async ({ root, options, input = {}, answerInput, store, signal, operationToken }) => {

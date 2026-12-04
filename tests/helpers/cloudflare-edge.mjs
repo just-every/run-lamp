@@ -85,6 +85,13 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
         return new Response(await body.arrayBuffer(), { headers: { 'content-type': body.headers.get('content-type'), 'cf-entrypoint': version.entry } });
       }
       if (method === 'GET' && rest === '/secrets') return ok(current.bindings.filter(binding => binding.type === 'secret_text').map(({ name, type }) => ({ name, type })));
+      if (method === 'PUT' && rest === '/secrets') {
+        const { name, text, type } = await request.json();
+        if (type !== 'secret_text' || !name || typeof text !== 'string') return fail(400, 'Invalid secret binding.');
+        const bindings = [...current.bindings.filter(binding => binding.name !== name), { name, type, text }];
+        deploy(worker, addVersion(worker, { ...current, bindings, annotations: { 'workers/triggered_by': 'secret' } }).id);
+        return ok({ name, type });
+      }
       if (method === 'DELETE' && (match = /^\/secrets\/([A-Za-z_][A-Za-z0-9_]*)$/.exec(rest))) {
         if (!current.bindings.some(binding => binding.type === 'secret_text' && binding.name === match[1])) return fail(404, 'Secret not found.');
         deploy(worker, addVersion(worker, { ...current, bindings: current.bindings.filter(binding => binding.name !== match[1]), annotations: { 'workers/triggered_by': 'secret' } }).id);

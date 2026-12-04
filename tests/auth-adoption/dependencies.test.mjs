@@ -16,6 +16,7 @@ import { linkEdge } from '../fixtures/base/provider-edge.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentConfig, resourceNames } from '../../scripts/ops-config.mjs';
+import { rememberHookState, forgetHookState } from '@runeditrun/rer/internal/cli/deploy-hook-record.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { withDeploymentSecrets } from '../../scripts/deployment-secrets.mjs';
 
@@ -486,6 +487,18 @@ test('ACCESS-002 mail-off rer signin follows native deployment custody and rer d
     const retained = await fetch(`https://${appHost}/api/app/session`, { headers: { Cookie: cookie } });
     assert.equal(retained.status, 200, 'key rotation preserves the terminal owner session with mail still off');
     assert.equal((await retained.json()).operator.email, config.setupOperatorEmail);
+    // With a completed custom hook's kit-state pointer, native rer changes
+    // this single secret on the deployed version without running Lamp's build.
+    await rememberHookState(root, environment, recordFile);
+    try {
+      const changed = await cli(['deploy', '--rotate-secret', 'SESSION_SECRET']);
+      assert.equal(changed.code, 0, 'recorded session rotation succeeds');
+      const result = changed.stdout.trim().split('\n').map(line => JSON.parse(line)).find(row => row.event === 'result');
+      assert.ok(result && result.ok && result.deployed === false && result.rotated.includes('SESSION_SECRET'), 'owner controller returned a secret-only result');
+      const fresh = parseEnv(await readFile(custodyFile, 'utf8')).SESSION_SECRET;
+      assert.ok(fresh && fresh !== config.sessionSecret);
+      assert.ok(edge.live(names.worker).bindings.some(binding => binding.name === 'SESSION_SECRET' && binding.text === fresh));
+    } finally { await forgetHookState(root, environment); }
     edge.upload(names.worker, { vars, secrets: held, database: created.uuid });
     await refused('a Worker replaced after the recorded deployment');
   } finally {

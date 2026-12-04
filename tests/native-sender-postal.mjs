@@ -9,6 +9,7 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promise
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { cloudflareEdge } from './helpers/cloudflare-edge.mjs';
+import { preparePostalRotation } from './helpers/native-postal-rotation.mjs';
 import { nativePostalContent } from './helpers/native-postal-content.mjs';
 const exec = promisify(execFile);
 const root = process.cwd();
@@ -16,7 +17,9 @@ const directory = await mkdtemp(join(homedir(), 'lamp-postal-proof-'));
 const checkout = join(directory, 'source'), receipt = join(directory, 'postal.json');
 const address = '47 Synthetic Wharf, Brisbane';
 const scenario = process.argv[2] ?? 'setup';
-assert.ok(['setup', 'company', 'upgrade', 'replace', 'explicit'].includes(scenario));
+assert.ok(['setup', 'company', 'upgrade', 'replace', 'explicit', 'rotate', 'rotate-kept'].includes(scenario));
+const rotating = scenario === 'rotate' || scenario === 'rotate-kept';
+const upgrade = scenario === 'upgrade' || rotating;
 const previous = '93bda1531af2c6fdbd838dafb087da6576008488';
 const original = '16 Synthetic Walk, Brisbane';
 const hex = () => randomBytes(32).toString('hex');
@@ -28,7 +31,7 @@ let edge, storageClosed = false, phase = 'checkout';
 try {
   const sha = (await exec('git', ['rev-parse', 'HEAD'])).stdout.trim();
   await exec('git', ['clone', '-q', '--local', '--shared', '--no-checkout', root, checkout]);
-  await exec('git', ['checkout', '-q', '--detach', scenario === 'upgrade' ? previous : sha], { cwd: checkout });
+  await exec('git', ['checkout', '-q', '--detach', upgrade ? previous : sha], { cwd: checkout });
   // A separate installation keeps Vite caches and local state in this checkout.
   await exec('pnpm', ['install', '--offline', '--frozen-lockfile'], { cwd: checkout });
   const answers = join(directory, 'setup.json');
@@ -49,7 +52,7 @@ try {
     await writeFile(answers, JSON.stringify({ ...setupAnswers, MAIL_PHYSICAL_ADDRESS: address }));
     await setup();
   }
-  if (scenario === 'upgrade') {
+  if (upgrade) {
     const runtime = parseEnv(await readFile(join(checkout, '.dev.vars'), 'utf8'));
     assert.ok(runtime.MAIL_PHYSICAL_ADDRESS === address, 'previous setup saved the private value');
     await exec('git', ['checkout', '-q', '--detach', sha], { cwd: checkout });
@@ -77,6 +80,11 @@ try {
     args.push('--answers', answers);
   }
   if (scenario === 'explicit') env.MAIL_PHYSICAL_ADDRESS = original;
+  let verifyRotation;
+  if (rotating) {
+    verifyRotation = await preparePostalRotation({ checkout, env, args, run, receipt, address, warm: scenario === 'rotate-kept' });
+    args.push('--rotate-secret', 'SESSION_SECRET');
+  }
   const expected = scenario === 'explicit' ? original : address;
   let failure;
   try { await run(args, env); } catch (error) { failure = error; }
@@ -84,7 +92,8 @@ try {
   const output = failure.stdout + failure.stderr;
   const raw = await readFile(receipt, 'utf8').catch(error => { if (error.code !== 'ENOENT') throw error; });
   const result = raw && JSON.parse(raw);
-  console.log(JSON.stringify({ sha, scenario, uploads: Number(Boolean(result)), conflictWithSaved: output.includes('conflicts with the saved setup address'),
+  const rotation = verifyRotation && await verifyRotation(result);
+  console.log(JSON.stringify({ sha, scenario, rotation, uploads: Number(Boolean(result)), stashed: result?.stashed, privateUploadFile: result?.privateFile, publicPostal: result?.publicPostal, conflictWithSaved: output.includes('conflicts with the saved setup address'),
     present: Boolean(result?.postal), expectedPostal: result?.postal === expected, stale: scenario === 'replace' && result?.postal === original }));
   assert.ok(result && result.stashed && result.privateFile && !result.visibleValue && !result.publicPostal && result.postal === expected, 'private upload must contain the effective postal value');
   assert.ok(![address, original].some(value => output.includes(value)), 'deploy output withheld private values');

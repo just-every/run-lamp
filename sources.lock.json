@@ -4848,7 +4848,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "72392685e42712def01b5821616c56e2226705e32788c2f23afbfe29280104d2",
+      "sha256": "99899ca97a43792f0b0267a6aeb0c148c6225087a7cc4b7342be8d4ba4b28a07",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -9472,7 +9472,7 @@
       "executable": false
     },
     "tests/auth-adoption/dependencies.test.mjs": {
-      "sha256": "4fd203592e3295a5b9ce7d37f762130974d64e2a6c84cc181a002a52c53f159f",
+      "sha256": "d3203bc75f6fd38ed59d4085125b9524d6b0a97dbccef15ad9d5f40aef2c741b",
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
@@ -11824,7 +11824,7 @@
       "executable": false
     },
     "tests/helpers/cloudflare-edge.mjs": {
-      "sha256": "9768cc5141aa4d959a2a062a2ea8b0c56d0a70d77f011c00940625220d74660a",
+      "sha256": "6e52b16b3d823a13e4f6c46161eb0aab8ab89bbbc523d02c13ea50803dbe2a22",
       "executable": false
     },
     "tests/helpers/dev-key.mjs": {
@@ -11848,7 +11848,11 @@
       "executable": false
     },
     "tests/helpers/native-postal-edge.mjs": {
-      "sha256": "f3cc86ce81a61ef3ff72c4472628916767da4620174cf3d7c0581c2868526948",
+      "sha256": "8dd357c82269e465f150aa721c640b0be9eef160616f186858f6c29d86572e5b",
+      "executable": false
+    },
+    "tests/helpers/native-postal-rotation.mjs": {
+      "sha256": "03a0904431633ad5a8ef98741b8928beb7dd7c72c2fc41974628a090caa48324",
       "executable": false
     },
     "tests/helpers/native-transfer.mjs": {
@@ -11896,7 +11900,7 @@
       "executable": false
     },
     "tests/native-sender-postal.mjs": {
-      "sha256": "a93bb145f65504fd7c47580c0f44e061ea70ebbdc6fa54a3c038c72bbfc4c655",
+      "sha256": "9599e64024c5e058968e09c73af0f267bd041e062944f77115fb9919a8903183",
       "executable": false
     },
     "tests/operator-readiness/runtime.mjs": {
