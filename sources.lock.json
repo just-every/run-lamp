@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "87c771baf020eb03c8ee4d3a69a883e06eb9f07ec6e65b2b856fbb3cc7b77793",
+      "sha256": "784cd664a58eb9f6a55c74b67abf494e2092c8d37d521e74a0b0996baccf0662",
       "executable": false
     },
     "CLAUDE.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "docs/deployment-reference.md": {
-      "sha256": "eae26edcef27acb3240aa206f950c66ec7d6a0c9f66a8b50ba88f369ddeef20c",
+      "sha256": "5a45ce6752bbfb2d6ea11629418e0987418e0d09825cd1845cee1c8593b64131",
       "executable": false
     },
     "docs/domains.md": {
@@ -3995,6 +3995,10 @@
       "sha256": "7cebfe4facea1f2f4aedab29509303eaf9bef9991f5a0b3459270d9158c81b36",
       "executable": false
     },
+    "scripts/checkout-wrangler.mjs": {
+      "sha256": "95976a9a53d733a5eab0077b15e73a02c677ec0b97663ed6333bf4b5f5fb7734",
+      "executable": false
+    },
     "scripts/chromium-probe.mjs": {
       "sha256": "3519d41e8701bf46a54c0d90833e6116355b139ba9076636473020ec8fcbd7ff",
       "executable": false
@@ -4123,12 +4127,20 @@
       "sha256": "ce9efa107760ba47cb94232f29375423521ff18cb4aaa01d516f5be7b9472918",
       "executable": false
     },
+    "scripts/deploy-build.mjs": {
+      "sha256": "428bb3ab40ca2613fe37913d551f06b58c5cf0b3f90a21cf41df94bfe014bdec",
+      "executable": false
+    },
     "scripts/deploy-preflight.mjs": {
       "sha256": "366c99a8ec7ac5b2c590a7a30221f730b8d7319e497aea3495f66cd72ab33afe",
       "executable": false
     },
+    "scripts/deploy-version.mjs": {
+      "sha256": "fd453eeaad9907ccbbbf060c369670cac74789514c35b301c4044c5c6e6beb01",
+      "executable": false
+    },
     "scripts/deploy.mjs": {
-      "sha256": "094e0838f65ab30bc701c3c11a491247125cf737b884e6ea6a194c31b4761c4b",
+      "sha256": "67546dca889cb7c3f860075950839a2b45e3d6a51ca04ab909bf85e715b91255",
       "executable": false
     },
     "scripts/deployment-cpu-limit.mjs": {
@@ -4844,7 +4856,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "cd93aa24751e112dc0d5ee48ba7c8a076fd775b13278ceaaa9b905c4308c2bfe",
+      "sha256": "fea44c532f99122d1744ccdc809f1278f1f6f5492f95fae25eb94e843d2f3e8c",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -4952,7 +4964,7 @@
       "executable": false
     },
     "scripts/ops-config.mjs": {
-      "sha256": "61cb69616e7a4e24cb7e3a211b9efc7a7d5e29f84e36229de19d570246547048",
+      "sha256": "399d4a0f7af11f88e6dd42676ce043e944823928a19f29fc13c373a0a19b8a99",
       "executable": false
     },
     "scripts/owner-claim-config.mjs": {
@@ -4992,11 +5004,11 @@
       "executable": false
     },
     "scripts/setup-migrations.mjs": {
-      "sha256": "d71a008494b4011b6f25b2b67d3354a07cf9d272b86cb4c1dd53583db25501bb",
+      "sha256": "65079340567a6702d5d36991c91edb78dc00b49783f2449b4637a65c17cd92c2",
       "executable": false
     },
     "scripts/setup.mjs": {
-      "sha256": "491fb9411c47893106dda2c68bfaa220d6c583a2e3ab1f5576c0fbc8f3e8dc45",
+      "sha256": "0f79c77d046095a6d685d493d5a9b66b18eab79c360a01124bed6fb199010e2f",
       "executable": false
     },
     "scripts/signin-link.mjs": {

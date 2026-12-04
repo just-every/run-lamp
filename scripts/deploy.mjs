@@ -8,7 +8,6 @@ import { withPageCheckBinding, withPublicWorkerConfig } from "./native-public-wo
 import { readOperations } from "./operations.mjs";
 import { dryRunInputFailure, realDeployInputFailure, realDeployNotice } from "./deploy-preflight.mjs";
 import { buildGeneratedWorker, run } from "./deploy-build.mjs";
-import { versionOnlyDeploy } from "./deploy-version.mjs";
 import { deployFingerprint, deploySource, identityVars, reportsIdentity } from "./deployment-identity.mjs";
 import { deploymentOwnership } from './deployment-ownership.mjs';
 import { configuredWorkerCpuLimit } from './deployment-cpu-limit.mjs';
@@ -43,7 +42,8 @@ async function main() {
     ? { env: { ...process.env, WRANGLER_LOG: 'warn', WRANGLER_WRITE_LOGS: 'false' } } : {};
   if (config.ignoredSettings.length) console.log(`Lamp ignored the setting ${config.ignoredSettings.join(", ")} and does not deploy it, because only MAIL_RECIPIENTS=subscribers uses it.`);
   // An existing installation changes only its serving version (deploy-version.mjs).
-  if (!flags.get("dry-run") && (flags.get("version-only") || flags.get("put-back"))) return versionOnlyDeploy(flags, config, wranglerOptions);
+  // Loaded only for those flags: they need the rer release that adds Base's native-version steps.
+  if (!flags.get("dry-run") && (flags.get("version-only") || flags.get("put-back"))) return (await import("./deploy-version.mjs")).versionOnlyDeploy(flags, config, wranglerOptions);
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const restoreArgs = flags.get("restore-from") ? ["--restore-from", flags.get("restore-from")] : [];
   if (flags.get("dry-run")) {
