@@ -494,7 +494,7 @@ test('ACCESS-002 mail-off rer signin follows native deployment custody and rer d
     await cache.dispose();
     await storage.runtime.dispose();
     await rm(dir, { recursive: true, force: true });
-    await rm(join(deployment, `${environment}.hosted-check.json`), { force: true });
+    await rm(join(deployment, `${environment}.owner-direct.json`), { force: true });
     for (const path of madeDirectories) await rmdir(path).catch(() => {});
     // Remove only what this test made: the whole .rer or .rer/deploy it created, else its two environment files.
     const made = [state, records].find(path => !existing.includes(path));
@@ -544,7 +544,7 @@ test('ACCESS-002 rer deploy --rotate-secret INSTALLATION_KEY on a custom LAMP_RE
     globalThis.fetch = originalFetch;
     await edge.close();
     // The declaration Lamp derived for this environment, then each directory this test made, only once it is empty.
-    await rm(join(deployment, `${environment}.hosted-check.json`), { force: true });
+    await rm(join(deployment, `${environment}.owner-direct-custom.json`), { force: true });
     for (const path of madeDirectories) await rmdir(path).catch(() => {});
     const made = [state, records].find(path => !existing.includes(path));
     if (made) await rm(made, { recursive: true, force: true });

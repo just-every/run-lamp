@@ -15,9 +15,38 @@ import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { awaitPageHostSnapshot } from '../../scripts/page-host-readiness.mjs';
+import { commandAdapter } from '../../scripts/installer/local.mjs';
 import { lampDeploy } from '../../scripts/installer/deploy.mjs';
 import { claimDeploymentOwner } from '../../scripts/installer/deploy-owner.mjs';
 import { saveSecrets } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs';
+
+test('Native owner dry runs use the Worker resource declaration and the selected mail inputs', async t => {
+  const originalArgs = process.argv, originalEnv = process.env;
+  const environment = `declaration-${randomBytes(4).toString('hex')}`;
+  process.argv = [...originalArgs.slice(0, 2), 'deploy', '--dry-run', '--environment', environment];
+  process.env = { ...originalEnv };
+  t.after(() => { process.argv = originalArgs; process.env = originalEnv; });
+  const canonical = JSON.parse(await readFile('deploy.json', 'utf8'));
+  for (const provider of ['resend', 'rer']) {
+    process.env.MAIL_PROVIDER = provider;
+    const path = commandAdapter.deployDeclaration;
+    t.after(() => rm(path, { force: true }));
+    const declaration = JSON.parse(await readFile(path, 'utf8'));
+    const { secrets, publicSettings, ...resources } = declaration;
+    const { secrets: canonicalSecrets, publicSettings: canonicalSettings, ...expected } = canonical;
+    assert.deepEqual(resources, expected, 'the plan keeps the public resource contract and contains no fixture variables');
+    assert.ok(canonicalSecrets.every(item => secrets.some(selected => selected.binding === item.binding)));
+    assert.ok(canonicalSettings.every(name => publicSettings.includes(name)));
+    const inputs = Object.fromEntries(secrets.map(item => [item.binding, item.environment]));
+    assert.equal(inputs.MAIL_FROM, provider === 'rer' ? 'MAIL_FROM' : 'MAIL_FROM_ADDRESS');
+    assert.equal(inputs.MAIL_API_KEY, provider === 'rer' ? 'MAIL_API_KEY' : 'MAIL_PROVIDER_API_KEY');
+    assert.equal(inputs.MAIL_RELAY_URL, provider === 'rer' ? 'MAIL_RELAY_URL' : undefined);
+    assert.ok(secrets.every(item => !Object.hasOwn(item, 'verifyStandIn')));
+    process.argv[2] = 'verify';
+    assert.equal(commandAdapter.deployDeclaration, provider === 'rer' ? 'hosted-check-managed.json' : 'hosted-check.json');
+    process.argv[2] = 'deploy';
+  }
+});
 
 test('The native deploy hook takes the saved company answers across to hosted setup', async t => {
   const input = {

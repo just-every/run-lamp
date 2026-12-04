@@ -37,8 +37,9 @@ migration `0024`. Vite passes the demo switches, isolates persistence through
 `RER_STATE_DIR`, and loads `demoSockets()` first. Base provides one-click owner
 sign-in and the Demo/Dev label.
 
-Ordinary deployment continues to use `hosted-check.json`; only `--demo`
-reads `deploy.json`'s Worker declaration and `container.hostVariables`.
+Demo uses `deploy.json` directly, including its `container.hostVariables`.
+Native deployment uses the same resource declaration with Lamp’s direct or
+managed mail input mappings. Hosted checks use their separate fixture inputs.
 
 ## Hosted deployment
 

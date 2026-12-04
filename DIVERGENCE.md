@@ -1527,7 +1527,7 @@ on the app host instead of README.md on GitHub.
 
 ## Hosted check and development sign-in — 12 October 2026
 
-`/health` answers with Base `deploymentHealth` (`src/base/deployment-health.ts`), so a healthy body names the deployment that served it. `rer verify` serves the production build at one hosted origin; Lamp answers built files and `/health` on its app host, so `hosted-check.json` (named by the adapter's `deployDeclaration`) runs that check as the app host with the secrets a fresh deploy requires. Lamp's own Cloudflare deploy still reads `OPERATIONS.md`.
+`/health` answers with Base `deploymentHealth` (`src/base/deployment-health.ts`), so a healthy body names the deployment that served it. `rer verify` serves the production build at one hosted origin; Lamp answers built files and `/health` on its app host, so the adapter uses `hosted-check.json` or `hosted-check-managed.json` for the hosted verification inputs. Native deploy selects the complete resource declaration from `deploy.json`, carries the selected mail input mappings, and generates its two Worker configurations from the owner’s settings as described in `OPERATIONS.md`.
 
 `rer dev --login` and `rer outbox --owner-email` ask the running app for an ordinary sign-in message, so the link is the newest message in the development outbox that `RER_SIGN_IN` names. When the setup owner has left, the message goes to the oldest active owner. Setup and the browser installer keep the direct link they hand to the installer page.
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { realpath } from 'node:fs/promises';
+import { hostedCheckDeclaration } from '../../../scripts/installer/deploy-declaration.mjs';
 import { baseline } from './case.mjs';
 
 const clauses = [
@@ -13,7 +14,7 @@ baseline(clauses, 'The built Lamp Worker passes Base agent-door conformance', as
   const { checkAgentDoor } = await import(new URL('agent-door.mjs', import.meta.resolve('@runeditrun/rer/adapter')));
   const { commandAdapter } = await import('../../../scripts/installer/local.mjs');
   const result = await checkAgentDoor(await realpath('.'), {
-    declaration: commandAdapter.deployDeclaration,
+    declaration: hostedCheckDeclaration(),
     owner: commandAdapter.hooks?.owner,
   });
   assert.equal(result.declared, true);
