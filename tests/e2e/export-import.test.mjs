@@ -66,8 +66,7 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
       CREATE TABLE _rer_portability_migrations (name TEXT PRIMARY KEY, sha256 TEXT, state TEXT);
       INSERT INTO _rer_portability_migrations VALUES ('synthetic-lamp-1', 'synthetic-lamp-hash', 'applied');
       CREATE TABLE _rer_archive_fixture (value TEXT);
-      CREATE TABLE rer_portability_state (id INTEGER PRIMARY KEY, source_identity TEXT);
-      INSERT INTO rer_portability_state VALUES (1, 'synthetic-lamp-2');
+      INSERT INTO rer_portability_state (id, source_identity) VALUES (1, 'synthetic-lamp-2');
     `);
     await script('export:cloudflare', '--out', archive, '--persist-to', source);
     await script('import:cloudflare', '--from', archive, '--persist-to', target);

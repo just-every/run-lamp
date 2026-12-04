@@ -9580,7 +9580,7 @@
       "executable": false
     },
     "tests/e2e/export-import.test.mjs": {
-      "sha256": "1a48e09e35156d804c9cd898f178f83aa0a837f2ce4edf80fb1ae0794b0f9d0b",
+      "sha256": "44f3077212520c6f9b51fb7bd8d36ead8ed4aae5300e57d172687eec48b75221",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {
