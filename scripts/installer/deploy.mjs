@@ -37,12 +37,17 @@ export function lampDeploy() {
   try {
    const args = ['run', 'deploy:cloudflare', '--', '--environment', environment, '--result-file', resultFile, ...(options.dryRun ? ['--dry-run'] : [])];
    if (Object.hasOwn(fill, importDoor)) args.push('--import-door-source', 'saved');
-   await store.run(options.dryRun ? 'Validating the Lamp deployment locally' : 'Deploying Lamp to Cloudflare', 'pnpm', args, { cwd: root, signal, env });
+   // An existing installation changes only its serving version (scripts/deploy-version.mjs).
+   const existing = options.dryRun ? [] : [options.versionOnly && '--version-only', options.putBack && '--put-back'].filter(Boolean);
+   args.push(...existing);
+   await store.run(options.dryRun ? 'Validating the Lamp deployment locally' : options.putBack ? 'Putting back the recorded Lamp version' : options.versionOnly ? 'Updating the Lamp version in place' : 'Deploying Lamp to Cloudflare', 'pnpm', args, { cwd: root, signal, env });
    if (options.dryRun) {
     store.report('deploy: dry run complete; no deployment occurred and no provider request was made.');
     return { dryRun: true, deployed: false };
    }
    const deployed = JSON.parse(await readFile(resultFile, 'utf8'));
+   // Its owner is already claimed: rer reads the record back and checks the served version.
+   if (existing.length) return deployed;
    const config = deploymentConfig(env, environment);
    // Rer observes the native bootstrap here and retires the temporary session.
    const owner = await claimDeploymentOwner(deployed.origin, config, deployed.firstRunReview, signal);
@@ -51,5 +56,5 @@ export function lampDeploy() {
    await rm(temporary, { recursive: true, force: true });
   }
  };
- return Object.assign(deploy, { acceptsDeployAnswers: true });
+ return Object.assign(deploy, { acceptsDeployAnswers: true, acceptsVersionOnly: true });
 }

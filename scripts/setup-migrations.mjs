@@ -42,3 +42,32 @@ export function observationLedgerSql(shipped, applied, directory = "migrations/c
   }
   return statements.join(";\n") + ";";
 }
+
+/** Apply the shipped core migrations to the configured remote D1 and record them in the
+ * observation ledger. Wrangler applies migrations individually. A clean exit can still leave a
+ * partial ledger, so resume here rather than making the owner deploy twice. */
+export function applyShippedMigrations(wrangler, config) {
+  const shipped = shippedMigrations();
+  let previous = 0;
+  for (let pass = 1; pass <= 5; pass += 1) {
+    let applyError;
+    try {
+      wrangler(["d1", "migrations", "apply", "DB", "--remote", "--config", config], { timeout: 180_000, env: { ...process.env, CI: "true" } });
+    } catch (error) {
+      // A failed command may still have committed earlier files. Read back and
+      // record that subset before surfacing the failure; a later run resumes.
+      applyError = error;
+    }
+    const applied = ledgerNames(wrangler(["d1", "execute", "DB", "--remote", "--json", "--config", config, "--command", coreLedgerQuery], { timeout: 30_000 }));
+    wrangler(["d1", "execute", "DB", "--remote", "--config", config, "--command", observationLedgerSql(shipped, applied)], { timeout: 30_000 });
+    if (applyError) throw applyError;
+    const recorded = new Set(applied);
+    const count = shipped.filter(name => recorded.has(name)).length;
+    if (count === shipped.length) return count;
+    if (count <= previous || pass === 5) {
+      assertMigrationsApplied(shipped, applied, count <= previous ? "the latest pass made no progress" : "the five-pass migration budget was reached");
+    }
+    console.log(`Cloudflare applied ${count} of ${shipped.length} migrations; continuing with pass ${pass + 1} of 5 to apply the rest.`);
+    previous = count;
+  }
+}

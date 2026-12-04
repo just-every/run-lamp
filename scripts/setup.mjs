@@ -10,15 +10,10 @@ import { nativeWorkerCpuLimit } from "./deployment-cpu-limit.mjs";
 import { assertNoZoneRoutes, inZonePageRoute } from "./page-host-zone.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
-import { assertMigrationsApplied, coreLedgerQuery, ledgerNames, observationLedgerSql, shippedMigrations } from "./setup-migrations.mjs";
+import { applyShippedMigrations } from "./setup-migrations.mjs";
+import { wrangler } from "./checkout-wrangler.mjs";
 import { deploymentConfig, deploymentRecordPath, parseArgs, resourceNames, pageDeploymentBindingsStatement, setupPageSettingsStatement, stageFirstRunStatement, writeDeploymentRecord, writeGeneratedWrangler } from "./ops-config.mjs";
 
-// The checkout's own Wrangler, run by this Node: a restore needs no global pnpm.
-function wrangler(args, options = {}) {
-  const result = spawnSync(process.execPath, [resolve("node_modules", "wrangler", "bin", "wrangler.js"), ...args], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], ...options });
-  if (result.status !== 0) throw new Error(`wrangler ${args.join(" ")} failed: ${result.stderr || result.stdout}`);
-  return result.stdout;
-}
 
 function d1Id(record) {
   const id = record.uuid ?? record.database_id ?? record.id;
@@ -91,31 +86,7 @@ async function provision(config, names, recordPath, restoreFrom) {
     const imported = spawnSync(process.execPath, ["scripts/import.mjs", "--remote", "--environment", config.environment, "--from", resolve(restoreFrom)], { stdio: "inherit" });
     if (imported.status !== 0) throw new Error("Restore did not complete. The Worker has not been deployed; preserve the archive and use a fresh environment for recovery.");
   }
-  // Wrangler applies migrations individually. A clean exit can still leave a
-  // partial ledger, so resume here rather than making the owner deploy twice.
-  const shipped = shippedMigrations();
-  let previous = 0;
-  for (let pass = 1; pass <= 5; pass += 1) {
-    let applyError;
-    try {
-      wrangler(["d1", "migrations", "apply", "DB", "--remote", "--config", "wrangler.toml"], { timeout: 180_000, env: { ...process.env, CI: "true" } });
-    } catch (error) {
-      // A failed command may still have committed earlier files. Read back and
-      // record that subset before surfacing the failure; a later setup resumes.
-      applyError = error;
-    }
-    const applied = ledgerNames(wrangler(["d1", "execute", "DB", "--remote", "--json", "--config", "wrangler.toml", "--command", coreLedgerQuery], { timeout: 30_000 }));
-    wrangler(["d1", "execute", "DB", "--remote", "--config", "wrangler.toml", "--command", observationLedgerSql(shipped, applied)], { timeout: 30_000 });
-    if (applyError) throw applyError;
-    const recorded = new Set(applied);
-    const count = shipped.filter(name => recorded.has(name)).length;
-    if (count === shipped.length) break;
-    if (count <= previous || pass === 5) {
-      assertMigrationsApplied(shipped, applied, count <= previous ? "the latest pass made no progress" : "the five-pass migration budget was reached");
-    }
-    console.log(`Cloudflare applied ${count} of ${shipped.length} migrations; setup is continuing with pass ${pass + 1} of 5 to apply the rest.`);
-    previous = count;
-  }
+  applyShippedMigrations(wrangler, "wrangler.toml");
   await applyOwnerMigrations("wrangler.toml", ["--remote"]);
   wrangler(["d1", "execute", "DB", "--remote", "--config", "wrangler.toml", "--command", `${setupPageSettingsStatement(config)} ${stageFirstRunStatement(config.firstRun, config.firstRunExplicit || config.firstRunCompany, { preserveReview: !config.firstRunExplicit })} ${pageDeploymentBindingsStatement(config)}`]);
   if (!existsSync("wrangler.toml")) throw new Error("Setup did not generate wrangler.toml.");
