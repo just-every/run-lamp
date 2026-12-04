@@ -76,6 +76,7 @@ export interface IncidentsService extends IncidentTemplateService {
   list(): Promise<IncidentView[]>;
   listPage(query: IncidentPageQuery): Promise<{ incidents: IncidentView[]; total: number; activeTotal: number; resolvedTotal: number; limit: number; nextCursor: string | null }>;
   get(incidentId: string): Promise<IncidentView | null>;
+  findPrivateDraft: IncidentRepository["findPrivateDraft"];
   recoveryCheck(incidentId: string): Promise<RecoveryCheck | null>;
   saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: boolean): Promise<StoredIncidentDraft | null>;
   preview(incidentId: string, input: IncidentDraftInput): Promise<RenderedIncidentUpdate | null>;
@@ -353,6 +354,7 @@ export function createIncidentsService(
         return { ...incident, ...owners.get(incident.id)!, pagePaths: incidentPagePaths(incident.publicHidden, relations.pages.get(incident.id)?.map(page => page.path) ?? []), impact, ...incidentImpact(impact, incident.impactOverride), components, updates, draft: relations.drafts.get(incident.id) ?? null, internalNotes: relations.notes.get(incident.id) ?? [], ...updateDueState({ lifecycle: incident.lifecycle, nextUpdateAt: updates[0]?.nextUpdateAt ?? null, leadMinutes, now: Date.now() }) };
       }) };
     },
+    findPrivateDraft: repository.findPrivateDraft,
     async get(incidentId) {
       const incident = await repository.findIncident(incidentId);
       return incident ? toIncidentView(repository, incident, updateDuePolicy.leadMinutes()) : null;

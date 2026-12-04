@@ -86,6 +86,16 @@ export interface IncidentPublishRecord {
   recovery?: { snapshot: string; result: RecoveryCheck; overrideReason: string | null };
 }
 
+export interface PrivateIncidentDraft {
+  incidentId: string;
+  title: string;
+  id: string;
+  updatedAt: string;
+  customerImpact: string;
+  lifecycle: StoredIncidentDraft["lifecycle"];
+  nextUpdateAt: string | null;
+}
+
 export interface DraftDiscardCondition {
   id: string;
   updatedAt: string;
@@ -125,6 +135,7 @@ export interface IncidentRepository {
   setDraftCorrection(incidentId: string, correctsUpdateId: string, updatedAt: string, expectedVersion: string): Promise<boolean>;
   listDueScheduledDrafts(now: string): Promise<PublishingDraft[]>;
   publishDraft(input: IncidentPublishRecord, recipientStatements: D1PreparedStatement[], observeGeneration: boolean): Promise<number | null>;
+  findPrivateDraft(incidentId: string, operatorId: string): Promise<PrivateIncidentDraft | null>;
   softDelete(incidentId: string, reason: string, operatorId: string, deletedAt: string, auditId: string, claimEvents: ComponentClaimEventInput[], discard?: DraftDiscardCondition): Promise<boolean>;
   listTemplates(): Promise<Array<IncidentTemplateRecord & { components: IncidentTemplateComponentRecord[] }>>;
   saveTemplate(input: IncidentTemplateRecord, components: IncidentTemplateComponentRecord[]): Promise<void>;
@@ -281,6 +292,16 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
         if (cause instanceof Error && (cause.message.includes("malformed JSON") || /NOT NULL constraint failed: incident_updates.id/.test(cause.message))) throw new DraftConflictError("The draft or affected components changed. Reload and review before publishing.");
         throw cause;
       }
+    },
+    async findPrivateDraft(incidentId, operatorId) {
+      return binding.prepare(`SELECT i.id AS incidentId, i.title, d.id, d.updated_at AS updatedAt,
+        d.customer_impact AS customerImpact, d.lifecycle, d.next_update_at AS nextUpdateAt
+        FROM incidents i JOIN incident_drafts d ON d.incident_id = i.id
+        WHERE i.id = ? AND i.deleted_at IS NULL AND i.public_hidden = 1
+          AND i.created_by_operator_id = ? AND d.author_operator_id = ? AND d.scheduled_publish_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id = i.id)
+          AND ${activeDrafter}`)
+        .bind(incidentId, operatorId, operatorId, operatorId).first<PrivateIncidentDraft>();
     },
     async softDelete(incidentId, reason, operatorId, deletedAt, auditId, claimEvents, discard) {
       const draftGuard = `AND public_hidden = 1 AND created_by_operator_id = ?

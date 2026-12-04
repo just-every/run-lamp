@@ -173,4 +173,12 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const published = await client.tool('lamp.incidents.discard', { id, revision: '-:1', idempotency_key: randomUUID() }, { token: draftToken });
   assert.equal(errorCode(published), 'incident_not_found');
   assert.equal((await j.read(id)).updates.length, 1);
+
+  const later = await client.tool('lamp.incidents.draft', {
+    id, revision: '-:1', body: 'Checkout latency is falling while we monitor recovery.', idempotency_key: randomUUID(),
+  }, { token: draftToken });
+  assert.equal(later.result.isError, false, errorCode(later));
+  const readPublishedDraft = await client.tool('lamp.incidents.read', { id }, { token: draftToken });
+  assert.equal(errorCode(readPublishedDraft), 'incident_not_found');
+  assert.equal(readPublishedDraft.result.structuredContent, undefined);
 });

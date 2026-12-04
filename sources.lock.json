@@ -3164,7 +3164,7 @@
       "executable": false
     },
     "patches/@runeditrun__rer@0.2.189.patch": {
-      "sha256": "82c44b0128979c0f2a6e38a1ce917e0f628572c5afa5c7ae967c0bbe1e495f1d",
+      "sha256": "57afd81eea2159d9595d76a25f98ebcf8827b6c5062e1aa04ed79856c712636c",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3172,7 +3172,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "61e9b05a8f01b1376e75ba480988bd5f1475dce579d5fd8e31752a70739fda6e",
+      "sha256": "05baae727fbe8ecc8e8a990420ec1bb2c3b75b13b883169fc94b72a5ca9729c4",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -5272,7 +5272,7 @@
       "executable": false
     },
     "src/core/agent-door/private-incident.ts": {
-      "sha256": "d92f35fe40237f4b607f5298d395f130d48a977b1224659d5666607ac0b0e158",
+      "sha256": "286e1a3441b230b38bb8267990cefba0faea24ee8926e1db6598bce9570778a7",
       "executable": false
     },
     "src/core/api/extensions.ts": {
@@ -6144,7 +6144,7 @@
       "executable": false
     },
     "src/core/features/incidents/repository.ts": {
-      "sha256": "d9daef7da622317daeb3308f48200808185dc2d41d8f8868c9a00cbb462946f6",
+      "sha256": "e61fd5739a29823a4fa3729b7723bef64927e176751f7317e1c4839ebb353f93",
       "executable": false
     },
     "src/core/features/incidents/routes.ts": {
@@ -6152,7 +6152,7 @@
       "executable": false
     },
     "src/core/features/incidents/service.ts": {
-      "sha256": "32c079d0d241762efcc951058bbe8f02e844a5bbfeb8b580ad6d8e07add31da7",
+      "sha256": "867d39e0c45c33e2d1f3e94978600fba0941fc6326d616b29a190c2c25d2eb63",
       "executable": false
     },
     "src/core/features/incidents/template-fields.ts": {
@@ -9572,7 +9572,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "a259a7180397555c93c5d24f4c92d98b6bb393f092f2b868fe100aed6dfdcd07",
+      "sha256": "5b1bf3e7521d7057b6d104619589be2b2e466f3e5583ab14f94d47172aeef691",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {

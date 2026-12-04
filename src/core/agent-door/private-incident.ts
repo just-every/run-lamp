@@ -4,7 +4,7 @@ import type { IncidentsService } from "../features/incidents/service.ts";
 import { INCIDENT_LIFECYCLES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { standard } from "./catalogue-schema.ts";
-import { allowIncidentOperation, incidentRevision } from "./incident-drafts.ts";
+import { allowIncidentOperation } from "./incident-drafts.ts";
 import { readInput, revision, schema } from "./incident-inputs.ts";
 
 const readDraft = z.strictObject({ id: ulidSchema });
@@ -20,19 +20,16 @@ const readResult = z.strictObject({
 
 export function privateIncidentTools(incidents: IncidentsService): ToolDefinition[] {
   const load = async (id: string, ctx: ToolContext) => {
-    const incident = await incidents.get(id);
-    const draft = incident?.draft;
-    if (!draft || !incident.publicHidden || incident.updates.length || draft.scheduledPublishAt
-      || incident.createdByOperatorId !== ctx.person.id || draft.authorOperatorId !== ctx.person.id) {
-      throw new ToolRefusal("incident_not_found");
-    }
-    return { incident, draft };
+    const draft = await incidents.findPrivateDraft(id, ctx.person.id);
+    if (!draft) throw new ToolRefusal("incident_not_found");
+    return draft;
   };
+  const draftRevision = (draft: { id: string }) => `${draft.id}:0`;
   const discard = async (args: Record<string, unknown>, ctx: ToolContext) => {
     allowIncidentOperation(ctx.person, true);
     const input = readInput(discardDraft, args);
     const saved = await load(input.id, ctx);
-    if (incidentRevision(saved.incident) !== input.revision) throw new ToolRefusal("revision_conflict");
+    if (draftRevision(saved) !== input.revision) throw new ToolRefusal("revision_conflict");
     return saved;
   };
   return [{
@@ -54,9 +51,9 @@ export function privateIncidentTools(incidents: IncidentsService): ToolDefinitio
     },
     async run(args, ctx) {
       allowIncidentOperation(ctx.person);
-      const { incident, draft } = await load(readInput(readDraft, args).id, ctx);
+      const draft = await load(readInput(readDraft, args).id, ctx);
       return { result: {
-        id: incident.id, revision: incidentRevision(incident), title: incident.title,
+        id: draft.incidentId, revision: draftRevision(draft), title: draft.title,
         body: draft.customerImpact, lifecycle: draft.lifecycle, next_update_at: draft.nextUpdateAt,
       } };
     },
@@ -80,14 +77,14 @@ export function privateIncidentTools(incidents: IncidentsService): ToolDefinitio
       return [{ class: "destructive", facts: { measure: 1 } }];
     },
     async summary(args, ctx) {
-      const { incident } = await discard(args, ctx);
-      return { target: { id: incident.id, name: incident.title } };
+      const draft = await discard(args, ctx);
+      return { target: { id: draft.incidentId, name: draft.title } };
     },
     async run(args, ctx) {
-      const { incident, draft } = await discard(args, ctx);
-      const deletedAt = await incidents.delete(incident.id, "Private draft discarded by agent", ctx.person.id, draft);
+      const draft = await discard(args, ctx);
+      const deletedAt = await incidents.delete(draft.incidentId, "Private draft discarded by agent", ctx.person.id, draft);
       if (!deletedAt) throw new ToolRefusal("revision_conflict");
-      return { result: { id: incident.id, discarded: true } };
+      return { result: { id: draft.incidentId, discarded: true } };
     },
   }];
 }
