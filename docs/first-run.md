@@ -89,9 +89,12 @@ installer takes the same mail settings under **Online mail settings**.
 With the relay's sitekey present and no `MAIL_RECIPIENTS`, Lamp deploys
 `MAIL_RECIPIENTS=subscribers`: visitors subscribe on the public page and confirm
 in the relay's own mail, and every other email goes to the owner only. Without the
-sitekey it deploys `owner`. Use the postal address published on the company's
-website in `company.address`, or set `MAIL_PHYSICAL_ADDRESS` in the private
-deploy inputs. Ask for the address once if the site omits it. Lamp includes it
+sitekey it deploys `owner`. Set `MAIL_RECIPIENTS=owner` to keep mail
+owner-only even when the Business supplies a sitekey. For an explicit
+`MAIL_RECIPIENTS=subscribers` selection, supply `MAIL_SUBSCRIBE_SITE_KEY`,
+the relay's public Turnstile sitekey.
+Use the company's published postal address in `company.address`, or set
+`MAIL_PHYSICAL_ADDRESS` in the private deploy inputs. Ask for the address once if the site omits it. Lamp includes it
 in subscriber updates when the page has no postal line of its own. The relay
 adds the unsubscribe footer and header to each update.
 
@@ -103,6 +106,9 @@ email signup. A failed check, a sender change or proof ten minutes old leaves
 the state `relay-unknown` until another successful check. If the Business
 proved its domain after your last `mail.sender`, request a fresh answer and
 redeploy so the sitekey works on the domain and the connected workers.dev host.
+During rotation, Lamp declines signups while the public Worker and the receiving
+Worker have different sender settings. Retry from the public page once the
+settings agree and the new sender reports `relay-ready`.
 
 **Run the recorder check on an isolated test installation.** Use a fresh
 subscriber list and a dedicated recorder inbox. Keep customer traffic,

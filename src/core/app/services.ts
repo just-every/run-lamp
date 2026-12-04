@@ -98,7 +98,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     if (!settings) throw new Error("Page settings are not configured.");
     const branding = settings.emailBranding;
     return {
-      pageName: settings.pageName, hasLogo: Boolean(settings.logoKey),
+      pageName: settings.pageName, hasLogo: Boolean(settings.logoKey), timezone: settings.timezone,
       fromAddress: mailConfiguration.subscribers ? bindings.MAIL_FROM_ADDRESS : settings.mailFromAddress,
       branding: mailConfiguration.subscribers
         ? { ...branding, displayName: "", replyTo: "", postalLine: branding.postalLine || bindings.MAIL_PHYSICAL_ADDRESS }
@@ -190,6 +190,9 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     trafficRecovery: trafficAlerts.recovery, events: extensions.events, formatPreviewTimestamp, formatPreviewEmail: async (email, displayBody) => {
     const presentation = await subscriberEmailPresentation();
     const branded = brandEmail(email, { ...presentation, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), displayBody });
+    if (relaySubscribers?.configured && !await relaySubscribers.ready()) {
+      return { ...branded, deliverySuppressed: true, deliveryNotice: "Subscriber email is off until the relay confirms this sender can send updates." };
+    }
     const deliverySuppressed = local || mailConfiguration.primaryProvider === null;
     if (!deliverySuppressed) return { ...branded, deliverySuppressed };
     const deliveryNotice = local || isLoopbackHostname(new URL(authOrigin(bindings)).hostname)
@@ -220,14 +223,9 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       : kind === "escalation" ? { eventId: `incident-escalation/${updateId}`, title: `Lamp communication escalation: ${reference}`, text: `${reference} ${title} is at least ${extensions.incidentEscalationPolicy.overdueMinutes()} minutes past its next-update commitment of ${committed}. Every active operator can publish until TEAM-004 roles ship. Write the update here: ${link}` }
       : { eventId: `incident-overdue/${updateId}`, recipients, title: `Lamp incident is overdue for an update: ${reference}`, text: `${reference} ${title} passed its next-update commitment of ${committed} with no newer update. The public page still shows that time. Write the update here: ${link}` });
   }, extensions.incidentEscalationPolicy, createPromiseDraftPreparer(createPromiseDraftRepository(bindings.DB), briefs));
-  const maintenance = createMaintenanceService(createMaintenanceRepository(bindings.DB), components, publicSnapshots.rebuild, async () => {
-    const settings = await pageSettings.get();
-    if (!settings) throw new Error("Page settings are not configured.");
-    return {
-      timezone: settings.timezone, branding: settings.emailBranding, pageName: settings.pageName,
-      fromAddress: settings.mailFromAddress, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), hasLogo: Boolean(settings.logoKey),
-    };
-  }, {
+  const maintenance = createMaintenanceService(createMaintenanceRepository(bindings.DB), components, publicSnapshots.rebuild, async () => ({
+    ...await subscriberEmailPresentation(), origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST),
+  }), {
     reminderChannelConfigured: (channel) => {
       if (channel === "sms") return sms.configured();
       const signingConfigured = Boolean(bindings.WEBHOOK_SIGNING_SECRET?.split(",").some(secret => secret.trim()));

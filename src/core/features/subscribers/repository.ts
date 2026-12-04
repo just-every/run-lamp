@@ -18,7 +18,6 @@ import { createSubscriberLimitRepository } from "./limits.repository";
 import { SubscriberLimitError } from "./limits";
 import { createWebhookFormatRepository } from "./webhook-format.repository";
 import { createRelaySubscriberRepository } from "./relay.repository";
-import { createRelayReadinessRepository } from "./relay-readiness.repository";
 
 export type StoredSubscriber = typeof subscribers.$inferSelect;
 export type StoredSubscriberComponent = typeof subscriberComponents.$inferSelect & { name: string | null };
@@ -33,7 +32,6 @@ export interface SubscriberRepository extends SubscriberTransitions {
   limits: ReturnType<typeof createSubscriberLimitRepository>;
   formats: ReturnType<typeof createWebhookFormatRepository>;
   relay: ReturnType<typeof createRelaySubscriberRepository>;
-  relayReadiness: ReturnType<typeof createRelayReadinessRepository>;
   listSubscribers(limit: number, offset?: number): Promise<StoredSubscriber[]>;
   listComponents(subscriberId: string): Promise<StoredSubscriberComponent[]>;
   listVisibleComponents(): Promise<Array<{ id: string; name: string }>>;
@@ -66,7 +64,6 @@ export function createSubscriberRepository(binding: D1Database): SubscriberRepos
     limits: createSubscriberLimitRepository(binding),
     formats: createWebhookFormatRepository(binding),
     relay: createRelaySubscriberRepository(binding),
-    relayReadiness: createRelayReadinessRepository(binding),
     ...createSubscriberTransitions(binding),
     async listSubscribers(limit, offset = 0) {
       return database.select().from(subscriberDirectory).orderBy(asc(subscriberDirectory.createdAt), asc(subscriberDirectory.id)).limit(limit).offset(offset).all();

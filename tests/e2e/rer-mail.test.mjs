@@ -603,7 +603,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.equal(created.status, 201); const component = (await created.json()).component;
         const incidentResponse = await call('/api/app/incidents', { title: 'Synthetic payment delays', components: [{ componentId: component.id, state: 'Partially unavailable', relationship: 'Primary' }] });
         assert.equal(incidentResponse.status, 201); const incident = (await incidentResponse.json()).incident;
-        const publish = async customerImpact => {
+        const publish = async (customerImpact, runScheduler = true) => {
           const draft = { lifecycle: 'Monitoring', affectedAudience: 'Payment customers', customerImpact, whatStillWorks: 'Balances remain readable.', details: 'Operators are restoring service.', nextUpdateAt: new Date(Date.now() + 3600000).toISOString() };
           const preview = await call(`/api/app/incidents/${incident.id}/draft/preview`, draft);
           assert.equal(preview.status, 200, await preview.clone().text());
@@ -611,7 +611,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
           assert.equal(saved.status, 200, await saved.clone().text());
           const published = await call(`/api/app/incidents/${incident.id}/publish`, { channels: ['email'] });
           assert.equal(published.status, 200, await published.clone().text());
-          await tick();
+          if (runScheduler) await tick();
           return (await preview.json()).preview.email;
         };
         await publish('Synthetic payments are slow.');
@@ -619,10 +619,40 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         relayStates.set(reader, 'confirmed');
         await tick();
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']], 'the relay\'s confirmation makes the address active');
-        // The confirmed subscriber gets the next update, through the relay's subscriber door, with no Lamp unsubscribe link and
-        // no thread to a first update nobody was sent.
+        // The relay withdraws previously observed permission while there is both a pending and a confirmed reader.
+        relayDomainProved = false;
+        const beforeRevokedSend = relayCalls.length;
+        await publish('The relay refuses this update.', false);
+        // Publication finishes its dispatch in waitUntil. Observe that refusal before delivering the next cron.
+        for (let i = 0; i < 100 && await subscriberMailState() !== 'relay-waiting'; i++) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        assert.equal(await subscriberMailState(), 'relay-waiting');
+        assert.deepEqual(relayCalls.slice(beforeRevokedSend).map(call => [call.door, call.body.email ?? call.body.to]), [['send', reader]],
+          'the domain refusal on send stops subsequent recipient status lookups');
+        const callsBeforeRefusal = relayCalls.length;
+        await db.prepare("DELETE FROM setup_readiness WHERE step = 'relay-active-check'").run();
+        assert.equal(await subscriberMailState(), 'relay-waiting');
+        const refusedPreview = await publish('An update while subscriber mail is off.');
+        assert.equal(refusedPreview.deliverySuppressed, true);
+        assert.match(refusedPreview.deliveryNotice, /subscriber email is off/i);
+        assert.deepEqual(relayCalls.slice(callsBeforeRefusal), [], 'refused publication and reconciliation send no subscriber data');
+        assert.equal(submissions.length, 0);
+        assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'active']]);
+        relayDomainProved = true;
+        await db.prepare("DELETE FROM setup_readiness WHERE step = 'relay-subscribers'").run();
+        await tick();
+        assert.equal(await subscriberMailState(), 'relay-ready');
+        const maintenancePreview = await call('/api/app/maintenance/preview', {
+          title: 'Scheduled payment maintenance', affectedAudience: 'Payment customers', customerImpact: 'Payments may pause.',
+          startsAt: new Date(Date.now() + 3_600_000).toISOString(), endsAt: new Date(Date.now() + 7_200_000).toISOString(),
+          componentIds: [component.id],
+        });
+        assert.equal(maintenancePreview.status, 200, await maintenancePreview.clone().text());
+        assert.ok((await maintenancePreview.json()).preview.email.html.includes('1 Recorder Road, Brisbane'));
+        // This update after reproof reaches only the confirmed subscriber, through the relay's subscriber door.
         const preview = await publish('Synthetic payments are delayed.');
-        const sends = relayCalls.filter(row => row.door === 'send');
+        const sends = relayCalls.slice(callsBeforeRefusal).filter(row => row.door === 'send');
         assert.equal(sends[0]?.body.inReplyTo, undefined);
         assert.deepEqual(sends.map(row => row.body.to), [reader], 'only the confirmed address is sent the update');
         assert.equal(preview.deliverySuppressed, false, 'the composer shows subscriber mail is enabled');
@@ -657,7 +687,7 @@ test('Managed sender readiness clears an obsolete failure and enables subscriber
         assert.deepEqual(await listed(), [[pending, 'pending'], [reader, 'deactivated']]);
         assert.equal(await activeCount(), 0, 'the count the owner sees drops without a send');
         await publish('Synthetic payments are recovering.');
-        assert.deepEqual(relayCalls.filter(row => row.door === 'send').map(row => row.body.to), [reader, reader], 'nothing is sent to the address that left');
+        assert.deepEqual(relayCalls.slice(callsBeforeRefusal).filter(row => row.door === 'send').map(row => row.body.to), [reader, reader], 'nothing is sent to the address that left');
         // Incident follows confirm in Lamp's own mail, so this mode refuses them before storing anything.
         const follow = await submitPublicSubscription(runtime.dispatchFetch.bind(runtime), pageOrigin + '/subscribe/incident',
           { method: 'POST', headers: visitor, body: new URLSearchParams({ incidentId: incident.id, channel: 'email', email: 'follower@example.test' }) });

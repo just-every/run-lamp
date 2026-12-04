@@ -24,7 +24,7 @@ export async function loadBuildSource(repository: SnapshotRepository, generatedA
     const page = await repository.loadArchive?.(source, key, generatedAt, readPlans);
     return page ? archiveRecords(page) : null;
   }));
-  return { configuration: repository.sourceConfiguration, loadedAt: generatedAt, source, archives };
+  return { configuration: await repository.sourceConfiguration, loadedAt: generatedAt, source, archives };
 }
 
 export async function readBuildSource(blobs: BlobStore, version: string, generatedAt: string, configuration?: string): Promise<BuildSource | null> {

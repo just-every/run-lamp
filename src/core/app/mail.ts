@@ -1,5 +1,7 @@
+import { createRelayReadinessRepository } from '../features/subscribers/relay-readiness.repository';
 import type { AppBindings } from './types';
 import { UnavailableMailSender, developmentMail, SesMailSender, PostmarkMailSender, MailgunMailSender, FailoverMailSender, MailRouteGuardSender, createMailRouteRepository, type DirectMailProvider, ResendMailSender, SendGridMailSender, RerMailSender, RelaySubscriberMail, createMailSendRepository, type MailSender } from '../platform/mail';
+import { subscriberSenderIdentity } from '../platform/mail/subscriber-sender-identity';
 
 export type MailExecution = Request | 'background';
 
@@ -29,7 +31,7 @@ export function ownerOnlyMail(bindings: AppBindings): boolean {
  * subscribers only (platform/mail/relay-subscribers). Undefined in every other mode, and on this computer. */
 export function createRelaySubscriberMail(bindings: AppBindings): RelaySubscriberMail | undefined {
   if (!ownerOnlyMail(bindings) || bindings.MAIL_RECIPIENTS !== 'subscribers' || isLocalMailExecution(bindings)) return undefined;
-  return new RelaySubscriberMail({ apiKey: bindings.MAIL_API_KEY, fromAddress: bindings.MAIL_FROM, relayUrl: bindings.MAIL_RELAY_URL, siteKey: bindings.MAIL_SUBSCRIBE_SITE_KEY }, createMailSendRepository(bindings.DB));
+  return new RelaySubscriberMail(subscriberSenderIdentity(bindings), { apiKey: bindings.MAIL_API_KEY, fromAddress: bindings.MAIL_FROM, relayUrl: bindings.MAIL_RELAY_URL, siteKey: bindings.MAIL_SUBSCRIBE_SITE_KEY }, createMailSendRepository(bindings.DB), createRelayReadinessRepository(bindings.DB));
 }
 
 /** Product mail is off: deliberately (MAIL_PROVIDER=none) or because only the owner's sign-in link may be sent. */

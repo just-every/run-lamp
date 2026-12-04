@@ -1,4 +1,5 @@
 import type { AppBindings } from "../../app/types";
+import { subscriberSenderIdentity, type SubscriberSenderBindings } from "../../platform/mail/subscriber-sender-identity";
 import { constantTimeEqual, createOpaqueToken, hmacSha256 } from "../../platform/security/opaque-tokens";
 import type { PublicWriteRateLimiter } from "../../platform/security/rate-limiter";
 
@@ -9,7 +10,7 @@ export const turnstileAction = "lamp_subscribe";
 const relayTurnstileAction = "subscribe";
 export const turnstileOrigin = "https://challenges.cloudflare.com";
 
-type Settings = Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY" | "MAIL_RECIPIENTS" | "MAIL_SUBSCRIBE_SITE_KEY">;
+type Settings = SubscriberSenderBindings & Pick<AppBindings, "SUBSCRIBER_TOKEN_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY">;
 type Form = Record<string, unknown>;
 
 /** MAIL_RECIPIENTS=subscribers: the relay's widget and the relay's own verification replace Lamp's Turnstile keys. */
@@ -37,9 +38,9 @@ function rateBucket(request: Request, groups = 4) {
   return `${prefix.slice(0, groups).map(part => part.replace(/^0+(?=.)/, "")).join(":")}::/${groups * 16}`;
 }
 
-async function signature(secret: string, request: Request, payload: string) {
-  const scope = JSON.stringify([new URL(request.url).origin, network(request), payload]);
-  return hmacSha256(secret, `lamp-public-subscribe.v1.${scope}`);
+async function signature(settings: Settings, secret: string, request: Request, payload: string) {
+  const scope = JSON.stringify([new URL(request.url).origin, network(request), await subscriberSenderIdentity(settings), payload]);
+  return hmacSha256(secret, `lamp-public-subscribe.v2.${scope}`);
 }
 
 export async function issuePublicSubscribeChallenge(settings: Settings, request: Request) {
@@ -49,7 +50,7 @@ export async function issuePublicSubscribeChallenge(settings: Settings, request:
   if (!secret || (keysRequired && !siteKey)) return null;
   const payload = `${Date.now()}.${createOpaqueToken()}`;
   return {
-    token: `${payload}.${await signature(secret, request, payload)}`,
+    token: `${payload}.${await signature(settings, secret, request, payload)}`,
     waitMs: minAgeMs,
     expiresInMs: maxAgeMs,
     siteKey,
@@ -91,7 +92,7 @@ export function createPublicSubscribeCheck(settings: Settings, limiter: PublicWr
     if (!parts) return false;
     const [, issued, nonce, signed] = parts;
     const now = Date.now(), age = now - Number(issued);
-    if (age < minAgeMs || age >= maxAgeMs || !constantTimeEqual(signed, await signature(secret, request, `${issued}.${nonce}`))) return false;
+    if (age < minAgeMs || age >= maxAgeMs || !constantTimeEqual(signed, await signature(settings, secret, request, `${issued}.${nonce}`))) return false;
 
     const subject = await hmacSha256(secret, `lamp-subscribe-network.v1.${rateBucket(request)}`);
     // A free tunnel broker hands out a /48: 65,536 separate /64 allowances.

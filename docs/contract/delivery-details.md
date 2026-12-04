@@ -56,8 +56,12 @@ NOTIFY-019's sample is display name “Acme status,” subject prefix `[Acme sta
 
 ## Business relay mail
 
-Native and packaged installations honor the same sender and recipient scope.
-Operators need current proof for the configured sender before reporting relay
-readiness. The incident composer must show whether subscriber email will go out
-and include the same company postal address readers receive. An installation
-used to prove inbox delivery must isolate the recorder from customer traffic.
+Management must carry the Business's chosen recipient scope through installation
+and configuration changes. The public signup Worker and the Worker that contacts
+the relay must agree on the sender before Lamp passes a visitor's address,
+challenge response or IP address to the relay. During sender rotation, signup
+resumes once the Workers agree and Lamp has current proof for that sender.
+The incident composer reports subscriber delivery as suppressed while that proof
+is missing or refused. Incident and maintenance email previews include the same
+company postal address readers receive. An installation used to prove inbox
+delivery must isolate the recorder from customer traffic.

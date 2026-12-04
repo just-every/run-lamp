@@ -3,6 +3,8 @@ import {setupPageSettingsStatement} from '../../scripts/ops-config.mjs';
 import test from 'node:test';
 import { startMiniflare } from './worker-startup.mjs';
 import {packagedRelay} from './helpers/packaged-relay.mjs';
+import {readPackagedWorker} from './helpers/packaged-modules.mjs';
+import {managedSenderFlow} from './helpers/managed-sender-flow.mjs';
 import {openStatusJourney} from './helpers/status-journey.mjs';
 import {unstable_splitSqlQuery} from 'wrangler';
 import assert from 'node:assert/strict';
@@ -16,7 +18,7 @@ const wranglerRequire=createRequire(require.resolve('wrangler'));
 const {Miniflare,convertV4MiniflareOptions}=wranglerRequire('miniflare');
 
 // Provider responses exist only in this native-runtime test. No real mail is sent.
-test('ACCESS-001 SETUP-002 — a packaged installation refuses missing deploy authority, claims its owner, publishes, survives restart and protects a preview', {timeout:240000}, async()=>{
+test('ACCESS-001 SETUP-002 — a packaged installation refuses missing deploy authority, claims its owner, publishes, survives restart and protects a preview', {timeout:240000}, async t=>{
  const temporary=await mkdtemp(resolve('.lamp-independent-'));
  let runtime;
  try {
@@ -41,14 +43,12 @@ test('ACCESS-001 SETUP-002 — a packaged installation refuses missing deploy au
   const packaged=spawnSync(process.execPath,[producer],{cwd:candidate,encoding:'utf8',timeout:30000});
   assert.equal(packaged.status,0,packaged.stderr);
   const artifactPath=packaged.stdout.trim();
-  const artifact=JSON.parse(await readFile(artifactPath,'utf8'));
-  const raw=new Map(await Promise.all([...artifact.modules,...artifact.assets].map(async item=>[item.payload,await readFile(resolve(dirname(artifactPath),item.payload))])));
+  const { artifact, modules } = await readPackagedWorker(artifactPath);
+  const raw=new Map(await Promise.all(artifact.assets.map(async item=>[item.payload,await readFile(resolve(dirname(artifactPath),item.payload))])));
   const mail=[];
   const relay = packagedRelay();
   const secret='test-bootstrap-secret-'.repeat(3);
   const bindings={...artifact.deploymentSpec.publicVariables,LAMP_APP_HOST:'127.0.0.1',LAMP_PAGE_HOST:'status.lamp.test',LAMP_QUEUE_SCHEDULED:'1',SETUP_TOKEN:secret,SESSION_SECRET:sessionSecret,SETUP_OPERATOR_EMAIL:'owner@example.test',AUTH_LOCAL:'true',MAIL_PROVIDER:'resend',MAIL_FROM_ADDRESS:'status@example.test',MAIL_PROVIDER_API_KEY:'test-only-provider',SUBSCRIBER_TOKEN_SECRET:'test-subscriber-secret-'.repeat(3),WEBHOOK_SIGNING_SECRET:'test-webhook-secret-'.repeat(3),RER_INSTALLATION_ID:'independent-local'};
-  const modules=artifact.modules.map(module=>({type:module.type==='esm'?'ESModule':module.type==='compiled-wasm'?'CompiledWasm':'Text',path:module.name,contents:module.type==='compiled-wasm'?raw.get(module.payload):raw.get(module.payload).toString()}));
-  modules.sort((a,b)=>a.path===artifact.mainModule?-1:b.path===artifact.mainModule?1:0);
   const sqliteClasses = new Set(artifact.deploymentSpec.durableObjectMigrations.flatMap(migration => migration.newSqliteClasses));
   const durableObjects = Object.fromEntries(artifact.deploymentSpec.durableObjects.map(object =>
     [object.binding, { className: object.className, useSQLite: sqliteClasses.has(object.className) }]));
@@ -179,6 +179,8 @@ test('ACCESS-001 SETUP-002 — a packaged installation refuses missing deploy au
   assert.match(privateCandidate.stderr,/private|credential/i);
 
   await runtime.dispose();runtime=undefined;
+  const senderEvidence = await managedSenderFlow({ modules, spec: artifact.deploymentSpec, directory: join(temporary, 'managed-sender') });
+  t.diagnostic('Management-installed sender consent, previews and rotation ' + JSON.stringify(senderEvidence));
   // Keep the Managed unclaimed state across a cold Worker, then advance only
   // the test clock and exercise the native scheduler and actual R2/DO storage.
  const j = await openStatusJourney({ workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });

@@ -4,6 +4,7 @@ import type { AppBindings } from "../../app/types";
 import { createSnapshotBlobStore } from "../../platform/blobs/r2";
 import { createDependencyProber } from "../../platform/health";
 import { createSnapshotReader, runningReleaseIdentity, PUBLIC_SNAPSHOT_RENDERER_VERSION } from "../public-snapshot/reader";
+import { subscriberSenderIdentity } from "../../platform/mail/subscriber-sender-identity";
 import { createRelayReadinessRepository } from "../subscribers/relay-readiness.repository";
 import { createHealthRepository, publicSnapshotWork } from "./repository";
 import { observeSchema } from "./schema-observation";
@@ -29,8 +30,8 @@ export type HealthBindings = Pick<AppBindings, "RER_DEPLOY_SOURCE" | "RER_DEPLOY
 
 async function subscriberMail(bindings: HealthBindings) {
   if (bindings.MAIL_RECIPIENTS !== "subscribers") return {};
-  const configured = bindings.MAIL_PROVIDER === "rer" && bindings.MAIL_API_KEY && bindings.MAIL_RELAY_URL && bindings.MAIL_SUBSCRIBE_SITE_KEY?.trim();
-  const state = bindings.DB && configured ? await createRelayReadinessRepository(bindings.DB).state(bindings.MAIL_FROM).catch(() => "unknown") : "unknown";
+  const configured = bindings.MAIL_FROM && bindings.MAIL_PROVIDER === "rer" && bindings.MAIL_API_KEY && bindings.MAIL_RELAY_URL && bindings.MAIL_SUBSCRIBE_SITE_KEY?.trim();
+  const state = bindings.DB && configured ? await createRelayReadinessRepository(bindings.DB).state(await subscriberSenderIdentity(bindings)).catch(() => "unknown") : "unknown";
   return { subscriberMail: state === "proved" ? "relay-ready" : state === "unproved" ? "relay-waiting" : "relay-unknown" };
 }
 

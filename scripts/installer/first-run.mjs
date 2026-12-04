@@ -5,10 +5,14 @@ import { companyContent } from '../../src/core/features/setup/company-content.ts
 
 export { parseFirstRun };
 
-export async function companyFirstRun(root, answers) {
-  if (answers !== undefined) return companyContent(answers);
+export async function savedCompany(root) {
   const { content } = JSON.parse(await readFile(join(root, 'src/first-run.json'), 'utf8'));
-  return content ? companyContent(content) : undefined;
+  return content;
+}
+
+export async function companyFirstRun(root, answers) {
+  const company = answers ?? await savedCompany(root);
+  return company ? companyContent(company) : undefined;
 }
 
 export function resolveFirstRun(answer, company) {
