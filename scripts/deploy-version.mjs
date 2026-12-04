@@ -89,7 +89,8 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
     const { path: builtConfig, config: built } = await buildGeneratedWorker(resolve("wrangler.toml"), config);
     const identity = { source: deploySource(), fingerprint: await deployFingerprint() };
     // A version upload cannot add Durable Object classes; that release needs the standard deploy.
-    const { migration_tag: installedTag } = await ownership.api.request(`/workers/scripts/${names.worker}/settings`);
+    // Cloudflare names a script's applied migration tag only in the account's script list.
+    const installedTag = (await ownership.api.request("/workers/scripts")).find(row => row.id === names.worker)?.migration_tag;
     const releaseTag = built.migrations?.at(-1)?.tag;
     if (releaseTag !== installedTag) throw new Error(`This release's Durable Object migration ${releaseTag ?? "none"} differs from the installation's ${installedTag ?? "none"}; a version upload cannot apply it, so nothing was changed. Use the standard rer deploy.`);
     receipt = await nativeVersionUpdate({
