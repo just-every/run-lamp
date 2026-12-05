@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a617c0dfdfe993c7158b7f9095c9f6a9c069c5e09452dd8e42b6b3bca42bb2da",
+      "sha256": "7ec50c9858d39b95cbe6a5a74849e8bbdc53d27ffa7438681886d69acec443bb",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "9a64752ef8a28f3ac8afcf5d9dd2210c3b867d5410b46585139e8420233c68e8",
+      "sha256": "95e4733e4aecaf16fd33df6e7ff07c01b71eb0235b0c16f6b2d6e5916b5971a0",
       "executable": false
     },
     "docs/agents.md": {
@@ -3168,7 +3168,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c528c29b485547b112afb2bcb2bfc43753fc1deafc336167435738a1579a04e2",
+      "sha256": "de4173b5eff2c4a8b2c6423d415e5ff76832e4a584536e2eeea5a7dfa026d2b2",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3176,7 +3176,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "51f83e27a3108e639ee06716edc73ddaf79c13d75a2ab53971cb063d7ccaa86e",
+      "sha256": "1839b618c75e0908de54eb485e74f0d56b9a12fcb0206652b59d1f934d495f9b",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
@@ -3787,6 +3787,14 @@
       "sha256": "70bbacf2779649dd40a1931e73dac6b9995d20779ad27c873427c88607d30656",
       "executable": false
     },
+    "release-history/1.11.75.CONTRACT.md": {
+      "sha256": "f50edfdb85c0e5af7fa13e66fe84769f51206c57e2568b52827e35107c1dcf33",
+      "executable": false
+    },
+    "release-history/1.11.75.json": {
+      "sha256": "cdb2fc71ac3fa0c76d07d4967994ac715f47774804afda33dae7b4736d7212d2",
+      "executable": false
+    },
     "release-history/1.11.8.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -3900,11 +3908,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "cdb2fc71ac3fa0c76d07d4967994ac715f47774804afda33dae7b4736d7212d2",
+      "sha256": "563400dc96369f4b51fb0d74a0b1dfc2c6f24e828e5fe67667e772b76d619a94",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "255085ec1737eba47efd056af295b4f2c2ffceefc55a921e66f7c12e3451c64e",
+      "sha256": "2f734700b65de30172373ee0da3d0b568fa620b763247df66e9e505e2ed0f139",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5096,7 +5104,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "6d0de8e20a7199e989992095b2b8f794978baf2df7504a47e556966539df01a6",
+      "sha256": "078fb75c348b28186fda0ee7391820b1e6b7ecaf2d7995893f9bcbac72a56fb7",
       "executable": false
     },
     "src/base/actor.ts": {

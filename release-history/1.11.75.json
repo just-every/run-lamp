@@ -1,0 +1,21 @@
+{
+  "version": "1.11.75",
+  "previousVersion": "1.11.74",
+  "date": "2026-12-05",
+  "publicReleaseNotes": "Lamp now requires a fresh destination owner confirmation after a technical restore. The retained page and existing owner session remain available.\n\n### Upgrading from 1.11.74\n\nUse rer 0.2.194 and apply `0102_local_mail_authority.sql` and `0103_terminal_link_authority.sql` in order before starting the updated Worker.\n\nSigned .74 641019d561c3ff93ee5a7cf797c33e1d8e26a458 is qualified for serving and owner access only on the same D1/R2, original installation settings and signing secrets, applied 0102/0103 and ledgers.\n\nOn .74, hold technical backup/export and restore, sender qualification, and every operation relying on installation-local owner-mail authority. Its exporter carries proof rows and its .192 sender accepts older evidence. Resume those workflows on a qualified forward release after fresh destination confirmation and a successful sender check.",
+  "contractChanges": {},
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [
+    {
+      "id": "0102_local_mail_authority.sql",
+      "buyerSteps": "Apply this additive migration to the existing D1 before starting the updated Worker. Confirm a fresh emailed owner sign-in link before testing enabled mail. Retain the migration and ledger on put-back."
+    },
+    {
+      "id": "0103_terminal_link_authority.sql",
+      "buyerSteps": "Keep terminal-issued sign-in links separate from mailbox confirmation."
+    }
+  ],
+  "breaking": false,
+  "agentUpdateInstructions": "Use rer 0.2.194 and apply `0102_local_mail_authority.sql` and `0103_terminal_link_authority.sql` in order before starting the updated Worker.\n\nSigned .74 641019d561c3ff93ee5a7cf797c33e1d8e26a458 is qualified for serving and owner access only on the same D1/R2, original installation settings and signing secrets, applied 0102/0103 and ledgers.\n\nOn .74, hold technical backup/export and restore, sender qualification, and every operation relying on installation-local owner-mail authority. Its exporter carries proof rows and its .192 sender accepts older evidence. Resume those workflows on a qualified forward release after fresh destination confirmation and a successful sender check."
+}
