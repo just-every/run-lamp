@@ -20,18 +20,12 @@ export const run: RunData = checkRunData({
   pricing: runPricing,
 });
 
-export async function publishedLampTag(): Promise<string> {
+// The Run page names the published release only when the build is given it. The
+// site build makes no network request, so a first `rer dev` behind a proxy or
+// offline starts; run-site.yml resolves the tag before deploying run-lamp.com.
+export function publishedLampTag(): string | undefined {
   const suppliedTag = process.env.LAMP_SITE_PUBLISHED_RELEASE_TAG;
-  if (suppliedTag !== undefined) {
-    if (!/^v\d+\.\d+\.\d+$/.test(suppliedTag)) throw new Error("LAMP_SITE_PUBLISHED_RELEASE_TAG must name a published vMAJOR.MINOR.PATCH release.");
-    return suppliedTag;
-  }
-  const response = await fetch(latestRelease, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) });
-  const location = response.headers.get('location');
-  const prefix = `${repository}/releases/tag/`;
-  const tag = location?.startsWith(prefix) ? location.slice(prefix.length) : '';
-  if (response.status !== 302 || !/^v\d+\.\d+\.\d+$/.test(tag)) {
-    throw new Error(`GitHub's latest release for Lamp did not resolve to a stable release tag (HTTP ${response.status}).`);
-  }
-  return tag;
+  if (suppliedTag === undefined) return undefined;
+  if (!/^v\d+\.\d+\.\d+$/.test(suppliedTag)) throw new Error("LAMP_SITE_PUBLISHED_RELEASE_TAG must name a published vMAJOR.MINOR.PATCH release.");
+  return suppliedTag;
 }

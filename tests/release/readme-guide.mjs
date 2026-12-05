@@ -25,9 +25,13 @@ export async function checkRunPage(browser, url, command) {
     assert.ok(response?.ok(), "the Run page renders successfully");
     const snippet = await page.locator("section.self pre code").first().textContent();
     assert.equal(snippet.trim(), command, "the Run page and README use the same launch command");
+    // The site build names a published release only when given one; it never fetches it.
     const link = page.locator(".published-release");
-    const tag = await link.textContent();
-    assert.match(tag, /^v\d+\.\d+\.\d+$/);
-    assert.equal(await link.getAttribute("href"), `https://github.com/just-every/run-lamp/releases/tag/${tag}`);
+    const tag = process.env.LAMP_SITE_PUBLISHED_RELEASE_TAG;
+    if (tag === undefined) assert.equal(await link.count(), 0, "a build without a supplied tag names no release");
+    else {
+      assert.equal(await link.textContent(), tag);
+      assert.equal(await link.getAttribute("href"), `https://github.com/just-every/run-lamp/releases/tag/${tag}`);
+    }
   } finally { await page.close(); }
 }

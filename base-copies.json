@@ -36,7 +36,16 @@
       },
       "originFiles": [
         "export/run-site.yml"
-      ]
+      ],
+      "adapted": {
+        ".github/workflows/run-site.yml": "3637852064bf6ddadd15418518964d99d615cc46"
+      },
+      "acknowledged": {
+        ".github/workflows/run-site.yml": {
+          "sha256": "95216b92bb3e9cac53a30e3bf1a05447f819a015223c915a900d327c148fb7ff",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": ".node-version",

@@ -25,6 +25,12 @@ jobs:
       - run: corepack enable && pnpm install --frozen-lockfile
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+      # The site build makes no network request; the Run page's published tag is resolved here.
+      - name: Resolve the published release for the Run page
+        run: |
+          tag=$(curl -fsSI -o /dev/null -w '%{redirect_url}' https://github.com/just-every/run-lamp/releases/latest | sed -nE 's|.*/releases/tag/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p')
+          test -n "$tag"
+          echo "LAMP_SITE_PUBLISHED_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - run: pnpm exec rer deploy --site
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

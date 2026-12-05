@@ -32,11 +32,9 @@ and use that checkout's own instructions and pinned tooling. See
 rer selects the project's pinned Node 22.20.0 and pnpm 10.12.4, downloading its
 Node version when needed even if your shell has a newer Node.
 
-When the build computer cannot reach GitHub’s latest-release redirect, the
-separate Run site can take its published tag as an explicit build input.
-Read the **Published at site build** link on [Lamp’s Run page](https://run-lamp.com/run)
-and export its tag as `LAMP_SITE_PUBLISHED_RELEASE_TAG` before `rer dev` or
-`rer verify`. The default build resolves the published release from GitHub.
+Building the separate Run site needs no network access. Its **Published at
+site build** link appears only when the build is given a published tag in
+`LAMP_SITE_PUBLISHED_RELEASE_TAG`, as the Run site deployment does.
 
 ## Start Lamp
 

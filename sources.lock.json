@@ -456,7 +456,7 @@
       "executable": false
     },
     ".github/workflows/run-site.yml": {
-      "sha256": "ef3626b149bbfd6220659264f072b83d63800c2de5c137910fe77426aaaea103",
+      "sha256": "95216b92bb3e9cac53a30e3bf1a05447f819a015223c915a900d327c148fb7ff",
       "executable": false
     },
     ".github/workflows/verify.yml": {
@@ -492,7 +492,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "d45f1d4de09722e6aeeebc7c5eaef618a401560595d472ad7a15ac26f8e2f2b5",
+      "sha256": "8ea6a72ca90d404793452375eb04e990f211ecff88846d64925c96df5a54683f",
       "executable": false
     },
     "BASELINE.md": {
@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7ec50c9858d39b95cbe6a5a74849e8bbdc53d27ffa7438681886d69acec443bb",
+      "sha256": "db4d4714d508123dc5fc24e5f567224d9d6f9d37b1f575acc697c954ed337202",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "95e4733e4aecaf16fd33df6e7ff07c01b71eb0235b0c16f6b2d6e5916b5971a0",
+      "sha256": "10d351572fd611855de3e4d9302019318f1553a735d76d55c3c3c6deb12ba065",
       "executable": false
     },
     "docs/agents.md": {
@@ -3168,7 +3168,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "de4173b5eff2c4a8b2c6423d415e5ff76832e4a584536e2eeea5a7dfa026d2b2",
+      "sha256": "11ee36b860787953990e587ba3d799d9a69dd29ac95e0131d4f9c4911269c128",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3795,6 +3795,14 @@
       "sha256": "cdb2fc71ac3fa0c76d07d4967994ac715f47774804afda33dae7b4736d7212d2",
       "executable": false
     },
+    "release-history/1.11.76.CONTRACT.md": {
+      "sha256": "f50edfdb85c0e5af7fa13e66fe84769f51206c57e2568b52827e35107c1dcf33",
+      "executable": false
+    },
+    "release-history/1.11.76.json": {
+      "sha256": "563400dc96369f4b51fb0d74a0b1dfc2c6f24e828e5fe67667e772b76d619a94",
+      "executable": false
+    },
     "release-history/1.11.8.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -3908,11 +3916,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "563400dc96369f4b51fb0d74a0b1dfc2c6f24e828e5fe67667e772b76d619a94",
+      "sha256": "31fc64440b78978e4bf02ac2839d126198cf990c5488a2feb3af1ec1f3a6cf2c",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "2f734700b65de30172373ee0da3d0b568fa620b763247df66e9e505e2ed0f139",
+      "sha256": "b574cd674fc5d01bb0c347db3f49acfcd4c554241b2297e18d126bcc354ef917",
       "executable": false
     },
     "rer-packaging.json": {
@@ -3932,7 +3940,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2f14e19fa693d1fd3dcb4c19bcb4dd3404e2da52f92c08c32bdef0ef66a2b08c",
+      "sha256": "b56d16e192907cba92f4efbd78845f89ae571874c2a4833eb3845069405a2b23",
       "executable": false
     },
     "schema/business-field-inputs.mjs": {
@@ -5104,7 +5112,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "078fb75c348b28186fda0ee7391820b1e6b7ecaf2d7995893f9bcbac72a56fb7",
+      "sha256": "e127e77741781b2c74c4ff2a53f054fc49a7dc321fe95fbf759767226dffd7a4",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -9468,11 +9476,11 @@
       "executable": false
     },
     "src/site/pages.tsx": {
-      "sha256": "84674bb8dff1a4646425abd4733076ce0315639f033d0bcdd056fe5bf97921e4",
+      "sha256": "c65887ccbb6bdb7802d2901fc1d1f7c57ca248b524e032cec4235a637e87fa03",
       "executable": false
     },
     "src/site/run.ts": {
-      "sha256": "ab3de95866469c37531f11bd20d1f6c75f6072882a617f2098688c4ffbf29a2a",
+      "sha256": "5842c9f49d434802aa0a844e76b30a97e5f1bfcc37b200219f77a42510f413a5",
       "executable": false
     },
     "test-budget.json": {
@@ -11924,7 +11932,7 @@
       "executable": false
     },
     "tests/release/readme-guide.mjs": {
-      "sha256": "6e135ef4d9b827909e175a4056f3a3a20aa9e0ef11570b6562a63325f38286ee",
+      "sha256": "20a91402bff08015de26cd5b082c5a59f501cad204cddcf78f618ebef6331a22",
       "executable": false
     },
     "tests/release/README.md": {
