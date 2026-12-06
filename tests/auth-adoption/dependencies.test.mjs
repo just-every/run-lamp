@@ -470,7 +470,8 @@ test('ACCESS-002 mail-off rer signin follows native deployment custody and rer d
 
     const child = spawn(process.execPath, ['node_modules/@runeditrun/rer/bin/rer.mjs', 'deploy', '--environment', environment, '--rotate-secret', 'INSTALLATION_KEY'], { cwd: root, timeout: 180000, stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLOUDFLARE_|MAIL_|NODE_OPTIONS$)/.test(name))), ...credentials,
-        NODE_OPTIONS: `--import=${new URL('../helpers/cloudflare-edge-preload.mjs', import.meta.url).href}`, LAMP_FAKE_EDGE: edge.origin, LAMP_FAKE_EDGE_HOSTS: hosts.join(',') } });
+        NODE_OPTIONS: `--import=${new URL('../helpers/cloudflare-edge-preload.mjs', import.meta.url).href}`, LAMP_FAKE_EDGE: edge.origin, LAMP_FAKE_EDGE_HOSTS: hosts.join(','),
+        RER_DEPLOY_TRUST: 'operator-trusted' } }); // rer 0.2.208 changes secrets only in the operator's own-code mode
     let output = '';
     child.stdout.on('data', chunk => { output += chunk; });
     child.stderr.on('data', chunk => { output += chunk; });
@@ -535,11 +536,13 @@ test('ACCESS-002 rer deploy --rotate-secret INSTALLATION_KEY on a custom LAMP_RE
 
     const child = spawn(process.execPath, ['node_modules/@runeditrun/rer/bin/rer.mjs', 'deploy', '--environment', environment, '--rotate-secret', 'INSTALLATION_KEY'], { cwd: root, timeout: 180000, stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLOUDFLARE_|MAIL_|NODE_OPTIONS$)/.test(name))), ...credentials,
-        NODE_OPTIONS: `--import=${new URL('../helpers/cloudflare-edge-preload.mjs', import.meta.url).href}`, LAMP_FAKE_EDGE: edge.origin, LAMP_FAKE_EDGE_HOSTS: hosts.join(',') } });
+        NODE_OPTIONS: `--import=${new URL('../helpers/cloudflare-edge-preload.mjs', import.meta.url).href}`, LAMP_FAKE_EDGE: edge.origin, LAMP_FAKE_EDGE_HOSTS: hosts.join(','),
+        RER_DEPLOY_TRUST: 'operator-trusted' } }); // rer 0.2.208 changes secrets only in the operator's own-code mode
     let output = '';
     child.stdout.on('data', chunk => { output += chunk; });
     child.stderr.on('data', chunk => { output += chunk; });
     assert.equal(await new Promise(resolve => child.once('close', resolve)), 4, `a safety refusal: ${output}`);
+    assert.doesNotMatch(output, /Isolated deploy/, 'the refusal is the custom-prefix one, not the isolated route');
     assert.equal(await readFile(custodyFile, 'utf8'), custody, 'custody keeps the current key and holds no INSTALLATION_KEY_PREVIOUS, so later deploys are not refused as an unfinished rotation');
     assert.equal(await readFile(recordFile, 'utf8'), record, 'the deployment record is unchanged');
     assert.equal(edge.live(names.worker).id, live.id, 'the Worker keeps its live version, holding the current key');
