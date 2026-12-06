@@ -9516,7 +9516,7 @@
       "executable": false
     },
     "tests/auth-adoption/dependencies.test.mjs": {
-      "sha256": "7361cf258e68cc43c594b4a1ac83264c0692f324a6aeb9b99133fade9cc77ba3",
+      "sha256": "da82b33b4cb4a31852ab484f3921fabbcd6edccc919c495e304856faa0ecc419",
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
