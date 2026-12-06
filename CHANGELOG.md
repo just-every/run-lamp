@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.78
+
+Lamp 1.11.78 deploys to Cloudflare's free workers.dev addresses with only a Cloudflare account and API key. With `LAMP_HOSTING=workers-dev`, the deploy derives `LAMP_APP_HOST` and `LAMP_PAGE_HOST` from the two Worker names and the account's workers.dev subdomain, which it reads with the deploy key. Hosts you set still win. A dry run without a key says which addresses the real deploy will derive instead of asking for them. Lamp now pins rer 0.2.208.
+
+### Upgrading from 1.11.77
+
+No migrations; the app itself is unchanged. An existing installation can keep the hosts in its input file. On workers.dev they may now be left unset; the derived hosts are the ones the installation already uses.
+
 ## 1.11.77
 
 Lamp 1.11.77 starts on the first try behind a proxy or without internet access. Building the local Run site no longer asks GitHub for the latest release, so `npx -y @runeditrun/rer dev just-every/run-lamp` reaches the one-click owner entry in a sandbox that reaches the internet only through `HTTPS_PROXY`. The Run site deployment still names the published release on run-lamp.com/run.

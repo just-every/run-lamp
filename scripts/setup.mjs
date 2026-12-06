@@ -12,6 +12,7 @@ import { assertNoZoneRoutes, inZonePageRoute } from "./page-host-zone.mjs";
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { applyShippedMigrations } from "./setup-migrations.mjs";
 import { wrangler } from "./checkout-wrangler.mjs";
+import { deriveWorkersDevHosts, withDryRunHosts } from "./workers-dev-hosts.mjs";
 import { deploymentConfig, deploymentRecordPath, parseArgs, resourceNames, pageDeploymentBindingsStatement, setupPageSettingsStatement, stageFirstRunStatement, writeDeploymentRecord, writeGeneratedWrangler } from "./ops-config.mjs";
 
 
@@ -47,6 +48,11 @@ async function main() {
   // The same private input file as rer deploy; its values override exported ones.
   if (flags.get("env-file")) Object.assign(process.env, await readDeployEnvFile(process.cwd(), flags.get("env-file")));
   const environment = flags.get("environment") ?? "production";
+  if (flags.get("dry-run")) withDryRunHosts(process.env, environment);
+  else {
+    const derived = await deriveWorkersDevHosts(process.env, environment);
+    if (derived.length) console.log(`Lamp derived ${derived.join(" and ")} from the Worker names and your account's workers.dev subdomain.`);
+  }
   const config = deploymentConfig(process.env, environment, { claimsOwner: false });
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const restoreFrom = flags.get("restore-from");

@@ -17,12 +17,14 @@ import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
 import { importDoor, pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { ownerPairingVars } from './owner-claim-config.mjs';
+import { deriveWorkersDevHosts, derivedHostsNotice, requiredHostInputs, withDryRunHosts } from './workers-dev-hosts.mjs';
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
   const environment = flags.get("environment") ?? "production";
   const { descriptor } = await readOperations(process.cwd());
-  descriptor.requiredEnvironment = [...new Set([...descriptor.requiredEnvironment, ...mailEnvironmentNames(process.env)])];
+  // Custom domains need both hosts; in workers-dev mode a blank host is derived below.
+  descriptor.requiredEnvironment = [...new Set([...descriptor.requiredEnvironment, ...requiredHostInputs(process.env), ...mailEnvironmentNames(process.env)])];
   const dryRunFailure = flags.get("dry-run") ? dryRunInputFailure(descriptor, process.env) : null;
   if (dryRunFailure) {
     console.error(dryRunFailure);
@@ -34,6 +36,14 @@ async function main() {
     console.error(realDeployFailure);
     process.exitCode = 1;
     return;
+  }
+  if (flags.get("dry-run")) {
+    const notice = derivedHostsNotice(process.env, environment);
+    if (notice) console.log(notice);
+    withDryRunHosts(process.env, environment);
+  } else {
+    const derived = await deriveWorkersDevHosts(process.env, environment);
+    if (derived.length) console.log(`Lamp derived ${derived.join(" and ")} from the Worker names and your account's workers.dev subdomain.`);
   }
   const config = deploymentConfig(process.env, environment);
   const pairing = ownerPairingVars(config);
@@ -124,7 +134,7 @@ async function main() {
   const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(ownership.api, config.pageHost) : undefined;
   const page = zoneRoute?.proxied === false ? { state: "not-proxied" } : await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
   if (page.state === "not-proxied") console.log(`Page host ${config.pageHost} is the Workers route ${config.pageHost}/* on ${zoneRoute.zone}, but its DNS record is not proxied: skipped.`);
-  if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment, firstRunReview, origin: `https://${config.appHost}` }) + '\n', { mode: 0o600, flag: 'wx' });
+  if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment, firstRunReview, origin: `https://${config.appHost}`, pageHost: config.pageHost }) + '\n', { mode: 0o600, flag: 'wx' });
   console.log(`Deployment smoke check passed for ${config.appHost}.`);
   const closing = {
     detached: `Sign in at https://${config.appHost} (page host ${config.pageHost} is detached).`,

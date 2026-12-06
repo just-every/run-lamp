@@ -1,12 +1,12 @@
 {
-  "version": "1.11.77",
-  "previousVersion": "1.11.76",
-  "date": "2026-12-06",
-  "publicReleaseNotes": "Lamp 1.11.77 starts on the first try behind a proxy or without internet access. Building the local Run site no longer asks GitHub for the latest release, so `npx -y @runeditrun/rer dev just-every/run-lamp` reaches the one-click owner entry in a sandbox that reaches the internet only through `HTTPS_PROXY`. The Run site deployment still names the published release on run-lamp.com/run.\n\n### Upgrading from 1.11.76\n\nNo migrations; the app itself is unchanged. A local Run site build names a published release only when `LAMP_SITE_PUBLISHED_RELEASE_TAG` is set.",
+  "version": "1.11.78",
+  "previousVersion": "1.11.77",
+  "date": "2026-12-07",
+  "publicReleaseNotes": "Lamp 1.11.78 deploys to Cloudflare's free workers.dev addresses with only a Cloudflare account and API key. With `LAMP_HOSTING=workers-dev`, the deploy derives `LAMP_APP_HOST` and `LAMP_PAGE_HOST` from the two Worker names and the account's workers.dev subdomain, which it reads with the deploy key. Hosts you set still win. A dry run without a key says which addresses the real deploy will derive instead of asking for them. Lamp now pins rer 0.2.208.\n\n### Upgrading from 1.11.77\n\nNo migrations; the app itself is unchanged. An existing installation can keep the hosts in its input file. On workers.dev they may now be left unset; the derived hosts are the ones the installation already uses.",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "No migrations; the app itself is unchanged. Version-only: move the checkout to v1.11.77 and run `pnpm install --frozen-lockfile`. A local Run site build names a published release only when `LAMP_SITE_PUBLISHED_RELEASE_TAG` is set; it makes no network request."
+  "agentUpdateInstructions": "No migrations; the app itself is unchanged. Version-only: move the checkout to v1.11.78 and run `pnpm install --frozen-lockfile` (rer 0.2.208). With `LAMP_HOSTING=workers-dev`, `LAMP_APP_HOST` and `LAMP_PAGE_HOST` may be left unset: the deploy derives them from the Worker names and the account's workers.dev subdomain. Explicit hosts still win and are validated as before."
 }

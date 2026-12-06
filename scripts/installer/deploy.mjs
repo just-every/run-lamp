@@ -11,7 +11,8 @@ import { pageDefaults } from './defaults.mjs';
 // Lamp serves two hostnames, which are separate Workers on workers.dev.
 export function lampDeploy() {
  const deploy = async ({ root, options, input = {}, answerInput, store, signal, operationToken }) => {
-  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN'];
+  // The setup's hosting answer selects workers-dev, where the deploy derives both hosts.
+  const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN', 'LAMP_HOSTING'];
   const answers = Object.fromEntries(fields.filter(name => typeof input[name] === 'string').map(name => [name, input[name]]));
   const env = {
    ...(answers.SETUP_OPERATOR_EMAIL ? pageDefaults : {}), ...answers, ...process.env,
@@ -51,7 +52,8 @@ export function lampDeploy() {
    const deployed = JSON.parse(await readFile(resultFile, 'utf8'));
    // Its owner is already claimed: rer reads the record back and checks the served version.
    if (existing.length) return deployed;
-   const config = deploymentConfig(env, environment);
+   // The native deploy derives blank workers.dev hosts; its result names the ones it used.
+   const config = deploymentConfig({ ...env, LAMP_APP_HOST: new URL(deployed.origin).hostname, LAMP_PAGE_HOST: deployed.pageHost }, environment);
    // Rer observes the native bootstrap here and retires the temporary session.
    const owner = await claimDeploymentOwner(deployed.origin, config, deployed.firstRunReview, signal);
    return { ...deployed, owner };

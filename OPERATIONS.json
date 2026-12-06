@@ -159,8 +159,6 @@
   "requiredEnvironment": [
     "CLOUDFLARE_ACCOUNT_ID",
     "CLOUDFLARE_API_TOKEN",
-    "LAMP_PAGE_HOST",
-    "LAMP_APP_HOST",
     "LAMP_PAGE_NAME",
     "LAMP_PAGE_TAGLINE",
     "LAMP_PAGE_TIMEZONE",
@@ -222,8 +220,6 @@
   "environmentSources": {
     "CLOUDFLARE_ACCOUNT_ID": "Deploy guide step 2: the Account ID shown in Workers and Pages in the Cloudflare dashboard",
     "CLOUDFLARE_API_TOKEN": "Deploy guide step 2: an API token with Workers Scripts, D1, Workers R2 Storage and Queues set to Edit",
-    "LAMP_PAGE_HOST": "Deploy guide step 3: the address your customers read your status page at",
-    "LAMP_APP_HOST": "Deploy guide step 3: the address you and your team sign in at",
     "LAMP_PAGE_NAME": "Deploy guide step 4: your status page name",
     "LAMP_PAGE_TAGLINE": "Deploy guide step 4: one sentence shown under the page name",
     "LAMP_PAGE_TIMEZONE": "Deploy guide step 4: the time zone your page shows times in, such as Europe/London",

@@ -354,6 +354,12 @@ test('Native setup refuses invalid, colliding and mismatched public Worker selec
       assert.match(run.output, /LAMP_PAGE_WORKER|workers-dev hosts/);
     }
     assert.deepEqual(requests, [], 'malformed or colliding local names never reach the provider');
+    // A stranger on workers.dev names no host: both follow from the Worker names and the account's subdomain.
+    const derived = await nativeSetup(directory, { ...baseline, LAMP_APP_HOST: '', LAMP_PAGE_HOST: '' }, { dryRun: false, edge: provider });
+    assert.match(derived.output, /Lamp derived LAMP_APP_HOST=lamp-production\.synthetic-owner\.workers\.dev and LAMP_PAGE_HOST=lamp-production-page\.synthetic-owner\.workers\.dev/);
+    assert.equal(requests[0].url.endsWith('/workers/subdomain'), true, 'the subdomain is read before anything else');
+    assert.ok(requests.filter(request => request.url.endsWith('/workers/subdomain')).length >= 2, 'the derived hosts pass the account check that explicit ones do');
+    requests.length = 0;
     const pageWorker = 'synthetic-existing-page';
     edge.upload(pageWorker, { vars: {}, secrets: {}, database: 'synthetic-database' });
     const occupied = await nativeSetup(directory, { ...baseline, LAMP_PAGE_WORKER: pageWorker, LAMP_PAGE_HOST: `${pageWorker}.synthetic-owner.workers.dev` }, { dryRun: false, edge: provider });

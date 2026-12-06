@@ -39,7 +39,7 @@ Optional values follow the required entries in the table.
 | Input | What you supply |
 |---|---|
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | The account ID and an API token with Account **Workers Scripts**, **D1**, **Workers R2 Storage** and **Queues** set to **Edit**, plus Zone **Workers Routes: Edit** for an own domain ([step 2](deploy.md#step-2-cloudflare-account-id-and-api-token)). |
-| `LAMP_APP_HOST`, `LAMP_PAGE_HOST` | Two distinct bare hostnames, without scheme, port or path. Both remain required with `LAMP_HOSTING=workers-dev`. |
+| `LAMP_APP_HOST`, `LAMP_PAGE_HOST` | Two distinct bare hostnames, without scheme, port or path. Required with custom domains. With `LAMP_HOSTING=workers-dev` the deploy derives each one left unset from its Worker name and the account's `workers.dev` subdomain; a value you set wins. |
 | `LAMP_PAGE_NAME`, `LAMP_PAGE_TAGLINE` | Your business's page name and description. |
 | `LAMP_PAGE_TIMEZONE` | An IANA time zone, such as `Europe/London`. |
 | `SETUP_OPERATOR_EMAIL` | The first owner's email address. Supply it explicitly for Lamp's native deployment. |
@@ -85,6 +85,10 @@ account ID. If the account has none, create its Workers subdomain there before
 deploying. Lamp does not create or change this account-wide setting. See
 [Cloudflare's workers.dev instructions](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
 
+With `LAMP_HOSTING=workers-dev` and the two hosts left unset, `rer deploy` reads
+the subdomain itself with the deploy key and prints the hostnames it derived. The
+rest of this section is for setting the hosts yourself.
+
 You can also read the registered subdomain through the Cloudflare API. With
 `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` exported in your private shell,
 the following makes a read-only request and prints only the subdomain:
@@ -116,10 +120,10 @@ For another copy, use `rer deploy --environment staging` and set the hosts to
 `lamp-staging.my-account.workers.dev` and
 `lamp-staging-page.my-account.workers.dev`. Leave `LAMP_RESOURCE_PREFIX` unset:
 a custom prefix and `rer deploy`'s owner claim do not mix until rer follows the
-recorded Worker. The two hostname values are still required; Lamp validates
-their exact match with the generated Worker names and checks the registered
-account subdomain during real setup. A dry run checks the naming pattern but
-does not query the account.
+recorded Worker. Hostnames you set must match the generated Worker names exactly,
+and real setup checks them against the registered account subdomain. A dry run
+checks the naming pattern but does not query the account; for hosts left unset
+it names the hostnames the real deploy will derive.
 
 To select just the public Worker for a new installation, add
 `LAMP_PAGE_WORKER=service-status` and set

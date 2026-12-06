@@ -91,21 +91,26 @@ Lamp has two addresses: `LAMP_APP_HOST`, where you and your team sign in, and
 `LAMP_PAGE_HOST`, where customers read your status page. Write them as bare
 host names, with no `https://`, port or path.
 
-**Quickest: Cloudflare's free `workers.dev` addresses.** In **Workers & Pages**,
-the overview shows your account's subdomain as `<subdomain>.workers.dev`; if it
-asks you to choose one first, choose it. For the `production` installation use:
+**Quickest: Cloudflare's free `workers.dev` addresses.** Set only:
 
 ```text
 LAMP_HOSTING=workers-dev
-LAMP_APP_HOST=lamp-production.<subdomain>.workers.dev
-LAMP_PAGE_HOST=lamp-production-page.<subdomain>.workers.dev
 ```
 
-Replace `<subdomain>` with yours. By default the names are `lamp-<environment>`
-and `lamp-<environment>-page`; for `--environment staging` they start with
-`lamp-staging`. For a new installation, an optional `LAMP_PAGE_WORKER=service-status`
-selects just the public Worker: set `LAMP_PAGE_HOST=service-status.<subdomain>.workers.dev`
-and keep the app hostname as above. Leave the option unset to preserve the
+The deploy works out both addresses itself: each is its Worker's name under your
+account's `workers.dev` subdomain, which it reads from Cloudflare with the key from
+step 2. For the `production` installation they are
+`lamp-production.<subdomain>.workers.dev` and
+`lamp-production-page.<subdomain>.workers.dev`; for `--environment staging` they
+start with `lamp-staging`. The deploy prints the two addresses it used. If your
+account has no `workers.dev` subdomain yet, the deploy says so: in **Workers &
+Pages**, choose one, then deploy again. A dry run makes no Cloudflare request, so it
+says which addresses it will derive. You may still set `LAMP_APP_HOST` and
+`LAMP_PAGE_HOST` yourself; a value you set wins and must match the Worker names.
+
+For a new installation, an optional `LAMP_PAGE_WORKER=service-status`
+selects just the public Worker, whose address becomes
+`service-status.<subdomain>.workers.dev`. Leave the option unset to preserve the
 default public name and keep the same choice on redeploy. See the
 [naming requirements](deployment-reference.md#find-your-workersdev-hostnames).
 
