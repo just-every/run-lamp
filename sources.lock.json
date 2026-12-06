@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "92d48df90114185211abe5d647bdb6dae5f9461e52f927d018c7ccb25a3732fe",
+      "sha256": "b434a6f6153ae177ea6e92c501826d2ebf5f4ce603b993c9d0eebb9c524c406c",
       "executable": false
     },
     "CLAUDE.md": {
@@ -640,11 +640,11 @@
       "executable": false
     },
     "docs/deployment-reference.md": {
-      "sha256": "05c623bbcc3d196e3ec8fd8026d79a93ee609d2a9418c05668cd1cd78ddc677e",
+      "sha256": "ae7effb1b956412d822765c1b435177f167a434e647ac8f2dd9690504c706048",
       "executable": false
     },
     "docs/domains.md": {
-      "sha256": "d0b4cd5e3425418079e6ef813a98dab989d06bc0cf73f59a55e057aaaa95d80a",
+      "sha256": "ddbeaa6730c8f7a4184424740704ca001f56ce6c1701d4df2b6ffa1684951d0a",
       "executable": false
     },
     "docs/first-run.md": {
@@ -5020,7 +5020,7 @@
       "executable": false
     },
     "scripts/page-host-zone.mjs": {
-      "sha256": "070f3ee35963c4fb0fb29fddc6d1f7ea6c52248f2370163d2c22f9690b384fcb",
+      "sha256": "545a26921342474fcbf36a76c598083a5433365a4844def150e5e114b16f50d8",
       "executable": false
     },
     "scripts/platform-ledger.mjs": {
@@ -5048,7 +5048,7 @@
       "executable": false
     },
     "scripts/setup.mjs": {
-      "sha256": "d3546ab3d1f098c49c8f47de473b11480fc0a14a4c6ea536b8111c8c74b5576e",
+      "sha256": "55e42a1489a19a2f7bb88cba296e348b489b8309c48b83e9845786b02a94b3d7",
       "executable": false
     },
     "scripts/signin-link.mjs": {
@@ -5117,6 +5117,10 @@
     },
     "scripts/workers-dev-hosts.mjs": {
       "sha256": "3964b1ea151e1b9b2ae48f6b6e5172cd87b7e11e51fb182271569f8f8fe454e4",
+      "executable": false
+    },
+    "scripts/workers-dev-routes.mjs": {
+      "sha256": "632e9753284cfb2465d917c8b06603d1acb0f042bc4e9134702fae4d31f57552",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
@@ -9520,7 +9524,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "3033e141a807f81e66598d5464c91f0ade093ffcb7ff2fa9a70c51f5a9d56da9",
+      "sha256": "a73309a4760243c8a17bec6180412a324f9805a2f2dd22c6e0ecfefe2bb9915e",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
@@ -11844,7 +11848,7 @@
       "executable": false
     },
     "tests/helpers/cloudflare-edge.mjs": {
-      "sha256": "9768cc5141aa4d959a2a062a2ea8b0c56d0a70d77f011c00940625220d74660a",
+      "sha256": "7d1e319c903901b7b8be2bc62b57742e7dc602cef66c91e364b8d2206b69e071",
       "executable": false
     },
     "tests/helpers/dev-key.mjs": {
