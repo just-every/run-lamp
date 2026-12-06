@@ -7,7 +7,8 @@ import { readArchive } from "./archive-validation.mjs";
 import { assertMailDns } from "./mail-dns.mjs";
 import { deploymentOwnership } from "./deployment-ownership.mjs";
 import { nativeWorkerCpuLimit } from "./deployment-cpu-limit.mjs";
-import { assertNoZoneRoutes, inZonePageRoute } from "./page-host-zone.mjs";
+import { inZonePageRoute } from "./page-host-zone.mjs";
+import { assertWorkersDevRoutes } from "./workers-dev-routes.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { applyShippedMigrations } from "./setup-migrations.mjs";
@@ -74,7 +75,7 @@ async function provision(config, names, recordPath, restoreFrom) {
   if (config.hosting === "workers-dev") {
     const registered = await api.request("/workers/subdomain");
     if (!registered?.subdomain || config.appHost !== `${names.worker}.${registered.subdomain}.workers.dev`) throw new Error("The configured workers.dev hostname does not match this Cloudflare account. Enable its Workers subdomain in Cloudflare, then update LAMP_APP_HOST and LAMP_PAGE_HOST.");
-    await assertNoZoneRoutes(api, [names.worker, names.publicWorker]);
+    await assertWorkersDevRoutes(api, [names.worker, names.publicWorker], config);
   }
   const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(api, config.pageHost) : undefined;
   if (zoneRoute) {

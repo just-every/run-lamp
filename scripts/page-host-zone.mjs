@@ -8,7 +8,7 @@
 // Every other page host keeps the custom domain, which creates its record and certificate.
 
 const ADDRESS_TYPES = new Set(["CNAME", "A", "AAAA"]);
-// A token can list a zone without reading its records or routes; each read is made only where the token holds it.
+// A token can list a zone without reading its records; the read is made only where the token holds it.
 const grants = (zone, permission) => Array.isArray(zone?.permissions) && zone.permissions.includes(permission);
 
 /** The zone the deploy account holds for `host`: the longest suffix of `host` that is a zone in the account. */
@@ -39,19 +39,4 @@ export async function inZonePageRoute(api, pageHost) {
     .filter(row => row?.name === pageHost && ADDRESS_TYPES.has(row.type));
   if (!records.length) return undefined;
   return { zone: zone.name, proxied: records.some(row => row.proxied === true) };
-}
-
-/**
- * Workers-dev hosting answers only its workers.dev names. A zone route still sending a page host to one
- * of these Workers would answer 404 after such a deploy, so the deploy refuses before it changes anything.
- * It reads the routes of every zone whose routes the deploy token can read.
- */
-export async function assertNoZoneRoutes(api, workers) {
-  const zones = await api.zoneRequest(`/zones?account.id=${api.accountId}`);
-  for (const zone of zones) {
-    if (zone?.account?.id !== api.accountId || !grants(zone, "#worker:read")) continue;
-    const routes = await api.zoneRequest(`/zones/${zone.id}/workers/routes`);
-    const route = routes.find(row => workers.includes(row?.script));
-    if (route) throw new Error(`Refusing LAMP_HOSTING=workers-dev: the zone route ${route.pattern} on ${zone.name} sends visitors to ${route.script}, which would then answer only its workers.dev name, so that page would answer 404. Deploy with the custom-domain inputs (LAMP_PAGE_HOST and LAMP_APP_HOST on your own names), or move the page off the route first (unproxy its record, then delete the route).`);
-  }
 }

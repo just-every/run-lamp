@@ -380,6 +380,58 @@ test('Native setup refuses invalid, colliding and mismatched public Worker selec
   } finally { proxy.closeAllConnections(); await new Promise(resolve => proxy.close(resolve)); await edge.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
+// The stage key (account-scoped Workers, no zone scope) lists zones but is refused every zone's routes.
+test('Native workers.dev setup reads zone routes only to move an installed Worker, and refuses a move it cannot clear before any write', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-workers-dev-routes-'));
+  const credentials = { CLOUDFLARE_ACCOUNT_ID: randomBytes(16).toString('hex'), CLOUDFLARE_API_TOKEN: `synthetic-${hex()}` };
+  const zone = { id: randomBytes(16).toString('hex'), name: 'example.test', refuse: { status: 403, message: 'No access to the specified resource.' } };
+  const edge = await cloudflareEdge({ accountId: credentials.CLOUDFLARE_ACCOUNT_ID, token: credentials.CLOUDFLARE_API_TOKEN, subdomain: 'synthetic-owner', zones: [zone], workerHost: { host: 'unused.example.test', name: 'unused' }, app: () => new Response('unused') });
+  const requests = [];
+  const proxy = createServer(async (request, response) => {
+    requests.push({ url: request.url, method: request.method });
+    const reply = request.method === 'GET' ? await fetch(`${edge.origin}${request.url}`, { headers: request.headers }) : new Response('Unexpected provider write', { status: 500 });
+    response.writeHead(reply.status, Object.fromEntries(reply.headers));
+    response.end(Buffer.from(await reply.arrayBuffer()));
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  const provider = { origin: `http://127.0.0.1:${proxy.address().port}` };
+  const baseline = { ...inputs(), ...credentials };
+  const setup = async () => { requests.length = 0; return nativeSetup(directory, baseline, { dryRun: false, edge: provider }); };
+  const routeReads = () => requests.filter(request => request.url.endsWith('/workers/routes'));
+  const install = vars => edge.upload('lamp-production', { vars, secrets: {}, database: 'synthetic-database' });
+  try {
+    const fresh = await setup();
+    assert.equal(routeReads().length, 0, fresh.output);
+    assert.ok(requests.find(request => request.method !== 'GET')?.url.endsWith('/d1/database'), `a fresh install passes the guard to its first create: ${fresh.output}`);
+
+    install({ LAMP_APP_HOST: baseline.LAMP_APP_HOST, LAMP_PAGE_HOST: baseline.LAMP_PAGE_HOST });
+    const current = await setup();
+    assert.equal(routeReads().length, 0, 'a Worker already on these workers.dev hosts is not moved');
+    assert.doesNotMatch(current.output, /LAMP_HOSTING=workers-dev|workers\/routes/);
+
+    install({ LAMP_APP_HOST: 'app.example.test', LAMP_PAGE_HOST: 'status.example.test' });
+    const unreadable = await setup();
+    assert.notEqual(unreadable.code, 0);
+    assert.match(unreadable.output, /moves the installed lamp-production \(now app\.example\.test and status\.example\.test\) to workers\.dev/);
+    assert.match(unreadable.output, /GET \/zones\/[0-9a-f]+\/workers\/routes: HTTP 403 "No access to the specified resource\."/);
+    assert.match(unreadable.output, /Add Zone · Workers Routes · Read/);
+    assert.ok(routeReads().length && requests.every(request => request.method === 'GET'), 'a move the key cannot clear is refused before any write');
+
+    delete zone.refuse;
+    zone.routes = [{ id: randomBytes(16).toString('hex'), pattern: 'status.example.test/*', script: 'lamp-production' }];
+    const routed = await setup();
+    assert.notEqual(routed.code, 0);
+    assert.match(routed.output, /the zone route status\.example\.test\/\* on example\.test sends visitors to lamp-production/);
+    assert.ok(requests.every(request => request.method === 'GET'), 'a routed Worker is refused before any write');
+
+    zone.refuse = { status: 502, message: 'Bad gateway' };
+    const failing = await setup();
+    assert.notEqual(failing.code, 0);
+    assert.match(failing.output, /could not read the Workers routes on example\.test \(GET \/zones\/[0-9a-f]+\/workers\/routes: HTTP 502 "Bad gateway"\)/);
+    assert.ok(requests.every(request => request.method === 'GET'), 'an unresolved provider failure is refused before any write');
+  } finally { proxy.closeAllConnections(); await new Promise(resolve => proxy.close(resolve)); await edge.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
 // Native teardown is a public process door; only Cloudflare's network edge is
 // replaced. Each run gets its own real deployment and creation records.
 async function removalFixture({ lag, firstUpload = false } = {}) {

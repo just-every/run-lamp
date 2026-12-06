@@ -36,7 +36,10 @@ is issued and no record is changed. There is no setting for this.
 - A page host with no record of its own still gets a custom domain, which creates its record and certificate.
 - While such a route sends the page host to Lamp's Worker, a deploy with `LAMP_HOSTING=workers-dev` is refused:
   that Worker would then answer only its workers.dev name, and the page would answer 404. Unproxy the record
-  and delete the route first.
+  and delete the route first. Lamp reads the zones' Workers routes only when the deploy moves an installed Worker
+  onto workers.dev, and then needs Zone **Workers Routes: Read** on the account's zones; a key without it is
+  refused before anything changes. A fresh workers.dev install, or one already on its workers.dev hosts, needs no
+  zone permission.
 
 For `workers.dev` hostnames, see the [deployment
 reference's hostname lookup and examples](deployment-reference.md#find-your-workersdev-hostnames).

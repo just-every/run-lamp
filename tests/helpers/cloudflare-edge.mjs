@@ -5,7 +5,8 @@ import { createHash, randomUUID } from 'node:crypto';
 // in its own process (cloudflare-edge-preload.mjs routes its requests here): the workers.dev subdomain; one
 // Worker's versions, deployments, settings, content and secrets, where a version upload with
 // bindings_inherit=strict holds exactly its listed bindings and a secret DELETE deploys a version of its own;
-// D1 creation and the D1 query API over a real Lamp D1; R2 bucket and Queue creation; and the Worker's own host, answered by `app` with the
+// D1 creation and the D1 query API over a real Lamp D1; R2 bucket and Queue creation; the account's zones and their Workers
+// routes, each zone's routes read answering `refuse` when given; and the Worker's own host, answered by `app` with the
 // live version. Request bodies carry secret values and are never kept.
 const envelope = (status, result, errors = []) => Response.json({ success: !errors.length, errors, messages: [], result }, { status });
 const ok = result => envelope(200, result);
@@ -22,7 +23,7 @@ export function edgeFetch({ edge, hosts, fetch: send = globalThis.fetch }) {
   };
 }
 
-export async function cloudflareEdge({ accountId, token, subdomain, workersSettings = { free_tier: true }, d1, workerHost, app }) {
+export async function cloudflareEdge({ accountId, token, subdomain, workersSettings = { free_tier: true }, zones = [], d1, workerHost, app }) {
   const workers = new Map(), databases = new Map(), buckets = new Map(), queues = new Map();
   const live = name => {
     const worker = workers.get(name), id = worker?.deployments[0].versions[0].version_id;
@@ -123,8 +124,13 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
 
   async function handle(request) {
     const url = new URL(request.url), prefix = `/client/v4/accounts/${accountId}/`;
-    // The account holds no zones: every hostname setup sees is outside them.
-    if (url.hostname === 'api.cloudflare.com' && url.pathname === '/client/v4/zones' && request.method === 'GET') return request.headers.get('authorization') === `Bearer ${token}` ? ok([]) : fail(403, 'Authentication error');
+    // Zones list with the member's permissions, as Cloudflare shows them whatever the token itself holds.
+    if (url.hostname === 'api.cloudflare.com' && url.pathname.startsWith('/client/v4/zones') && request.method === 'GET') {
+      if (request.headers.get('authorization') !== `Bearer ${token}`) return fail(403, 'Authentication error');
+      if (url.pathname === '/client/v4/zones') return ok(zones.map(({ id, name, permissions = ['#worker:read'] }) => ({ id, name, account: { id: accountId }, permissions })));
+      const zone = zones.find(item => url.pathname === `/client/v4/zones/${item.id}/workers/routes`);
+      if (zone) return zone.refuse ? fail(zone.refuse.status, zone.refuse.message) : ok(zone.routes ?? []);
+    }
     if (url.hostname === 'api.cloudflare.com') return url.pathname.startsWith(prefix) ? api(request, url.pathname.slice(prefix.length - 1), url) : fail(403, 'Unknown account.');
     const version = url.hostname === workerHost.host && live(workerHost.name);
     return version ? app(version, request) : new Response('error code: 1042', { status: 404 });
