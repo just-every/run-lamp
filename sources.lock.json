@@ -4888,7 +4888,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "e42d8008ccd5ed45a4fb702bfff6c701f3f3fa731898ece1ccedbe50e2316d5c",
+      "sha256": "cab03910858035ff280bcf33c3bcda97617e013e8c5a3b1c0e3475c004ac8482",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -9508,7 +9508,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "3a142bc1d52af7a3dd0b67829d5f016027c6570c3b72339097222eb462252819",
+      "sha256": "efce2d7ad61d26e3d732c6ecb5ad63d31a649109ba28a2bff39a757ba3e4c483",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {

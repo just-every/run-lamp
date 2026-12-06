@@ -82,6 +82,12 @@ test('The native deploy hook takes the saved company answers across to hosted se
   await hook({ root: process.cwd(), options: { dryRun: true, ownerName: input.OWNER_DISPLAY_NAME }, store, input });
   assert.equal(projected.OWNER_DISPLAY_NAME, input.OWNER_DISPLAY_NAME, 'the explicit owner name wins');
   delete env.OWNER_DISPLAY_NAME;
+  // A dry run refuses a custom resource prefix exactly as the real deploy's owner claim does; the default name passes.
+  env.LAMP_RESOURCE_PREFIX = 'stage-test-lamp-43dc-production';
+  await assert.rejects(hook({ root: process.cwd(), options: { dryRun: true }, store, input }), /LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim[^]*--environment/);
+  env.LAMP_RESOURCE_PREFIX = 'lamp-production';
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input });
+  delete env.LAMP_RESOURCE_PREFIX;
   // A direct deploy can receive a name from Base without having run setup.
   // Its env still needs the required profile, even if it specifies an owner.
   env.SETUP_OPERATOR_EMAIL = sparse.SETUP_OPERATOR_EMAIL;
