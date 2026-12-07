@@ -204,7 +204,7 @@
     {
       "path": "migrations/core/0104_agent_effect_head.sql",
       "originPath": "modules/agent-door/schema/effect-head.sql",
-      "revision": "edf24f1d01739fdae10148d58bf9dda38315cd36",
+      "revision": "ed9a3aab262bb8b073e37b5402bf7708310c2251",
       "files": {
         "migrations/core/0104_agent_effect_head.sql": "8e08e30935508ca95d8f904b983ca2dc74002324617df902dc213f285a38992d"
       },
@@ -218,7 +218,7 @@
     {
       "path": "migrations/core/0106_receiver_qualifications.sql",
       "originPath": "modules/agent-door/schema/receiver-qualification.sql",
-      "revision": "edf24f1d01739fdae10148d58bf9dda38315cd36",
+      "revision": "ed9a3aab262bb8b073e37b5402bf7708310c2251",
       "files": {
         "migrations/core/0106_receiver_qualifications.sql": "2ef2e1c1de2303203f8db160195e8572e4afedf89e7cb020a1cd050b2e259b21"
       },
@@ -232,11 +232,11 @@
     {
       "path": "modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "edf24f1d01739fdae10148d58bf9dda38315cd36",
+      "revision": "ed9a3aab262bb8b073e37b5402bf7708310c2251",
       "files": {
         "modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "modules/agent-door/ADOPTING.md": "716d88a977ed13c9595a8744e67104374965dda4dcfb22b58ca0270848b59897",
-        "modules/agent-door/approval-execution.ts": "cdc3c7da6280dea5458911583f8fd2c1ff59f70aef96ebe82ad6cdf76b7d8830",
+        "modules/agent-door/approval-execution.ts": "8e285487e9016943fef3c4999f6075baf5916b05a4ef4947208cbcfed79c4faa",
         "modules/agent-door/approvals.ts": "d72cbfbc4d00b92ad7db25ce715a9329124803314021991470e013478fbf4c45",
         "modules/agent-door/audit.ts": "aeaba13677c57f32acf15201bb3b2aad6b42dfc56a3801cce6cd68efb077b4ae",
         "modules/agent-door/bind-owner.ts": "3abe9d6f6914120699202887fd300b46390459d8d14f86bc52ccff6b8fb47565",
@@ -293,7 +293,7 @@
         "modules/agent-door/erasure.ts": "36c7dce2bf06a5cd2da7d4deaf57064861cae59d3336f892f046cda5f967b172",
         "modules/agent-door/errors.ts": "eddb4f4e05a028fb91ecf33cec78568424bf2bb329c6ca3c9b45abbcc84a56fd",
         "modules/agent-door/events.ts": "0618fd09fdb05ba490b5623c59f7afceb6ddc45a16eff9283b6bc0563efb93e4",
-        "modules/agent-door/execution.ts": "87af56e5f12dd96c63c6f9becff62586506ddf263239bd4b14934341ed671aff",
+        "modules/agent-door/execution.ts": "9e0affffbfed906cc15ce07a36cf97a20c8938916c7b42034a28bf4ab0e4d329",
         "modules/agent-door/index.ts": "0320f85ef23758476624e9932b864801a24af025aa1fea3e3f1b81f6ce6dad0e",
         "modules/agent-door/installer-continuity.ts": "b922c9c51936ac7365e26df27182d1f10d06193cf9b99b15ce748435244c89c9",
         "modules/agent-door/installer-grants.ts": "d6a958b6c5688e5db70b11e8964e631ab4f69f352bb75ae00ccd58678647240a",
@@ -339,7 +339,7 @@
         "modules/agent-door/subscriptions.ts": "3bb9d3300010f0d4f27d7ed8a1344e14ee673ba7ce61741da7c36686a41e1ac8",
         "modules/agent-door/target.ts": "4a0de4958e58b45fc0f5069df9b3cfd43e5fb519472cac64eca182621e7823b5",
         "modules/agent-door/transport.ts": "7285b66327ad55e01f7827f9e25d3e137623f47a077f340dbbe1c0b468837ed2",
-        "modules/agent-door/types.ts": "63dbe59b24f747f9056bf8e68537470d2ed9afa32403bdd3dc94c20e4de1ca95",
+        "modules/agent-door/types.ts": "462db847d556f48574779db37a6c7aa014425d8c1573815dbbcb0f559efd6c0d",
         "modules/agent-door/wire.ts": "3f708ef30806e3c6f6115f2be8421ca5add1b8ff7b1690b99a073e268998ba37"
       },
       "modes": {

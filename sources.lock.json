@@ -492,7 +492,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "93c4978402ed364d4e430c555e8b5587a3a655a83d6fd0290cdc0d472e70a604",
+      "sha256": "f15fe5d0b55de48bb49850974719990f5d6064a28bea865651d1c50fa62dff71",
       "executable": false
     },
     "BASELINE.md": {
@@ -1252,7 +1252,7 @@
       "executable": false
     },
     "modules/agent-door/approval-execution.ts": {
-      "sha256": "cdc3c7da6280dea5458911583f8fd2c1ff59f70aef96ebe82ad6cdf76b7d8830",
+      "sha256": "8e285487e9016943fef3c4999f6075baf5916b05a4ef4947208cbcfed79c4faa",
       "executable": false
     },
     "modules/agent-door/approvals.ts": {
@@ -1480,7 +1480,7 @@
       "executable": false
     },
     "modules/agent-door/execution.ts": {
-      "sha256": "87af56e5f12dd96c63c6f9becff62586506ddf263239bd4b14934341ed671aff",
+      "sha256": "9e0affffbfed906cc15ce07a36cf97a20c8938916c7b42034a28bf4ab0e4d329",
       "executable": false
     },
     "modules/agent-door/index.ts": {
@@ -1664,7 +1664,7 @@
       "executable": false
     },
     "modules/agent-door/types.ts": {
-      "sha256": "63dbe59b24f747f9056bf8e68537470d2ed9afa32403bdd3dc94c20e4de1ca95",
+      "sha256": "462db847d556f48574779db37a6c7aa014425d8c1573815dbbcb0f559efd6c0d",
       "executable": false
     },
     "modules/agent-door/wire.ts": {

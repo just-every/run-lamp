@@ -19,7 +19,7 @@ import { narrowPrincipal } from './principal.ts'
 import { continuationItem } from './operation.ts'
 
 export interface Effect { type: string; uri: string; data?: Record<string, unknown> }
-export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = []): ToolContext {
+export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = [], decidedPolicy?: ToolContext['decidedPolicy']): ToolContext {
   const actor = preparedBy(principal)
   return Object.freeze({ db: rt.options.db, ...(principal.grant ? {grant:Object.freeze({...principal.grant})} : {}),
     ...(principal.ownerSponsor ? { ownerSponsorGuard: ownerSponsorGuard(rt.options, principal.ownerSponsor, principal.person.id) } : {}),
@@ -27,6 +27,7 @@ export function context(rt: Runtime, principal: Principal, door: ToolContext['do
     consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
+    ...(decidedPolicy ? { decidedPolicy } : {}),
     nativeProof: principal.nativeProof && Object.freeze({ ...principal.nativeProof }),
     actor: Object.freeze({ ...actor, agent: Object.freeze(actor.agent), for: Object.freeze(actor.for) }),
     seed: rt.options.seed, origin: rt.options.origin, now: rt.now, door,
@@ -66,7 +67,10 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     principal = await nativeProof(rt, tool, args, principal, principal.nativeProof?.reference)
     if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw new ToolRefusal('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
-    const ctx = context(rt,principal,door,effects,approvers)
+    const revision = result.decision?.revision
+    if (revision == null) throw new ToolRefusal('policy_unset')
+    const decidedPolicy = Object.freeze({ source: rt.options.trust ? 'business' as const : 'local' as const, revision })
+    const ctx = context(rt, principal, door, effects, approvers, decidedPolicy)
     const state = await policyState(rt)
     if ((principal.grant?.catalogue === 'rer-agent-classes/2' && !binding) || usesEffects(state) !== !!binding) throw new ToolRefusal('policy_changed')
     let value
