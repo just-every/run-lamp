@@ -11852,7 +11852,7 @@
       "executable": false
     },
     "tests/helpers/cloudflare-edge.mjs": {
-      "sha256": "7d1e319c903901b7b8be2bc62b57742e7dc602cef66c91e364b8d2206b69e071",
+      "sha256": "56802b690aa4442968ad37d203ad880b77309bd44fd36970b1fcd7b8b90e50cd",
       "executable": false
     },
     "tests/helpers/dev-key.mjs": {

@@ -6,8 +6,10 @@ import { createHash, randomUUID } from 'node:crypto';
 // Worker's versions, deployments, settings, content and secrets, where a version upload with
 // bindings_inherit=strict holds exactly its listed bindings and a secret DELETE deploys a version of its own;
 // D1 creation and the D1 query API over a real Lamp D1; R2 bucket and Queue creation; the account's zones and their Workers
-// routes, each zone's routes read answering `refuse` when given; and the Worker's own host, answered by `app` with the
-// live version. Request bodies carry secret values and are never kept.
+// routes, each zone's routes read answering `refuse` when given; the account's Custom Domains (`domains`); Wrangler's
+// version upload (an assets session with nothing to send, secrets kept by `keep_bindings`) and the Durable Object
+// migration tag in the script list and service metadata; and the Worker's own hosts, answered by `app` with the live version. `requests` lists
+// each call's method, host and path. Request bodies carry secret values and are never kept.
 const envelope = (status, result, errors = []) => Response.json({ success: !errors.length, errors, messages: [], result }, { status });
 const ok = result => envelope(200, result);
 const fail = (status, message) => envelope(status, null, [{ code: 10000 + status, message }]);
@@ -23,8 +25,8 @@ export function edgeFetch({ edge, hosts, fetch: send = globalThis.fetch }) {
   };
 }
 
-export async function cloudflareEdge({ accountId, token, subdomain, workersSettings = { free_tier: true }, zones = [], d1, workerHost, app }) {
-  const workers = new Map(), databases = new Map(), buckets = new Map(), queues = new Map();
+export async function cloudflareEdge({ accountId, token, subdomain, workersSettings = { free_tier: true }, zones = [], domains = [], d1, workerHost, app }) {
+  const workers = new Map(), databases = new Map(), buckets = new Map(), queues = new Map(), requests = [];
   const live = name => {
     const worker = workers.get(name), id = worker?.deployments[0].versions[0].version_id;
     return worker?.versions.find(version => version.id === id);
@@ -49,6 +51,10 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
     let match;
     if (method === 'GET' && path === '/workers/settings') return ok(workersSettings);
     if (method === 'GET' && path === '/workers/subdomain') return ok({ subdomain });
+    if (method === 'GET' && path === '/workers/domains') return ok(domains);
+    if (method === 'GET' && path === '/workers/scripts') return ok([...workers].map(([id, worker]) => ({ id, migration_tag: worker.migrationTag })));
+    if (method === 'GET' && (match = /^\/workers\/services\/([a-z0-9-]+)$/.exec(path)) && workers.has(match[1]))
+      return ok({ id: match[1], default_environment: { environment: 'production', script: { id: match[1], migration_tag: workers.get(match[1]).migrationTag } } });
     if ((match = /^\/workers\/scripts\/([a-z0-9-]+)(\/.*)?$/.exec(path))) {
       const [, name, rest = ''] = match, worker = workers.get(name), current = live(name);
       if (!current) return fail(404, 'This Worker does not exist on your account.');
@@ -64,18 +70,20 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
         const version = worker.versions.find(item => item.id === match[1]);
         return version ? ok(versionView(version)) : fail(404, 'Version not found.');
       }
+      if (method === 'POST' && rest === '/assets-upload-session') return ok({ jwt: 'edge-assets-complete', buckets: [] });
       if (method === 'POST' && rest === '/versions' && url.searchParams.get('bindings_inherit') === 'strict') {
-        const form = await request.formData(), metadata = JSON.parse(await form.get('metadata').text()), bindings = [];
+        const form = await request.formData(), field = form.get('metadata'), metadata = JSON.parse(typeof field === 'string' ? field : await field.text()), bindings = [];
         for (const binding of metadata.bindings) {
           const inherited = binding.type === 'inherit' ? current.bindings.find(item => item.name === binding.name) : binding;
           if (!inherited) return fail(400, `Binding ${binding.name} cannot be inherited.`);
           bindings.push(inherited);
         }
+        bindings.push(...current.bindings.filter(item => metadata.keep_bindings?.includes(item.type) && !bindings.some(kept => kept.name === item.name)));
         const modules = new Map();
-        for (const [field, part] of form) if (field !== 'metadata') modules.set(field, { type: part.type, bytes: new Uint8Array(await part.arrayBuffer()) });
+        for (const [name, part] of form) if (name !== 'metadata') modules.set(name, typeof part === 'string' ? { type: 'text/plain', bytes: new TextEncoder().encode(part) } : { type: part.type, bytes: new Uint8Array(await part.arrayBuffer()) });
         const version = addVersion(worker, { bindings, modules, entry: metadata.main_module, annotations: metadata.annotations ?? {},
           runtime: { compatibility_date: metadata.compatibility_date, compatibility_flags: metadata.compatibility_flags ?? [] } });
-        return ok({ id: version.id, number: version.number });
+        return ok({ id: version.id, number: version.number, startup_time_ms: 0, metadata: { has_preview: false } });
       }
       if (method === 'GET' && rest === '/content/v2') {
         const version = worker.versions.find(item => item.id === url.searchParams.get('version'));
@@ -114,9 +122,12 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
     if ((match = /^\/d1\/database\/([0-9a-f-]{36})(\/query)?$/.exec(path)) && databases.has(match[1])) {
       if (!match[2] && method === 'GET') return ok(databases.get(match[1]));
       if (match[2] && method === 'POST') {
-        const body = await request.json(), statement = ({ sql, params = [] }) => d1.prepare(sql).bind(...params);
+        // Like D1, a query without parameters may hold several statements (Wrangler sends each migration file as one).
+        // Loaded here, never at module load: the preload imports this file into every process `rer deploy` starts.
+        const { unstable_splitSqlQuery: splitSqlQuery } = await import('wrangler');
+        const body = await request.json(), statements = ({ sql, params = [] }) => params.length ? [d1.prepare(sql).bind(...params)] : splitSqlQuery(sql).map(text => d1.prepare(text));
         const result = ({ results = [], meta = {} }) => ({ results, success: true, meta });
-        return ok(Array.isArray(body.batch) ? (await d1.batch(body.batch.map(statement))).map(result) : [result(await statement(body).all())]);
+        return ok((await d1.batch((Array.isArray(body.batch) ? body.batch : [body]).flatMap(statements))).map(result));
       }
     }
     return fail(404, `Unhandled call ${method} ${path}`);
@@ -124,6 +135,7 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
 
   async function handle(request) {
     const url = new URL(request.url), prefix = `/client/v4/accounts/${accountId}/`;
+    requests.push({ method: request.method, host: url.hostname, path: url.pathname });
     // Zones list with the member's permissions, as Cloudflare shows them whatever the token itself holds.
     if (url.hostname === 'api.cloudflare.com' && url.pathname.startsWith('/client/v4/zones') && request.method === 'GET') {
       if (request.headers.get('authorization') !== `Bearer ${token}`) return fail(403, 'Authentication error');
@@ -132,7 +144,7 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
       if (zone) return zone.refuse ? fail(zone.refuse.status, zone.refuse.message) : ok(zone.routes ?? []);
     }
     if (url.hostname === 'api.cloudflare.com') return url.pathname.startsWith(prefix) ? api(request, url.pathname.slice(prefix.length - 1), url) : fail(403, 'Unknown account.');
-    const version = url.hostname === workerHost.host && live(workerHost.name);
+    const version = [workerHost.host, ...(workerHost.aliases ?? [])].includes(url.hostname) && live(workerHost.name);
     return version ? app(version, request) : new Response('error code: 1042', { status: 404 });
   }
 
@@ -152,11 +164,12 @@ export async function cloudflareEdge({ accountId, token, subdomain, workersSetti
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return {
-    origin: `http://127.0.0.1:${server.address().port}`, live, workers,
+    origin: `http://127.0.0.1:${server.address().port}`, live, workers, requests,
     /** What a `wrangler deploy` of a build makes: a version with these vars, secrets and D1, deployed at 100%. */
-    upload(name, { vars, secrets, database, message }) {
+    upload(name, { vars, secrets, database, message, migrationTag }) {
       if (!workers.has(name)) workers.set(name, { versions: [], deployments: [] });
       const worker = workers.get(name);
+      if (migrationTag) worker.migrationTag = migrationTag;
       const bindings = [...Object.entries(vars).map(([key, text]) => ({ type: 'plain_text', name: key, text })), { type: 'd1', name: 'DB', id: database }, { type: 'version_metadata', name: 'RER_VERSION' },
         ...Object.entries(secrets).map(([key, text]) => ({ type: 'secret_text', name: key, text }))];
       const modules = new Map([['index.js', { type: 'application/javascript+module', bytes: new TextEncoder().encode('export default { fetch() { return new Response("Lamp"); } };\n') }]]);
