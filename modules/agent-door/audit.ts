@@ -22,7 +22,7 @@ export interface AuditRow {
   resources?: string[]; resource_count?: number
   classification_refusal?: string
 }
-export interface Evidence { company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
+export interface Evidence { effect?: import('./effect-types.ts').EffectBinding; company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
 export function newAudit(rt: Runtime, principal: Principal, tool: string, door: AuditRow['door'], trace: unknown): AuditRow {
   const id = crypto.randomUUID()
   return { id, role: principal.person.role, operation_id: principal.operationId ?? id, scopes: [...principal.scopes], client_id: principal.clientId ?? null, at: new Date(rt.now()).toISOString(), door, agent: { ...principal.agent, specialist: principal.agent.specialist ?? null }, sponsor: { id: principal.person.id, name: principal.person.name }, label: preparedBy(principal).label,
@@ -54,7 +54,7 @@ export function outcomeRow(row: AuditRow, result: import('./types.ts').CallResul
     row.resource_count = row.resources.length
   }
   row.code = result.code ?? null
-  row.approval = result.approval ? { id: result.approval.id, by: (result.receipt?.approved_by as string[]) ?? [] } : null
+  row.approval = result.approval ? { id: result.approval.id, by: (result.receipt?.approved_by as string[]) ?? [] } : typeof result.receipt?.approval_id === 'string' ? {id:result.receipt.approval_id, by:(result.receipt.approved_by as string[]) ?? []} : null
   row.review = result.review ? { id: result.review.id, by: null } : null
 }
 export async function recoverAudit(rt: Runtime, id: string, result: import('./types.ts').CallResult) {

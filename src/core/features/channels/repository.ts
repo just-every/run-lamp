@@ -1,3 +1,4 @@
+import { noEffectHead, operatorEvent } from "../deliveries/agent-dispatch";
 import { incidentThresholdSql } from "../deliveries/subscriber-eligibility";
 import { createUlid } from "../../shared/ids";
 import type { IncidentImpact } from "../../shared/incident-impact";
@@ -67,12 +68,24 @@ export function createChannelRepository(db: D1Database) {
           AND EXISTS (SELECT 1 FROM integration_deliveries x WHERE x.namespace = 'lamp-channels' AND x.id = p.id))`)));
     },
     /** Only posts whose durable delivery is not queued yet; sent posts never re-enter the minute scan. */
+    async due(now: number, limit: number) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid delivery batch limit");
+      // Unattributed retained work stays held without displacing admitted work or
+      // counting as a provider failure against an otherwise healthy subscriber.
+      const rows = await db.prepare(`SELECT i.id FROM integration_deliveries i WHERE i.namespace='lamp-channels'
+        AND i.state='queued' AND i.next_at<=? AND i.attempts<i.max_attempts
+        AND (${noEffectHead} OR json_extract(i.envelope,'$.event')='operator.alert'
+          OR EXISTS(SELECT 1 FROM lamp_operator_channel_posts a WHERE a.id=i.id
+            AND a.destination_id=json_extract(i.envelope,'$.destinationId') AND a.event=json_extract(i.envelope,'$.event')))
+        ORDER BY i.next_at,i.id LIMIT ?`).bind(now,limit).all<{id:string}>();
+      return rows.results.map(row => row.id);
+    },
     async pending(limit: number): Promise<PendingPost[]> {
       return (await db.prepare(`SELECT p.id, p.incident_impact AS incidentImpact, p.destination_id AS destinationId, d.kind, p.incident_update_id AS incidentUpdateId, i.reference, i.title, u.lifecycle, u.customer_impact AS customerImpact, u.affected_audience AS affectedAudience, u.published_at AS publishedAt, u.component_changes_json AS componentChangesJson, u.what_still_works AS whatStillWorks, u.details, u.next_update_at AS nextUpdateAt, settings.timezone
         FROM (SELECT id, incident_update_id, destination_id, queued_at, incident_impact FROM channel_posts INDEXED BY channel_posts_unqueued WHERE enqueued_at IS NULL
           UNION ALL SELECT id, incident_update_id, destination_id, queued_at, incident_impact FROM subscriber_channel_posts INDEXED BY subscriber_channel_posts_unqueued WHERE enqueued_at IS NULL) p
         JOIN delivery_channel_destinations d ON d.id = p.destination_id JOIN incident_updates u ON u.id = p.incident_update_id JOIN incidents i ON i.id = u.incident_id JOIN page_settings settings ON settings.id = 'default'
-        WHERE d.removed_at IS NULL AND (d.created_by_operator_id IS NOT NULL OR EXISTS(SELECT 1 FROM subscriber_directory own WHERE own.id=d.id AND own.state='active')) AND NOT EXISTS(SELECT 1 FROM subscriber_directory cs WHERE cs.id=d.id AND cs.state<>'active') AND i.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM integration_deliveries x WHERE x.namespace = 'lamp-channels' AND x.id = p.id)
+        WHERE (${noEffectHead} OR ${operatorEvent("'incident-update'", "p.incident_update_id")}) AND d.removed_at IS NULL AND (d.created_by_operator_id IS NOT NULL OR EXISTS(SELECT 1 FROM subscriber_directory own WHERE own.id=d.id AND own.state='active')) AND NOT EXISTS(SELECT 1 FROM subscriber_directory cs WHERE cs.id=d.id AND cs.state<>'active') AND i.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM integration_deliveries x WHERE x.namespace = 'lamp-channels' AND x.id = p.id)
         ORDER BY p.queued_at, p.id LIMIT ?`).bind(limit).all<PendingPost>()).results;
     },
     async log(limit: number) {

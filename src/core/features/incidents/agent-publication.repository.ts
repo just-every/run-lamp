@@ -44,7 +44,9 @@ export async function agentPublicationRecipientLimit(db: D1Database, incidentId:
 export function agentPublicationDeliveryGuard(db: D1Database, updateId: string, historyIds: string[], limit: number) {
   const componentIds = JSON.stringify(historyIds);
   return db.prepare(`
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM sms_deliveries WHERE event_id = ? AND outcome = 'queued')
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM agent_door_effect_head WHERE id=1)
+      THEN json_extract('[]', '$[publication_policy_changed')
+      WHEN EXISTS (SELECT 1 FROM sms_deliveries WHERE event_id = ? AND outcome = 'queued')
       THEN json_extract('[]', '$[paid_notification_requires_operator')
       WHEN (
         (SELECT count(*) FROM notification_deliveries WHERE incident_update_id = ?)
@@ -56,7 +58,7 @@ export function agentPublicationDeliveryGuard(db: D1Database, updateId: string, 
 }
 
 export class AgentPublicationDeliveryError extends Error {
-  constructor(readonly code: "paid_notification_requires_operator" | "publication_audience_changed") {
+  constructor(readonly code: "paid_notification_requires_operator" | "publication_audience_changed" | "publication_policy_changed") {
     super(code);
   }
 }

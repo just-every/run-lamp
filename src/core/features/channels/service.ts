@@ -1,5 +1,6 @@
-import type { DeliveryProtocol } from "../../../../modules/integrations/core/types.ts";
+import type { DeliveryProtocol, Envelope, WireRequest } from "../../../../modules/integrations/core/types.ts";
 import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
+import { publicDispatchAllowed } from "../deliveries/agent-dispatch";
 import { formatTime } from "../public-snapshot/format";
 import { createChatSubscriptionRepository } from "../subscribers/chat.repository";
 import { createChatEventRepository } from "./subscriber-events.repository";
@@ -45,15 +46,26 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
     }
     return response;
   } };
+  const envelopeByWire = new WeakMap<WireRequest, Envelope>();
+  const canDeliver = async (envelope: Envelope) => envelope.event === "operator.alert"
+    ? repository.operatorAlertsEnabled(envelope.destinationId)
+    : publicDispatchAllowed(db, "EXISTS(SELECT 1 FROM lamp_operator_channel_posts WHERE id=? AND destination_id=? AND event=?)",
+      [envelope.id, envelope.destinationId, envelope.event]);
   const alertConsent = (protocol: DeliveryProtocol): DeliveryProtocol => ({
     ...protocol,
     async prepare(envelope, now) {
-      if (envelope.event === "operator.alert" && !await repository.operatorAlertsEnabled(envelope.destinationId)) throw new Error("Operator alerts are disabled for this channel.");
-      return protocol.prepare(envelope,now);
+      if (!await canDeliver(envelope)) throw new Error("Channel publication is held.");
+      const wire = await protocol.prepare(envelope,now);
+      envelopeByWire.set(wire, envelope);
+      return wire;
     },
   });
   const delivery = new DeliveryService({
-    repository: integrations, transport,
+    repository: integrations, transport: { async send(wire) {
+      const envelope = envelopeByWire.get(wire);
+      if (!envelope || await resolve(envelope.destinationId) !== wire.url || !await canDeliver(envelope)) throw new Error("Channel publication is held.");
+      return transport.send(wire);
+    } },
     protocols: [alertConsent(createLampSlackProtocol(resolve)), alertConsent(createTeamsProtocol(resolve))],
   });
   const view = ({ sealedUrl: _sealed, ...channel }: ChannelDestination): ChannelView => channel;
@@ -148,7 +160,7 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
       const result=[];
       // Re-evaluate subscriber authority after every terminal receipt, before a
       // later queued message can send to the same now-failing destination.
-      for(const id of await integrations.due(Date.now(),limit)){
+      for(const id of await repository.due(Date.now(),limit)){
         result.push(await delivery.dispatch(id));
         await chatSubscribers.deactivateFailing(nowIso());
       }

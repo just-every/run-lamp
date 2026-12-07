@@ -10,7 +10,11 @@ export interface Person { id: string; email: string; name: string; role: string;
 export interface Agent { id: string; name: string; specialist?: string | null }
 /** Where admission came from: a signed Business token, or the seed's own credential. Embedded invocations carry none. */
 export type PrincipalSource = 'business' | 'local'
-export interface Principal { person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
+export interface EffectGrant {
+  subject: string; email: string; issuer: string; audience: string; business: string; installation: string
+  expires: number; seq: number; revision: number; policyDigest: string; catalogue: 'rer-agent-classes/2'
+}
+export interface Principal { grant?: EffectGrant; person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
 export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
@@ -27,6 +31,7 @@ export interface PreparedBy { agent: { id: string; name: string }; for: { id: st
 export type EventActor = ({ kind: 'agent' } & PreparedBy) | { kind: 'person'; person: { id: string; name: string } } | { kind: 'business' }
 export interface AgentEvent { id: string; type: string; uri: string; actor: EventActor; at: string; [key: string]: unknown }
 export interface ToolContext {
+  readonly grant?: Readonly<EffectGrant>
   readonly db: D1Database
   readonly person: Readonly<Person>; readonly agent: Readonly<Agent>
   readonly consent?: string; readonly scopes: readonly string[]; readonly clientId?: string
@@ -57,6 +62,7 @@ export interface UndoContext {
   emit(type: string, uri: string, data?: Record<string, unknown>): void
 }
 export interface ToolDefinition {
+  effectPolicy?: import('./effect-types.ts').EffectPolicy
   name: string; title: string; description: string; scope: string; readOnly: boolean
   /** Only invoke may call this tool; omitted keeps MCP discovery and calls. */
   exposure?: 'invoke'
@@ -93,7 +99,18 @@ export type CompanyPolicyInput = Immutable<{
   tool: string; args: Record<string, unknown>; classes: ClassAndFacts[]; target: NativeTarget | null; policy: Decision
 }>
 export type CompanyPolicyContext = Pick<ToolContext, 'db' | 'person' | 'agent' | 'consent' | 'scopes' | 'clientId' | 'operationId' | 'idempotencyKey' | 'seed' | 'origin' | 'now' | 'door'>
+/** A job the tool lets its installing agent grant itself; scopes must be ones the door serves. */
+export interface InstallerJob { id: string; title: string; scopes: string[]; specialist?: string | null }
+export interface InstallerGrantOptions {
+  /** Public P-256 JWKs by kid, set only by whoever deploys the installation; null or empty keeps the door dark. */
+  keys: Record<string, JsonWebKey> | null
+  /** The native person every installer grant acts for, normally the installation's current owner. */
+  sponsor(): Promise<Person | null>
+  jobs: InstallerJob[]
+}
 export interface AgentDoorOptions {
+  /** Native tools whose original approval can be referred to its named owner. */
+  nativeApprovalRead?: readonly string[]
   erasure?: import("./erasure.ts").AgentErasureOptions
   seed: string; name: string; specialist: string; version?: string; db: D1Database; origin: string; trust: Trust | null
   capabilities?: readonly Capability[]
@@ -101,6 +118,8 @@ export interface AgentDoorOptions {
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
+  effectAuthority?(business: string, installation: string): Promise<{owner: string; guard: import('./effect-types.ts').EffectGuard} | null>
+  installer?: InstallerGrantOptions
   localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string } | null>
   nativeProof?: {
     handoff(input: { kind: string; tool: string; principal: Principal }): string | Promise<string>
@@ -124,6 +143,7 @@ export interface AgentDoor {
   emit(event: { type: string; uri: string; person: Person; data?: Record<string, unknown> }): Promise<void>
 }
 export interface PolicyState {
+  effectAdoption?: {owner:string; document_sha256:string; surfaces:string[]}
   business: string | null; seq: number | null; revision: number | null; paused: boolean; localPaused: boolean
   revoked: { agents: string[]; consents: string[] }; document: PolicyDocument | null; expires: number | null; iat: number | null
 }

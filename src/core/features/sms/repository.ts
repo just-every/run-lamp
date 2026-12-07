@@ -1,3 +1,4 @@
+import { noEffectHead, operatorEvent } from "../deliveries/agent-dispatch";
 import { componentIdChunks } from "../deliveries/publication";
 import { finishIncidentSubscriptionStatements } from "../subscribers/incident-lifecycle.repository";
 import { createUlid } from "../../shared/ids";
@@ -5,6 +6,9 @@ import { eventPreferenceSql, incidentThresholdSql, ordinarySubscriptionSql, inci
 import type { SubscriberPreferences } from "../subscribers/preferences";
 export interface SmsDelivery { id:string;subscriberId:string;destination:string;eventId:string;kind:"incident-update"|"maintenance-notice"|"incident-report";incidentUpdateId:string|null;outcome:string;providerMessageId:string|null;queuedAt:string;outcomeAt:string|null;subscriberState:string;reference:string|null;title:string|null;wording:string|null;body:string|null;maintenanceReference:string|null;reportSummary:string|null;reportTimeline:string|null;reportCause:string|null;reportRemediation:string|null }
 export function createSmsRepository(db:D1Database) {
+  const incident = "COALESCE((SELECT incident_id FROM incident_updates WHERE id=sms_deliveries.incident_update_id),(SELECT incident_id FROM incident_reports WHERE id=sms_deliveries.incident_report_id))";
+  const recipient = `((s.state='active' AND ${incidentDispatchAllowedSql("sms_deliveries.event_id", incident)}) OR ${incidentFinalDeliverySql("sms_deliveries.event_id")})`;
+  const publication = `(${noEffectHead} OR ${operatorEvent("sms_deliveries.kind", "sms_deliveries.event_id")})`;
   return {
     async operatorAllowed(id:string,ownerOnly=false) {
       return Boolean(await db.prepare("SELECT id FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin') AND (?=0 OR role='owner')").bind(id,Number(ownerOnly)).first());
@@ -119,14 +123,21 @@ export function createSmsRepository(db:D1Database) {
       return ids.map(row=>row.id);
     },
     async claim(id:string,now:string) {
-      const incident="COALESCE((SELECT incident_id FROM incident_updates WHERE id=sms_deliveries.incident_update_id),(SELECT incident_id FROM incident_reports WHERE id=sms_deliveries.incident_report_id))";
-      const allowed=`EXISTS(SELECT 1 FROM subscriber_directory s WHERE s.id=sms_deliveries.subscriber_id
-        AND ((s.state='active' AND ${incidentDispatchAllowedSql("sms_deliveries.event_id",incident)}) OR ${incidentFinalDeliverySql("sms_deliveries.event_id")}))`;
+      const allowed=`(${publication} AND EXISTS(SELECT 1 FROM subscriber_directory s WHERE s.id=sms_deliveries.subscriber_id AND ${recipient}))`;
       const result=await db.batch([
         db.prepare(`UPDATE sms_deliveries SET outcome='suppressed',outcome_at=? WHERE id=? AND outcome='queued' AND NOT ${allowed}`).bind(now,id),
         db.prepare(`UPDATE sms_deliveries SET outcome='sending',outcome_at=? WHERE id=? AND outcome='queued' AND ${allowed} RETURNING id`).bind(now,id),
       ]);
       return result[1].results.length===1;
+    },
+    async maySend(delivery: SmsDelivery) {
+      return Boolean(await db.prepare(`SELECT 1 FROM sms_deliveries JOIN subscriber_directory s ON s.id=sms_deliveries.subscriber_id
+        WHERE sms_deliveries.id=? AND sms_deliveries.event_id=? AND sms_deliveries.outcome='sending'
+          AND s.id=? AND s.channel='sms' AND s.destination=? AND ${recipient} AND ${publication}`)
+        .bind(delivery.id,delivery.eventId,delivery.subscriberId,delivery.destination).first());
+    },
+    async suppress(id: string, now: string) {
+      await db.prepare("UPDATE sms_deliveries SET outcome='suppressed',outcome_at=? WHERE id=? AND outcome='sending'").bind(now,id).run();
     },
     async accepted(id:string,sid:string,now:string) { await db.prepare("UPDATE sms_deliveries SET outcome='sent',provider_message_id=?,outcome_at=? WHERE id=? AND outcome='sending'").bind(sid,now,id).run(); },
     async failed(id:string,now:string) { await db.prepare("UPDATE sms_deliveries SET outcome='failed',outcome_at=? WHERE id=? AND outcome='sending'").bind(now,id).run(); },

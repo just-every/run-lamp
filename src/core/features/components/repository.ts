@@ -26,7 +26,7 @@ import { reorderComponentPage, reorderComponents, type ComponentOrderKind } from
 
 export type StoredComponent = typeof components.$inferSelect;
 export type CurrentComponentClaim = { componentId: string; state: ComponentState; causeType: "standing-claim" | "incident" | "maintenance" | "vendor" };
-export type StateClaimCause = { type: "standing-claim" | "incident" | "maintenance" | "correction"; id: string | null; operatorId: string | null };
+export type StateClaimCause = { publication?: true | { maintenanceNotice: string }; type: "standing-claim" | "incident" | "maintenance" | "correction"; id: string | null; operatorId: string | null };
 export type StoredComponentGroup = typeof componentGroups.$inferSelect & { description?: string };
 export type ComponentHistoryEntry = Pick<typeof componentStateHistory.$inferSelect, "id" | "previousState" | "newState" | "causeType" | "causeId" | "operatorId" | "changedAt" | "createdAt" | "sourceName" | "sourceUrl">;
 export type ComponentHistoryCorrection = Pick<typeof componentStateCorrections.$inferSelect, "id" | "historyId" | "state" | "startsAt" | "endsAt" | "reason" | "operatorId" | "createdAt">;
@@ -296,7 +296,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     async appendCurrentStateHistory(input) {
       const [history] = await binding.batch<{ previousState: ComponentState; newState: ComponentState }>([
         currentStateHistoryStatement(binding, input),
-        ...componentNotificationStatements(binding, input.id, input.createdAt),
+        ...componentNotificationStatements(binding, input.id, input.createdAt, input.cause.publication),
       ]);
       return history.results[0] ?? null;
     },
@@ -360,7 +360,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     },
     async replaceStandingClaim(input) {
       const expected = input.policy?.revision;
-      const guard = expected === undefined ? "" : ` AND ${standingClaimRevision} = ? AND ${activePublishingOperatorSql}`;
+      const guard = expected === undefined ? "" : ` AND ${standingClaimRevision} = ? AND ${activePublishingOperatorSql} AND NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)`;
       const event = binding.prepare(`INSERT INTO component_claim_events (id, component_id, cause_type, cause_id, state, changed_at, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM components c WHERE c.id = ?${guard} RETURNING id`)
         .bind(input.event.id, input.event.componentId, input.event.causeType, input.event.causeId, input.event.state,
@@ -390,7 +390,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
       const claimStatements = [event, ...(audit ? [audit] : []), claim];
       const results = await binding.batch<StateTransition>([
         ...claimStatements, transition,
-        ...componentNotificationStatements(binding, history, input.updatedAt), ...ceiling,
+        ...componentNotificationStatements(binding, history, input.updatedAt, !input.policy), ...ceiling,
       ]);
       return { changed: results[0].results.length === 1, transition: results[claimStatements.length].results[0] ?? null };
     },

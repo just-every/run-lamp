@@ -1,3 +1,6 @@
+import { executingOwnerFence, type NativeOwnerResponse } from './owner-response.ts'
+import { prepareEffects, usesEffects } from './effect-admission.ts'
+import type { EffectBinding } from './effect-types.ts'
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
@@ -17,7 +20,7 @@ import { continuationItem } from './operation.ts'
 export interface Effect { type: string; uri: string; data?: Record<string, unknown> }
 export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = []): ToolContext {
   const actor = preparedBy(principal)
-  return Object.freeze({ db: rt.options.db, person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
+  return Object.freeze({ db: rt.options.db, ...(principal.grant ? {grant:Object.freeze({...principal.grant})} : {}), person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
     consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
@@ -44,7 +47,7 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, binding?: EffectBinding, dispatch?: import('./effect-types.ts').EffectGuard, ownerResponse?: NativeOwnerResponse): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw new ToolRefusal('sponsor_unavailable')
@@ -57,7 +60,24 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     principal = await nativeProof(rt, tool, args, principal, principal.nativeProof?.reference)
     if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw new ToolRefusal('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
-    const value = await tool.run(args, context(rt, principal, door, effects, approvers))
+    const ctx = context(rt,principal,door,effects,approvers)
+    const state = await policyState(rt)
+    if ((principal.grant && !binding) || usesEffects(state) !== !!binding) throw new ToolRefusal('policy_changed')
+    let value
+    if (binding) {
+      const nativeClasses = await classify(tool,args,ctx)
+      const response = ownerResponse && await executingOwnerFence(rt,ownerResponse,tool,ctx,state)
+      const current = await prepareEffects(rt,tool,args,ctx,state,principal,nativeClasses,response)
+      if (current.binding.fingerprint !== binding.fingerprint) throw new ToolRefusal('approval_evidence_changed')
+      const fence = current.fence
+      if (dispatch) {
+        fence.sql = '(' + fence.sql + ') AND (' + dispatch.sql + ')'
+        fence.values.push(...dispatch.values)
+      }
+      value = await tool.effectPolicy!.execute(args,ctx,fence)
+    } else {
+      value = await tool.run(args,ctx)
+    }
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
     return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo }
   } catch (cause) {

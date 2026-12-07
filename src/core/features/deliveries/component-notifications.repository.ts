@@ -3,15 +3,19 @@ import { eventPreferenceSql, ordinarySubscriptionSql } from "./subscriber-eligib
 
 /** Called after the matching history insert, and after incident recipient
  * capture, within the same transaction that commits the state transition. */
-export function componentNotificationStatements(binding: D1Database, eventId: string, now: string): D1PreparedStatement[] {
+export function componentNotificationStatements(binding: D1Database, eventId: string, now: string, origin: boolean | { maintenanceNotice: string } = false): D1PreparedStatement[] {
+  const inherited = typeof origin === "object";
+  const authority = inherited
+    ? "EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.id=? AND n.maintenance_id=h.cause_id AND h.cause_type='maintenance' AND n.operator_publication=1)"
+    : "?";
   return [
         binding.prepare(`INSERT OR IGNORE INTO component_notification_events
-          (id,component_id,component_name,component_created_at,previous_state,new_state,changed_at,claimant_kind)
-          SELECT h.id,c.id,c.name,c.created_at,h.previous_state,h.new_state,h.changed_at,h.cause_type
+          (id,component_id,component_name,component_created_at,previous_state,new_state,changed_at,claimant_kind,operator_publication)
+          SELECT h.id,c.id,c.name,c.created_at,h.previous_state,h.new_state,h.changed_at,h.cause_type,${authority}
           FROM component_state_history h JOIN components c ON c.id = h.component_id
           WHERE h.id = ? AND c.internal = 0 AND h.previous_state <> h.new_state AND h.cause_type <> 'correction'
             AND NOT EXISTS (SELECT 1 FROM incident_updates u WHERE u.incident_id = h.cause_id AND u.published_at = h.changed_at AND u.created_at = h.created_at AND u.is_retroactive = 1)`)
-          .bind(eventId),
+          .bind(inherited ? origin.maintenanceNotice : Number(origin), eventId),
         binding.prepare(`INSERT INTO component_notification_deliveries
           (id,subscriber_id,channel,outcome,queued_at,created_at,updated_at,notification_event_id,notification_event_type,component_event_id)
           SELECT upper(substr(hex(randomblob(16)),1,26)),s.id,s.channel,'queued',?,?,?,?, 'component-change',e.id

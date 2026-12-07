@@ -4,6 +4,8 @@ import { blankDraft, draftFromIncident, normalizeResolvedDraft } from "../featur
 import { DraftConflictError } from "../features/incidents/repository";
 import type { IncidentView } from "../features/incidents/service";
 import { drafts, publishes, type OperatorRole } from "../features/operators/permissions";
+import { newDraftPolicy } from "./new-draft-policy";
+import type { IncidentRepository } from "../features/incidents/repository";
 import { draftInput, incidentResult, readInput, schema } from "./incident-inputs";
 
 export function allowIncidentOperation(person: ToolContext["person"], publish = false) {
@@ -24,6 +26,42 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     if (incident.draft?.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
     return incident;
   };
+
+  async function run(args: Record<string, unknown>, ctx: ToolContext, preparation?: Parameters<IncidentRepository["create"]>[5]) {
+    allowIncidentOperation(ctx.person);
+    const input = readInput(draftInput, args);
+    const incident = input.id ? await existing(input.id, input.revision!) : null;
+    const previous = incident ? draftFromIncident(incident) : blankDraft;
+    const wording = normalizeResolvedDraft({
+      ...previous,
+      lifecycle: input.lifecycle ?? previous.lifecycle,
+      customerImpact: input.body,
+      affectedAudience: input.affected_audience ?? previous.affectedAudience,
+      whatStillWorks: input.what_still_works ?? previous.whatStillWorks,
+      details: input.details ?? previous.details,
+      nextUpdateAt: input.next_update_at === undefined ? previous.nextUpdateAt : input.next_update_at,
+    });
+    try {
+      if (incident) {
+        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, true);
+        if (!draft) throw new ToolRefusal("incident_not_found");
+        return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
+      }
+      const componentIds = input.component_ids!;
+      const selected = await Promise.all(componentIds.map(id => components.get(id)));
+      if (selected.some(component => !component)) throw new ToolRefusal("component_not_found");
+      const created = await incidents.create({
+        title: input.title!,
+        pagePaths: [],
+        components: componentIds.map(componentId => ({ componentId, state: "Operational", relationship: "Primary" })),
+        update: wording,
+      }, ctx.person.id, true, preparation);
+      return { result: { id: created.id, revision: incidentRevision(created) } };
+    } catch (error) {
+      if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
+      throw error;
+    }
+  }
 
   return {
     name: "lamp.incidents.draft",
@@ -59,40 +97,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
         items: [input.body],
       };
     },
-    async run(args, ctx) {
-      allowIncidentOperation(ctx.person);
-      const input = readInput(draftInput, args);
-      const incident = input.id ? await existing(input.id, input.revision!) : null;
-      const previous = incident ? draftFromIncident(incident) : blankDraft;
-      const wording = normalizeResolvedDraft({
-        ...previous,
-        lifecycle: input.lifecycle ?? previous.lifecycle,
-        customerImpact: input.body,
-        affectedAudience: input.affected_audience ?? previous.affectedAudience,
-        whatStillWorks: input.what_still_works ?? previous.whatStillWorks,
-        details: input.details ?? previous.details,
-        nextUpdateAt: input.next_update_at === undefined ? previous.nextUpdateAt : input.next_update_at,
-      });
-      try {
-        if (incident) {
-          const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, true);
-          if (!draft) throw new ToolRefusal("incident_not_found");
-          return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
-        }
-        const componentIds = input.component_ids!;
-        const selected = await Promise.all(componentIds.map(id => components.get(id)));
-        if (selected.some(component => !component)) throw new ToolRefusal("component_not_found");
-        const created = await incidents.create({
-          title: input.title!,
-          pagePaths: [],
-          components: componentIds.map(componentId => ({ componentId, state: "Operational", relationship: "Primary" })),
-          update: wording,
-        }, ctx.person.id, true);
-        return { result: { id: created.id, revision: incidentRevision(created) } };
-      } catch (error) {
-        if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
-        throw error;
-      }
-    },
+    effectPolicy: newDraftPolicy(run, allowIncidentOperation),
+    run,
   };
 }

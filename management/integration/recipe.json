@@ -634,6 +634,18 @@
     },
     {
       "binding": "DB",
+      "name": "core-0104_agent_effect_head.sql",
+      "sha256": "8e08e30935508ca95d8f904b983ca2dc74002324617df902dc213f285a38992d",
+      "sql": "CREATE TABLE IF NOT EXISTS agent_door_effect_head (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  business TEXT NOT NULL,\n  installation TEXT NOT NULL,\n  seq INTEGER NOT NULL,\n  revision INTEGER NOT NULL,\n  authority TEXT NOT NULL,\n  iat INTEGER NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0105_public_notice_authority.sql",
+      "sha256": "859f7dcdcfc5d2bd45c5eb3b8f0df0dcdc145f5172d1fee02c8329e41587defe",
+      "sql": "-- Old notices can carry an operator ID for either a person or a sponsored agent.\nALTER TABLE maintenance_notices ADD COLUMN operator_publication INTEGER NOT NULL DEFAULT 0 CHECK(operator_publication IN (0,1));\nALTER TABLE component_notification_events ADD COLUMN operator_publication INTEGER NOT NULL DEFAULT 0 CHECK(operator_publication IN (0,1));\n\nCREATE VIEW lamp_operator_public_events AS\n  SELECT 'maintenance-notice' AS kind,id FROM maintenance_notices WHERE operator_publication=1\n  UNION ALL SELECT 'component-change',id FROM component_notification_events WHERE operator_publication=1\n  UNION ALL SELECT 'incident-update',u.id FROM incident_updates u JOIN audit_entries a ON a.id=u.id||'-audit'\n    WHERE a.entity_type='incident-update' AND a.entity_id=u.id AND a.action='published'\n      AND json_extract(a.payload_json,'$.publicationOrigin')='operator'\n  UNION ALL SELECT 'incident-report',r.id FROM incident_reports r JOIN audit_entries a ON a.id=r.id||'-publish-'||r.published_at\n    WHERE a.entity_type='incident-report' AND a.entity_id=r.id AND a.action='published'\n      AND a.operator_id IS NOT NULL AND r.published_at IS NOT NULL;\n\nCREATE VIEW lamp_operator_channel_posts AS\n  SELECT x.id,x.subscriber_id AS destination_id,\n    CASE x.kind WHEN 'component' THEN 'component.changed' WHEN 'maintenance' THEN 'maintenance.notice' END AS event\n  FROM channel_subscriber_events x JOIN lamp_operator_public_events o ON o.id=x.event_id\n    AND o.kind=CASE x.kind WHEN 'component' THEN 'component-change' WHEN 'maintenance' THEN 'maintenance-notice' END\n  UNION ALL\n  SELECT p.id,p.destination_id,'incident.update'\n  FROM delivery_channel_posts p JOIN lamp_operator_public_events o ON o.id=p.incident_update_id AND o.kind='incident-update';\n"
+    },
+    {
+      "binding": "DB",
       "name": "setup-initial-page.sql",
       "sha256": "11f3684dd73e42d0d0b5764ba5e5810b3e756a4692850a3e6370298946b33287",
       "sql": "INSERT INTO page_settings (id, page_name, tagline, accent_color, timezone, hostname, feed_id, footer_credit_enabled, widget_allowed_origins, mail_from_address, created_at, updated_at) SELECT 'default', 'RER_RECIPE_NAME', 'RER_RECIPE_TAGLINE', '#112233', 'Australia/Brisbane', 'page.recipe.invalid', lower(hex(randomblob(16))), 1, '[]', 'mail@recipe.invalid', 'RER_RECIPE_TIMESTAMP', 'RER_RECIPE_TIMESTAMP' WHERE NOT EXISTS (SELECT 1 FROM page_settings WHERE id = 'default');"
