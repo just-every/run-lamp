@@ -204,7 +204,7 @@
     {
       "path": "migrations/core/0104_agent_effect_head.sql",
       "originPath": "modules/agent-door/schema/effect-head.sql",
-      "revision": "3a2132ae229cc4aba2acaf318316b8e7119ea2b3",
+      "revision": "edf24f1d01739fdae10148d58bf9dda38315cd36",
       "files": {
         "migrations/core/0104_agent_effect_head.sql": "8e08e30935508ca95d8f904b983ca2dc74002324617df902dc213f285a38992d"
       },
@@ -218,7 +218,7 @@
     {
       "path": "migrations/core/0106_receiver_qualifications.sql",
       "originPath": "modules/agent-door/schema/receiver-qualification.sql",
-      "revision": "3a2132ae229cc4aba2acaf318316b8e7119ea2b3",
+      "revision": "edf24f1d01739fdae10148d58bf9dda38315cd36",
       "files": {
         "migrations/core/0106_receiver_qualifications.sql": "2ef2e1c1de2303203f8db160195e8572e4afedf89e7cb020a1cd050b2e259b21"
       },
@@ -232,7 +232,7 @@
     {
       "path": "modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "3a2132ae229cc4aba2acaf318316b8e7119ea2b3",
+      "revision": "edf24f1d01739fdae10148d58bf9dda38315cd36",
       "files": {
         "modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "modules/agent-door/ADOPTING.md": "716d88a977ed13c9595a8744e67104374965dda4dcfb22b58ca0270848b59897",
