@@ -160,6 +160,20 @@
       ]
     },
     {
+      "path": "migrations/core/0076_dependency_keys_sealed.sql",
+      "originPath": "default-seed/migrations/core/0032_dependency_keys_sealed.sql",
+      "revision": "3637852064bf6ddadd15418518964d99d615cc46",
+      "files": {
+        "migrations/core/0076_dependency_keys_sealed.sql": "9c8fa5f94c48a230f326cd4d666cbc2bd1e7d5a18327b89e65b339ac6a533d9a"
+      },
+      "modes": {
+        "migrations/core/0076_dependency_keys_sealed.sql": "100644"
+      },
+      "originFiles": [
+        "default-seed/migrations/core/0032_dependency_keys_sealed.sql"
+      ]
+    },
+    {
       "path": "migrations/core/0094_owner_mailboxes.sql",
       "originPath": "modules/operator-auth/accounts/schema/owner-mailboxes.sql",
       "revision": "4ee9a18c672bbf9b2a076711b7759b5e40923d75",
@@ -171,6 +185,20 @@
       },
       "originFiles": [
         "modules/operator-auth/accounts/schema/owner-mailboxes.sql"
+      ]
+    },
+    {
+      "path": "migrations/core/0102_local_mail_authority.sql",
+      "originPath": "default-seed/migrations/core/0047_local_mail_authority.sql",
+      "revision": "153d871340b00a92defa073d04344240d98ef752",
+      "files": {
+        "migrations/core/0102_local_mail_authority.sql": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f"
+      },
+      "modes": {
+        "migrations/core/0102_local_mail_authority.sql": "100644"
+      },
+      "originFiles": [
+        "default-seed/migrations/core/0047_local_mail_authority.sql"
       ]
     },
     {
@@ -3930,6 +3958,20 @@
         "modules/sendgrid-email/src/sender.ts",
         "modules/sendgrid-email/tests/equivalence.test.ts",
         "modules/sendgrid-email/tests/sender.test.ts"
+      ]
+    },
+    {
+      "path": "patches/miniflare@5.20260907.0-alpha.patch",
+      "originPath": "patches/miniflare@5.20260907.0-alpha.patch",
+      "revision": "3637852064bf6ddadd15418518964d99d615cc46",
+      "files": {
+        "patches/miniflare@5.20260907.0-alpha.patch": "9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb"
+      },
+      "modes": {
+        "patches/miniflare@5.20260907.0-alpha.patch": "100644"
+      },
+      "originFiles": [
+        "patches/miniflare@5.20260907.0-alpha.patch"
       ]
     },
     {
