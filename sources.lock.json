@@ -640,7 +640,7 @@
       "executable": false
     },
     "docs/deployment-reference.md": {
-      "sha256": "1e456d22cdd231d1d8d06e1b06b28600ae4a56b688e40e344a71971b9a5cf42b",
+      "sha256": "8808b93320327aff53f916d1aaff5fc0d4832df2570bb815db79fe668da5f249",
       "executable": false
     },
     "docs/domains.md": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "scripts/deploy-version.mjs": {
-      "sha256": "674ddcc1073f712e3722c2e201404185c9eb4262c86d4f280d3846191c297ba8",
+      "sha256": "453f955f370c3f13776d5df0b09d16050d02bfb1541ee85a5a4598d9edb9c7fb",
       "executable": false
     },
     "scripts/deploy.mjs": {
