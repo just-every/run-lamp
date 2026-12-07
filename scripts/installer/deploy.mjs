@@ -29,7 +29,8 @@ export function lampDeploy() {
   Object.assign(env, fill);
   const privatePairing = pairedBindings.map(name => env[name]).filter(Boolean);
   if (privatePairing.length) store.addSecrets(privatePairing);
-  if (!options.dryRun && env.LAMP_RESOURCE_PREFIX?.trim() && env.LAMP_RESOURCE_PREFIX.trim() !== `lamp-${environment}`)
+  // The dry run refuses what the real deploy would: rer's owner claim targets lamp-<environment>.
+  if (env.LAMP_RESOURCE_PREFIX?.trim() && env.LAMP_RESOURCE_PREFIX.trim() !== `lamp-${environment}`)
    throw Error('LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim; remove it and name this copy with --environment instead.');
   const company = await companyFirstRun(root, answerInput?.company);
   if (company) env.LAMP_FIRST_RUN_COMPANY = JSON.stringify(company);
