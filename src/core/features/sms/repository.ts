@@ -1,4 +1,4 @@
-import { noEffectHead, operatorEvent } from "../deliveries/agent-dispatch";
+import { beforePublicationPolicy, operatorEvent } from "../deliveries/agent-dispatch";
 import { componentIdChunks } from "../deliveries/publication";
 import { finishIncidentSubscriptionStatements } from "../subscribers/incident-lifecycle.repository";
 import { createUlid } from "../../shared/ids";
@@ -8,7 +8,7 @@ export interface SmsDelivery { id:string;subscriberId:string;destination:string;
 export function createSmsRepository(db:D1Database) {
   const incident = "COALESCE((SELECT incident_id FROM incident_updates WHERE id=sms_deliveries.incident_update_id),(SELECT incident_id FROM incident_reports WHERE id=sms_deliveries.incident_report_id))";
   const recipient = `((s.state='active' AND ${incidentDispatchAllowedSql("sms_deliveries.event_id", incident)}) OR ${incidentFinalDeliverySql("sms_deliveries.event_id")})`;
-  const publication = `(${noEffectHead} OR ${operatorEvent("sms_deliveries.kind", "sms_deliveries.event_id")})`;
+  const publication = `(${beforePublicationPolicy} OR ${operatorEvent("sms_deliveries.kind", "sms_deliveries.event_id")})`;
   return {
     async operatorAllowed(id:string,ownerOnly=false) {
       return Boolean(await db.prepare("SELECT id FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin') AND (?=0 OR role='owner')").bind(id,Number(ownerOnly)).first());

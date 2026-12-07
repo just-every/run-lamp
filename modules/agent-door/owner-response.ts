@@ -5,7 +5,7 @@ import { prepareEffects } from './effect-admission.ts'
 import type { EffectGuard } from './effect-types.ts'
 import { ToolRefusal } from './errors.ts'
 import { classify, context, digest, livePrincipal, sameFacts, selfEscalation, summary } from './execution.ts'
-import { decide } from './policy/decide.ts'
+import { decidePolicy } from './audit.ts'
 import { canonical } from './policy/document.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { nativeTarget } from './target.ts'
@@ -26,7 +26,7 @@ export interface NativeOwnerResponse extends OwnerReview { actBy: number }
 
 function ownerSponsored(saved:SavedApproval) {
   const bound = saved.evidence.effect, grant = saved.principal.grant
-  return !!bound && !!grant && grant.subject === bound.owner && saved.principal.person.id === bound.nativeOwner
+  return !!bound && grant?.catalogue === 'rer-agent-classes/2' && grant.subject === bound.owner && saved.principal.person.id === bound.nativeOwner
 }
 
 /** Enroll only this direct owner-sponsored plan while the initiating grant is current.
@@ -104,7 +104,7 @@ export async function inspectOwnerResponse(rt:Runtime, id:string, saved:SavedApp
   const prepared = await prepareEffects(rt,tool,saved.args,ctx,state,principal,await classify(tool,saved.args,ctx),response)
   if (!sameFacts(saved.classes,prepared.classes)) return changed()
   const sums = await usage(rt,state.document!,principal)
-  let policy = decide({document:state.document,revision:state.revision,call:{seed:rt.options.seed,specialist:principal.agent.specialist ?? null,
+  let policy = decidePolicy(rt,{document:state.document,revision:state.revision,call:{specialist:principal.agent.specialist ?? null,
     agent:principal.agent.id,classes:prepared.classes},usageToday:usageToday(sums)})
   if (policy.result !== 'approval' || policy.wait !== 'P1D') return changed()
   const company = await companyDecision(rt,tool.name,saved.args,prepared.classes,target,policy,ctx)

@@ -36,7 +36,7 @@ export async function resumeOperation(rt: Runtime, id: string, principal: Princi
   }
   const admission = await rt.options.db.prepare('SELECT evidence FROM agent_door_audit WHERE id=?').bind(saved.id).first<{evidence:string|null}>()
   const effect: EffectBinding | undefined = admission?.evidence ? JSON.parse(admission.evidence).effect : undefined
-  return { effect, approvalId:saved.approval?.id, principal: { ...principal, ...(effect ? {source:'business',grant:effect.grant} as const : {}), agent: { ...saved.agent }, scopes: [...saved.scopes] }, approvers }
+  return { effect, approvalId:saved.approval?.id, principal: { ...principal, ...(effect ? {source:effect.installerGrantId ? 'local' : 'business',installerGrantId:effect.installerGrantId,grant:effect.grant} as const : {}), agent: { ...saved.agent }, scopes: [...saved.scopes] }, approvers }
 }
 
 // A continuation has its own once-only claim, retaining the public key unchanged.

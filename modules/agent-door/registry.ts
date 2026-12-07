@@ -11,6 +11,8 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
   if (!/^[a-z][a-z0-9-]*$/.test(options.seed) || !validToolName(`${options.seed}.events.list`, options.seed)) throw new TypeError('Invalid seed id')
   if (new URL(options.origin).origin !== options.origin) throw new TypeError('Agent origin must be canonical')
   for (const resource of offers(options.capabilities, 'resources') ? options.resources ?? [] : []) {
+    if (resource.effectSurface !== undefined && (!resource.scope || !resource.effectSurface.startsWith(options.seed + '.resources.read.') ||
+        !/^[a-z][A-Za-z0-9._-]{1,199}$/.test(resource.effectSurface))) throw new TypeError('Invalid resource effect surface')
     if (!resource.classes?.length || new Set(resource.classes).size !== resource.classes.length || resource.classes.some(cls => !isClass(cls)) || typeof resource.classify !== 'function') throw new TypeError(`Invalid resource classes: ${resource.uriTemplate}`)
   }
   const names = new Set<string>([`${options.seed}.events.list`])

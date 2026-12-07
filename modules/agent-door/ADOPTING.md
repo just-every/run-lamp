@@ -1780,7 +1780,22 @@ alone do not qualify an adopting seed.
 
 ## Installing the private effect receiver
 
-Apply schema/effect-head.sql as a new numbered migration before updating the door.
+Apply schema/effect-head.sql and schema/receiver-qualification.sql as numbered migrations
+before updating the door. Exclude both installation-authority tables from portable archives.
+Configure receiverQualification.deployment from the current serving Worker identity. A trusted
+release enrollment binds an exact sorted scope string and its immutable statement to the
+Business, installation and policySeed. The policy endpoint can acknowledge an offered
+binding, but cannot enroll one. Withdrawal is terminal for that binding ID.
+
+Use an effectPolicy adapter to project native facts and execute with the supplied SQL guard
+in the same native transaction. Each asynchronous consumer must recheck the exact original
+authority. For a side-effect-free scoped native resource, effectSurface names its stable
+qualified read; Base rechecks the resource snapshot, native read permissions and authority
+before returning it. A prior signed /1 credential on an adapted surface still uses its
+original rules, sponsor, scope and expiry under the new effect fence. A local installer
+seat must also supply its original live native row. Unattributed work has no such authority.
+
+
 Keep this row with the signed policy and the approval and queue history. A restored
 door missing its adopted envelope must hold work. When putting this candidate back,
 stop delegated work and reconcile pending calls and deliveries before replacing code.

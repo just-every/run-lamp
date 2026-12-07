@@ -64,5 +64,5 @@ export async function assertNewManagedDestination(database, destinationTables, a
   const archived = archiveTables.map((table) => table.name).sort();
   const differ = [...destination.filter((name) => !archived.includes(name)), ...archived.filter((name) => !destination.includes(name))];
   if (differ.length) throw new Error(`The RER Managed destination's tables differ from the archive (${differ.join(", ")}). Restore with the source revision that created this archive into a new installation.`);
-  if (await database.prepare("SELECT 1 FROM oa_bootstrap UNION ALL SELECT 1 FROM operators LIMIT 1").first()) throw new Error("Import requires a new RER Managed installation whose owner has not signed in; create a new installation instead of overwriting existing records.");
+  if (await database.prepare("SELECT 1 FROM oa_bootstrap UNION ALL SELECT 1 FROM operators UNION ALL SELECT 1 FROM agent_door_effect_head UNION ALL SELECT 1 FROM agent_door_receiver_qualifications LIMIT 1").first()) throw new Error("Import requires a new RER Managed installation whose owner has not signed in; create a new installation instead of overwriting existing records.");
 }

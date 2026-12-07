@@ -5,6 +5,7 @@ import { COMPONENT_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { currentNoticeRecipients } from "./audience.repository.ts";
 import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
+import { withReadEffect } from "./read-effect.ts";
 
 const state = z.enum(COMPONENT_STATES);
 const change = z.strictObject({ id: ulidSchema, state: state.nullable(), revision: z.string().min(1).max(512) });
@@ -24,7 +25,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
     return item;
   };
   return [
-    {
+    withReadEffect({
       name: "lamp.components.list", title: "List components", description: "Read component states and the revision for each standing claim.",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["COMP-001", "COMP-005", "COMP-006"],
       inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ components: z.array(component) })), untrusted: true,
@@ -44,7 +45,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         if (!listed) throw new ToolRefusal("read_plan_missing");
         return { result: { components: listed } };
       },
-    },
+    }),
     {
       name: "lamp.components.set", title: "Set a standing component claim", description: "Set or clear the operator's standing claim without replacing incident and maintenance claims.",
       scope: "lamp:publish", readOnly: false, classes: ["standard", "external", "live"], clauses: ["COMP-003", "COMP-005", "COMP-006"],

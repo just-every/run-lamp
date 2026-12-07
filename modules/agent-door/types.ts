@@ -11,10 +11,11 @@ export interface Agent { id: string; name: string; specialist?: string | null }
 /** Where admission came from: a signed Business token, or the seed's own credential. Embedded invocations carry none. */
 export type PrincipalSource = 'business' | 'local'
 export interface EffectGrant {
+  receiver?: import('./receiver-qualification.ts').ReceiverClaim
   subject: string; email: string; issuer: string; audience: string; business: string; installation: string
-  expires: number; seq: number; revision: number; policyDigest: string; catalogue: 'rer-agent-classes/2'
+  expires: number; seq: number; revision: number; policyDigest: string; catalogue: 'rer-agent-classes/1' | 'rer-agent-classes/2'
 }
-export interface Principal { grant?: EffectGrant; person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
+export interface Principal { installerGrantId?: string; grant?: EffectGrant; person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
 export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
@@ -71,6 +72,10 @@ export interface ToolDefinition {
    * recorded effect facts instead of requiring consumed preparation state. */
   classify(args: Record<string, unknown>, ctx: ToolContext, completed?: readonly ClassAndFacts[]): ClassAndFacts[] | Promise<ClassAndFacts[]>
   run(args: Record<string, unknown>, ctx: ToolContext): Promise<{ result: unknown; resources?: Array<{ uri: string; name: string }>; undo?: unknown }>
+  /** Read the public result from a native witness committed in the same D1 transaction as the mutation.
+   * The context carries the retained operation ID. Return null when the witness is absent.
+   * Recovery is read-only and does not reconstruct resources or Undo data. */
+  committedResult?(args: Record<string, unknown>, ctx: ToolContext): Promise<unknown | null>
   revisionType?: 'integer' | 'number' | 'string'
   revision?(args: Record<string, unknown>, ctx: ToolContext): Promise<string | number | null>
   summary?(args: Record<string, unknown>, ctx: ToolContext): ApprovalSummary | Promise<ApprovalSummary>
@@ -87,6 +92,10 @@ export interface ToolDefinition {
 export type ResourceContext = Principal & { db: D1Database }
 export interface ResourceDefinition {
   uriTemplate: string; name: string; description?: string; mimeType?: string; scope?: string; classes: ClassId[]
+  /** Stable qualified surface for a side-effect-free native resource read. */
+  effectSurface?: string
+  /** Additional scope for a local credential to list this resource template. */
+  localDiscoveryScope?: string
   classify(record: { json?: unknown; text?: string }, ctx: ResourceContext): ClassAndFacts[] | Promise<ClassAndFacts[]>
   read(uri: string, ctx: ResourceContext): Promise<{ json?: unknown; text?: string; untrusted?: boolean } | null>
 }
@@ -102,6 +111,7 @@ export type CompanyPolicyContext = Pick<ToolContext, 'db' | 'person' | 'agent' |
 /** A job the tool lets its installing agent grant itself; scopes must be ones the door serves. */
 export interface InstallerJob { id: string; title: string; scopes: string[]; specialist?: string | null }
 export interface InstallerGrantOptions {
+  renewalGuard?(grantId: string): Promise<import('./effect-types.ts').EffectGuard | null>
   /** Public P-256 JWKs by kid, set only by whoever deploys the installation; null or empty keeps the door dark. */
   keys: Record<string, JsonWebKey> | null
   /** The native person every installer grant acts for, normally the installation's current owner. */
@@ -110,7 +120,13 @@ export interface InstallerGrantOptions {
 }
 export interface AgentDoorOptions {
   /** Native tools whose original approval can be referred to its named owner. */
+  presentPage?(rt: Runtime, request: Request, person: Person | null): Promise<Response>
+  presentSummary?(tool: string, summary: ApprovalDisplaySummary): Promise<ApprovalSummary | undefined>
   nativeApprovalRead?: readonly string[]
+  policySeed?: string
+  requireLocalPolicy?: boolean
+  /** Keep a native edition's scoped v1 tool discovery. */
+  scopedToolDiscovery?: boolean
   erasure?: import("./erasure.ts").AgentErasureOptions
   seed: string; name: string; specialist: string; version?: string; db: D1Database; origin: string; trust: Trust | null
   capabilities?: readonly Capability[]
@@ -118,9 +134,15 @@ export interface AgentDoorOptions {
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
-  effectAuthority?(business: string, installation: string): Promise<{owner: string; guard: import('./effect-types.ts').EffectGuard} | null>
+  effectAuthority?(business: string, installation: string): Promise<{owner: string; receiverOwnerId?: string; guard: import('./effect-types.ts').EffectGuard} | null>
+  receiverQualification?: import('./receiver-qualification.ts').ReceiverQualification
+  /** This edition already uses the rerg_ format for its own registered keys. Only applies without a Base installer. */
+  nativeInstallerTokenFormat?: boolean
+  nativeInstaller?(principal: Principal, grantId: string): Promise<{
+    installer: InstallerGrantOptions; agentId: string; scopes: string[]; guard: import('./effect-types.ts').EffectGuard
+  } | null>
   installer?: InstallerGrantOptions
-  localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string } | null>
+  localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string; installerGrantId?: string } | null>
   nativeProof?: {
     handoff(input: { kind: string; tool: string; principal: Principal }): string | Promise<string>
     verify(input: { kind: string; tool: string; args: Record<string, unknown>; principal: Principal; reference: string }): Promise<boolean>
@@ -143,7 +165,10 @@ export interface AgentDoor {
   emit(event: { type: string; uri: string; person: Person; data?: Record<string, unknown> }): Promise<void>
 }
 export interface PolicyState {
-  effectAdoption?: {owner:string; document_sha256:string; surfaces:string[]}
+  effectAdoption?: {owner:string; document_sha256:string; surfaces:string[]; bindings?:string[]; binding_epoch?:number; predecessor?: {
+    seq: number; revision: number; document_sha256: string; document: PolicyDocument
+    revoked?: {agents: string[]; consents: string[]}
+  }}
   business: string | null; seq: number | null; revision: number | null; paused: boolean; localPaused: boolean
   revoked: { agents: string[]; consents: string[] }; document: PolicyDocument | null; expires: number | null; iat: number | null
 }

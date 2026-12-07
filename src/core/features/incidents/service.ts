@@ -362,7 +362,9 @@ export function createIncidentsService(
     async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId, agentDraft) {
       const [incident, currentDraft, currentComponents] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
       if (!incident) return null;
-      const componentChanges = await stageComponentChoices(input.componentChanges ?? currentDraft?.componentChanges ?? [], currentDraft?.componentChanges ?? [], currentComponents, componentsService);
+      // A fenced agent wording edit retains the stored component choices verbatim.
+      const componentChanges = typeof agentDraft === "object" ? currentDraft?.componentChanges ?? []
+        : await stageComponentChoices(input.componentChanges ?? currentDraft?.componentChanges ?? [], currentDraft?.componentChanges ?? [], currentComponents, componentsService);
       const timestamp = nowIso();
       const draft: StoredIncidentDraft = {
         id: requestedId ?? createUlid(),

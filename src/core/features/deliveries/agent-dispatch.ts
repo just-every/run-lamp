@@ -3,13 +3,13 @@ import type { DispatchableDelivery } from "./repository";
 
 // A queue ID identifies a durable, native publication. A signed agent policy
 // cannot turn an earlier unknown or delegated publication into an operator act.
-export const noEffectHead = "NOT EXISTS (SELECT 1 FROM agent_door_effect_head WHERE id=1)";
+export const beforePublicationPolicy = "NOT EXISTS (SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)";
 export const operatorEvent = (kind: string, id: string) =>
   `EXISTS (SELECT 1 FROM lamp_operator_public_events origin WHERE origin.kind=${kind} AND origin.id=${id})`;
 
 // Only repository-owned SQL expressions are passed here. Arguments are bound.
 export function publicDispatchAllowed(db: D1Database, proof: string, values: (string | null)[]) {
-  return db.prepare(`SELECT (${noEffectHead} OR (${proof})) AS allowed`).bind(...values)
+  return db.prepare(`SELECT (${beforePublicationPolicy} OR (${proof})) AS allowed`).bind(...values)
     .first<number>("allowed").then(result => result === 1);
 }
 

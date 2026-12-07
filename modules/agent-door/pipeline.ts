@@ -1,3 +1,5 @@
+import { recoverCommittedResult, type RecoveryClaim } from './committed-result.ts'
+import { decisionDocument } from './legacy-policy.ts'
 import { dispatchApproval } from './dispatch-approval.ts'
 import { usesEffects, prepareEffects, effectIdentity } from './effect-admission.ts'
 import { captureFence, erasedReplay, erasedResult, expireReplayCalls } from './erasure.ts'
@@ -6,7 +8,7 @@ import type { CallResult, DecisionMeta, Principal, Runtime, ToolContext } from '
 import { audit, newAudit, recordDecision, outcomeRow, recoverAudit, usage, usageToday, type Evidence, type AuditRow } from './audit.ts'
 import { policyRefusal, policyState, setupUrl } from './policy-store.ts'
 import { classify, context, digest, runTool, saveCall, selfEscalation, summary, revoked, livePrincipal } from './execution.ts'
-import { decide } from './policy/decide.ts'
+import { decidePolicy } from './audit.ts'
 import { companyDecision, restrictDecision } from './company-policy.ts'
 import { canonical } from './policy/document.ts'
 import { durationSeconds } from './policy/document.ts'
@@ -30,7 +32,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
   const row = newAudit(rt, principal, name, door, trace)
   if (operationId !== undefined) row.operation_id = operationId
   if (name === 'resources/read') row.resource = String((input as { uri: string }).uri)
-  let claimKey: string | null = null
+  let claimKey: string | null = null, recoverable = false
   let evidence: Evidence | undefined, owned = false, effected = false, locked = false, privateRefusal = false
   let result: CallResult = { outcome: 'refused', decision: null }, status: number | undefined, scope: string | undefined
   const refuse = (code: string, fields?: Record<string, unknown>) => { result = { ...result, outcome: 'refused', code, fields }; return { result, status, scope } }
@@ -39,6 +41,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (optional && !offers(rt.options.capabilities, optional)) return refuse('capability_not_declared', { capability: optional })
     const tool = resourceTool ?? rt.tools.find(tool => tool.name === name && (door !== 'mcp' || tool.exposure !== 'invoke'))
     if (!tool) { status = 400; return refuse('tool_not_found') }
+    recoverable = !tool.readOnly && !!tool.committedResult
     if (tool.authority === 'none') row.authority = 'none'
     const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : null
     const properties = tool.inputSchema.properties ?? {}
@@ -80,7 +83,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     row.scopes = [...principal.scopes]
     if (tool.scope && !principal.scopes.includes(tool.scope)) { status = 403; scope = tool.scope; return refuse('insufficient_scope') }
     let state = await policyState(rt)
-    if (principal.grant && !usesEffects(state)) return refuse('policy_changed')
+    if (principal.grant?.catalogue === 'rer-agent-classes/2' && !usesEffects(state)) return refuse('policy_changed')
     if (usesEffects(state)) {
       await effectIdentity(rt,state,principal)
       if (!tool.effectPolicy || !tool.effectPolicy.surfaces.some(id => state.effectAdoption?.surfaces.includes(id))) return refuse('effect_surface_unsupported')
@@ -120,8 +123,9 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (tool.widens === false && row.ignored_arguments.length) return refuse('invalid_arguments')
     if (tool.authority === 'none' && row.ignored_arguments.length) return refuse('undeclared_arguments')
     let previous: { outcome: string | null; decision_id: string } | undefined
+    let recovered: Awaited<ReturnType<typeof recoverCommittedResult>> = null
     const requestDigest = await digest({ name, arguments: declared,
-      ...(usesEffects(state) ? {grant:{subject:principal.grant!.subject,business:state.business,installation:principal.grant!.installation,
+      ...(usesEffects(state) ? {grant:{catalogue:principal.grant!.catalogue,subject:principal.grant!.subject,business:state.business,installation:principal.grant!.installation,
         consent:principal.consent,person:principal.person.id,agent:principal.agent.id,scopes:[...principal.scopes].sort()}} : {}), ...(principal.clientId === undefined ? {} : { client_id: principal.clientId }) })
     if (tool.readOnly && requestState !== undefined) {
       if (typeof requestState !== 'string') return refuse('invalid_arguments')
@@ -131,15 +135,16 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       previous = { outcome: JSON.stringify(saved.result), decision_id: saved.decision_id }
     }
     if (key !== null) {
-      const saved = await rt.options.db.prepare('SELECT digest,outcome,decision_id FROM agent_door_calls WHERE agent=? AND key=?').bind(principal.agent.id, claimKey).first<{ digest: string; outcome: string | null; decision_id: string }>()
+      const saved = await rt.options.db.prepare('SELECT digest,outcome,decision_id,created_at FROM agent_door_calls WHERE agent=? AND key=?').bind(principal.agent.id, claimKey).first<RecoveryClaim & { digest: string }>()
       if (saved) {
         if (saved.digest !== requestDigest) return refuse('idempotency_conflict')
-        if (!saved.outcome) return refuse('call_in_progress')
+        if (recoverable && validInput) recovered = await recoverCommittedResult(rt, tool, args, ctx, saved)
+        if (!saved.outcome && !recovered) return refuse('call_in_progress')
         previous = saved
       }
     }
-    if (!raw || !validateSchema(tool.inputSchema, declared)) return refuse('invalid_arguments')
-    const cached = previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined
+    if (!validInput) return refuse('invalid_arguments')
+    const cached = recovered?.result ?? (previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined)
     // Completed mutations retain their effect evidence after preparation is
     // consumed. Native classification must still admit the current sponsor.
     const completed = !tool.readOnly && cached?.outcome === 'done'
@@ -150,6 +155,10 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (!saved) throw new Error('audit_missing')
       if (completed) original = JSON.parse(saved.row)
       if (saved.evidence) previousEvidence = JSON.parse(saved.evidence)
+    }
+    if (recoverable && original) {
+      principal = { ...principal, operationId: original.operation_id }
+      ctx = context(rt, principal, door, [], approvers)
     }
     const target = completed ? null : await nativeTarget(tool, args, ctx)
     if (name !== 'resources/read') row.resource = original?.resource ?? target
@@ -168,7 +177,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     const admission = await acquireDecision(rt, row.id)
     locked = !!admission
     if (!locked) return refuse('decision_busy')
-    if (admission === 'waited' || usesEffects(state)) {
+    if (admission === 'waited' || usesEffects(state) || recoverable && completed) {
       // Keep the early refusal/target order above. Waiting has acquired nothing
       // until now: refresh admission evidence, without replaying native targets,
       // continuation resolvers, or an action that may already have committed.
@@ -210,7 +219,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (completed) {
         await effectIdentity(rt,state,principal)
         effect = previousEvidence?.effect
-        if (!effect || effect.seq !== state.seq || effect.policyDigest !== state.effectAdoption?.document_sha256 ||
+        if (!effect || canonical(effect.grant.receiver ?? null) !== canonical(principal.grant?.receiver ?? null) ||
+          effect.grant.catalogue !== principal.grant?.catalogue || effect.seq !== state.seq || effect.policyDigest !== state.effectAdoption?.document_sha256 ||
           !tool.effectPolicy?.surfaces.includes(effect.surface) || !state.effectAdoption.surfaces.includes(effect.surface)) return refuse('approval_evidence_changed')
         classes = original!.classes
       } else {
@@ -221,12 +231,14 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
         if (previous && previousEvidence?.effect?.fingerprint !== effect.fingerprint) return refuse('approval_evidence_changed')
       }
     }
-    const sums = await usage(rt, state.document!, principal)
-    let decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
+    const document = decisionDocument(state,principal)
+    if (!document) throw new ToolRefusal('policy_unset')
+    const sums = await usage(rt, document, principal)
+    let decision = decidePolicy(rt,{ document, revision: state.revision, call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
     const meta: DecisionMeta = { id: row.id, disposition: decision.result, revision: state.revision,
       classes: decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
     result.decision = meta
-    evidence = { ...(effect ? {effect} : {}), document: state.document!, usage: sums, classes, result: decision.result, rules: decision.classes }
+    evidence = { seed:rt.options.policySeed ?? rt.options.seed, ...(effect ? {effect} : {}), document, usage: sums, classes, result: decision.result, rules: decision.classes }
     if (decision.result === 'unset') return refuse('policy_unset', { unanswered: decision.unset, setup_url: setupUrl(rt, state) })
     if (decision.result === 'blocked') return refuse('policy_blocked', { class: decision.deciding!.class, rule: decision.deciding!.rule, revision: state.revision })
     const company = await companyDecision(rt, name, args, classes, typeof row.resource === 'object' ? row.resource : null, decision, ctx)
@@ -237,13 +249,15 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (company.decision === 'deny') return refuse('company_policy_denied', { rule: company.rule, revision: company.revision })
     }
     principal = await nativeProof(rt, tool, args, principal, proofReference)
-    if (previous?.outcome && cached) {
+    if (previous && cached) {
       // A newly required review or approval cannot be satisfied by an older receipt.
       if (decision.result === 'approval' && (cached.decision?.disposition !== 'approval' || cached.decision.revision !== state.revision || canonical(cached.decision.company_policy ?? null) !== canonical(company ?? null))) return refuse('approval_required')
       if (decision.result === 'review' && cached.decision?.disposition !== 'review') return refuse('review_required')
+      if (recovered && !await recovered.publish(principal, claimKey!)) return refuse('call_in_progress')
+      if (recoverable && completed) await recoverAudit(rt, cached.execution_id ?? previous.decision_id, cached, true)
+      else await recoverAudit(rt, previous.decision_id, JSON.parse(previous.outcome!))
       if (cached.outcome === 'done' && cached.receipt) cached.receipt = { ...cached.receipt, decision: cached.decision,
         ...(cached.review ? { review: cached.review } : {}) }
-      await recoverAudit(rt, previous.decision_id, JSON.parse(previous.outcome))
       const original = await rt.options.db.prepare('SELECT row FROM agent_door_audit WHERE id=?').bind(previous.decision_id).first<{ row: string }>()
       row.operation_id = original ? JSON.parse(original.row).operation_id ?? previous.decision_id : previous.decision_id
       if (tool.readOnly && cached.outcome === 'done') {
@@ -265,6 +279,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       return { result }
     }
     const savedSummary = { ...await summary(tool, args, ctx, target), ...(company ? { company_policy: company } : {}) }
+    if (recoverable && decision.result === 'review') evidence.reviewSummary = savedSummary
     const summary_sha256 = await digest(effect ? {summary:savedSummary, effect:effect.fingerprint} : savedSummary)
     recordDecision(row, meta)
     const claim = claimKey === null ? undefined : { key: claimKey, digest: requestDigest }
@@ -296,9 +311,9 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       const run = await runTool(rt, tool, args, principal, result, door, approvers, row.id, effect, dispatch)
       result = run.result
       if (dispatch && result.outcome === 'done') result.receipt = {id:crypto.randomUUID(),decision_id:row.id,approval_id:operation!.approvalId,approved_by:approvers.map(person => person.id),prepared_by:preparedBy(principal)}
-      if (result.outcome === 'done' && decision.result === 'review') result.review = await openReview(rt, name, principal, row.id, evidence, run.undo, door, savedSummary)
+      if (result.outcome === 'done' && decision.result === 'review') result.review = await openReview(rt, name, principal, row.id, evidence, run.undo, door, savedSummary, recoverable ? row.id : undefined)
       if (!effect && result.code && result.code !== 'output_invalid') effected = false
-      if (effected) await saveCall(rt, principal, claimKey, result)
+      if (effected) await saveCall(rt, principal, claimKey, result, recoverable)
       await appendEvents(rt, run.effects.map(effect => ({ ...effect, actor: { kind: 'agent', ...preparedBy(principal) } })), row.id)
     }
     return { result }
@@ -306,11 +321,11 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (cause instanceof ToolRefusal) return refuse(cause.code, cause.details)
     row.outcome = 'failed'; status = 500
     const failed = refuse('execution_failed')
-    if (owned && effected) await saveCall(rt, principal, claimKey, result)
+    if (owned && effected) await saveCall(rt, principal, claimKey, result, recoverable)
     return failed
   } finally {
     if (locked) await releaseDecision(rt, row.id)
-    if (owned && !effected) await rt.options.db.prepare('DELETE FROM agent_door_calls WHERE agent=? AND key=? AND decision_id=?').bind(principal.agent.id, claimKey, row.id).run()
+    if (owned && !effected) await rt.options.db.prepare(`DELETE FROM agent_door_calls WHERE agent=? AND key=? AND decision_id=?${recoverable ? " AND state<>'done'" : ''}`).bind(principal.agent.id, claimKey, row.id).run()
     if (rt.options.erasure && !privateRefusal) {
       const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id IN (?,?,?) AND json_extract(row,'$.tombstone') IS NOT NULL").bind(row.id, row.operation_id, row.decision_id).first<{ tombstone: string | null }>()
       if (erased?.tombstone) {
@@ -321,6 +336,6 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     if (row.outcome === 'running') row.outcome = result.outcome
     outcomeRow(row, result)
-    if (!privateRefusal) await audit(rt, row, evidence)
+    if (!privateRefusal) await audit(rt, row, evidence, recoverable)
   }
 }

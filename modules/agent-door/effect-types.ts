@@ -29,6 +29,7 @@ export interface EffectBinding {
   leaseExpiresAt?: number
   nativeOwner?: string
   ownerResponse?: 'named-native-owner'
+  installerGrantId?: string
   grant: import('./types.ts').EffectGrant
   continuations: Continuation[]
   dispatchFingerprint?: string

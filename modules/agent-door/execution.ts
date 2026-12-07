@@ -62,7 +62,7 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
     const ctx = context(rt,principal,door,effects,approvers)
     const state = await policyState(rt)
-    if ((principal.grant && !binding) || usesEffects(state) !== !!binding) throw new ToolRefusal('policy_changed')
+    if ((principal.grant?.catalogue === 'rer-agent-classes/2' && !binding) || usesEffects(state) !== !!binding) throw new ToolRefusal('policy_changed')
     let value
     if (binding) {
       const nativeClasses = await classify(tool,args,ctx)
@@ -85,10 +85,10 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     throw cause
   }
 }
-export async function saveCall(rt: Runtime, principal: Principal, key: string | null, result: CallResult) {
+export async function saveCall(rt: Runtime, principal: Principal, key: string | null, result: CallResult, preserveDone = false) {
   if (key === null) return
   const stored = await retire(rt.options.db, result)
-  await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?`)
+  await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?${preserveDone ? " AND state<>'done'" : ''}`)
     .bind(result.outcome, stored.value, result.outcome === 'pending' ? null : rt.now() + REPLAY_WINDOW_MS, principal.agent.id, key).run()
 }
 

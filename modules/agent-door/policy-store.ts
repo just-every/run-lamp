@@ -41,7 +41,7 @@ export async function policyState(rt: Runtime): Promise<PolicyState> {
   return { revoked: rt.options.trust ? envelope?.revoked ?? { agents: [], consents: [] } : { agents: [], consents: [] }, business: rt.options.trust ? envelope?.business ?? null : null, seq: rt.options.trust ? envelope?.seq ?? null : null,
     revision: rt.options.trust ? envelope?.revision ?? null : row?.local_revision ?? 0,
     paused: !!rt.options.trust && !!envelope?.paused, localPaused: !!row?.local_paused,
-    document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : structuredClone(localDefault),
+    document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : rt.options.requireLocalPolicy ? null : structuredClone(localDefault),
     expires: rt.options.trust ? envelope?.exp * 1000 || null : null, iat: envelope?.iat ?? null }
 }
 export const declaredClasses = (rt: Runtime) => classIds.filter(cls => rt.tools.some(tool => tool.classes.includes(cls)) || offers(rt.options.capabilities, 'resources') && rt.options.resources?.some(resource => resource.classes.includes(cls)))
@@ -73,7 +73,7 @@ export async function adoptPolicy(rt: Runtime, request: Request): Promise<Respon
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).join() !== 'policy' || typeof (body as { policy?: unknown }).policy !== 'string') return error('policy_invalid')
   const value = await verifyJws((body as { policy: string }).policy, 'rer-agent-policy+jwt', trust.publicKeys)
   const keys = ['v', 'iss', 'aud', 'sub', 'business', 'seq', 'revision', 'paused', 'catalogue', 'document', 'revision_signature', 'iat', 'exp']
-  if (!value || Object.keys(value).some(key => !keys.includes(key) && key !== 'revoked') || keys.some(key => !(key in value)) || value.v !== 1 || value.iss !== trust.issuer || value.aud !== trust.appOrigin || value.sub !== trust.installationId || !isCatalogue(value.catalogue) || typeof value.business !== 'string' || !value.business || typeof value.paused !== 'boolean'
+  if (!value || Object.keys(value).some(key => !keys.includes(key) && key !== 'revoked' && !(key === 'receiver_authority' && value.catalogue === CATALOGUE_V2)) || keys.some(key => !(key in value)) || value.v !== 1 || value.iss !== trust.issuer || value.aud !== trust.appOrigin || value.sub !== trust.installationId || !isCatalogue(value.catalogue) || typeof value.business !== 'string' || !value.business || typeof value.paused !== 'boolean'
     || !Number.isSafeInteger(value.seq) || Number(value.seq) < 0 || !Number.isSafeInteger(value.iat) || !Number.isSafeInteger(value.exp) || Number(value.exp) * 1000 <= rt.now()
     || (value.revision !== null && (!Number.isSafeInteger(value.revision) || Number(value.revision) < 1))) return error('policy_invalid')
   if (value.revoked !== undefined) {

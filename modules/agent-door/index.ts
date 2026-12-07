@@ -22,6 +22,8 @@ export type { Capability } from './capabilities.mjs'
 export { defineTool } from './registry.ts'
 export { settingsEffectAuthority } from './settings-effect-authority.ts'
 export { INSTALLER_GRANT_PATH, INSTALLER_GRANT_TYPE } from './installer-grants.ts'
+export { receiverFence } from './receiver-qualification.ts'
+export type { ReceiverAuthority, ReceiverClaim, ReceiverQualification } from './receiver-qualification.ts'
 export { ToolRefusal } from './errors.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
 export type * from './types.ts'
@@ -62,7 +64,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       if (path === '/agents' || /^\/agents\/approvals\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
-        return agentPage(rt, request, person?.active ? person : null)
+        return (options.presentPage ?? agentPage)(rt, request, person?.active ? person : null)
       }
       return null
     },

@@ -57,7 +57,7 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
   const operatorSchedule = (window: string) => `COALESCE((SELECT n.operator_publication FROM maintenance_notices n
     WHERE n.maintenance_id=${window} AND n.kind IN ('scheduled','rescheduled')
     ORDER BY n.created_at DESC,n.id DESC LIMIT 1),0)`;
-  const beforeAdoption = "NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)";
+  const beforeAdoption = "NOT EXISTS(SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)";
   const noticeStatement = (notice: MaintenanceNotice) => binding.prepare(`INSERT OR IGNORE INTO maintenance_notices (id,maintenance_id,kind,body,published_at,author_operator_id,created_at,updated_at,operator_publication) SELECT ?,?,?,?,?,?,?,?,${operatorSchedule('?')} WHERE ${beforeAdoption} OR ${operatorSchedule('?')}`)
     .bind(notice.id, notice.maintenanceId, notice.kind, notice.body, notice.publishedAt, notice.authorOperatorId, notice.createdAt, notice.updatedAt,notice.maintenanceId,notice.maintenanceId);
   const deliveryCeiling = (noticeId: string, limit: number) => binding.prepare(`SELECT CASE WHEN NOT EXISTS (

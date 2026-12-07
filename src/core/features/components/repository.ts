@@ -360,7 +360,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     },
     async replaceStandingClaim(input) {
       const expected = input.policy?.revision;
-      const guard = expected === undefined ? "" : ` AND ${standingClaimRevision} = ? AND ${activePublishingOperatorSql} AND NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)`;
+      const guard = expected === undefined ? "" : ` AND ${standingClaimRevision} = ? AND ${activePublishingOperatorSql} AND NOT EXISTS(SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)`;
       const event = binding.prepare(`INSERT INTO component_claim_events (id, component_id, cause_type, cause_id, state, changed_at, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM components c WHERE c.id = ?${guard} RETURNING id`)
         .bind(input.event.id, input.event.componentId, input.event.causeType, input.event.causeId, input.event.state,

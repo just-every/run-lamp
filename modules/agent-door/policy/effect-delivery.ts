@@ -1,3 +1,5 @@
+import { parseReceiverAuthority, receiverAdoption, type ReceiverAuthority } from '../receiver-qualification.ts'
+import { priorPolicy } from '../legacy-policy.ts'
 import { businessRunning } from '../business-state.ts'
 import { verifyJws } from '../credentials.ts'
 import { error, json } from '../errors.ts'
@@ -47,7 +49,10 @@ async function nativeCoverage(rt: Runtime, trust: Trust, value: SignedControl, d
         (id === tool.name || /^[:./#-]/.test(id.slice(tool.name.length)) && id.startsWith(tool.name)) &&
         /^[a-z][a-z0-9-]*\.[a-z][A-Za-z0-9._:/#-]*$/.test(id))
     })
-    return surfaces.length ? {guard:native.guard, surfaces:[...new Set(surfaces)].sort()} : null
+    if (rt.options.capabilities === undefined || rt.options.capabilities.includes('resources')) {
+      for (const resource of rt.options.resources ?? []) if (resource.effectSurface) surfaces.push(resource.effectSurface)
+    }
+    return {guard:native.guard, nativeOwner:native.receiverOwnerId ?? person!.id, surfaces:[...new Set(surfaces)].sort()}
   } catch { return null }
 }
 
@@ -62,16 +67,23 @@ export async function storeEffectDelivery(rt: Runtime, trust: Trust, raw: Envelo
   const revision = await verifiedRevision(value,document,trust)
   if (!revision) return error('policy_revision_invalid')
   const db = rt.options.db
-  const {iat:_iat,exp:_exp,...control} = value
+  const {iat:_iat,exp:_exp,receiver_authority:rawAuthority,...control} = value
+  const offered = parseReceiverAuthority(rawAuthority)
+  if (rawAuthority !== undefined && (!offered || value.paused && offered.bindings.length)) return error('policy_invalid')
   const [head, stored, identity, signature] = await Promise.all([
     db.prepare('SELECT * FROM agent_door_effect_head WHERE id=1').first<Head>(),
     db.prepare('SELECT envelope FROM agent_door_state WHERE id=1').first<{envelope:string|null}>(),
     digest(control), digest(value.revision_signature),
   ])
-  const authority = JSON.stringify({document_sha256:revision.document_sha256,signature,identity})
+  const old = head ? JSON.parse(head.authority) : null
+  const oldOffer:ReceiverAuthority | undefined = old?.receiver_authority
+  if (oldOffer && (!offered || offered.epoch < oldOffer.epoch ||
+      offered.epoch === oldOffer.epoch && head?.seq === value.seq && canonical(oldOffer.bindings) !== canonical(offered.bindings))) return error('policy_stale',409)
+  const newEpoch = !!offered && (!oldOffer || offered.epoch > oldOffer.epoch)
+  const authority = JSON.stringify({document_sha256:revision.document_sha256,signature,identity,...(offered ? {receiver_authority:offered} : {})})
   if (head && (head.business !== value.business || head.installation !== trust.installationId || head.seq > value.seq ||
       head.revision > value.revision || (head.revision === value.revision && JSON.parse(head.authority).signature !== signature) ||
-      (head.seq === value.seq && (head.authority !== authority || head.iat >= value.iat)))) return error('policy_stale',409)
+      (head.seq === value.seq && (old.identity !== identity || head.iat > value.iat || head.iat === value.iat && !newEpoch)))) return error('policy_stale',409)
   const prior = stored?.envelope ? JSON.parse(stored.envelope) : null
   if (prior && (prior.business !== value.business || prior.seq > value.seq || prior.revision > value.revision ||
       (!head && prior.seq === value.seq))) return error('policy_stale',409)
@@ -79,7 +91,10 @@ export async function storeEffectDelivery(rt: Runtime, trust: Trust, raw: Envelo
 
   // Install the signed fence before resolving any native authority. A missing adapter or
   // failed native predicate must leave this installation held at the new sequence.
-  const encode = (surfaces: string[]) => JSON.stringify({...value,effect_adoption:{...revision,surfaces}})
+  const predecessor = await priorPolicy(prior, trust, value.business, value.revision, rt.now())
+  const encode = (surfaces: string[], bindings: string[] = []) => JSON.stringify({...value,effect_adoption:{
+    ...revision,surfaces,...(offered ? {binding_epoch:offered.epoch,bindings} : {}),...(predecessor ? {predecessor} : {}),
+  }})
   const held = encode([])
   const fence = head ? 'EXISTS (SELECT 1 FROM agent_door_effect_head WHERE id=1 AND seq=? AND iat=? AND authority=?)' :
     'NOT EXISTS (SELECT 1 FROM agent_door_effect_head WHERE id=1)'
@@ -96,21 +111,23 @@ export async function storeEffectDelivery(rt: Runtime, trust: Trust, raw: Envelo
   ])
   if (!install?.results[0]) return error('policy_stale',409)
   const coverage = await nativeCoverage(rt,trust,value,document,revision)
-  let surfaces: string[] = []
+  let surfaces: string[] = [], bindings: string[] = []
   if (coverage && freshDelivery(value,rt.now())) {
     try {
+      const local = offered ? await receiverAdoption(rt.options,value.business,trust.installationId,coverage.surfaces,offered,coverage.nativeOwner) : null
+      const offeredSurfaces = [...new Set([...coverage.surfaces,...local?.surfaces ?? []])].sort()
       const enabled = await db.prepare(`UPDATE agent_door_state SET envelope=? WHERE id=1 AND envelope=?
-        AND (${coverage.guard.sql}) AND EXISTS (SELECT 1 FROM agent_door_effect_head
+        AND (${coverage.guard.sql}) ${local ? 'AND ('+local.guard.sql+')' : ''} AND EXISTS (SELECT 1 FROM agent_door_effect_head
         WHERE id=1 AND seq=? AND iat=? AND authority=?)`)
-        .bind(encode(coverage.surfaces),held,...coverage.guard.values,value.seq,value.iat,authority).run()
-      if (enabled.meta.changes) surfaces = coverage.surfaces
+        .bind(encode(offeredSurfaces,local?.bindings),held,...coverage.guard.values,...local?.guard.values ?? [],value.seq,value.iat,authority).run()
+      if (enabled.meta.changes) { surfaces = offeredSurfaces; bindings = local?.bindings ?? [] }
     } catch {
       // The native guard may reference a table or column the installation has not migrated yet.
       // Retain the already committed empty-surface fence.
     }
   }
   return json({adopted:{seq:value.seq,revision:value.revision},door:{classes:[],effects:{
-    catalogue:document.catalogue,business:value.business,installation:trust.installationId,document_sha256:revision.document_sha256,surfaces,
+    catalogue:document.catalogue,business:value.business,installation:trust.installationId,document_sha256:revision.document_sha256,surfaces,...(offered ? {binding_epoch:offered.epoch,bindings} : {}),
   }}})
 }
 

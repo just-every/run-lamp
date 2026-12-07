@@ -1,4 +1,4 @@
-import { noEffectHead } from "../deliveries/agent-dispatch";
+import { beforePublicationPolicy } from "../deliveries/agent-dispatch";
 import { componentIdChunks } from "../deliveries/publication";
 import { eventPreferenceSql } from "../deliveries/subscriber-eligibility";
 
@@ -30,7 +30,7 @@ export function createChatEventRepository(db: D1Database) {
         LEFT JOIN component_notification_events c ON c.id=x.event_id AND x.kind='component'
         LEFT JOIN maintenance_notices n ON n.id=x.event_id AND x.kind='maintenance'
         LEFT JOIN maintenance m ON m.id=n.maintenance_id
-        WHERE x.enqueued_at IS NULL AND (${noEffectHead} OR EXISTS(SELECT 1 FROM lamp_operator_channel_posts a WHERE a.id=x.id AND a.destination_id=x.subscriber_id)) AND NOT EXISTS(SELECT 1 FROM integration_deliveries i WHERE i.namespace='lamp-channels' AND i.id=x.id)
+        WHERE x.enqueued_at IS NULL AND (${beforePublicationPolicy} OR EXISTS(SELECT 1 FROM lamp_operator_channel_posts a WHERE a.id=x.id AND a.destination_id=x.subscriber_id)) AND NOT EXISTS(SELECT 1 FROM integration_deliveries i WHERE i.namespace='lamp-channels' AND i.id=x.id)
         ORDER BY x.queued_at,x.id LIMIT ?`).bind(limit).all<{
           id:string;subscriberId:string;kind:"maintenance"|"component";channelKind:"slack"|"teams";
           componentName:string|null;previousState:string|null;newState:string|null;changedAt:string|null;claimantKind:string|null;

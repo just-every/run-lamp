@@ -4,7 +4,7 @@ import { grantDecisionFence, prepareEffects } from './effect-admission.ts'
 import { classify, context, digest, livePrincipal, sameFacts, selfEscalation, summary } from './execution.ts'
 import { nativeApprovalRecord, currentNativeRecord, nativeProjection, type NativeLookup } from './native-approval-record.ts'
 import { inspectOwnerResponse } from './owner-response.ts'
-import { decide } from './policy/decide.ts'
+import { decidePolicy } from './audit.ts'
 import { canonical, document_sha256 } from './policy/document.ts'
 import { policyState } from './policy-store.ts'
 import { nativeTarget } from './target.ts'
@@ -47,7 +47,7 @@ export async function readNativeApproval(rt: Runtime, lookup: NativeLookup) {
       if (prepared.binding.fingerprint !== bound.fingerprint || !sameFacts(saved.classes,prepared.classes)) return null
       const target = await nativeTarget(tool,saved.args,ctx)
       const counts = await usage(rt,state.document,current)
-      const policy = decide({document:state.document,revision:state.revision,call:{seed:rt.options.seed,
+      const policy = decidePolicy(rt,{document:state.document,revision:state.revision,call:{
         specialist:current.agent.specialist ?? null,agent:current.agent.id,classes:prepared.classes},usageToday:usageToday(counts)})
       const company = await companyDecision(rt,saved.tool,saved.args,prepared.classes,target,policy,ctx)
       const fresh = restrictDecision(policy,company)

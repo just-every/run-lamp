@@ -1,11 +1,10 @@
 import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { createApp } from "../app/server";
-import { blankDraft, draftFromIncident, normalizeResolvedDraft } from "../features/incidents/draft";
+import { draftWording } from "./edit-draft-policy";
 import { DraftConflictError } from "../features/incidents/repository";
 import type { IncidentView } from "../features/incidents/service";
 import { drafts, publishes, type OperatorRole } from "../features/operators/permissions";
-import { newDraftPolicy } from "./new-draft-policy";
-import type { IncidentRepository } from "../features/incidents/repository";
+import { incidentDraftPolicy, type DraftCommit } from "./new-draft-policy";
 import { draftInput, incidentResult, readInput, schema } from "./incident-inputs";
 
 export function allowIncidentOperation(person: ToolContext["person"], publish = false) {
@@ -27,26 +26,19 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     return incident;
   };
 
-  async function run(args: Record<string, unknown>, ctx: ToolContext, preparation?: Parameters<IncidentRepository["create"]>[5]) {
+  async function run(args: Record<string, unknown>, ctx: ToolContext, commit?: DraftCommit) {
     allowIncidentOperation(ctx.person);
     const input = readInput(draftInput, args);
     const incident = input.id ? await existing(input.id, input.revision!) : null;
-    const previous = incident ? draftFromIncident(incident) : blankDraft;
-    const wording = normalizeResolvedDraft({
-      ...previous,
-      lifecycle: input.lifecycle ?? previous.lifecycle,
-      customerImpact: input.body,
-      affectedAudience: input.affected_audience ?? previous.affectedAudience,
-      whatStillWorks: input.what_still_works ?? previous.whatStillWorks,
-      details: input.details ?? previous.details,
-      nextUpdateAt: input.next_update_at === undefined ? previous.nextUpdateAt : input.next_update_at,
-    });
+    const wording = commit && "edit" in commit ? commit.wording : draftWording(input, incident);
     try {
       if (incident) {
-        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, true);
+        if (commit && !("edit" in commit)) throw new ToolRefusal("approval_evidence_changed");
+        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, commit?.edit ?? true);
         if (!draft) throw new ToolRefusal("incident_not_found");
         return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
       }
+      if (commit && !("create" in commit)) throw new ToolRefusal("approval_evidence_changed");
       const componentIds = input.component_ids!;
       const selected = await Promise.all(componentIds.map(id => components.get(id)));
       if (selected.some(component => !component)) throw new ToolRefusal("component_not_found");
@@ -55,7 +47,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
         pagePaths: [],
         components: componentIds.map(componentId => ({ componentId, state: "Operational", relationship: "Primary" })),
         update: wording,
-      }, ctx.person.id, true, preparation);
+      }, ctx.person.id, true, commit?.create);
       return { result: { id: created.id, revision: incidentRevision(created) } };
     } catch (error) {
       if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
@@ -97,7 +89,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
         items: [input.body],
       };
     },
-    effectPolicy: newDraftPolicy(run, allowIncidentOperation),
+    effectPolicy: incidentDraftPolicy(run, allowIncidentOperation, existing),
     run,
   };
 }

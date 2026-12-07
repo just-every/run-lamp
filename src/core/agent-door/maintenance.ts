@@ -7,6 +7,7 @@ import { MAINTENANCE_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { currentNoticeRecipients, previousMaintenanceRecipients } from "./audience.repository.ts";
 import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction } from "./catalogue-schema.ts";
+import { withReadEffect } from "./read-effect.ts";
 
 const wording = z.string().trim().min(1).max(250);
 const schedule = z.strictObject({
@@ -43,7 +44,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
   };
   const refresh = () => waitUntil(maintenance.refreshPublic().catch(() => console.error("Lamp could not refresh the maintenance snapshot. Scheduled work will retry it.")));
   return [
-    {
+    withReadEffect({
       name: "lamp.maintenance.list", title: "List maintenance windows", description: "Read scheduled, running and historical maintenance windows.",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["MAINT-001"],
       inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ maintenance: z.array(windowSchema) })), untrusted: true,
@@ -59,7 +60,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         if (!listed) throw new ToolRefusal("read_plan_missing");
         return { result: { maintenance: listed } };
       },
-    },
+    }),
     {
       name: "lamp.maintenance.schedule", title: "Schedule maintenance", description: "Publish a maintenance window and queue notices on the page's email, webhook and chat channels.",
       scope: "lamp:publish", readOnly: false, classes: ["external", "live"], clauses: ["MAINT-001", "MAINT-002", "MAINT-005", "MAINT-009"],
