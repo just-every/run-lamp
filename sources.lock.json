@@ -3168,7 +3168,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "7964258c52302c5ac0a8ef2e5f5c78ce63611677f891354c63b18756861491fd",
+      "sha256": "1b43dd2d112abd9c398c47c0101e85beda5cf7e8683b0fc89aa8fa825a644e69",
+      "executable": false
+    },
+    "patches/miniflare@5.20260907.0-alpha.patch": {
+      "sha256": "9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb",
       "executable": false
     },
     "patches/picomatch@4.0.7.patch": {
@@ -3176,7 +3180,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "00a705491291d2f5d652414e5ae2c886f3bfee8c54c12e4a7c308fae5477e6e4",
+      "sha256": "50395763c962951977bc91941b6df7838ec22a87958c18f5e027b8072f4c2b05",
       "executable": false
     },
     "public/app-assets/brand/lamp-mark.svg": {
