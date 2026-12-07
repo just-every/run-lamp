@@ -3619,6 +3619,7 @@
         "modules/operator-auth/identity/oidc/aes-gcm.mjs": "afe49eda22b936c7582c2db203c529861f16492fd96267fe6daca91683aee103",
         "modules/operator-auth/identity/oidc/errors.mjs": "09b4452714fdbd7382d1ce71162c17cf41fd7a3e6c2ea74be768a156ec1e138d",
         "modules/operator-auth/index.d.mts": "eb2ec79e840fadf30a0bffecca8af2ef331f838529009c32154a478873de9922",
+        "modules/operator-auth/index.mjs": "d788203c0e82f4d4e22df8884f592bc9134bdbedaee29bb416f7eee9fc82b0c1",
         "modules/operator-auth/loopback.mjs": "13b32a076bce23a3124be1745202c18eda553f298fad3d9f5cb93ac61aee3115",
         "modules/operator-auth/mail-proof.mjs": "c9e8a67173916a1219a3b9ef6028505a550eb9185029fedea4711572fe0eb9df",
         "modules/operator-auth/page.mjs": "c17c0a1e508780a96b392c8b2985a76cf7e7b6bf07e73466a52ab74f313b8497",
@@ -3675,6 +3676,7 @@
         "modules/operator-auth/identity/oidc/aes-gcm.mjs": "100644",
         "modules/operator-auth/identity/oidc/errors.mjs": "100644",
         "modules/operator-auth/index.d.mts": "100644",
+        "modules/operator-auth/index.mjs": "100644",
         "modules/operator-auth/loopback.mjs": "100644",
         "modules/operator-auth/mail-proof.mjs": "100644",
         "modules/operator-auth/page.mjs": "100644",
@@ -3845,7 +3847,16 @@
         "modules/operator-auth/tests/runtime.mjs",
         "modules/operator-auth/tests/vendor/axe-core/axe.min.js",
         "modules/operator-auth/tests/worker.mjs"
-      ]
+      ],
+      "adapted": {
+        "modules/operator-auth/index.mjs": "be59e85af6a7f70fe30ff6e28a7aec1b50ddad0d"
+      },
+      "acknowledged": {
+        "modules/operator-auth/index.mjs": {
+          "sha256": "744189adba724d95eb09675eb3c2e903b9b0a6ff98b7d79d4410d3fc92b4af19",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/owner-claim/index.d.mts",

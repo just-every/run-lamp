@@ -63,6 +63,8 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
     await query(source, observationLedgerSql(shippedMigrations(), shippedMigrations()));
     const platformTableNames = ['_rer_portability_migrations', '_rer_archive_fixture', 'rer_portability_state'];
     await query(source, `
+      INSERT INTO agent_door_effect_head VALUES (1,'source-business','source-installation',2,2,'{}',1);
+      INSERT INTO agent_door_receiver_qualifications VALUES ('source-binding','source-business','source-installation','lamp','lamp:draft','{}',NULL);
       INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES (1,'archive-owner',1);
       INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
         VALUES ('archive-owner','owner@example.test','Archive Owner','owner','active',1);
@@ -79,8 +81,13 @@ test('HIST-004 PORT-001 — owner SQL rolls back a failed upgrade, recovers once
     await assert.rejects(script('import:cloudflare', '--from', archive, '--persist-to', target), /failed/, 'restore never overwrites a populated installation');
     await script('export:cloudflare', '--out', reexport, '--persist-to', target);
     const original = JSON.parse(await readFile(join(archive, 'entities.json'), 'utf8'));
+    const [restoredPolicy] = await query(target, `SELECT
+      (SELECT count(*) FROM agent_door_receiver_qualifications) AS bindings,
+      (SELECT count(*) FROM agent_door_effect_head) AS policies,
+      (SELECT count(*) FROM lamp_publication_policy_floor) AS publication_floor`);
+    assert.deepEqual(restoredPolicy, [{ bindings: 0, policies: 0, publication_floor: 1 }]);
     const exportedNames = original.tables.map(table => table.name);
-    for (const name of ['rer_migrations', ...platformTableNames]) {
+    for (const name of ['rer_migrations', 'agent_door_effect_head', 'agent_door_receiver_qualifications', ...platformTableNames]) {
       assert.ok(!exportedNames.includes(name), `${name} stays installation metadata`);
     }
     assert.deepEqual(JSON.parse(await readFile(join(reexport, 'entities.json'), 'utf8')), original, 'all owner tables, relationships, generated values and empty/deleted state survive unchanged');

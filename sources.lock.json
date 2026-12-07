@@ -492,7 +492,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "e14c360afbbf1acae4b22ea55ac991028534e6a0d2931d8078acd22e52184168",
+      "sha256": "ab952790ccc4fd63e52a4f221447247e69f49a5955af03bb89509bd83d188ecb",
       "executable": false
     },
     "BASELINE.md": {
@@ -4980,7 +4980,7 @@
       "executable": false
     },
     "scripts/installer/archive-policy.mjs": {
-      "sha256": "e8ca5db20153f66da66d5dc18496caed85324f103547546a6dd65947949c883d",
+      "sha256": "8a14f07ea2c74c813f8ae5b4c49df4a38993d4642a6a984696ae7646f9850876",
       "executable": false
     },
     "scripts/installer/BASE-ADOPTION.md": {
@@ -5424,7 +5424,7 @@
       "executable": false
     },
     "src/core/agent-door/effect-authority.ts": {
-      "sha256": "607a704663a044e27451ba3d6b8952215fb80f12942d665a19529c28eb22e03d",
+      "sha256": "18fbf35d22602df390553c7d01d04c989b5e716a31700ad94b72a3c7243e9a76",
       "executable": false
     },
     "src/core/agent-door/incident-drafts.ts": {
@@ -9684,7 +9684,7 @@
       "executable": false
     },
     "tests/auth-adoption/portability.test.mjs": {
-      "sha256": "da0fe95d15a371efe6212b20f94c2d2671b06a98aff43ba123437a6fb74aa99b",
+      "sha256": "0ac2960af13e2afc14fcc1241d7aad0da6f28fbd903173a7519cc1a6dd01a46f",
       "executable": false
     },
     "tests/auth-adoption/role-portability.mjs": {
@@ -9800,7 +9800,7 @@
       "executable": false
     },
     "tests/e2e/export-import.test.mjs": {
-      "sha256": "d65e301fdfd707ba1c513d21c5342268db693808c3e9d3aa32e2d387e8c8aa67",
+      "sha256": "be0eb399ba3d2845211194edd47a2557653cc6b160779cf6f5874878899649e0",
       "executable": false
     },
     "tests/e2e/fixtures/grafana-webhook-v1.json": {

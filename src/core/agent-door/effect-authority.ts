@@ -10,7 +10,7 @@ export function lampEffectAuthority(db: D1Database, trust: Trust | null) {
     if (!pairing) return null;
     const native = await db.prepare("SELECT id,version FROM lamp_sign_in_owner").first<{id:string; version:number}>();
     if (!native) return null;
-    return { owner: pairing.owner, guard: withGuard(pairing.guard, {
+    return { owner: pairing.owner, receiverOwnerId: native.id, guard: withGuard(pairing.guard, {
       sql: "EXISTS(SELECT 1 FROM lamp_sign_in_owner WHERE id=? AND version=?)",
       values: [native.id, native.version],
     }) };
