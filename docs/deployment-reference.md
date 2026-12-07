@@ -120,10 +120,14 @@ For another copy, use `rer deploy --environment staging` and set the hosts to
 `lamp-staging.my-account.workers.dev` and
 `lamp-staging-page.my-account.workers.dev`. Leave `LAMP_RESOURCE_PREFIX` unset:
 a custom prefix and `rer deploy`'s owner claim do not mix until rer follows the
-recorded Worker. Hostnames you set must match the generated Worker names exactly,
-and real setup checks them against the registered account subdomain. A dry run
-checks the naming pattern but does not query the account; for hosts left unset
-it names the hostnames the real deploy will derive.
+recorded Worker. Hostnames you set must match the generated Worker names exactly.
+`rer deploy --dry-run` checks the naming pattern offline and shows how omitted
+hosts will be derived. For a check against Cloudflare, run
+`pnpm setup:cloudflare --dry-run --environment staging --env-file "$LAMP_DEPLOY_ENV"`.
+It reads the account subdomain and checks both Worker settings. If setup would
+move an existing Worker onto workers.dev, it checks the relevant zone routes
+using the same rules as real setup. The command requires Cloudflare credentials
+and creates no resources or deployment records.
 
 To select just the public Worker for a new installation, add
 `LAMP_PAGE_WORKER=service-status` and set

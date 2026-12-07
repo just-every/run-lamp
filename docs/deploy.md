@@ -104,7 +104,7 @@ step 2. For the `production` installation they are
 `lamp-production-page.<subdomain>.workers.dev`; for `--environment staging` they
 start with `lamp-staging`. The deploy prints the two addresses it used. If your
 account has no `workers.dev` subdomain yet, the deploy says so: in **Workers &
-Pages**, choose one, then deploy again. A dry run makes no Cloudflare request, so it
+Pages**, choose one, then deploy again. `rer deploy --dry-run` makes no Cloudflare request, so it
 says which addresses it will derive. You may still set `LAMP_APP_HOST` and
 `LAMP_PAGE_HOST` yourself; a value you set wins and must match the Worker names.
 

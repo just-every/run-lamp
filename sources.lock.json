@@ -636,11 +636,11 @@
       "executable": false
     },
     "docs/deploy.md": {
-      "sha256": "c24e1b58edf1bee63b33077897755efb149c7839b2162bdf800bf20998342db8",
+      "sha256": "519aaab064c8a09eb0e577f22a99756202efad566202ebf760ba63108ac2359e",
       "executable": false
     },
     "docs/deployment-reference.md": {
-      "sha256": "ae7effb1b956412d822765c1b435177f167a434e647ac8f2dd9690504c706048",
+      "sha256": "1e456d22cdd231d1d8d06e1b06b28600ae4a56b688e40e344a71971b9a5cf42b",
       "executable": false
     },
     "docs/domains.md": {
@@ -4180,7 +4180,7 @@
       "executable": false
     },
     "scripts/deploy.mjs": {
-      "sha256": "a7cd679fcf4337b3341a888d366b54ff2f549ca1f389b21ccff811a81bb09c29",
+      "sha256": "a6a91529be15ad2b17e822e44ee9a70b086e879875311ab8675a2c1914677542",
       "executable": false
     },
     "scripts/deployment-cpu-limit.mjs": {
@@ -5047,8 +5047,12 @@
       "sha256": "65079340567a6702d5d36991c91edb78dc00b49783f2449b4637a65c17cd92c2",
       "executable": false
     },
+    "scripts/setup-plan.mjs": {
+      "sha256": "e40a8aa6ac9303b774b500274b4c20ab116fe7eac8941e471a6caf3c8024c17d",
+      "executable": false
+    },
     "scripts/setup.mjs": {
-      "sha256": "55e42a1489a19a2f7bb88cba296e348b489b8309c48b83e9845786b02a94b3d7",
+      "sha256": "1e4264327aaf9d543d7ddc9b95af622a24767420b031d0e8d55a32f717cb0b77",
       "executable": false
     },
     "scripts/signin-link.mjs": {
@@ -5116,7 +5120,7 @@
       "executable": false
     },
     "scripts/workers-dev-hosts.mjs": {
-      "sha256": "3964b1ea151e1b9b2ae48f6b6e5172cd87b7e11e51fb182271569f8f8fe454e4",
+      "sha256": "39e0267642eca2bebfaaa97c9fa672445f11bb83c5376c7726b2370c11d635e9",
       "executable": false
     },
     "scripts/workers-dev-routes.mjs": {
@@ -9524,7 +9528,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "55acaf93e5732db53dad52f4921c9a828a257a37a1e2509a29e4d55d38da5c46",
+      "sha256": "439160a4254508ebbc5847d6d7f4b28d449aaa5fc1ecfc45e301f6ac74086067",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {

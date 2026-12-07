@@ -12,8 +12,9 @@ import { assertWorkersDevRoutes } from "./workers-dev-routes.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { applyShippedMigrations } from "./setup-migrations.mjs";
+import { setupPlan } from "./setup-plan.mjs";
 import { wrangler } from "./checkout-wrangler.mjs";
-import { deriveWorkersDevHosts, withDryRunHosts } from "./workers-dev-hosts.mjs";
+import { deriveWorkersDevHosts, readWorkersDevSubdomain } from "./workers-dev-hosts.mjs";
 import { deploymentConfig, deploymentRecordPath, parseArgs, resourceNames, pageDeploymentBindingsStatement, setupPageSettingsStatement, stageFirstRunStatement, writeDeploymentRecord, writeGeneratedWrangler } from "./ops-config.mjs";
 
 
@@ -43,23 +44,30 @@ async function ensureQueue(ownership, resources) {
     () => ownership.api.request('/queues', { method: 'POST', body: { queue_name: resources.queue } }));
 }
 
+async function checkWorkersDevSetup(api, config, names) {
+  const subdomain = await readWorkersDevSubdomain(api);
+  if (config.appHost !== `${names.worker}.${subdomain}.workers.dev`) {
+    throw new Error(`The configured workers.dev hosts do not match this Cloudflare account. Set LAMP_APP_HOST=${names.worker}.${subdomain}.workers.dev and LAMP_PAGE_HOST=${names.publicWorker}.${subdomain}.workers.dev, or omit them to derive both.`);
+  }
+  await assertWorkersDevRoutes(api, [names.worker, names.publicWorker], config);
+}
+
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
   if (flags.get("local")) throw new Error("scripts/setup.mjs provisions deployable Cloudflare resources; use rer dev for local development.");
   // The same private input file as rer deploy; its values override exported ones.
   if (flags.get("env-file")) Object.assign(process.env, await readDeployEnvFile(process.cwd(), flags.get("env-file")));
   const environment = flags.get("environment") ?? "production";
-  if (flags.get("dry-run")) withDryRunHosts(process.env, environment);
-  else {
-    const derived = await deriveWorkersDevHosts(process.env, environment);
-    if (derived.length) console.log(`Lamp derived ${derived.join(" and ")} from the Worker names and your account's workers.dev subdomain.`);
-  }
+  const dryRun = flags.get("dry-run");
+  const derived = await deriveWorkersDevHosts(process.env, environment);
+  if (!dryRun && derived.length) console.log(`Lamp derived ${derived.join(" and ")} from the Worker names and your account's workers.dev subdomain.`);
   const config = deploymentConfig(process.env, environment, { claimsOwner: false });
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const restoreFrom = flags.get("restore-from");
   if (restoreFrom) await readArchive(resolve(restoreFrom));
-  if (flags.get("dry-run")) {
-    console.log(JSON.stringify({ environment: config.environment, pageHost: config.pageHost, appHost: config.appHost, pageName: config.pageName, pageAccentColor: config.pageAccentColor, resources: names, dnsValidation: config.mailProvider === "none" ? "mail deliberately off" : config.mailProvider === "rer" ? "managed by Run Edit Run" : "required during a real setup" }, null, 2));
+  if (dryRun) {
+    if (config.hosting === "workers-dev") await checkWorkersDevSetup(deploymentOwnership(config).api, config, names);
+    console.log(JSON.stringify(setupPlan(config, names), null, 2));
     return;
   }
 
@@ -72,11 +80,7 @@ async function provision(config, names, recordPath, restoreFrom) {
   const ownership = deploymentOwnership(config);
   const api = ownership.api;
   const cpuLimitMs = await nativeWorkerCpuLimit(api);
-  if (config.hosting === "workers-dev") {
-    const registered = await api.request("/workers/subdomain");
-    if (!registered?.subdomain || config.appHost !== `${names.worker}.${registered.subdomain}.workers.dev`) throw new Error("The configured workers.dev hostname does not match this Cloudflare account. Enable its Workers subdomain in Cloudflare, then update LAMP_APP_HOST and LAMP_PAGE_HOST.");
-    await assertWorkersDevRoutes(api, [names.worker, names.publicWorker], config);
-  }
+  if (config.hosting === "workers-dev") await checkWorkersDevSetup(api, config, names);
   const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(api, config.pageHost) : undefined;
   if (zoneRoute) {
     console.log(`Page host ${config.pageHost} already has its own DNS record in ${zoneRoute.zone}, where Cloudflare refuses a custom domain: Lamp attaches it as the Workers route ${config.pageHost}/* on ${zoneRoute.zone}.`);

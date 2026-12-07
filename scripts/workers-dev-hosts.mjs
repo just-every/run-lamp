@@ -1,5 +1,6 @@
 import { cloudflare } from '@runeditrun/rer/internal/modules/deploy-kit/provider.mjs';
 import { resourceNames } from './ops-config.mjs';
+import { providerDetail } from './workers-dev-routes.mjs';
 
 // In workers-dev mode each address is its Worker's name under the account's
 // workers.dev subdomain, so the deploy works both out from the key it holds.
@@ -45,19 +46,24 @@ export function withDryRunHosts(env, environment) {
   for (const name of derivedHostInputs(env)) env[name] = hosts[name];
 }
 
+export async function readWorkersDevSubdomain(api) {
+  const registered = await api.request('/workers/subdomain').catch(error => {
+    if (error?.status === 404) return null;
+    throw new Error(`Lamp could not read this Cloudflare account's workers.dev subdomain (${providerDetail(error)}). Check the Cloudflare account ID and deploy key, then try again.`, { cause: error });
+  });
+  const subdomain = registered?.subdomain;
+  if (typeof subdomain !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
+    throw new Error("This Cloudflare account has no workers.dev subdomain yet. In the Cloudflare dashboard open Workers & Pages and choose one, then try again. See docs/deploy.md, step 3.");
+  }
+  return subdomain;
+}
+
 /** Reads the account's workers.dev subdomain and sets each blank host input. Returns the derived NAME=value lines. */
 export async function deriveWorkersDevHosts(env, environment) {
   const derived = derivedHostInputs(env);
   if (!derived.length) return [];
   const api = cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN });
-  const registered = await api.request('/workers/subdomain').catch(error => {
-    if (error?.status === 404) return null;
-    throw error;
-  });
-  const subdomain = registered?.subdomain;
-  if (typeof subdomain !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
-    throw new Error("This Cloudflare account has no workers.dev subdomain yet. In the Cloudflare dashboard open Workers & Pages and choose one, then run rer deploy again. See docs/deploy.md, step 3.");
-  }
+  const subdomain = await readWorkersDevSubdomain(api);
   const hosts = workersDevHosts(env, environment, subdomain);
   for (const name of derived) env[name] = hosts[name];
   return derived.map(name => `${name}=${hosts[name]}`);

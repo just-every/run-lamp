@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unstable_readConfig } from 'wrangler';
@@ -285,9 +285,11 @@ async function nativeSetup(directory, env, { dryRun = true, edge, environment = 
 
 test('Native deployment keeps default resources and selects only the explicitly named public Worker and host', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-page-worker-'));
+  const credentials = { CLOUDFLARE_ACCOUNT_ID: randomBytes(16).toString('hex'), CLOUDFLARE_API_TOKEN: `synthetic-${hex()}` };
+  const edge = await cloudflareEdge({ accountId: credentials.CLOUDFLARE_ACCOUNT_ID, token: credentials.CLOUDFLARE_API_TOKEN, subdomain: 'synthetic-owner', workerHost: { host: 'unused.example.test', name: 'unused' }, app: () => new Response('unused') });
   try {
-    const baseline = inputs();
-    const standard = await nativeSetup(directory, baseline);
+    const baseline = { ...inputs(), ...credentials };
+    const standard = await nativeSetup(directory, baseline, { edge });
     assert.equal(standard.code, 0, standard.output);
     const defaults = JSON.parse(standard.output);
     assert.equal(defaults.pageAccentColor, baseline.LAMP_ACCENT_COLOR);
@@ -298,7 +300,7 @@ test('Native deployment keeps default resources and selects only the explicitly 
       const original = resourceNames('production', resourcePrefix);
       const selected = { ...baseline, ...(resourcePrefix ? { LAMP_RESOURCE_PREFIX: resourcePrefix } : {}),
         LAMP_PAGE_WORKER: pageWorker, LAMP_APP_HOST: `${original.worker}.synthetic-owner.workers.dev`, LAMP_PAGE_HOST: `${pageWorker}.synthetic-owner.workers.dev` };
-      const run = await nativeSetup(directory, selected);
+      const run = await nativeSetup(directory, selected, { edge });
       assert.equal(run.code, 0, run.output);
       const planned = JSON.parse(run.output);
       assert.deepEqual(planned.resources, { ...original, publicWorker: pageWorker });
@@ -331,7 +333,7 @@ test('Native deployment keeps default resources and selects only the explicitly 
         assert.ok(page.durable_objects.bindings.every(binding => binding.script_name === app.name));
       });
     }
-  } finally { await rm(directory, { recursive: true, force: true }); }
+  } finally { await edge.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
 test('Native setup refuses invalid, colliding and mismatched public Worker selections before provider mutation', async () => {
@@ -387,7 +389,7 @@ test('Native setup refuses invalid, colliding and mismatched public Worker selec
 });
 
 // The stage key (account-scoped Workers, no zone scope) lists zones but is refused every zone's routes.
-test('Native workers.dev setup reads zone routes only to move an installed Worker, and refuses a move it cannot clear before any write', async () => {
+test('Native workers.dev setup and dry run read zone routes only to move an installed Worker', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-workers-dev-routes-'));
   const credentials = { CLOUDFLARE_ACCOUNT_ID: randomBytes(16).toString('hex'), CLOUDFLARE_API_TOKEN: `synthetic-${hex()}` };
   const zone = { id: randomBytes(16).toString('hex'), name: 'example.test', refuse: { status: 403, message: 'No access to the specified resource.' } };
@@ -403,14 +405,46 @@ test('Native workers.dev setup reads zone routes only to move an installed Worke
   const provider = { origin: `http://127.0.0.1:${proxy.address().port}` };
   const baseline = { ...inputs(), ...credentials };
   const setup = async () => { requests.length = 0; return nativeSetup(directory, baseline, { dryRun: false, edge: provider }); };
+  const preflight = async (patch = {}) => {
+    const before = await readdir(directory, { recursive: true });
+    requests.length = 0;
+    const result = await nativeSetup(directory, { ...baseline, ...patch }, { edge: provider });
+    const after = (await readdir(directory, { recursive: true })).filter(name => name !== 'inputs.env');
+    assert.deepEqual(after.sort(), before.filter(name => name !== 'inputs.env').sort(), 'dry run creates no deployment records or files');
+    assert.ok(requests.length && requests.every(request => request.method === 'GET'), 'dry run makes provider reads only');
+    return result;
+  };
   const routeReads = () => requests.filter(request => request.url.endsWith('/workers/routes'));
   const install = vars => edge.upload('lamp-production', { vars, secrets: {}, database: 'synthetic-database' });
   try {
+    const plan = await preflight({ LAMP_APP_HOST: '' });
+    assert.equal(plan.code, 0, plan.output);
+    assert.equal(JSON.parse(plan.output).appHost, baseline.LAMP_APP_HOST);
+    assert.ok(requests.some(request => request.url.endsWith('/workers/subdomain')));
+    assert.ok(requests.some(request => request.url.endsWith('/lamp-production/settings')));
+    assert.ok(requests.some(request => request.url.endsWith('/lamp-production-page/settings')));
+    assert.equal(routeReads().length, 0, 'an account-scoped key can plan a fresh install');
+
+    const wrongAccount = await preflight({
+      LAMP_APP_HOST: 'lamp-production.other-account.workers.dev',
+      LAMP_PAGE_HOST: 'lamp-production-page.other-account.workers.dev',
+    });
+    assert.notEqual(wrongAccount.code, 0, wrongAccount.output);
+    assert.match(wrongAccount.output, /LAMP_APP_HOST=lamp-production\.synthetic-owner\.workers\.dev/);
+    assert.ok(requests.every(request => request.url.endsWith('/workers/subdomain')));
+
+    const denied = await preflight({ CLOUDFLARE_API_TOKEN: `synthetic-${hex()}` });
+    assert.notEqual(denied.code, 0, denied.output);
+    assert.match(denied.output, /GET [^ ]*\/workers\/subdomain: HTTP 403 "Authentication error"/);
+
     const fresh = await setup();
     assert.equal(routeReads().length, 0, fresh.output);
     assert.ok(requests.find(request => request.method !== 'GET')?.url.endsWith('/d1/database'), `a fresh install passes the guard to its first create: ${fresh.output}`);
 
     install({ LAMP_APP_HOST: baseline.LAMP_APP_HOST, LAMP_PAGE_HOST: baseline.LAMP_PAGE_HOST });
+    const currentPlan = await preflight();
+    assert.equal(currentPlan.code, 0, currentPlan.output);
+    assert.equal(routeReads().length, 0, 'unchanged workers.dev hosts need no zone reads');
     const current = await setup();
     assert.equal(routeReads().length, 0, 'a Worker already on these workers.dev hosts is not moved');
     assert.doesNotMatch(current.output, /LAMP_HOSTING=workers-dev|workers\/routes/);
@@ -422,6 +456,9 @@ test('Native workers.dev setup reads zone routes only to move an installed Worke
     assert.match(unreadable.output, /GET \/zones\/[0-9a-f]+\/workers\/routes: HTTP 403 "No access to the specified resource\."/);
     assert.match(unreadable.output, /Add Zone · Workers Routes · Read/);
     assert.ok(routeReads().length && requests.every(request => request.method === 'GET'), 'a move the key cannot clear is refused before any write');
+    const unreadablePlan = await preflight();
+    assert.notEqual(unreadablePlan.code, 0);
+    assert.equal(unreadablePlan.output, unreadable.output);
 
     delete zone.refuse;
     zone.routes = [{ id: randomBytes(16).toString('hex'), pattern: 'status.example.test/*', script: 'lamp-production' }];
@@ -429,12 +466,24 @@ test('Native workers.dev setup reads zone routes only to move an installed Worke
     assert.notEqual(routed.code, 0);
     assert.match(routed.output, /the zone route status\.example\.test\/\* on example\.test sends visitors to lamp-production/);
     assert.ok(requests.every(request => request.method === 'GET'), 'a routed Worker is refused before any write');
+    const routedPlan = await preflight();
+    assert.notEqual(routedPlan.code, 0);
+    assert.equal(routedPlan.output, routed.output);
 
     zone.refuse = { status: 502, message: 'Bad gateway' };
     const failing = await setup();
     assert.notEqual(failing.code, 0);
     assert.match(failing.output, /could not read the Workers routes on example\.test \(GET \/zones\/[0-9a-f]+\/workers\/routes: HTTP 502 "Bad gateway"\)/);
     assert.ok(requests.every(request => request.method === 'GET'), 'an unresolved provider failure is refused before any write');
+    const failingPlan = await preflight();
+    assert.notEqual(failingPlan.code, 0);
+    assert.equal(failingPlan.output, failing.output);
+
+    delete zone.refuse;
+    zone.routes = [];
+    const clearPlan = await preflight();
+    assert.equal(clearPlan.code, 0, clearPlan.output);
+    assert.ok(routeReads().length, 'a move is admitted after the routes are cleared');
   } finally { proxy.closeAllConnections(); await new Promise(resolve => proxy.close(resolve)); await edge.close(); await rm(directory, { recursive: true, force: true }); }
 });
 

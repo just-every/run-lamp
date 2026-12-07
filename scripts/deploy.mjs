@@ -18,6 +18,8 @@ import { inZonePageRoute } from './page-host-zone.mjs';
 import { importDoor, pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { ownerPairingVars } from './owner-claim-config.mjs';
 import { deriveWorkersDevHosts, derivedHostsNotice, requiredHostInputs, withDryRunHosts } from './workers-dev-hosts.mjs';
+import { readArchive } from './archive-validation.mjs';
+import { setupPlan } from './setup-plan.mjs';
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
@@ -57,7 +59,8 @@ async function main() {
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const restoreArgs = flags.get("restore-from") ? ["--restore-from", flags.get("restore-from")] : [];
   if (flags.get("dry-run")) {
-    run("pnpm", ["run", "setup:cloudflare", "--", "--dry-run", "--environment", config.environment, ...restoreArgs]);
+    if (restoreArgs.length) await readArchive(resolve(flags.get("restore-from")));
+    console.log(JSON.stringify(setupPlan(config, names), null, 2));
     const dryRunConfig = resolve("wrangler.dry-run.toml");
     const cpuLimitMs = await configuredWorkerCpuLimit();
     await writeGeneratedWrangler(dryRunConfig, config, { ...names, databaseId: "00000000-0000-0000-0000-000000000000" }, { cpuLimitMs });
