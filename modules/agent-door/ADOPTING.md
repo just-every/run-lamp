@@ -1799,3 +1799,19 @@ seat must also supply its original live native row. Unattributed work has no suc
 Keep this row with the signed policy and the approval and queue history. A restored
 door missing its adopted envelope must hold work. When putting this candidate back,
 stop delegated work and reconcile pending calls and deliveries before replacing code.
+
+## Binding a paired manager to the native owner
+
+An edition may expose `POST /api/rer/agent-sponsor-binding` for a manager with a specific set of quiet scopes. Apply `schema/owner-sponsor.sql` after the agent-door, Business settings and import-kit door migrations. Set `ownerSponsor.scopes` to those individual MCP scopes. Supply the existing signed owner-status handler, its installation door key, a parameterized native owner SELECT returning the current id and email, and a person lookup applying the supplied SQL guard along with native role and factor checks. Include the guard in the same transaction as each native write. End live rows on native owner transfer, mailbox change and loss of custody. Keep this installation authority out of portable exports and handle its owner identifiers in your erasure inventory.
+
+The Business first adopts the signed policy. Proceed only when the successful response includes `Rer-Agent-Sponsor-Binding: v1`. The opt-in receiver emits this header when an unpaused signed v1 owner revision, eligible native owner and fresh settings state need a binding. A current binding suppresses the hint on renewal. After receiving the hint, the Business requests signed owner status for the installation and checks its challenge, native owner and origin. Once it has established that the current Business owner is the owner who confirmed the adopted revision, it signs a second, purpose-specific ES256 JWS with type `rer-agent-sponsor-binding+jwt` and the status grant's key. Use the status grant as the Authorization bearer on the binding POST. The JSON body has one member, `binding`, containing the second JWS.
+
+| Signed field | Required value |
+| --- | --- |
+| `v`, `iss`, `aud`, `sub` | 1, paired issuer, exact app origin, installation ID |
+| `business`, `seq`, `revision` | Adopted running Business policy |
+| `owner_id` | Business owner subject, matching signed revision `confirmed_by` |
+| `native_owner_id`, `email`, `jti` | Attested native owner ID, configured lowercase owner mailbox, status challenge |
+| `iat`, `exp` | Current integer Unix seconds and expiry within 300 seconds |
+
+A successful request returns HTTP 200 with `bound`, `seq` and `revision`. The consumed challenge identifies the audit row. Duplicate consumption returns 409. A fresh challenge is required after Pause, a sequence change, a custody transfer or a signing-ring change. Repeating native status remains read-only, and a same-sequence renewal retains the binding. A settings singleton takes precedence and prevents new sponsor-only grants, including after Stop. A bound Business bearer still needs its own valid signature, consent, matching owner, email, policy and scopes. The receiver intersects its token scopes with the edition's list. Full Business settings, decisions relay and connected-app consent retain their own authority paths.

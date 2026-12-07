@@ -78,7 +78,10 @@ export async function storeEffectDelivery(rt: Runtime, trust: Trust, raw: Envelo
   const old = head ? JSON.parse(head.authority) : null
   const oldOffer:ReceiverAuthority | undefined = old?.receiver_authority
   if (oldOffer && (!offered || offered.epoch < oldOffer.epoch ||
-      offered.epoch === oldOffer.epoch && head?.seq === value.seq && canonical(oldOffer.bindings) !== canonical(offered.bindings))) return error('policy_stale',409)
+      offered.epoch === oldOffer.epoch && head?.seq === value.seq && canonical(oldOffer.bindings) !== canonical(offered.bindings))) {
+    if (value.paused && head && value.seq > head.seq && value.business === head.business) await holdDowngrade(rt,trust,value)
+    return error('policy_stale',409)
+  }
   const newEpoch = !!offered && (!oldOffer || offered.epoch > oldOffer.epoch)
   const authority = JSON.stringify({document_sha256:revision.document_sha256,signature,identity,...(offered ? {receiver_authority:offered} : {})})
   if (head && (head.business !== value.business || head.installation !== trust.installationId || head.seq > value.seq ||

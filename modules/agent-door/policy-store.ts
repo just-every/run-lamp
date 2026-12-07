@@ -39,7 +39,8 @@ export async function policyState(rt: Runtime): Promise<PolicyState> {
       iat: row?.head_iat ?? null, revoked: current && envelope.revoked || {agents:[],consents:[]} }
   }
   return { revoked: rt.options.trust ? envelope?.revoked ?? { agents: [], consents: [] } : { agents: [], consents: [] }, business: rt.options.trust ? envelope?.business ?? null : null, seq: rt.options.trust ? envelope?.seq ?? null : null,
-    revision: rt.options.trust ? envelope?.revision ?? null : row?.local_revision ?? 0,
+    revision: rt.options.trust ? envelope?.revision ?? null :
+      rt.options.requireLocalPolicy && !row?.local_document ? null : row?.local_revision ?? 0,
     paused: !!rt.options.trust && !!envelope?.paused, localPaused: !!row?.local_paused,
     document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : rt.options.requireLocalPolicy ? null : structuredClone(localDefault),
     expires: rt.options.trust ? envelope?.exp * 1000 || null : null, iat: envelope?.iat ?? null }

@@ -21,7 +21,7 @@ import { savedPrincipal } from './principal.ts'
 
 /** This person request executes once and has an audit separate from the held call. */
 export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], ownerResponse?:NativeOwnerResponse) {
-  const tool = savedTool(rt, saved.tool, saved.args)
+  const tool = savedTool(rt, saved.tool, saved.args, saved.principal)
   const recoverable = !!tool && !tool.readOnly && !!tool.committedResult
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
   row.decision_id = saved.decision_id

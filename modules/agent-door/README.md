@@ -23,6 +23,7 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `POST /mcp` | Discovery, tools, resources, prompts and subscription streams. `paths` can add aliases; the token audience remains the canonical `/mcp` URI. |
 | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` | Canonical MCP resource, trusted authorization server and scopes. |
 | `POST /api/rer/agent-decisions` | Signed Business pull of public decision projections; see the relay wire below. |
+| `POST /api/rer/agent-sponsor-binding` | Opt-in owner binding for a paired manager. See [the signed request and native custody checks](ADOPTING.md#binding-a-paired-manager-to-the-native-owner). |
 | `POST /api/rer/agent-policy` | Signed Business policy envelope; body `{"policy":"<JWS>"}`. |
 | `POST /api/rer/agent-grants` | Installer-issued agent grant; body `{"request":"<JWS>"}` signed by the deployer-set `installer` key ring. Dark without one. |
 | `GET /agents` and `GET /agents/approvals/:id` | Signed-in Agents page and exact pending action. |

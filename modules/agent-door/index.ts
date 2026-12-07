@@ -12,6 +12,7 @@ import { revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
 import { NATIVE_APPROVAL_READ_PATH, relayNativeApproval } from './native-approval-wire.ts'
+import { advertiseOwnerBinding, bindOwner, OWNER_SPONSOR_BINDING_PATH } from './bind-owner.ts'
 import { policyAdoptedData } from './policy-event.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
 
@@ -50,10 +51,12 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
       if (path === NATIVE_APPROVAL_READ_PATH) return relayNativeApproval(rt, request)
+      if (path === OWNER_SPONSOR_BINDING_PATH) return bindOwner(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)
       if (path === '/api/rer/agent-policy') {
         const response = await adoptPolicy(rt, request)
         if (response.ok) {
+          await advertiseOwnerBinding(rt, response)
           const state = await policyState(rt)
           await appendEvents(rt, [{ type: 'policy.adopted', uri: `${options.origin}/agents/policy/${state.seq}`, actor: { kind: 'business' }, data: await policyAdoptedData(state) }])
         }

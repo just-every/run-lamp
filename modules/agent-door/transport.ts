@@ -11,7 +11,7 @@ import { policyRefusal, policyState } from './policy-store.ts'
 import { answered } from './policy/document.ts'
 import { decidePolicy } from './audit.ts'
 import { callTool } from './pipeline.ts'
-import { resourceTool } from './resource-tool.ts'
+import { resourceAdmissionScope, resourceTool } from './resource-tool.ts'
 import { describeTool } from './registry.ts'
 import { subscriptions } from './subscriptions.ts'
 import { advertisesNativeApprovalRead, callNativeApprovalRead, NATIVE_APPROVAL_READ_TOOL, nativeApprovalReadTool } from './native-approval-wire.ts'
@@ -46,6 +46,8 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   if (capacity === 'revoked' && (rpc.method !== 'tools/call' || approvalRead)) return rpcError(rpc.id, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   if (typeof capacity === 'number') return rpcError(rpc.id, -32000, 'Capacity exceeded', 429, { code: 'rate_limited' }, { 'retry-after': String(capacity) })
   if (rpc.id === undefined) return new Response(null, { status: 202 })
+  if (principal.ownerSponsor && (approvalRead || ['prompts/get', 'subscriptions/listen'].includes(rpc.method)))
+    return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' })
   if (approvalRead) return callNativeApprovalRead(rt, request, rpc, principal)
   const params = rpc.params ?? {}, meta = metaOf(rpc)
   if (rpc.method === 'tools/call') {
@@ -64,7 +66,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     }
     const visible = policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && (effects
       ? tool.effectPolicy?.surfaces.some(id => state.effectAdoption?.surfaces.includes(id) && (!principal.grant?.receiver || principal.grant.receiver.effects.some(effect => effect.surface === id))) && grantMatchesPolicy(state,principal) && principal.grant?.installation === rt.options.trust?.installationId && principal.scopes.includes(tool.scope)
-      : (!rt.options.scopedToolDiscovery || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))))
+      : (!(rt.options.scopedToolDiscovery || principal.ownerSponsor) || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))))
     const tools = [...visible.map(describeTool), ...(advertisesNativeApprovalRead(rt, request, state, principal, visible) ? [nativeApprovalReadTool] : [])]
       .sort((a, b) => a.name.localeCompare(b.name))
     return rpcResult(rpc, { ...cache, tools })
@@ -79,15 +81,19 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
       .filter(resource => !usesEffects(state) || grantMatchesPolicy(state,principal) &&
         !!resource.effectSurface && state.effectAdoption?.surfaces.includes(resource.effectSurface) &&
         (!principal.grant?.receiver || principal.grant.receiver.effects.some(effect => effect.surface === resource.effectSurface)))
-      .filter(({ scope, localDiscoveryScope }) => (!scope || principal.scopes.includes(scope)) &&
-        (principal.source !== 'local' || !localDiscoveryScope || principal.scopes.includes(localDiscoveryScope)))
+      .filter(resource => {
+        const scope = resourceAdmissionScope(resource, usesEffects(state)), local = resource.localDiscoveryScope
+        return (scope ? principal.scopes.includes(scope) : !principal.ownerSponsor) &&
+          (!usesEffects(state) || !!resource.scope || principal.source === 'local') &&
+          (principal.source !== 'local' || !local || principal.scopes.includes(local))
+      })
       .sort((a, b) => a.uriTemplate.localeCompare(b.uriTemplate))
       .map(({ read: _read, classify: _classify, classes: _classes, scope: _scope, localDiscoveryScope: _localScope, effectSurface: _surface, ...resource }) => resource)
     return rpcResult(rpc, { ...cache, resourceTemplates })
   }
-  if (rpc.method === 'prompts/list') return rpcResult(rpc, { ...cache, prompts: usesEffects(state) || !offers(rt.options.capabilities, 'prompts') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.prompts ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(({ messages: _messages, ...prompt }) => prompt) })
+  if (rpc.method === 'prompts/list') return rpcResult(rpc, { ...cache, prompts: principal.ownerSponsor || usesEffects(state) || !offers(rt.options.capabilities, 'prompts') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.prompts ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(({ messages: _messages, ...prompt }) => prompt) })
   if (rpc.method === 'resources/read') {
-    const uri = String(params.uri ?? ''), resource = resourceTool(rt, uri)
+    const uri = String(params.uri ?? ''), resource = resourceTool(rt, uri, principal)
     const answer = await callTool(rt, 'resources/read', { uri }, principal, 'mcp', meta.traceparent, resource, params.requestState)
     if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
     if (['resource_unavailable', 'tool_not_found'].includes(answer.result.code ?? '')) return rpcError(rpc.id, -32602, 'Resource unavailable', 200, { code: answer.result.code })

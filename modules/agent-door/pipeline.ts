@@ -41,6 +41,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (optional && !offers(rt.options.capabilities, optional)) return refuse('capability_not_declared', { capability: optional })
     const tool = resourceTool ?? rt.tools.find(tool => tool.name === name && (door !== 'mcp' || tool.exposure !== 'invoke'))
     if (!tool) { status = 400; return refuse('tool_not_found') }
+    if (principal.ownerSponsor && !tool.scope) { status = 403; return refuse('insufficient_scope') }
     recoverable = !tool.readOnly && !!tool.committedResult
     if (tool.authority === 'none') row.authority = 'none'
     const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : null
@@ -177,7 +178,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     const admission = await acquireDecision(rt, row.id)
     locked = !!admission
     if (!locked) return refuse('decision_busy')
-    if (admission === 'waited' || usesEffects(state) || recoverable && completed) {
+    if (admission === 'waited' || usesEffects(state) || principal.ownerSponsor || recoverable && completed) {
       // Keep the early refusal/target order above. Waiting has acquired nothing
       // until now: refresh admission evidence, without replaying native targets,
       // continuation resolvers, or an action that may already have committed.

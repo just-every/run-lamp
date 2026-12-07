@@ -15,7 +15,7 @@ export interface EffectGrant {
   subject: string; email: string; issuer: string; audience: string; business: string; installation: string
   expires: number; seq: number; revision: number; policyDigest: string; catalogue: 'rer-agent-classes/1' | 'rer-agent-classes/2'
 }
-export interface Principal { installerGrantId?: string; grant?: EffectGrant; person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
+export interface Principal { ownerSponsor?: string; installerGrantId?: string; grant?: EffectGrant; person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
 export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
@@ -32,6 +32,8 @@ export interface PreparedBy { agent: { id: string; name: string }; for: { id: st
 export type EventActor = ({ kind: 'agent' } & PreparedBy) | { kind: 'person'; person: { id: string; name: string } } | { kind: 'business' }
 export interface AgentEvent { id: string; type: string; uri: string; actor: EventActor; at: string; [key: string]: unknown }
 export interface ToolContext {
+  /** Native writes under an attested sponsor include this live SELECT in their transaction. */
+  readonly ownerSponsorGuard?: import('./owner-sponsor.ts').SponsorGuard
   readonly grant?: Readonly<EffectGrant>
   readonly db: D1Database
   readonly person: Readonly<Person>; readonly agent: Readonly<Agent>
@@ -89,7 +91,7 @@ export interface ToolDefinition {
   widens?: false; narrowing?: { effect: 'revoke' | 'narrow'; target: string | string[] }
   untrusted?: boolean
 }
-export type ResourceContext = Principal & { db: D1Database }
+export type ResourceContext = Principal & Pick<ToolContext, 'ownerSponsorGuard'> & { db: D1Database }
 export interface ResourceDefinition {
   uriTemplate: string; name: string; description?: string; mimeType?: string; scope?: string; classes: ClassId[]
   /** Stable qualified surface for a side-effect-free native resource read. */
@@ -134,6 +136,7 @@ export interface AgentDoorOptions {
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
+  ownerSponsor?: import('./owner-sponsor.ts').OwnerSponsorOptions
   effectAuthority?(business: string, installation: string): Promise<{owner: string; receiverOwnerId?: string; guard: import('./effect-types.ts').EffectGuard} | null>
   receiverQualification?: import('./receiver-qualification.ts').ReceiverQualification
   /** This edition already uses the rerg_ format for its own registered keys. Only applies without a Base installer. */
