@@ -135,6 +135,7 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
     log: (limit = 100) => repository.log(limit),
     /** Queue each committed post once, then send whatever is due. */
     async dispatchPending(limit = 25) {
+      await repository.suppressUnattributedQueued(Date.now());
       if (options.effectsPaused || options.unavailable) return;
       const origin = await options.publicOrigin();
       await repository.markQueued();

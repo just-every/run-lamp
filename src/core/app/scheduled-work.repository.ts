@@ -3,6 +3,8 @@ import { lampServerExtensions } from "../../ext/index.server";
 import { defaultUpdateDuePolicy, defaultIncidentEscalationPolicy } from "../features/incidents/policies";
 import { HELD_SORRY_DAYS } from "../features/statuspage-import/held-sorry";
 import { heldOperatorAlertSql } from "../features/deliveries/mail-off";
+import { operatorChannelDelivery } from "../features/channels/repository";
+import { beforePublicationPolicy } from "../features/deliveries/agent-dispatch";
 
 const DAY_MS = 24 * 60 * 60_000;
 const REFRESH_MS = 5 * 60_000;
@@ -88,6 +90,8 @@ const dueSql = `
       OR EXISTS(SELECT 1 FROM subscriber_channel_posts WHERE enqueued_at IS NULL)
       OR EXISTS(SELECT 1 FROM channel_subscriber_events WHERE enqueued_at IS NULL)
       OR EXISTS(SELECT 1 FROM integration_deliveries WHERE namespace='lamp-channels' AND state='queued' AND next_at<=?1)
+      OR (NOT ${beforePublicationPolicy} AND EXISTS(SELECT 1 FROM integration_deliveries i
+        WHERE i.namespace='lamp-channels' AND i.state='queued' AND i.next_at>?1 AND NOT ${operatorChannelDelivery("i")}))
       OR EXISTS(SELECT 1 FROM integration_deliveries WHERE namespace='lamp-channels' AND state='sending' AND claim_until<=?1)) AS channels,
     (EXISTS(SELECT 1 FROM social_posts WHERE enqueued_at IS NULL)
       OR EXISTS(SELECT 1 FROM integration_deliveries WHERE namespace='lamp-social' AND state='queued' AND next_at<=?1)

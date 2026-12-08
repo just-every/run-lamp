@@ -776,7 +776,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "0a3994d0a7c7f41c9ccc2d4e3f5248e7fa8f473c295061b14e59cee1f6711471",
+      "sha256": "230add530e82765bac8267531735f42ae455e94362e766a86f70913b3dd2ca96",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -1217,6 +1217,10 @@
     },
     "migrations/core/0107_publication_policy_floor.sql": {
       "sha256": "1d3fea3e75c9052600b03299ac467c6d4f68aafc52224f0537a1c64b0d97b8a9",
+      "executable": false
+    },
+    "migrations/core/0108_legacy_maintenance_timers.sql": {
+      "sha256": "ddf75727721b5e5d197cc6af8bf945eaff64df462321624dc4d6ea7635938272",
       "executable": false
     },
     "migrations/ext/0001_statuspage_page_settings.sql": {
@@ -3284,7 +3288,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1b43dd2d112abd9c398c47c0101e85beda5cf7e8683b0fc89aa8fa825a644e69",
+      "sha256": "8baa4aaeee97b5ddffd60f0281fa5fdc141a81cf47a54484b24d125b5ec17ea4",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -4044,7 +4048,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "bb224c459b79da9833c9f4a824cb39a16cbbed08d8a5013154a9821069cb080c",
+      "sha256": "ed8791a9174a83d0d4564dd9488d190f8e72b102c9150648aa4e9c4ea750ccd0",
       "executable": false
     },
     "RELEASE.md": {
@@ -5700,7 +5704,7 @@
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "f361d75a7090bc426b1d2ac558bd6defef0fa807957c43817391aebaaa95c87a",
+      "sha256": "a92d24122e8b38b3cda7eb4dc1a462125e8fb273e326e55a6b6428aed73bdf1f",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -5844,7 +5848,7 @@
       "executable": false
     },
     "src/core/features/channels/repository.ts": {
-      "sha256": "f588c585b51e24365b78007c62f42e45b21f7007aff4716296175311106c49bc",
+      "sha256": "2d101f50b3a60275f4e5ab2b6291eb30d927e163445ed043b21c744645b6957a",
       "executable": false
     },
     "src/core/features/channels/routes.ts": {
@@ -5856,7 +5860,7 @@
       "executable": false
     },
     "src/core/features/channels/service.ts": {
-      "sha256": "e6c4aaa1831a96351180cfdd81e19b0748ce82b96f69776bb1bbc34f9797e27c",
+      "sha256": "4a9a75d20b3b40908cec435dadd070904dee1c98e045c2b2ad7dec46a5766288",
       "executable": false
     },
     "src/core/features/channels/slack-message.ts": {
@@ -6712,7 +6716,7 @@
       "executable": false
     },
     "src/core/features/maintenance/repository.ts": {
-      "sha256": "e78a05d1aca596c861de07ad10f643dbb51cd203dc897cdcbd4c800093035f12",
+      "sha256": "8ba7aae067ff964bc39dced56e83d66ec159cdf3fa108db265a6caaa0dcffb74",
       "executable": false
     },
     "src/core/features/maintenance/routes.ts": {
@@ -8176,7 +8180,7 @@
       "executable": false
     },
     "src/core/features/subscribers/chat.repository.ts": {
-      "sha256": "8237e8b4c48e8b182c67334808157f111869af0746622cd5a177a8efa1fd47fc",
+      "sha256": "74300118df71ffbb068421f2fb40c173e9699d5e75c042b4512a6bf411bcaa9e",
       "executable": false
     },
     "src/core/features/subscribers/csv.ts": {
@@ -9796,7 +9800,7 @@
       "executable": false
     },
     "tests/e2e/channels-and-presets.test.mjs": {
-      "sha256": "6764c0f9109c211af1ac60739a540e534e06449da01bc71c7aa496b10f8e56a2",
+      "sha256": "594936927fa4490097053cc45812b9b9e6bdda7e5e615e48800a7f11da1dcaf5",
       "executable": false
     },
     "tests/e2e/cutover-browser.test.mjs": {
@@ -10511,6 +10515,10 @@
       "sha256": "5b34123985020d99e8b2db060ac02c85a85fb10c27fed5786e53ceb597e2c73c",
       "executable": false
     },
+    "tests/e2e/maintenance-upgrade.test.mjs": {
+      "sha256": "6e51912fd9a74122bbba3b91507432e18633f65d45ea83f7ca8f7bafe013a92b",
+      "executable": false
+    },
     "tests/e2e/owned-process-group.mjs": {
       "sha256": "993f19e3e2c73df598cb8b39a7c78bbb63314a2f943ee661c66d75fe873ffc67",
       "executable": false
@@ -11017,6 +11025,10 @@
     },
     "tests/fixtures/instatus/small/instatus-summary.json": {
       "sha256": "21a6dae2211123474cef73f44635aabdca7c2adf088bd1ca7bd1395ddc7572d7",
+      "executable": false
+    },
+    "tests/fixtures/legacy-maintenance.sql": {
+      "sha256": "531e2c16e782a93e587f7cf9f4a5af0fc5956fd985cea2112e220b931cc6e8d6",
       "executable": false
     },
     "tests/fixtures/operations/jsm-create.json": {

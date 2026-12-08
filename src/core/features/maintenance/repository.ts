@@ -54,7 +54,7 @@ export interface MaintenanceRepository {
 export function createMaintenanceRepository(binding: D1Database): MaintenanceRepository {
   const database = createDatabase(binding);
   // A timer may only inherit an explicitly operator-authorized schedule.
-  const operatorSchedule = (window: string) => `COALESCE((SELECT n.operator_publication FROM maintenance_notices n
+  const operatorSchedule = (window: string) => `COALESCE((SELECT (n.operator_publication OR n.legacy_operator_timer) FROM maintenance_notices n
     WHERE n.maintenance_id=${window} AND n.kind IN ('scheduled','rescheduled')
     ORDER BY n.created_at DESC,n.id DESC LIMIT 1),0)`;
   const beforeAdoption = "NOT EXISTS(SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)";
