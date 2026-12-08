@@ -90,17 +90,19 @@ async function settle() { for (let round = 0; round < 40; round += 1) { await ne
  * chat insert, after the update and first post have entered the D1 batch. */
 async function channelPublicationFlow(t) {
   const requests = [];
+  let rateLimited = false;
   const fixture = await openFollowUpsRuntime({ providerEdge: async request => {
     if (![SLACK_A, SLACK_B, new URL(TEAMS).href].includes(request.url)) return;
     assert.equal(request.method, "POST");
     requests.push({ url: request.url, body: await request.text() });
+    if (rateLimited) return new Response(null, { status: 429, headers: { "retry-after": "600" } });
     return new URL(request.url).hostname === "hooks.slack.com" ? new Response("ok") : new Response(null, { status: 202 });
   } });
   const { api, post, db } = fixture;
   const rows = async query => (await db.prepare(query).all()).results;
   const updates = () => rows("SELECT * FROM incident_updates ORDER BY id");
   const posts = () => rows("SELECT * FROM delivery_channel_posts ORDER BY id");
-  const tick = async () => assert.equal((await (await fixture.runtime.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: Date.now() })).outcome, "ok");
+  const tick = async (at = Date.now()) => assert.equal((await (await fixture.runtime.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: at })).outcome, "ok");
   const readIncident = async id => {
     const result = await api(`/api/app/incidents/${id}`);
     assert.equal(result.status, 200, result.text);
@@ -124,7 +126,7 @@ async function channelPublicationFlow(t) {
     }
     const destinations = [];
     for (const input of [
-      { kind: "slack", name: "Synthetic Lamp payments", url: SLACK_A, componentIds: [targets[0].id] },
+      { kind: "slack", name: "Synthetic Lamp payments", url: SLACK_A, componentIds: [targets[0].id], operatorAlerts: true },
       { kind: "teams", name: "Synthetic Lamp all components", url: TEAMS, componentIds: [] },
       { kind: "slack", name: "Synthetic Lamp search only", url: SLACK_B, componentIds: [targets[1].id] },
     ]) {
@@ -202,6 +204,62 @@ async function channelPublicationFlow(t) {
     assert.deepEqual(await posts(), committedPosts, "a persisted backdated update with chat selected creates no post");
     assert.deepEqual(requests, committedRequests, "the backdated publication and later delivery passes reach no chat receiver");
     t.diagnostic("PROBE NOTIFY-012 retroactive silence: POST a distinct saved draft with chat selected and the earlier publication timestamp -> 200, isRetroactive=true, 3 updates; complete 4-post inventory and 4 receiver requests unchanged.");
+
+    const liveIncident = await post("/api/app/incidents", {
+      title: "Payment processing delays", components: [{ componentId: targets[0].id, state: "Partially unavailable", relationship: "Primary" }],
+    });
+    assert.equal(liveIncident.status, 201, liveIncident.text);
+    const liveId = liveIncident.body.incident.id;
+    const livePath = `/api/app/incidents/${liveId}/publish`;
+    rateLimited = true;
+    await save(liveId, "Synthetic Lamp retained publication awaiting retries");
+    const legacy = await post(livePath, { channels: ["chat"] });
+    assert.equal(legacy.status, 200, legacy.text);
+    const legacyId = legacy.body.update.id;
+    const publicationDeliveries = async updateId => (await db.prepare(`SELECT i.id,i.state,i.attempts,i.next_at
+      FROM integration_deliveries i JOIN channel_posts p ON p.id=i.id
+      WHERE i.namespace='lamp-channels' AND p.incident_update_id=? ORDER BY i.id`).bind(updateId).all()).results;
+    const futureRetries = updateId => eventuallyFollowUp(() => publicationDeliveries(updateId), entries => entries.length === 2 &&
+      entries.every(row => row.state === "queued" && row.attempts === 1 && row.next_at > Date.now()), "Slack and Teams have future retries");
+    await tick();
+    const legacyRetries = await futureRetries(legacyId);
+    const authorizedDetails = "Synthetic Lamp attributed publication awaiting retries";
+    await save(liveId, authorizedDetails);
+    const authorized = await post(livePath, { channels: ["chat"] });
+    assert.equal(authorized.status, 200, authorized.text);
+    const authorizedId = authorized.body.update.id;
+    await tick();
+    const authorizedRetries = await futureRetries(authorizedId);
+    await tick();
+    await eventuallyFollowUp(() => rows("SELECT id FROM channel_posts WHERE enqueued_at IS NULL"), entries => entries.length === 0,
+      "every committed post is already marked enqueued before adoption");
+    const attempts = () => rows("SELECT * FROM integration_attempts WHERE namespace='lamp-channels' ORDER BY delivery_id,number");
+    const beforeSuppression = await attempts();
+    const beforeSuppressionRequests = [...requests];
+    // Recreate a restored pre-attribution publication with only future retries.
+    await db.batch([
+      db.prepare("UPDATE audit_entries SET payload_json=json_remove(payload_json,'$.publicationOrigin') WHERE id=?").bind(`${legacyId}-audit`),
+      db.prepare("INSERT INTO agent_door_effect_head VALUES (1,'synthetic-business','synthetic-installation',2,2,'{}',1)"),
+    ]);
+    rateLimited = false;
+    await Promise.all([tick(), tick()]);
+    await eventuallyFollowUp(() => publicationDeliveries(legacyId), entries => entries.length === 2 &&
+      entries.every(row => row.state === "rejected"), "both retained retries become terminal after adoption");
+    assert.deepEqual(await rows(`SELECT delivery_id AS id, json_extract(outcome,'$.code') AS code
+      FROM integration_resolutions WHERE namespace='lamp-channels' ORDER BY delivery_id`),
+    legacyRetries.map(row => ({ id: row.id, code: "publication_policy" })), "overlapping sweeps record each suppression once");
+    assert.deepEqual(await attempts(), beforeSuppression, "policy suppression records no provider attempt");
+    assert.deepEqual(await publicationDeliveries(authorizedId), authorizedRetries, "attributed retries keep their provider schedule");
+    assert.deepEqual(requests, beforeSuppressionRequests, "the sweep sends no future retry");
+
+    await db.batch(authorizedRetries.map(row => db.prepare("UPDATE integration_deliveries SET next_at=? WHERE namespace='lamp-channels' AND id=?").bind(Date.now() - 1, row.id)));
+    await tick();
+    await eventuallyFollowUp(() => requests.slice(beforeSuppressionRequests.length), entries => entries.length === 2 &&
+      entries.every(row => row.body.includes(authorizedDetails)), "both authorized retries reach their providers after adoption");
+    await tick(new Date(authorized.body.update.nextUpdateAt).getTime());
+    await eventuallyFollowUp(() => rows(`SELECT state FROM integration_deliveries
+      WHERE namespace='lamp-channels' AND json_extract(envelope,'$.event')='operator.alert'`),
+    entries => entries.length > 0 && entries.every(row => row.state === "accepted"), "opted-in Slack receives the private update alert after adoption");
   } finally { await fixture.close(); }
 }
 

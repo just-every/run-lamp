@@ -10,8 +10,10 @@ import { lampBusinessSettings } from './business-settings.ts';
 import { catalogueTools } from './catalogue.ts';
 import { incidentTools } from './incidents.ts';
 import { businessSettingsPath } from './paths.ts';
+import { lampEffectAuthority } from './effect-authority.ts';
 import { lampAgentPeople } from './people.ts';
 import { boundedPolicyRequest } from './policy-request.ts';
+import { lampReceiverQualification } from './receiver-qualification.ts';
 
 export async function lampAgentResponse(
   request: Request, bindings: AppBindings, runtime: ReturnType<typeof createApp>, execution: ExecutionContext,
@@ -36,11 +38,13 @@ export async function lampAgentResponse(
   };
   const door = createAgentDoor({
     db: bindings.DB, origin, trust, seed: 'lamp', name: 'Lamp', specialist: 'incident-communicator',
-    capabilities: CORE_CAPABILITIES,
+    capabilities: CORE_CAPABILITIES, scopedToolDiscovery: true, nativeApprovalRead: ["lamp.incidents.discard"],
     ...(bindings.SESSION_SECRET ? { erasure: {
       secret: bindings.SESSION_SECRET,
       fenced: (_name, _args, ctx) => agentSponsorErased(bindings.DB, ctx.person.id),
     } } : {}),
+    effectAuthority: lampEffectAuthority(bindings.DB, trust),
+    receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
     tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, work => execution.waitUntil(work))],
     async currentScopes({ person }) {

@@ -140,6 +140,10 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
         const link=new URL(delivery.kind==='maintenance-notice'?`/maintenance/${delivery.maintenanceReference}`:`/incidents/${delivery.reference}`,origin).href;
         const text=delivery.kind==='maintenance-notice'?`${pageName}: ${delivery.body??''}`:delivery.kind==='incident-report'?`${pageName}: ${delivery.title??''}. ${delivery.reportSummary??''} ${delivery.reportTimeline??''} ${delivery.reportCause??''} ${delivery.reportRemediation??''}`:`${pageName}: ${delivery.title??''}. ${delivery.wording??''}`;
         try {
+          if (!await repository.maySend(delivery)) {
+            await repository.suppress(delivery.id,nowIso());
+            continue;
+          }
           const sid=await send(delivery.destination,renderSmsMessage(text,link),new URL('/api/public/sms/status',origin).href);
           await repository.accepted(delivery.id,sid,nowIso());
         } catch(cause) { await repository.failed(delivery.id,nowIso()); throw cause; }

@@ -69,6 +69,9 @@ export function createOperatorRepository(db: D1Database) {
         // Base's statements are compiled from a snapshot and must only run
         // inside this exact native deletion transaction.
         db.prepare("INSERT INTO rer_portability_guard(value) SELECT 0 WHERE NOT " + witnessed).bind(...witness),
+        db.prepare(`UPDATE agent_door_receiver_qualifications
+          SET business_id='', installation_id='', seed='', scope='', statement_json='{}', withdrawn_at=COALESCE(withdrawn_at,?)
+          WHERE json_extract(statement_json,'$.native_owner_id')=? AND ${witnessed}`).bind(now, id, ...witness),
         ...agentArtifacts,
       ]).catch((cause: unknown) => {
         if (cause instanceof Error && /CHECK constraint failed: value\s*=\s*1/.test(cause.message)) throw new AuthError('authority_changed', 409);

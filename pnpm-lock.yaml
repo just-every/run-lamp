@@ -10,6 +10,9 @@ overrides:
   source-map-js@<1.2.2: 1.2.2
 
 patchedDependencies:
+  miniflare@5.20260907.0-alpha:
+    hash: 9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb
+    path: patches/miniflare@5.20260907.0-alpha.patch
   picomatch@4.0.7:
     hash: 35fffafb79237d89b70c8e8cff0df4f4b156c76868f839e89accecdecc4da33b
     path: patches/picomatch@4.0.7.patch
@@ -1901,7 +1904,7 @@ snapshots:
   '@cloudflare/vite-plugin@1.54.5(@types/node@22.19.17)(vite@8.2.4(@types/node@22.19.17)(esbuild@0.28.1)(jiti@2.7.0))(wrangler@4.129.1(@cloudflare/workers-types@5.20260908.1)(@types/node@22.19.17))':
     dependencies:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260907.1)
-      miniflare: 5.20260907.0-alpha(@types/node@22.19.17)
+      miniflare: 5.20260907.0-alpha(patch_hash=9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb)(@types/node@22.19.17)
       unenv: 2.0.0-rc.24
       vite: 8.2.4(@types/node@22.19.17)(esbuild@0.28.1)(jiti@2.7.0)
       workerd: 1.20260907.1
@@ -2945,7 +2948,7 @@ snapshots:
 
   mdn-data@2.27.1: {}
 
-  miniflare@5.20260907.0-alpha(@types/node@22.19.17):
+  miniflare@5.20260907.0-alpha(patch_hash=9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb)(@types/node@22.19.17):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       sharp: 0.35.5(@types/node@22.19.17)
@@ -3167,7 +3170,7 @@ snapshots:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260907.1)
       blake3-wasm: 2.1.5
       esbuild: 0.28.1
-      miniflare: 5.20260907.0-alpha(@types/node@22.19.17)
+      miniflare: 5.20260907.0-alpha(patch_hash=9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb)(@types/node@22.19.17)
       path-to-regexp: 6.3.0
       unenv: 2.0.0-rc.24
       workerd: 1.20260907.1

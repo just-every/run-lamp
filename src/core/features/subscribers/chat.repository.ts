@@ -1,4 +1,5 @@
 import { createUlid } from "../../shared/ids";
+import { channelPublicationSuppressed } from "../channels/repository";
 
 export interface ChatSubscriptionInput {
   id: string; kind: "slack" | "teams"; name: string; sealedUrl: string; host: string; destination: string;
@@ -53,10 +54,10 @@ export function createChatSubscriptionRepository(db: D1Database) {
     },
     async deactivateFailing(now: string) {
       const ids=(await db.prepare(`SELECT s.id FROM subscriber_directory s WHERE s.channel IN ('slack','teams') AND s.state='active'
-        AND (SELECT count(*) FROM (SELECT d.state FROM integration_deliveries d WHERE d.namespace='lamp-channels'
-          AND json_extract(d.envelope,'$.destinationId')=s.id ORDER BY d.created_at DESC,d.id DESC LIMIT 10))=10
-        AND NOT EXISTS(SELECT 1 FROM (SELECT d.state FROM integration_deliveries d WHERE d.namespace='lamp-channels'
-          AND json_extract(d.envelope,'$.destinationId')=s.id ORDER BY d.created_at DESC,d.id DESC LIMIT 10) recent WHERE recent.state<>'rejected')`).all<{id:string}>()).results;
+        AND (SELECT count(*)=10 AND sum(state='rejected')=10 FROM (
+          SELECT d.state FROM integration_deliveries d WHERE d.namespace='lamp-channels'
+            AND json_extract(d.envelope,'$.destinationId')=s.id AND NOT ${channelPublicationSuppressed("d")}
+          ORDER BY d.created_at DESC,d.id DESC LIMIT 10))`).all<{id:string}>()).results;
       for(const {id} of ids)await db.batch([
         db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='10 consecutive webhook failures',deactivated_at=?,updated_at=? WHERE id=? AND state='active'").bind(now,now,id),
         db.prepare("UPDATE subscriber_tokens SET revoked_at=?,updated_at=? WHERE subscriber_id=? AND revoked_at IS NULL").bind(now,now,id),

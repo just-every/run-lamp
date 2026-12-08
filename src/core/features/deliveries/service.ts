@@ -30,6 +30,8 @@ const PROVIDER_CALLBACK_CLAIM_MS = 5 * 60 * 1000;
 // Three callback leases: a callback no send of ours has claimed by then leaves the minute sweep.
 const UNMATCHED_PROVIDER_CALLBACK_MS = 3 * PROVIDER_CALLBACK_CLAIM_MS;
 
+class TransportAuthorityUnavailable extends Error {}
+
 type FrozenMailPayload = MailMessage & { frozenAt: string };
 
 export interface DeliveriesService {
@@ -108,7 +110,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { subscriberTransportAuthority?: (delivery: DispatchableDelivery, destination: string) => Promise<boolean>; operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -209,6 +211,19 @@ export function createDeliveriesService(
     await repository.markOutcome(delivery.id, "queued", null, timestamp);
   }
 
+  async function maySend(delivery: DispatchableDelivery, destination: string) {
+    try {
+      if (await options.subscriberTransportAuthority?.(delivery, destination)) return true;
+      const at = nowIso();
+      await repository.markOutcome(delivery.id, "suppressed", at, at);
+      return false;
+    } catch {
+      // Evidence outages leave the row queued. They cannot trigger delivery
+      // failure mail to a subscriber, account contact or operator.
+      throw new TransportAuthorityUnavailable("Subscriber dispatch authority is unavailable.");
+    }
+  }
+
   async function sendEmail(delivery: DispatchableDelivery, origin: string) {
     // MAIL_RECIPIENTS=subscribers: subscriber mail goes to the relay's subscriber door, which mails only confirmed
     // addresses and adds its own unsubscribe link (header with one-click, and footer).
@@ -257,6 +272,7 @@ export function createDeliveriesService(
     }
     if (Date.now() - new Date(envelope.frozenAt).getTime() >= RESEND_IDEMPOTENCY_WINDOW_MS) throw permanentDeliveryError("The mail provider idempotency window expired before delivery could be confirmed.");
     const { frozenAt: _frozenAt, ...messageInput } = envelope;
+    if (!await maySend(delivery, envelope.to)) return;
     let message;
     try { message = await mail.send(messageInput); }
     catch (error) {
@@ -307,6 +323,7 @@ export function createDeliveriesService(
     const body = JSON.stringify(payload);
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = (await Promise.all(secrets.map(async (secret) => `v1=${await hmacSha256(secret, `${delivery.id}.${timestamp}.${body}`)}`))).join(" ");
+    if (!await maySend(delivery, delivery.destination)) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
@@ -458,8 +475,9 @@ export function createDeliveriesService(
         return;
       }
       try {
+        if (!await maySend(delivery, delivery.destination)) return;
         if (delivery.channel === "email") await sendEmail(delivery, origin); else await sendWebhook(delivery, origin);
-      } catch (error) { await recordFailure(delivery, error); throw error; }
+      } catch (error) { if (!(error instanceof TransportAuthorityUnavailable)) await recordFailure(delivery, error); throw error; }
       finally { await repository.releaseDeliveryClaim(deliveryId); }
     },
     async handleProviderEvent(input) {

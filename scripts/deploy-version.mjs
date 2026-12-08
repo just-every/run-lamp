@@ -22,7 +22,11 @@ import { wrangler } from "./checkout-wrangler.mjs";
  * a Worker version that is not yet deployed, and activates exactly that version through Base's
  * native-version steps, which journal the change and keep rer's ownership record. Routes, the
  * custom domain, cron, queue consumer, workers.dev setting, held secrets, Business pairing and
- * import setting stay as they are. A put-back names the recorded version to serve. */
+ * import setting stay as they are. A put-back names the recorded version to serve.
+ *
+ * One pairing change crosses this path: the first Business trust (all five settings `app.pair`
+ * returns) applied to a version that holds none of them, and the named put-back across it. Every
+ * other trust difference, a partial set or a replaced Business, needs the standard deploy. */
 
 const HEALTH_WAIT_MS = 180_000;
 
@@ -73,9 +77,15 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
     install: `Install it with rer deploy --environment ${config.environment}, or run ${command} from the checkout that installed it.`,
   };
   const pairing = ownerPairingVars(config);
-  const wrongPairing = (version, names) => Object.assign(new Error(`Worker ${target.worker} version ${version.versionId} has different installed pairing or import settings (${names.join(", ")}). Use matching deployment settings and a version that preserves them. Change these settings with the standard rer deploy.`), { code: "wrong-installation" });
-  // Check the serving version before preparation and each candidate before activation.
-  const check = (version, serving) => {
+  // The trust is one unit: an input holding all five settings may meet a version that holds none.
+  const fullTrust = pairedBindings.every(name => pairing[name] !== undefined);
+  const unpaired = version => !version.bindings.some(row => pairedBindings.includes(row.name));
+  const wrongPairing = (version, names) => Object.assign(new Error(`Worker ${target.worker} version ${version.versionId} has different installed pairing or import settings (${names.join(", ")}). Use matching deployment settings and a version that preserves them. A version-only update and its put-back cross only a first Business trust, all five of ${pairedBindings.join(", ")}, on a version that holds none; change any other pairing or import setting with the standard rer deploy.`), { code: "wrong-installation" });
+  // Check the serving version before preparation and each candidate before activation. A version
+  // without trust passes under a full trust input (`initial`): the serving version an update pairs,
+  // and either side of a put-back across that pairing. An updated candidate must hold the trust.
+  let trustChange; // "applied" or "removed" once a candidate crosses the first trust
+  const check = (version, serving, { initial = true } = {}) => {
     const expected = { DB: recorded?.id, LAMP_APP_HOST: config.appHost, LAMP_PAGE_HOST: config.pageHost };
     const found = { DB: version.bindings.find(row => row.type === "d1" && row.name === "DB")?.id, LAMP_APP_HOST: versionText(version, "LAMP_APP_HOST"), LAMP_PAGE_HOST: versionText(version, "LAMP_PAGE_HOST") };
     const wrong = Object.keys(expected).filter(name => !expected[name] || found[name] !== expected[name]);
@@ -84,7 +94,8 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
       const binding = version.bindings.find(row => row.name === name);
       return binding ? binding.type !== "plain_text" || typeof binding.text !== "string" || binding.text !== pairing[name] : pairing[name] !== undefined;
     });
-    if (wrongTrust.length) throw wrongPairing(version, wrongTrust);
+    if (wrongTrust.length && !(initial && fullTrust && unpaired(version))) throw wrongPairing(version, wrongTrust);
+    if (serving) trustChange = unpaired(version) === unpaired(serving) ? undefined : unpaired(version) ? "removed" : "applied";
     const door = version.bindings.find(row => row.name === importDoor);
     const held = door?.text;
     if ((door && (door.type !== "plain_text" || (held !== "on" && held !== "off")))
@@ -111,7 +122,7 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
     receipt = await nativeVersionUpdate({
       ...base, fingerprint: identity.fingerprint, receipt: { origin: target.origin, source: { sha: identity.source } },
       check: (version, serving) => {
-        if (check(version, serving) !== deployment.importDoor) throw wrongPairing(version, [importDoor]);
+        if (check(version, serving, { initial: !serving }) !== deployment.importDoor) throw wrongPairing(version, [importDoor]);
       },
       prepare: async () => {
         const count = applyShippedMigrations(wrangler, "wrangler.toml");
@@ -124,5 +135,5 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
   const served = { source: receipt.source.sha, fingerprint: receipt.fingerprint, versionId: receipt.provider.versionId };
   await servedEverywhere(config, served);
   if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment: config.environment, origin: `https://${config.appHost}`, versionId: served.versionId, ...(receipt.unchanged ? { unchanged: true } : {}) }) + "\n", { mode: 0o600, flag: "wx" });
-  console.log(`${receipt.unchanged ? "Already serving" : putBack ? "Put back" : "Activated"} Worker ${names.worker} version ${served.versionId} (deployment ${receipt.provider.deploymentId}). Kept routes, custom domain, schedule, queue consumer, secrets, Business pairing and import setting.`);
+  console.log(`${receipt.unchanged ? "Already serving" : putBack ? "Put back" : "Activated"} Worker ${names.worker} version ${served.versionId} (deployment ${receipt.provider.deploymentId}). ${trustChange ? `Kept routes, custom domain, schedule, queue consumer, secrets and import setting, and ${trustChange} the Business trust.` : "Kept routes, custom domain, schedule, queue consumer, secrets, Business pairing and import setting."}`);
 }

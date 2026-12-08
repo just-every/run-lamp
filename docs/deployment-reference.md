@@ -163,10 +163,20 @@ It refuses before any write unless the serving Worker is the one this checkout's
 To serve the previous version again, on the same D1, run from the same checkout before switching its source back:
 
 ```sh
-rer deploy --put-back --environment production --env-file <input file>
+rer deploy --put-back <previous version ID> --environment production --env-file <input file>
 ```
 
 The added schema stays in place. A put-back can itself be put back. A release that adds a Durable Object class, a secret rotation or a change to the import setting needs the standard `rer deploy`.
+
+### Apply a first Business trust
+
+`app.pair` returns five public values for an existing installation: `RER_OWNER_CLAIM_ISSUER`, `RER_OWNER_CLAIM_INSTALLATION_ID`, `RER_OWNER_CLAIM_APP_ORIGIN`, `RER_OWNER_CLAIM_PUBLIC_KEYS` and `RER_BUSINESS_TRUST`. When the serving version holds none of them, the version-only update applies all five together. Supply them in the environment or the input file and run the same `rer deploy --version-only` command. The uploaded version must hold exactly the supplied values. Routes, the custom domain, `RER_IMPORT_DOOR` and the stored import setting stay as they are. Keep the five values supplied for the put-back to the version that served before:
+
+```sh
+rer deploy --put-back <previous version ID> --environment production --env-file <input file>
+```
+
+The put-back crosses only that change. A partial set, different values on a version that already holds trust, or removing the trust is refused before any write. Change those with the standard `rer deploy`.
 
 ## Removal and deployment records
 
