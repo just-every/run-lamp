@@ -6,7 +6,7 @@ Lamp 1.11.78 deploys to Cloudflare's free workers.dev addresses with only a Clou
 
 ### Upgrading from 1.11.77
 
-No migrations; the app itself is unchanged. An existing installation can keep the hosts in its input file. On workers.dev they may now be left unset; the derived hosts are the ones the installation already uses.
+No migrations; the app itself is unchanged. An existing installation can keep the hosts in its input file. On workers.dev they may now be left unset; the derived hosts are the ones the installation already uses. Move the checkout to v1.11.78 and run `pnpm install --frozen-lockfile`. A custom-domain installation updates in place with `rer deploy --version-only --environment <name> --env-file <input file>`; a workers.dev installation uses the standard `rer deploy`. For an installation on your own Cloudflare account, run the version-only command with `RER_DEPLOY_TRUST=operator-trusted` in front; without it rer 0.2.208 picks an isolated deploy, which Lamp's version-only update refuses.
 
 ## 1.11.77
 
