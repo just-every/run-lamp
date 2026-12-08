@@ -205,9 +205,15 @@ async function channelPublicationFlow(t) {
     assert.deepEqual(requests, committedRequests, "the backdated publication and later delivery passes reach no chat receiver");
     t.diagnostic("PROBE NOTIFY-012 retroactive silence: POST a distinct saved draft with chat selected and the earlier publication timestamp -> 200, isRetroactive=true, 3 updates; complete 4-post inventory and 4 receiver requests unchanged.");
 
+    const liveIncident = await post("/api/app/incidents", {
+      title: "Payment processing delays", components: [{ componentId: targets[0].id, state: "Partially unavailable", relationship: "Primary" }],
+    });
+    assert.equal(liveIncident.status, 201, liveIncident.text);
+    const liveId = liveIncident.body.incident.id;
+    const livePath = `/api/app/incidents/${liveId}/publish`;
     rateLimited = true;
-    await save(id, "Synthetic Lamp retained publication awaiting retries");
-    const legacy = await post(path, { channels: ["chat"] });
+    await save(liveId, "Synthetic Lamp retained publication awaiting retries");
+    const legacy = await post(livePath, { channels: ["chat"] });
     assert.equal(legacy.status, 200, legacy.text);
     const legacyId = legacy.body.update.id;
     const publicationDeliveries = async updateId => (await db.prepare(`SELECT i.id,i.state,i.attempts,i.next_at
@@ -218,8 +224,8 @@ async function channelPublicationFlow(t) {
     await tick();
     const legacyRetries = await futureRetries(legacyId);
     const authorizedDetails = "Synthetic Lamp attributed publication awaiting retries";
-    await save(id, authorizedDetails);
-    const authorized = await post(path, { channels: ["chat"] });
+    await save(liveId, authorizedDetails);
+    const authorized = await post(livePath, { channels: ["chat"] });
     assert.equal(authorized.status, 200, authorized.text);
     const authorizedId = authorized.body.update.id;
     await tick();

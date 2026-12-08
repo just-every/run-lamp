@@ -9800,7 +9800,7 @@
       "executable": false
     },
     "tests/e2e/channels-and-presets.test.mjs": {
-      "sha256": "b51c746430b450b32513a9c71bd461ad443e360c01952d49c63f80fa91924eb2",
+      "sha256": "2ab0d9b5d9311f268a7e7d4cbd706e825ee1fde5ab909348c389b0c1d06e75e7",
       "executable": false
     },
     "tests/e2e/cutover-browser.test.mjs": {
