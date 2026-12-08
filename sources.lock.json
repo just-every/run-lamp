@@ -3996,7 +3996,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "b35e6ec9cb1f266585e4250852d85a782f46d59a254654ec8e4b7dbdd0124d03",
+      "sha256": "036811faef99912c24e06fb8440facfb7b4eb5e306fc633b702361e0a884062d",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
