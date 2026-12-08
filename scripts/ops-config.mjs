@@ -291,7 +291,9 @@ export function resourceNames(environment, resourcePrefix, pageWorker) {
   const worker = resourcePrefix ?? `lamp-${environment}`;
   if (pageWorker !== undefined && (typeof pageWorker !== "string" || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(pageWorker))) throw new Error("LAMP_PAGE_WORKER must be a lowercase Worker name of at most 63 characters, using letters, digits and internal hyphens.");
   if (pageWorker === worker) throw new Error("LAMP_PAGE_WORKER must differ from the operator app Worker name.");
-  return { worker, publicWorker: pageWorker ?? `${worker}-page`, database: `${worker}-db`, bucket: `${worker}-files`, queue: `${worker}-jobs` };
+  // Managed hosting only accepts Worker names that end with the environment id, so its default page Worker is lamp-page-<environment>.
+  const managed = resourcePrefix === undefined && Boolean(process.env.RER_MANAGED_CLOUDFLARE_ORIGIN);
+  return { worker, publicWorker: pageWorker ?? (managed ? `lamp-page-${environment}` : `${worker}-page`), database: `${worker}-db`, bucket: `${worker}-files`, queue: `${worker}-jobs` };
 }
 
 export function renderWranglerToml(config, resources, { cpuLimitMs } = {}) {
