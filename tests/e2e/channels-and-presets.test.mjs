@@ -215,12 +215,14 @@ async function channelPublicationFlow(t) {
       WHERE i.namespace='lamp-channels' AND p.incident_update_id=? ORDER BY i.id`).bind(updateId).all()).results;
     const futureRetries = updateId => eventuallyFollowUp(() => publicationDeliveries(updateId), entries => entries.length === 2 &&
       entries.every(row => row.state === "queued" && row.attempts === 1 && row.next_at > Date.now()), "Slack and Teams have future retries");
+    await tick();
     const legacyRetries = await futureRetries(legacyId);
     const authorizedDetails = "Synthetic Lamp attributed publication awaiting retries";
     await save(id, authorizedDetails);
     const authorized = await post(path, { channels: ["chat"] });
     assert.equal(authorized.status, 200, authorized.text);
     const authorizedId = authorized.body.update.id;
+    await tick();
     const authorizedRetries = await futureRetries(authorizedId);
     await tick();
     await eventuallyFollowUp(() => rows("SELECT id FROM channel_posts WHERE enqueued_at IS NULL"), entries => entries.length === 0,
