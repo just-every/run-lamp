@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "528b9154b036291ce20ccdff3f6781a3f5260eb5a7f8b870d7ac28fa6b8c06ef",
+      "sha256": "dfb2974ffa190252e8e5e2069662420c1eb6163342b9b3b61a3235a6b7c90da9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3940,7 +3940,7 @@
       "executable": false
     },
     "release-history/1.11.78.json": {
-      "sha256": "aa6a5d339766635d267854c6e0d2349e71f60f04a20e9e94f00e66d5988e7c52",
+      "sha256": "edf075bf73d7d0f0bc40938a62c45b8cca412860ab5205c17e940078c30a0ad2",
       "executable": false
     },
     "release-history/1.11.79.CONTRACT.md": {
@@ -3948,7 +3948,7 @@
       "executable": false
     },
     "release-history/1.11.79.json": {
-      "sha256": "0e851f40965a55480bcfb9f78cb97a52f1b8f2e0c614dc0822789e4db471c163",
+      "sha256": "b4e156572862c961b759ba15eee671c28e7becc364657ecbe68e1cfe9a0e6364",
       "executable": false
     },
     "release-history/1.11.8.CONTRACT.md": {
@@ -4064,11 +4064,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ef877e3382c225b68c8b2a366dbb43ffa6d9000c127f6ff688362e3d678eb224",
+      "sha256": "96a31a84b69cbe06f783af3515b8d0217a56271f66ce546958764f7ec9412981",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "9ec208343b0f6b46f75b0fbd38d919d70fc4c9f3901015ba651f0cc468e389c5",
+      "sha256": "b9e778176366471538f5f2b892c20f43e0356954a76beb8ac6d5bb5de20bbf65",
       "executable": false
     },
     "rer-packaging.json": {
