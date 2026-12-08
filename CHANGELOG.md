@@ -2,7 +2,15 @@
 
 ## 1.11.79
 
-Lamp 1.11.79 deploys to Cloudflare's free workers.dev addresses with only a Cloudflare account and API key. With `LAMP_HOSTING=workers-dev`, the deploy derives `LAMP_APP_HOST` and `LAMP_PAGE_HOST` from the two Worker names and the account's workers.dev subdomain, which it reads with the deploy key. A fresh workers.dev install no longer reads every zone's Workers routes, so an account-scoped Workers key with no zone scope completes it; the route check now runs only when a deploy moves an installed Worker onto workers.dev, and a key that cannot read those routes is refused there, before any change, with Cloudflare's own refusal and the permission to add. Hosts you set still win. A dry run without a key says which addresses the real deploy will derive instead of asking for them. Lamp now pins rer 0.2.208.
+Lamp 1.11.79 lets an installation that holds no Business trust take its first pairing through the version-only update, and put it back the same way. When `app.pair` returns the five public values for an existing installation and the serving Worker version holds none of them, supply all five in the environment or the input file and run the same `rer deploy --version-only --environment production --env-file <input file>`: the pairing applies as one change, and routes, the custom domain, the import door and the stored import setting stay as they are. A partial set, different values on a version that already holds trust, or removing the trust is refused before any write; use the standard `rer deploy` for those. The put-back command names the version to serve, and crosses only that pairing change while the same five values stay supplied. This release also carries 1.11.78's workers.dev deploy: with `LAMP_HOSTING=workers-dev`, the deploy derives `LAMP_APP_HOST` and `LAMP_PAGE_HOST` from the two Worker names and the account's workers.dev subdomain, and hosts you set still win. Lamp pins rer 0.2.208.
+
+### Upgrading from 1.11.78 or 1.11.77
+
+No migrations; the app itself is unchanged. An existing installation can keep the hosts in its input file; on workers.dev they may now be left unset, and the derived hosts are the ones the installation already uses. To apply a first Business trust, supply `RER_OWNER_CLAIM_ISSUER`, `RER_OWNER_CLAIM_INSTALLATION_ID`, `RER_OWNER_CLAIM_APP_ORIGIN`, `RER_OWNER_CLAIM_PUBLIC_KEYS` and `RER_BUSINESS_TRUST` together and run `rer deploy --version-only --environment production --env-file <input file>`. To put back across that change, run `rer deploy --put-back <previous version ID> --environment production --env-file <input file>`; keep the five values supplied. The deployment reference has the full steps.
+
+## 1.11.78
+
+Lamp 1.11.78 deploys to Cloudflare's free workers.dev addresses with only a Cloudflare account and API key. With `LAMP_HOSTING=workers-dev`, the deploy derives `LAMP_APP_HOST` and `LAMP_PAGE_HOST` from the two Worker names and the account's workers.dev subdomain, which it reads with the deploy key. A fresh workers.dev install no longer reads every zone's Workers routes, so an account-scoped Workers key with no zone scope completes it; the route check now runs only when a deploy moves an installed Worker onto workers.dev, and a key that cannot read those routes is refused there, before any change, with Cloudflare's own refusal and the permission to add. Hosts you set still win. A dry run without a key says which addresses the real deploy will derive instead of asking for them. Lamp now pins rer 0.2.208.
 
 ### Upgrading from 1.11.77
 
@@ -1094,7 +1102,6 @@ Upgrading: back up data and owner source, then apply `0023_owner_signin.sql` aft
 - Dependency updates address the reviewed security advisories: Playwright and its test package move to [1.55.1](https://github.com/microsoft/playwright/releases/tag/v1.55.1); the lock and overrides update transitive Sharp to [0.35.5](https://github.com/lovell/sharp/releases/tag/v0.35.5), including its native libraries, Undici to [7.29.1](https://github.com/nodejs/undici/releases/tag/v7.29.1) and source-map-js to [1.2.2](https://github.com/7rulnik/source-map-js/releases/tag/v1.2.2). The RER CLI is also pinned to 0.2.1.
 
 Upgrading: back up data and owner source, then apply `0022_import_maintenance_updates.sql` after `0021_update_reminders.sql` before starting this revision. Run `rer verify` and `pnpm run verify:release` before adoption. The release check upgrades a populated installation from the previous published tag and verifies its data, owner access, publication and archive restore.
-
 
 ## 1.3.0
 
