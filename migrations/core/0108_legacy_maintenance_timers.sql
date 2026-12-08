@@ -1,10 +1,18 @@
 -- An operator's existing schedule authorizes its next timer notices. Keep the
 -- original announcement out of lamp_operator_public_events and its old outbox.
-ALTER TABLE maintenance_notices ADD COLUMN legacy_operator_timer INTEGER NOT NULL DEFAULT 0
-  CHECK (legacy_operator_timer IN (0, 1));
+-- The mark is its own table, filled by one INSERT that reads only tables every
+-- earlier backup holds: rer import replays it over such a backup as the live
+-- upgrade ran it, where it refuses an UPDATE of maintenance_notices. A window an
+-- agent created (maintenance_sms_disabled, written with the window) is excluded
+-- where the mark is read, in the maintenance repository. 0105 has just added
+-- operator_publication as 0 on every existing notice.
+CREATE TABLE maintenance_legacy_operator_timers (
+  notice_id TEXT PRIMARY KEY NOT NULL
+);
 
-UPDATE maintenance_notices AS n SET legacy_operator_timer = 1
-WHERE n.operator_publication = 0 AND n.author_operator_id IS NOT NULL
+INSERT INTO maintenance_legacy_operator_timers (notice_id)
+SELECT n.id FROM maintenance_notices AS n
+WHERE n.author_operator_id IS NOT NULL
   AND n.id IN (
     SELECT (SELECT last.id FROM maintenance_notices last
             WHERE last.maintenance_id = m.id AND last.kind IN ('scheduled', 'rescheduled')
@@ -12,11 +20,10 @@ WHERE n.operator_publication = 0 AND n.author_operator_id IS NOT NULL
     FROM maintenance m WHERE m.state IN ('Scheduled', 'In progress')
   )
   AND (
-    -- Legacy agent creates wrote the sponsor's operator ID and this exclusion
-    -- atomically. It survives expiry and erasure of the agent's call/audit.
-    (n.kind = 'scheduled' AND NOT EXISTS (
-      SELECT 1 FROM maintenance_sms_disabled agent WHERE agent.maintenance_id = n.maintenance_id
-    ) AND (
+    -- Legacy agent creates wrote the sponsor's operator ID, so a mark may name
+    -- one; the repository's maintenance_sms_disabled check excludes it, and that
+    -- row survives expiry and erasure of the agent's call/audit.
+    (n.kind = 'scheduled' AND (
       EXISTS (SELECT 1 FROM audit_entries a WHERE a.id = n.id || '-audit'
               AND a.entity_type = 'maintenance' AND a.entity_id = n.maintenance_id
               AND a.action = 'notice-published' AND a.operator_id = n.author_operator_id

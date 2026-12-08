@@ -776,7 +776,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "230add530e82765bac8267531735f42ae455e94362e766a86f70913b3dd2ca96",
+      "sha256": "9077ec576e71193dfceaf691b33e714a2b47b2d3deff9b33890fda59f6a3d632",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -1220,7 +1220,7 @@
       "executable": false
     },
     "migrations/core/0108_legacy_maintenance_timers.sql": {
-      "sha256": "ddf75727721b5e5d197cc6af8bf945eaff64df462321624dc4d6ea7635938272",
+      "sha256": "08b1206c5a9772307836bc0a78c0fc2f7d23fcb492e9c597abccc8d0e83f3469",
       "executable": false
     },
     "migrations/ext/0001_statuspage_page_settings.sql": {
@@ -6732,7 +6732,7 @@
       "executable": false
     },
     "src/core/features/maintenance/repository.ts": {
-      "sha256": "8ba7aae067ff964bc39dced56e83d66ec159cdf3fa108db265a6caaa0dcffb74",
+      "sha256": "32b608ad85067eff1442605c973655b49ec3cfd704e026ddbd05900ab3d69c47",
       "executable": false
     },
     "src/core/features/maintenance/routes.ts": {
