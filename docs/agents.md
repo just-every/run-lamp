@@ -1,7 +1,7 @@
 # Agents in Lamp
 
 Connect the Business agent to `/mcp` on the operator host. The endpoint
-uses short-lived Business access tokens scoped to Lamp. Connect the company
+uses Business access tokens scoped to Lamp. Connect the company
 and deliver its signed policy before asking an agent to act. The live MCP
 catalogue reports the input and output schemas for each available tool.
 

@@ -4,9 +4,13 @@
 
 Lamp 1.11.78 deploys to Cloudflare's free workers.dev addresses with only a Cloudflare account and API key. With `LAMP_HOSTING=workers-dev`, the deploy derives `LAMP_APP_HOST` and `LAMP_PAGE_HOST` from the two Worker names and the account's workers.dev subdomain, which it reads with the deploy key. A fresh workers.dev install no longer reads every zone's Workers routes, so an account-scoped Workers key with no zone scope completes it; the route check now runs only when a deploy moves an installed Worker onto workers.dev, and a key that cannot read those routes is refused there, before any change, with Cloudflare's own refusal and the permission to add. Hosts you set still win. A dry run without a key says which addresses the real deploy will derive instead of asking for them. Lamp now pins rer 0.2.208.
 
+The agent door now accepts Business bearers that live up to 24 hours. Stop, a lost owner or sponsor, revoked consent and every policy change still end a day-long bearer on its next request.
+
 ### Upgrading from 1.11.77
 
 No migrations; the app itself is unchanged. An existing installation can keep the hosts in its input file. On workers.dev they may now be left unset; the derived hosts are the ones the installation already uses. Move the checkout to v1.11.78 and run `pnpm install --frozen-lockfile`. A custom-domain installation updates in place with `rer deploy --version-only --environment <name> --env-file <input file>`; a workers.dev installation uses the standard `rer deploy`. For an installation on your own Cloudflare account, run the version-only command with `RER_DEPLOY_TRUST=operator-trusted` in front; without it rer 0.2.208 picks an isolated deploy, which Lamp's version-only update refuses.
+
+The agent door now accepts Business bearers that live up to 24 hours and advertises that limit as `bearer_max_lifetime_seconds` in its resource metadata. Stop and policy changes still stop a day-long bearer on its next request, so nothing needs reissuing early. Before returning to an earlier release, remove the door's adoption time from the stored policy with `UPDATE agent_door_state SET envelope=json_remove(envelope,'$.adopted_at') WHERE id=1`, or have the Business adopt a new policy sequence straight after the put-back: the earlier Worker refuses a same-sequence renewal of a policy that carries it.
 
 ## 1.11.77
 

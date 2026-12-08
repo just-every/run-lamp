@@ -6,6 +6,7 @@ import {
   accessToken, autonomousPolicy, policyEnvelope, seconds, signJws,
 } from '../../modules/agent-door/conformance/crypto.mjs';
 import { APPROVAL, createProtocol, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
+import { dayBearerPhase } from '../../modules/agent-door/conformance/day-bearer.mjs';
 import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
@@ -181,4 +182,18 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const readPublishedDraft = await client.tool('lamp.incidents.read', { id }, { token: draftToken });
   assert.equal(errorCode(readPublishedDraft), 'incident_not_found');
   assert.equal(readPublishedDraft.result.structuredContent, undefined);
+});
+
+test('AGENT-008 — a long Business bearer is admitted after the adoption and ended by the next policy revision and by Pause', async t => {
+  const j = await openStatusJourney({ builtWorker: true });
+  t.after(() => j.close());
+  const client = await pairBusiness(j);
+  client.seq = 1;
+  client.revision = 1;
+  await dayBearerPhase(client);
+  const phase = client.points.filter(point => point.id.startsWith('BASE-AGENT-004.3.day.'));
+  assert.deepEqual(phase.filter(point => !point.ok), [], 'every long-bearer point holds');
+  for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {
+    assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
+  }
 });
