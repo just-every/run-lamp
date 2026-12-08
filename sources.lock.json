@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "6df87fd1007d0e4448de0cedf969f4a29d9d0df88a993a2297506d4badb59cdb",
+      "sha256": "a49691761b6a5d6ac45ae2ced1e7182f0fa5f71ddbe09b3486690ca96cbe06b7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "55e6cf1a6d3a8b679f6105e2e04cc0f2b0089189283b25e69843bbef444a38bb",
+      "sha256": "7709c5bdeff09803e188dab48a05f737e8164bb742c01563f6fbbd4ea2762272",
       "executable": false
     },
     "docs/agents.md": {
@@ -3296,7 +3296,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d1e4f259009a1c276d569182b9f2fb35dbe48c9e1fd5e81ba94aacb1adfadee7",
+      "sha256": "6b2525a15379f7dfce8e9c0d3ac3d386f54df16fb17f2c5f7180e2b317069c8d",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3944,19 +3944,11 @@
       "executable": false
     },
     "release-history/1.11.78.CONTRACT.md": {
-      "sha256": "f50edfdb85c0e5af7fa13e66fe84769f51206c57e2568b52827e35107c1dcf33",
+      "sha256": "8f430105de30c1c10861314db61db078c66d3c6afc8ad96f92c5788216c4f5c2",
       "executable": false
     },
     "release-history/1.11.78.json": {
-      "sha256": "edf075bf73d7d0f0bc40938a62c45b8cca412860ab5205c17e940078c30a0ad2",
-      "executable": false
-    },
-    "release-history/1.11.79.CONTRACT.md": {
-      "sha256": "f50edfdb85c0e5af7fa13e66fe84769f51206c57e2568b52827e35107c1dcf33",
-      "executable": false
-    },
-    "release-history/1.11.79.json": {
-      "sha256": "b4e156572862c961b759ba15eee671c28e7becc364657ecbe68e1cfe9a0e6364",
+      "sha256": "a4a0ca3e7ecdae1839ba91fc74c56b51ba4b6ce69a55d74b59730c98d647cb30",
       "executable": false
     },
     "release-history/1.11.8.CONTRACT.md": {
@@ -4072,11 +4064,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "96a31a84b69cbe06f783af3515b8d0217a56271f66ce546958764f7ec9412981",
+      "sha256": "4e257cb82d830262e68c5ad73c9251717da1ec4503f6d7a1499bc87e30697dce",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "b9e778176366471538f5f2b892c20f43e0356954a76beb8ac6d5bb5de20bbf65",
+      "sha256": "9472dc50443804c6bd8459238d3ea2b593e06cdb89a802c03c6be9820909bf08",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4184,7 +4176,7 @@
       "executable": false
     },
     "scripts/checkout-wrangler.mjs": {
-      "sha256": "95976a9a53d733a5eab0077b15e73a02c677ec0b97663ed6333bf4b5f5fb7734",
+      "sha256": "e23d2bc2970627888b5d1eb0fff24b7d8a0f1b9ff91d13ab6916f9011ce061e6",
       "executable": false
     },
     "scripts/chromium-probe.mjs": {
@@ -5152,7 +5144,7 @@
       "executable": false
     },
     "scripts/ops-config.mjs": {
-      "sha256": "2c14b27164dee7d3ef21b57f50d46fdda1f2d44d26bf75429ccca55fffeb7926",
+      "sha256": "60d8517bb2b06ad457d77cf5618041259cfffef61814c0e17b2b2fab9147eee4",
       "executable": false
     },
     "scripts/owner-claim-config.mjs": {
@@ -5160,7 +5152,7 @@
       "executable": false
     },
     "scripts/owner-migrations.mjs": {
-      "sha256": "03181f497eed46ebcf940288b8d54f39c5177a0f8f83106097f25b0b090be59b",
+      "sha256": "61881f7533ca8770514f1bca16b871b54d224ca01a2a12e1e4f06a5d48faa5d5",
       "executable": false
     },
     "scripts/page-host-readiness.mjs": {
@@ -5280,7 +5272,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "deb87be4d1711c29316bf211eb509a80284cc661927dd6411a0cccfb9b11857f",
+      "sha256": "51d5e78698ab791174c61d67db41dbd18de1ae81afeaed9ce4a8e9a47705685d",
       "executable": false
     },
     "src/base/actor.ts": {

@@ -65,7 +65,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 | BASE-AGENT-001 | One MCP door per seed | AGENT-008 | not run |
 | BASE-AGENT-002 | The seed's jobs are tools, through the UI's own actions | AGENT-008, SURFACE-001, SURFACE-005 | not run |
 | BASE-AGENT-003 | Records are resources | SURFACE-001, SURFACE-004 | not run |
-| BASE-AGENT-004 | Business identity and short-lived, audience-bound tokens | none | not run |
+| BASE-AGENT-004 | Business identity and audience-bound tokens | none | not run |
 | BASE-AGENT-005 | An agent acts as a person in a role, never more | API-001, AGENT-008 | not run |
 | BASE-AGENT-006 | Every action declares its risk class | NOTIFY-021, INTAKE-002, AUTO-001, DRAFT-001, HIST-010, API-001, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, AGENT-007, AGENT-008, AGENT-009, SURFACE-001, SURFACE-002, SURFACE-003, SURFACE-005 | not run |
 | BASE-AGENT-007 | The company's policy decides, at one chokepoint | NOTIFY-021, INTAKE-002, AUTO-001, DRAFT-001, HIST-010, API-001, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, AGENT-007, AGENT-008, AGENT-009, SURFACE-002, SURFACE-003, SURFACE-005 | not run |
