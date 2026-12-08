@@ -1,3 +1,4 @@
+import { subscriberTransportAuthority } from "../features/deliveries/agent-dispatch";
 import { createRequestPublication } from "../features/public-snapshot/request-publication";
 import { keySetFetch, requestTokenKeyId } from "../platform/security/verification-keys";
 import { createRuleGuardRepository } from "../features/intake/rule-guard.repository";
@@ -130,6 +131,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     unavailable: outboundUnavailable(bindings, "Slack and Teams posts"),
   });
   const deliveries = createDeliveriesService(createDeliveryRepository(bindings.DB, { provider: bindings.MAIL_PROVIDER || "resend", receipts: configuredMailReceiptProviders(bindings) }), {
+    subscriberTransportAuthority: subscriberTransportAuthority(bindings.DB),
     operatorChatAlert: input => channels.queueOperatorAlert({ ...input, appOrigin: authOrigin(bindings) }),
     pageStatusRollup: extensions.publicSnapshotPolicies.pageStatusRollup,
     effectsPaused: bindings.EFFECTS_PAUSED === "1",

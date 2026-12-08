@@ -128,9 +128,9 @@ export function createMaintenanceService(
     const { notice, statements } = await prepareNotice(record, components, kind, operatorId, recipientScope);
     return repository.writeNotice(notice, statements);
   };
-  const recomputePublicClaims = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], operatorId: string | null, at: string) => {
+  const recomputePublicClaims = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], operatorId: string | null, at: string, publication: true | { maintenanceNotice: string }) => {
     if (record.publicHidden) return;
-    await Promise.all(components.flatMap(component => component.componentId ? [componentsService.recomputePublicState(component.componentId, { type: "maintenance", id: record.id, operatorId }, at)] : []));
+    await Promise.all(components.flatMap(component => component.componentId ? [componentsService.recomputePublicState(component.componentId, { type: "maintenance", id: record.id, operatorId, publication }, at)] : []));
   };
   return {
     getAutomationDefault: () => repository.automation.getDefault(),
@@ -215,7 +215,7 @@ export function createMaintenanceService(
       const changed = { ...record, state: "In progress" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "started", operatorId, "eligible");
       if (!(await repository.transitionWithNotice(maintenanceId,"Scheduled","In progress",null,timestamp,notice,statements,{startsAt:record.startsAt,endsAt:record.endsAt,autoStart:false}))) throw new Error("The maintenance changed before it could be started.");
-      await recomputePublicClaims(record, components, operatorId, timestamp);
+      await recomputePublicClaims(record, components, operatorId, timestamp, { maintenanceNotice: notice.id });
       if (!record.publicHidden) await events?.maintenanceStarted({ maintenanceId, reference: record.reference, state: "In progress", occurredAt: timestamp });
       await onPublicDataChanged();
       return view((await repository.find(maintenanceId))!);
@@ -257,7 +257,7 @@ export function createMaintenanceService(
       if (!record || record.state !== "Completed") return;
       const components = await repository.listComponents(maintenanceId);
       const changedAt = record.completedAt ?? record.updatedAt;
-      await recomputePublicClaims(record, components, operatorId, changedAt);
+      await recomputePublicClaims(record, components, operatorId, changedAt, true);
       await onPublicDataChanged();
     },
     async runDue(now = nowIso()) {
@@ -277,7 +277,7 @@ export function createMaintenanceService(
           const changed = { ...record, state: "In progress" as const, updatedAt: now };
           const { notice, statements } = await prepareNotice(changed, components, "started", null, "eligible");
           if (await repository.transitionWithNotice(record.id, "Scheduled", "In progress", null, now, notice, statements, { startsAt: record.startsAt, endsAt: record.endsAt, autoStart: true })) {
-            await recomputePublicClaims(record, components, null, now);
+            await recomputePublicClaims(record, components, null, now, { maintenanceNotice: notice.id });
             if (!record.publicHidden) await events?.maintenanceStarted({ maintenanceId: record.id, reference: record.reference, state: "In progress", occurredAt: now });
             started.push(record.id);
           }
@@ -286,7 +286,7 @@ export function createMaintenanceService(
           const changed = { ...record, state: "Completed" as const, completedAt: now, updatedAt: now };
           const { notice, statements } = await prepareNotice(changed, components, "completed", null, "eligible");
           if (await repository.transitionWithNotice(record.id, "In progress", "Completed", now, now, notice, statements, { startsAt: record.startsAt, endsAt: record.endsAt, autoComplete: true })) {
-            await recomputePublicClaims(record, components, null, now);
+            await recomputePublicClaims(record, components, null, now, { maintenanceNotice: notice.id });
             if (!record.publicHidden) await events?.maintenanceCompleted({ maintenanceId: record.id, reference: record.reference, state: "Completed", occurredAt: now });
             completed.push(record.id);
           }

@@ -1,3 +1,4 @@
+import { beforePublicationPolicy, operatorEvent } from "../deliveries/agent-dispatch";
 import { incidentThresholdSql } from "../deliveries/subscriber-eligibility";
 import { createUlid } from "../../shared/ids";
 import type { IncidentImpact } from "../../shared/incident-impact";
@@ -6,6 +7,13 @@ import type { IncidentLifecycle } from "../../shared/domain";
 export type ChannelKind = "slack" | "teams";
 export interface ChannelDestination { id: string; kind: ChannelKind; name: string; sealedUrl: string; host: string; selectionMode: "all" | "selected"; createdAt: string; operatorAlerts: boolean; operatorManaged?: boolean; componentIds: string[] }
 export interface PendingPost { incidentImpact: IncidentImpact | null; componentChangesJson: string; id: string; destinationId: string; kind: ChannelKind; incidentUpdateId: string; reference: string; title: string; lifecycle: IncidentLifecycle; customerImpact: string; affectedAudience: string; whatStillWorks: string; details: string; nextUpdateAt: string | null; timezone: string; publishedAt: string }
+
+export const operatorChannelDelivery = (delivery: string) => `(json_extract(${delivery}.envelope,'$.event') IS 'operator.alert'
+  OR EXISTS(SELECT 1 FROM lamp_operator_channel_posts a WHERE a.id=${delivery}.id
+    AND a.destination_id=json_extract(${delivery}.envelope,'$.destinationId') AND a.event=json_extract(${delivery}.envelope,'$.event')))`;
+const suppressionId = (delivery: string) => `'publication-policy:' || ${delivery}.id`;
+export const channelPublicationSuppressed = (delivery: string) =>
+  `EXISTS(SELECT 1 FROM integration_resolutions r WHERE r.namespace=${delivery}.namespace AND r.id=${suppressionId(delivery)})`;
 
 /** Slack and Teams channels a page posts its incident updates to, and the
  * posts each published update committed to them. */
@@ -66,13 +74,36 @@ export function createChannelRepository(db: D1Database) {
         WHERE id IN (SELECT p.id FROM ${table} p INDEXED BY ${table}_unqueued WHERE p.enqueued_at IS NULL
           AND EXISTS (SELECT 1 FROM integration_deliveries x WHERE x.namespace = 'lamp-channels' AND x.id = p.id))`)));
     },
+    async suppressUnattributedQueued(now: number) {
+      const ineligible = `i.namespace='lamp-channels' AND i.state='queued'
+        AND NOT ${beforePublicationPolicy} AND NOT ${operatorChannelDelivery("i")}`;
+      // Settle retries too, even before next_at. A put-back can ignore the
+      // publication floor but still sees a terminal delivery and its receipt.
+      await db.batch([
+        db.prepare(`INSERT INTO integration_resolutions(namespace,id,delivery_id,at,outcome)
+          SELECT i.namespace,${suppressionId("i")},i.id,?,? FROM integration_deliveries i WHERE ${ineligible}
+          ON CONFLICT(namespace,id) DO NOTHING`)
+          .bind(now, JSON.stringify({ kind: "rejected", code: "publication_policy" })),
+        db.prepare(`UPDATE integration_deliveries AS i SET state='rejected',next_at=?
+          WHERE i.namespace='lamp-channels' AND i.state='queued' AND NOT ${beforePublicationPolicy}
+            AND ${channelPublicationSuppressed("i")}`).bind(now),
+      ]);
+    },
+    async due(now: number, limit: number) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid delivery batch limit");
+      const rows = await db.prepare(`SELECT i.id FROM integration_deliveries i WHERE i.namespace='lamp-channels'
+        AND i.state='queued' AND i.next_at<=? AND i.attempts<i.max_attempts
+        AND (${beforePublicationPolicy} OR ${operatorChannelDelivery("i")})
+        ORDER BY i.next_at,i.id LIMIT ?`).bind(now,limit).all<{id:string}>();
+      return rows.results.map(row => row.id);
+    },
     /** Only posts whose durable delivery is not queued yet; sent posts never re-enter the minute scan. */
     async pending(limit: number): Promise<PendingPost[]> {
       return (await db.prepare(`SELECT p.id, p.incident_impact AS incidentImpact, p.destination_id AS destinationId, d.kind, p.incident_update_id AS incidentUpdateId, i.reference, i.title, u.lifecycle, u.customer_impact AS customerImpact, u.affected_audience AS affectedAudience, u.published_at AS publishedAt, u.component_changes_json AS componentChangesJson, u.what_still_works AS whatStillWorks, u.details, u.next_update_at AS nextUpdateAt, settings.timezone
         FROM (SELECT id, incident_update_id, destination_id, queued_at, incident_impact FROM channel_posts INDEXED BY channel_posts_unqueued WHERE enqueued_at IS NULL
           UNION ALL SELECT id, incident_update_id, destination_id, queued_at, incident_impact FROM subscriber_channel_posts INDEXED BY subscriber_channel_posts_unqueued WHERE enqueued_at IS NULL) p
         JOIN delivery_channel_destinations d ON d.id = p.destination_id JOIN incident_updates u ON u.id = p.incident_update_id JOIN incidents i ON i.id = u.incident_id JOIN page_settings settings ON settings.id = 'default'
-        WHERE d.removed_at IS NULL AND (d.created_by_operator_id IS NOT NULL OR EXISTS(SELECT 1 FROM subscriber_directory own WHERE own.id=d.id AND own.state='active')) AND NOT EXISTS(SELECT 1 FROM subscriber_directory cs WHERE cs.id=d.id AND cs.state<>'active') AND i.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM integration_deliveries x WHERE x.namespace = 'lamp-channels' AND x.id = p.id)
+        WHERE (${beforePublicationPolicy} OR ${operatorEvent("'incident-update'", "p.incident_update_id")}) AND d.removed_at IS NULL AND (d.created_by_operator_id IS NOT NULL OR EXISTS(SELECT 1 FROM subscriber_directory own WHERE own.id=d.id AND own.state='active')) AND NOT EXISTS(SELECT 1 FROM subscriber_directory cs WHERE cs.id=d.id AND cs.state<>'active') AND i.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM integration_deliveries x WHERE x.namespace = 'lamp-channels' AND x.id = p.id)
         ORDER BY p.queued_at, p.id LIMIT ?`).bind(limit).all<PendingPost>()).results;
     },
     async log(limit: number) {

@@ -12,7 +12,7 @@ export function isRerBookkeepingTable(name) {
   const normalized = name.toLowerCase();
   // Older portability schemas also have bookkeeping without the leading underscore.
   return localMailStateTables.includes(normalized) || normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
-    || normalized === "oa_owner_email_changes" || normalized === "agent_door_replay_aliases"
+    || normalized === "agent_door_effect_head" || normalized === "agent_door_receiver_qualifications" || normalized === "oa_owner_email_changes" || normalized === "agent_door_replay_aliases"
     || normalized.startsWith("_rer_") || normalized.startsWith("rer_portability_");
 }
 
@@ -44,6 +44,7 @@ export async function readArchive(input) {
     if (typeof table?.name !== "string" || !table.name || names.has(table.name) || !Array.isArray(table.dependsOn) || table.dependsOn.some((name) => typeof name !== "string") || !Array.isArray(table.rows)) throw new Error("The export has an invalid or duplicate D1 table record.");
     names.add(table.name);
     if (table.name.toLowerCase() === "agent_door_replay_aliases" && table.rows.length) throw new Error("An archive cannot carry installation-private agent replay aliases.");
+    if (["agent_door_receiver_qualifications", "agent_door_effect_head"].includes(table.name.toLowerCase()) && table.rows.length) throw new Error("Agent policy authority belongs to its serving installation and cannot be restored from an archive.");
     let columns;
     for (const row of table.rows) {
       if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error(`Invalid row in ${table.name}.`);

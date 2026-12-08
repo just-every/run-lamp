@@ -29,6 +29,8 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     execFileSync('pnpm', ['run', 'migrate:local'], { cwd: source, env: { ...environment, LAMP_WORKERS_STATE_PATH: join(source, '.wrangler/state') }, stdio: 'pipe' });
     current = await proxy(source);
     const db = current.env.DB, native = authFixture(db);
+    await db.prepare("INSERT INTO agent_door_effect_head VALUES (1,'source-business','source-installation',2,2,'{}',1)").run();
+    await db.prepare("INSERT INTO agent_door_receiver_qualifications VALUES ('source-binding','source-business','source-installation','lamp','lamp:draft','{}',NULL)").run();
     await db.prepare("INSERT INTO oc_owner_claims(singleton,jti,installation_id,email,issued_at,expires_at,consumed_at,operator_id,session_id,completed) VALUES(1,'consumed-portable-claim','portable-installation','owner@example.test',1,10,2,'opaque-owner','opaque-session',1)").run();
     const bootstrap = await native.handle(native.request('/auth/bootstrap', { method: 'POST', body: { token: setupToken, displayName: 'Portable owner' } }));
     assert.equal(bootstrap.status, 303);
@@ -96,7 +98,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assertArchiveHistory(sourceHistory, firstExport);
     for await (const record of fileRecords(join(directory, 'installation.rer'))) {
       if (record.kind !== 'manifest') continue;
-      for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets', 'oa_owner_mailboxes', 'oa_local_mail_authority']) {
+      for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets', 'oa_owner_mailboxes', 'oa_local_mail_authority', 'agent_door_effect_head', 'agent_door_receiver_qualifications']) {
         assert.ok(!record.tables.some(row => row.name === table), table + ' stays with local import custody');
       }
       assert.equal(record.tables.find(table => table.name === 'incident_subscriptions')?.count, 2);
@@ -142,9 +144,11 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     current = await proxy(target);
     const restored = current.env.DB, fresh = authFixture(restored);
     assert.equal(await restored.prepare("SELECT page_name FROM page_settings WHERE id='default'").first('page_name'), 'Moved status page');
-    for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets', 'oa_owner_mailboxes', 'oa_local_mail_authority']) {
+    for (const table of ['statuspage_import_page_baselines', 'statuspage_import_page_targets', 'oa_owner_mailboxes', 'oa_local_mail_authority', 'agent_door_effect_head', 'agent_door_receiver_qualifications']) {
       assert.equal(await restored.prepare(`SELECT count(*) AS n FROM ${table}`).first('n'), 0, table + ' is empty after restoring');
     }
+    assert.equal(await restored.prepare('SELECT count(*) AS n FROM lamp_publication_policy_floor').first('n'), 1,
+      'restoring a queue preserves the requirement for operator publication');
     assert.equal((await fresh.handle(fresh.request('/auth/bootstrap', { method: 'POST', body: { token: setupToken, displayName: 'Replacement' } }))).status, 409);
     assert.equal(await fresh.auth.getSession(fresh.request('/auth/session', { cookie: oldCookie })), null);
     const cookie = await fresh.signIn();

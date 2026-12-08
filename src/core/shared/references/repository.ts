@@ -1,16 +1,9 @@
 export type ReferenceNamespace = "INC" | "SCH";
 export type AllocatedReference = `${ReferenceNamespace}-${number}`;
 
-/** Reserve a reference durably before creating an incident or maintenance.
- * D1 batch serializes counter advancement and reservation in one transaction.
- * A failed later product insert leaves a gap, never a reusable reference.
- */
-export async function allocateReference(
-  database: D1Database,
-  namespace: ReferenceNamespace,
-): Promise<AllocatedReference> {
+export function referenceAllocationStatements(database: D1Database, namespace: ReferenceNamespace) {
   if (namespace !== "INC" && namespace !== "SCH") throw new Error("Unknown reference namespace");
-  const results = await database.batch<{ reference: AllocatedReference }>([
+  return [
     database.prepare(`
       UPDATE reference_counters SET last_number = (
         WITH RECURSIVE candidate(number) AS (
@@ -36,7 +29,18 @@ export async function allocateReference(
       FROM reference_counters WHERE namespace = ? AND changes() = 1
       RETURNING reference
     `).bind(namespace),
-  ]);
+  ];
+}
+
+/** Reserve a reference durably before creating an incident or maintenance.
+ * D1 batch serializes counter advancement and reservation in one transaction.
+ * A failed later product insert leaves a gap, never a reusable reference.
+ */
+export async function allocateReference(
+  database: D1Database,
+  namespace: ReferenceNamespace,
+): Promise<AllocatedReference> {
+  const results = await database.batch<{ reference: AllocatedReference }>(referenceAllocationStatements(database, namespace));
   const reference = results[0]?.results[0]?.reference;
   if (!reference || results[1]?.results[0]?.reference !== reference) {
     throw new Error(`Could not allocate ${namespace} reference`);

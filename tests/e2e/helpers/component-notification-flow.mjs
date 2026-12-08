@@ -356,7 +356,7 @@ export async function internalStandingClaimSilenceFlow() {
     assert.deepEqual(control.events, [{
       id: visibleTransition.id, component_id: visible.id, component_name: visible.name,
       component_created_at: visible.createdAt, previous_state: "Operational", new_state: "Degraded performance",
-      changed_at: visibleTransition.changedAt, claimant_kind: "standing-claim",
+      changed_at: visibleTransition.changedAt, claimant_kind: "standing-claim", operator_publication: 1,
     }]);
     assert.equal(control.deliveries.length, 1);
     const [{ id: deliveryId }] = control.deliveries;

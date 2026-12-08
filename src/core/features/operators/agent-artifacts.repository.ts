@@ -39,6 +39,10 @@ const decisions = `SELECT decision_id FROM agent_door_calls WHERE ${calls}
 const match = (sql: string) => ({ sql, params: ["values"] });
 
 export const operatorAgentArtifacts: AgentArtifactMap = { artifacts: [
+  { table: "agent_door_receiver_qualifications", columns: ["id", "business_id", "installation_id", "seed", "scope", "statement_json", "withdrawn_at"],
+    unrelated: "Native operator erasure redacts matching enrollment statements and withdraws authority in its own transaction." },
+  { table: "agent_door_effect_head", columns: ["id", "business", "installation", "seq", "revision", "authority", "iat"],
+    unrelated: "The installation policy head contains Business and installation identity, sequence, revision, time and policy hashes." },
   { table: "agent_door_state", columns: ["id", "envelope", "local_document", "local_revision", "local_paused", "decision_lock", "decision_until"], retire: { refs: "policyRefs" } },
   { table: "agent_door_agents", columns: ["id", "name", "specialist", "sponsor", "sponsor_name", "revoked", "window", "requests", "tombstone"], match: match("sponsor=json_extract(?1,'$[0]')") },
   { table: "agent_door_calls", columns: ["agent", "key", "digest", "decision_id", "created_at", "state", "outcome", "expires_at"], match: match(`decision_id IN (${decisions})`) },
