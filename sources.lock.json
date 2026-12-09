@@ -544,7 +544,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "07d390e5c648c58fdc182b4e15056d616f0ee9334209c4a61517e909bbc0ecd1",
+      "sha256": "c0926e96fc6d4109417259b1b88c33cf1346cf57dafc459f88d531b30f4871b2",
       "executable": false
     },
     "DIVERGENCE.md": {
@@ -4084,11 +4084,11 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "78520a6655c9ae5c8a37608ceac75bddc87e3195d9f9f5fdc78488ccb372fe34",
+      "sha256": "0b63e5307afe6f02152819d10fdb29f6286907e8634b9f65efef4e95a63efbdf",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "f01e59d665af9cba98b953fa6a9ea58b6a7519f93c7a2a8ffdbd9fb514000161",
+      "sha256": "b29ffa6fba6262a09e14181121eb5cfcbd0e9fec6aae65e4913b185600189d4d",
       "executable": false
     },
     "RULINGS.md": {
@@ -5036,7 +5036,11 @@
       "executable": false
     },
     "scripts/installer/deploy-declaration.mjs": {
-      "sha256": "26d9681f3edbdbf4848a8ceeb75abd1f94866c24ab730b28ced1ce4df3ddc1ff",
+      "sha256": "0fef132a170497c3084a8f2f329b769e4392c1e7fdfbaa262d31e59215348d37",
+      "executable": false
+    },
+    "scripts/installer/deploy-hook.mjs": {
+      "sha256": "6bb874c02f828b36bb6cc218995a0aa98005e86ead734c4c45da67e82150a81f",
       "executable": false
     },
     "scripts/installer/deploy-owner.mjs": {
@@ -5068,7 +5072,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "977f12f0e8f9be5b8b430235e97b41d83d7301b3591c59413e351ed27b28dc80",
+      "sha256": "b1b5e84ff52f6f299a938599f8f37c930a38dd2cf0f8703104ec1e84f327c9d2",
       "executable": false
     },
     "scripts/installer/README.md": {
@@ -5724,11 +5728,11 @@
       "executable": false
     },
     "src/core/app/scheduled-tasks.ts": {
-      "sha256": "9b6b61e1945c98bd7ed786aeb6107c99414d3c84f0e48a88e2bece001013377c",
+      "sha256": "d7c4cc1cd5585676ccef4f5f99faa9b950402e7346fe77328cc1d2a4330aa980",
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "a92d24122e8b38b3cda7eb4dc1a462125e8fb273e326e55a6b6428aed73bdf1f",
+      "sha256": "55474c1a5c7be2fd334db3a50885adc91b8a9216e4c594a5b80d3be3d239af1d",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -5748,7 +5752,7 @@
       "executable": false
     },
     "src/core/app/types.ts": {
-      "sha256": "7b1412b33143c5055bee3dbd9a93bdc463382ad9353aee0a392c352214659b53",
+      "sha256": "ccf5c151dc83170cef9a716dbc84b94eddc903d07033373f4a4130c0b6cea9c6",
       "executable": false
     },
     "src/core/app/worker-lifecycle.ts": {
@@ -7699,6 +7703,10 @@
       "sha256": "143deb338d517aeea0a2dacbed9eb82d72d6364c8b60bbb49690079a4b1071e8",
       "executable": false
     },
+    "src/core/features/setup/binding-setup.ts": {
+      "sha256": "93dcd00e7ad03682bbc248f6ffed4aec80225e06f7b69bc6aefb01a44d072fe2",
+      "executable": false
+    },
     "src/core/features/setup/company-content.ts": {
       "sha256": "f51e6f65cce076510c6631a1157ac8ba85a05b6df26eb90cebf61b5a813cc3b1",
       "executable": false
@@ -8484,7 +8492,7 @@
       "executable": false
     },
     "src/core/platform/auth/http.ts": {
-      "sha256": "4110946255c790b0b3cb4f2d313684d34411e50f07d906fd9d842610f2c13df0",
+      "sha256": "4262efcc800b0775cd857cf503672e09ddf60fff7318ec9034bad763d937aedb",
       "executable": false
     },
     "src/core/platform/auth/identity-provider-guides.ts": {
@@ -9708,7 +9716,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "439160a4254508ebbc5847d6d7f4b28d449aaa5fc1ecfc45e301f6ac74086067",
+      "sha256": "499a8f8521d54e79b46baae125175a8796c0e70080a58465c98fef4ae98a4624",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
@@ -9800,7 +9808,7 @@
       "executable": false
     },
     "tests/demo/owner-claim.test.mjs": {
-      "sha256": "cd8bc121929c5573675ab7021d6909b521b56e0e9992b8003b3db3e8544c2bb5",
+      "sha256": "622114c6b1f7a199a66110d7ee6c70e8e70e46bb5adf9a2b3ad53a4c22c839e8",
       "executable": false
     },
     "tests/dev-ingress/runtime.mjs": {
