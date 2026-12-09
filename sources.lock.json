@@ -5728,7 +5728,7 @@
       "executable": false
     },
     "src/core/app/scheduled-tasks.ts": {
-      "sha256": "d7c4cc1cd5585676ccef4f5f99faa9b950402e7346fe77328cc1d2a4330aa980",
+      "sha256": "4ad08ea9d0fad249ca8d4baaa23108511f2d85bc7694f5c1b574abb7f5544ecc",
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
@@ -7704,7 +7704,7 @@
       "executable": false
     },
     "src/core/features/setup/binding-setup.ts": {
-      "sha256": "93dcd00e7ad03682bbc248f6ffed4aec80225e06f7b69bc6aefb01a44d072fe2",
+      "sha256": "9a5b61d0c32b806f1a71a87f3f48caa21b2711ef910be210bc73e13ccd164689",
       "executable": false
     },
     "src/core/features/setup/company-content.ts": {

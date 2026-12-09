@@ -16,10 +16,11 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
   const dueThrough = new Date(Math.max(scheduledAt, Date.now())).toISOString();
   const changes = Promise.allSettled([
     work.missingImportSettings && bindings.RER_IMPORT_DOOR === "on" && openDoorAtFirstClaim(bindings),
-    // A claim that could not store an isolated deploy's bound page retries here, then its first run.
+    // A claim that could not store an isolated deploy's bound page retries here. Without bound
+    // answers this writes nothing, and the first run runs only when one is staged or was just stored.
     (work.pageUnset || work.firstRun) && (async () => {
-      if (work.pageUnset) await applyBindingSetup(bindings);
-      await finishInstallerFirstRun(bindings.DB, services.overview);
+      const stored = work.pageUnset && await applyBindingSetup(bindings);
+      if (work.firstRun || stored) await finishInstallerFirstRun(bindings.DB, services.overview);
     })(),
     work.dependencies && services.dependencies.runDue(scheduledAt),
     work.automation && services.alertRules.processPending(scheduledAt),
