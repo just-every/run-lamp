@@ -111,7 +111,9 @@ export async function metricsFlow({t}) {
     const event={schemaVersion:2,id:"synthetic-lamp-44",kind:"trigger",eventType:"uptime.incident.firing",incidentKey:"synthetic-lamp-45",state:"firing",title:"synthetic-lamp-46",monitorId:"synthetic-lamp-42",observedAt:minute-60_000,probes:[],webhookContext:{responseTimeMs:123}};
     async function send(payload,secret="synthetic-lamp-41") {const body=JSON.stringify(payload),timestamp=new Date().toISOString();return raw(publicOrigin+uptime.body.source.endpointPath,{method:"POST",headers:{"Content-Type":"application/json","X-Lamp-Timestamp":timestamp,"X-Lamp-Signature":createHmac("sha256",secret).update(`${timestamp}.${body}`).digest("base64url")},body});}
     assert.equal((await send(event,"synthetic-lamp-47")).status,401);assert.equal((await api("/api/app/metrics")).body.metrics.find(row=>row.id===timing.id).lastReportedAt,null);
-    assert.equal((await send(event)).status,202);assert.ok((await page()).includes("123 ms"),"authenticated paired Uptime event timings fill the chart");
+    assert.equal((await send(event)).status,202);
+    // The intake hands publication to the Queue: wait for the next snapshot instead of racing its consumer.
+    await eventuallyFollowUp(page,html=>html.includes("123 ms"),"authenticated paired Uptime event timings fill the chart");
     const savedPoints=(await fixture.db.prepare("SELECT * FROM metric_points WHERE metric_id=? ORDER BY bucket").bind(timing.id).all()).results;
     assert.equal((await send({...event,id:"synthetic-lamp-48",observedAt:minute,webhookContext:{}})).status,202);
     assert.deepEqual((await fixture.db.prepare("SELECT * FROM metric_points WHERE metric_id=? ORDER BY bucket").bind(timing.id).all()).results,savedPoints,"Uptime events with no timing fabricate no sample");
