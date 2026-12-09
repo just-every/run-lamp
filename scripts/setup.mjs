@@ -13,7 +13,7 @@ import { assertWorkersDevRoutes } from "./workers-dev-routes.mjs";
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
 import { applyShippedMigrations } from "./setup-migrations.mjs";
 import { setupPlan } from "./setup-plan.mjs";
-import { wrangler } from "./checkout-wrangler.mjs";
+import { routeManagedCloudflare, wrangler } from "./checkout-wrangler.mjs";
 import { deriveWorkersDevHosts, readWorkersDevSubdomain } from "./workers-dev-hosts.mjs";
 import { deploymentConfig, deploymentRecordPath, parseArgs, resourceNames, pageDeploymentBindingsStatement, setupPageSettingsStatement, stageFirstRunStatement, writeDeploymentRecord, writeGeneratedWrangler } from "./ops-config.mjs";
 
@@ -57,6 +57,8 @@ async function main() {
   if (flags.get("local")) throw new Error("scripts/setup.mjs provisions deployable Cloudflare resources; use rer dev for local development.");
   // The same private input file as rer deploy; its values override exported ones.
   if (flags.get("env-file")) Object.assign(process.env, await readDeployEnvFile(process.cwd(), flags.get("env-file")));
+  // Owner migrations and a --restore-from import start Wrangler with this environment.
+  routeManagedCloudflare();
   const environment = flags.get("environment") ?? "production";
   const dryRun = flags.get("dry-run");
   const derived = await deriveWorkersDevHosts(process.env, environment);

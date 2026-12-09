@@ -3,6 +3,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { parseArgs } from "./ops-config.mjs";
+import { routeManagedCloudflare } from "./checkout-wrangler.mjs";
 import { archivePersistence, openArchivePlatform } from "./archive-runtime.mjs";
 import { isRerBookkeepingTable, localMailStateTables, pendingOwnerEmailLink, readArchive } from "./archive-validation.mjs";
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
@@ -27,6 +28,7 @@ function runWrangler(args) {
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
+  routeManagedCloudflare();
   const source = flags.get("from");
   if (!source) throw new Error("node scripts/import.mjs requires --from <export-directory>.");
   const input = resolve(source);

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { parseArgs } from './ops-config.mjs';
 import { issueSignInLink, refusal } from './signin-link/issue.mjs';
 import { wranglerDatabase } from './signin-link/database.mjs';
+import { routeManagedCloudflare } from './checkout-wrangler.mjs';
 import { readSettings } from '@runeditrun/rer/adapter-settings';
 
 const missingSecret = 'Set SESSION_SECRET in the environment for --remote: use the value this installation was deployed with.';
@@ -13,6 +14,7 @@ export async function runSignInLink(argv, { stdout = process.stdout, stderr = pr
     const flags = parseArgs(argv);
     if ([...flags.keys()].some(key => !['email','remote','config','origin','port','persist-to'].includes(key)) || typeof flags.get('email') !== 'string') throw new Error('Use pnpm signin-link --email <operator> [--remote] [--config <wrangler.toml>] [--origin <app origin>].');
     const remote = flags.get('remote') === true;
+    if (remote) routeManagedCloudflare();
     const config = resolve(flags.get('config') ?? (remote ? 'wrangler.toml' : 'wrangler.jsonc'));
     let origin = flags.get('origin');
     if (!origin && remote) {

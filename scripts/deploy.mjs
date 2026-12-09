@@ -12,6 +12,7 @@ import { deployFingerprint, deploySource, identityVars, reportsIdentity } from "
 import { deploymentOwnership } from './deployment-ownership.mjs';
 import { configuredWorkerCpuLimit } from './deployment-cpu-limit.mjs';
 import { wranglerDatabase } from './signin-link/database.mjs';
+import { routeManagedCloudflare } from './checkout-wrangler.mjs';
 import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
@@ -23,6 +24,8 @@ import { setupPlan } from './setup-plan.mjs';
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
+  // Setup, the build check, the Worker uploads, version-only and put-back, and the first-run read all start Wrangler.
+  routeManagedCloudflare();
   const environment = flags.get("environment") ?? "production";
   const { descriptor } = await readOperations(process.cwd());
   // Custom domains need both hosts; in workers-dev mode a blank host is derived below.

@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
 import { parseArgs } from "./ops-config.mjs";
+import { routeManagedCloudflare } from "./checkout-wrangler.mjs";
 import { openArchivePlatform } from "./archive-runtime.mjs";
 import { isRerBookkeepingTable, pendingOwnerEmailLink } from "./archive-validation.mjs";
 import { ownerMigrationFiles } from "./owner-migrations.mjs";
@@ -82,6 +83,7 @@ async function dependencies(database, table) {
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
+  routeManagedCloudflare();
   const output = resolve(flags.get("out") ?? `exports/lamp-${new Date().toISOString().replaceAll(/[:.]/g, "-")}`);
   await mkdir(output, { recursive: true, mode: 0o700 });
   if ((await readdir(output)).length) throw new Error("Export requires an empty output directory so an interrupted or older archive cannot be mistaken for this backup.");
