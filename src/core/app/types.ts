@@ -23,6 +23,12 @@ export interface AppBindings {
   SETUP_TOKEN?: string;
   SESSION_SECRET?: string;
   SETUP_OPERATOR_EMAIL?: string;
+  /** Setup answers that rer's isolated deploy binds; the Worker stores them at the owner's claim (binding-setup.ts). */
+  LAMP_PAGE_NAME?: string;
+  LAMP_PAGE_TAGLINE?: string;
+  LAMP_PAGE_TIMEZONE?: string;
+  LAMP_ACCENT_COLOR?: string;
+  LAMP_FIRST_RUN?: string;
   AUTH_ORIGIN?: string;
   AUTH_LOCAL?: string;
   LAMP_LOCAL_ORIGIN?: string;

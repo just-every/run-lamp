@@ -10,6 +10,7 @@ import { ownerClaimConfig } from './claim';
 import { hostedOwnerSignInReturn } from './owner-signin-return';
 import { ownerProfileResponse } from './owner-profile-http';
 import { finishInstallerFirstRun } from '../../features/setup/installer-first-run';
+import { applyBindingSetup } from '../../features/setup/binding-setup';
 import { createSetupRepository } from '../../features/setup/repository';
 import { openDoorAtFirstClaim } from '../../features/statuspage-import/door-claim';
 import { keySetFetch, requestTokenKeyId } from '../security/verification-keys';
@@ -66,6 +67,8 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
       const claim = url.pathname === '/auth/owner-claim';
       if (startedSession && (bootstrap || claim)) {
         try {
+          // An isolated deploy's page and first-run answers are bindings until the first claim stores them.
+          await applyBindingSetup(env);
           await finishInstallerFirstRun(env.DB, services.overview);
         } catch {
           if (bootstrap && resume) {
@@ -83,10 +86,12 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
       } else if (resume && response.status === 409 && (bootstrap || (trust && env.SETUP_TOKEN))) {
         const code = (await response.clone().json() as { error?: string }).error;
         if (bootstrap && code === 'already_initialized') {
+          await applyBindingSetup(env);
           await finishInstallerFirstRun(env.DB, services.overview);
         } else if (trust && code === 'claim_unavailable') {
           // With the setup token still bound, Base verified this signed claim before
           // returning 409. Only an existing claim for this installation and owner can resume.
+          await applyBindingSetup(env);
           await finishInstallerFirstRun(env.DB, services.overview,
             () => createSetupRepository(env.DB).signedFirstRunOwner(trust.installationId, trust.expectedEmail));
         }

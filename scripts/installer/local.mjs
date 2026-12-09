@@ -8,11 +8,13 @@ import {writePrivateFile} from '@runeditrun/rer/internal/onboarding/private-file
 import {ensureChromium} from '@runeditrun/rer/internal/cli/browser-runtime.mjs';
 import {commandAdapter as createCommandAdapter} from '@runeditrun/rer/adapter';
 import {localPortability} from '@runeditrun/rer/portability';
+import {ownerDeploy} from '@runeditrun/rer/deploy';
 import {coreMigrationPrefix,pageInitializer} from '../platform-ledger.mjs';
 import {nativeOwner} from './bootstrap.mjs';
 import {localSignIn} from './signin.mjs';
 import {deployDeclaration} from './deploy-declaration.mjs';
 import {lampDeploy} from './deploy.mjs';
+import {isolatedBuild,lampDeployHook} from './deploy-hook.mjs';
 import {installerDefaults} from './defaults.mjs';
 import {savedSetupAnswers} from '@runeditrun/rer/internal/cli/setup-answers.mjs';
 import {companyFirstRun, pageProfileFields} from './first-run.mjs';
@@ -99,6 +101,10 @@ const transfer={
  },
 };
 
+// Isolated deploy: rer's ownerDeploy preparation, which rer's controller uploads as the app and page Workers.
+// Trusted and own-account deploys: Lamp's own two-Worker pipeline (deploy-hook.mjs chooses).
+const deployHooks={deploy:ownerDeploy('deploy.json',adapter),trusted:lampDeploy()};
+
 // Declare installed documents explicitly: the Lobby at / does not link to all
 // docs. Read the publishing manifest so new pages enter hydration checks too.
 const docs=JSON.parse(await readFile(new URL('../../docs/site.json',import.meta.url),'utf8'));
@@ -113,12 +119,16 @@ export const commandAdapter=createCommandAdapter(adapter,{
  },
  preview,mailOffSignIn:"rer signin",
  publicPages:['/','/docs',...docs.sections.flatMap(section=>section.pages.map(page=>`/docs/${page.slug}`))],
- devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeploy(),
+ devIdentity:{entry:'src/server.dev.ts',output:['dist'],emailLinkTest:'tests/e2e/auth-adoption-journey.test.mjs'},verify:['pnpm',['run','verify:app']],deploy:lampDeployHook(deployHooks),
  portability:transfer,generatedOutputs:['src/routeTree.gen.ts'],
  site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},
  setup:{manifestFile:'rer-setup.json'},browserModule:'scripts/installer/ui/seed.mjs',
+ // rer's isolated controller claims the owner with the hidden setup token it generated; local setup keeps
+ // nativeOwner (the lifecycle's own hook). A Business owner claims through the signed /auth/owner-claim.
+ hooks:{...adapter.hooks,owner:{path:'/auth/bootstrap',returnTo:'/app'}},
  input:{names:{email:'SETUP_OPERATOR_EMAIL',name:'OWNER_DISPLAY_NAME'},defaults:installerDefaults},
 });
 
 // Read after rer has applied --env-file so native mail gets the selected aliases.
-Object.defineProperty(commandAdapter, 'deployDeclaration', { enumerable: true, get: deployDeclaration });
+// The isolated build prepares exactly the deploy.json the operator approved.
+Object.defineProperty(commandAdapter, 'deployDeclaration', { enumerable: true, get: () => isolatedBuild ? 'deploy.json' : deployDeclaration() });

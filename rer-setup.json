@@ -76,7 +76,8 @@
       "kind": "email",
       "required": true,
       "group": "owner",
-      "businessField": "owner_email"
+      "businessField": "owner_email",
+      "prefill": "account-email"
     },
     {
       "name": "OWNER_DISPLAY_NAME",
@@ -411,6 +412,13 @@
     }
   },
   "steps": [
+    {
+      "type": "owner-claim",
+      "mode": "signed",
+      "emailField": "SETUP_OPERATOR_EMAIL",
+      "tokenField": "SETUP_TOKEN",
+      "path": "/auth/owner-claim"
+    },
     {
       "type": "extension",
       "id": "lamp-native-owner"

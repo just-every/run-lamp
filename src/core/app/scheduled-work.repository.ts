@@ -12,6 +12,8 @@ const PAGE_CHECK_MS = 2 * 60_000;
 
 export interface ScheduledWork {
   firstRun: number;
+  /** A claimed installation with no stored page: an isolated deploy's bound page is still to be stored. */
+  pageUnset: number;
   missingImportSettings: number;
   automation: number;
   dependencies: number;
@@ -44,6 +46,8 @@ const dueSql = `
   SELECT
     EXISTS(SELECT 1 FROM setup_readiness WHERE step='first-run-answers' AND evidence_key<>'review'
       AND EXISTS(SELECT 1 FROM oa_bootstrap)) AS firstRun,
+    (EXISTS(SELECT 1 FROM oa_bootstrap)
+      AND NOT EXISTS(SELECT 1 FROM page_settings WHERE id='default')) AS pageUnset,
     (EXISTS(SELECT 1 FROM oa_bootstrap)
       AND NOT EXISTS(SELECT 1 FROM ik_door_settings)) AS missingImportSettings,
     (EXISTS(SELECT 1 FROM alert_rule_work WHERE completed_at IS NULL AND attempts<5 AND next_attempt_at<=?1)

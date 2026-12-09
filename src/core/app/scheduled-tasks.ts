@@ -1,5 +1,6 @@
 import { openDoorAtFirstClaim } from "../features/statuspage-import/door-claim";
 import { finishInstallerFirstRun } from "../features/setup/installer-first-run";
+import { applyBindingSetup } from "../features/setup/binding-setup";
 import { createApp } from "./server";
 import { notificationOrigin, prepareAppMailBindings } from "./mail";
 import { expireHeldSorrySubscribers } from "../features/statuspage-import/held-expiry.repository";
@@ -15,7 +16,11 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
   const dueThrough = new Date(Math.max(scheduledAt, Date.now())).toISOString();
   const changes = Promise.allSettled([
     work.missingImportSettings && bindings.RER_IMPORT_DOOR === "on" && openDoorAtFirstClaim(bindings),
-    work.firstRun && finishInstallerFirstRun(bindings.DB, services.overview),
+    // A claim that could not store an isolated deploy's bound page retries here, then its first run.
+    (work.pageUnset || work.firstRun) && (async () => {
+      if (work.pageUnset) await applyBindingSetup(bindings);
+      await finishInstallerFirstRun(bindings.DB, services.overview);
+    })(),
     work.dependencies && services.dependencies.runDue(scheduledAt),
     work.automation && services.alertRules.processPending(scheduledAt),
     work.metrics && services.metrics.runDue(scheduledAt),

@@ -33,7 +33,8 @@ test('Native owner dry runs use the Worker resource declaration and the selected
     t.after(() => rm(path, { force: true }));
     const declaration = JSON.parse(await readFile(path, 'utf8'));
     const { secrets, publicSettings, ...resources } = declaration;
-    const { secrets: canonicalSecrets, publicSettings: canonicalSettings, ...expected } = canonical;
+    // rer uploads the page Worker only on the isolated route; this hook deploys its own.
+    const { secrets: canonicalSecrets, publicSettings: canonicalSettings, publicWorker: _isolatedPageWorker, ...expected } = canonical;
     assert.deepEqual(resources, expected, 'the plan keeps the public resource contract and contains no fixture variables');
     assert.ok(canonicalSecrets.every(item => secrets.some(selected => selected.binding === item.binding)));
     assert.ok(canonicalSettings.every(name => publicSettings.includes(name)));

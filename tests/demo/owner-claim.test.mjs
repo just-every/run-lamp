@@ -60,6 +60,38 @@ test('host-configured signed owner claim creates a native Lamp session and refus
   } finally { await cache.dispose(); await storage.runtime.dispose(); await rm(directory, { recursive: true, force: true }); }
 });
 
+test("an isolated deploy's bound page and first run are stored at rer's bootstrap claim, and not before", async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-bound-setup-'));
+  const storage = await database(directory);
+  const cache = await openSnapshotCacheRuntime(directory);
+  try {
+    const { createApp } = await load('src/core/app/server.ts');
+    const { scheduledWork } = await load('src/core/app/scheduled-work.repository.ts');
+    // As rer's isolated controller deploys it: two workers.dev hosts, the setup answers bound, no setup run.
+    const origin = 'https://lamp-iso.example.workers.dev', setupToken = randomUUID();
+    const env = { DB: storage.db, SNAPSHOT_CACHE: cache.namespace, SNAPSHOTS: storage.bucket, LAMP_LOCAL_ORIGIN: origin,
+      LAMP_APP_HOST: 'lamp-iso.example.workers.dev', LAMP_PAGE_HOST: 'lamp-page-iso.example.workers.dev', MAIL_PROVIDER: 'none',
+      SETUP_OPERATOR_EMAIL: 'owner@isolated.invalid', SESSION_SECRET: randomUUID() + randomUUID(), SETUP_TOKEN: setupToken,
+      LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability', LAMP_PAGE_TIMEZONE: 'Europe/London',
+      LAMP_ACCENT_COLOR: '#176b66', LAMP_FIRST_RUN: JSON.stringify({ components: ['Checkout'] }) };
+    const { app, services } = createApp(env);
+    const request = (path, init = {}) => app.fetch(new Request(origin + path, { ...init,
+      headers: { Host: new URL(origin).host, Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1', ...init.headers } }), env);
+    const claim = token => request('/auth/bootstrap', { method: 'POST', body: JSON.stringify({ token, displayName: 'Robin Finch', returnTo: '/app' }) });
+    const page = () => storage.db.prepare("SELECT page_name, tagline, accent_color, timezone, hostname FROM page_settings WHERE id='default'").first();
+    assert.equal((await request('/setup/status')).status, 409);
+    assert.notEqual((await claim(randomUUID())).status, 303);
+    assert.equal(await page(), null, 'a refused claim stores nothing');
+    assert.equal((await claim(setupToken)).status, 303);
+    assert.deepEqual({ ...await page() }, { page_name: 'Harbor Finch', tagline: 'Service availability', accent_color: '#176b66',
+      timezone: 'Europe/London', hostname: 'lamp-page-iso.example.workers.dev' });
+    assert.equal(await services.overview.live.firstRunComplete(), true, 'the bound first run is published at the claim');
+    assert.match(new TextDecoder().decode((await services.publicSnapshots.readArtifact('page.html')).bytes), /Checkout/);
+    assert.equal((await (await request('/setup/status')).json()).state, 'ready');
+    assert.equal((await scheduledWork(storage.db, Date.now(), Date.now())).pageUnset, 0);
+  } finally { await cache.dispose(); await storage.runtime.dispose(); await rm(directory, { recursive: true, force: true }); }
+});
+
 const doorOrigin = 'https://status-admin.example.test', doorEmail = 'owner@lamp.invalid', issuer = 'https://business.example.test', kid = 'business-1';
 const json64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const keyPair = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });

@@ -57,6 +57,35 @@
   ],
   "secrets": [
     {
+      "binding": "SETUP_OPERATOR_EMAIL",
+      "environment": "SETUP_OPERATOR_EMAIL"
+    },
+    {
+      "binding": "LAMP_PAGE_NAME",
+      "environment": "LAMP_PAGE_NAME",
+      "optional": true
+    },
+    {
+      "binding": "LAMP_PAGE_TAGLINE",
+      "environment": "LAMP_PAGE_TAGLINE",
+      "optional": true
+    },
+    {
+      "binding": "LAMP_PAGE_TIMEZONE",
+      "environment": "LAMP_PAGE_TIMEZONE",
+      "optional": true
+    },
+    {
+      "binding": "LAMP_ACCENT_COLOR",
+      "environment": "LAMP_ACCENT_COLOR",
+      "optional": true
+    },
+    {
+      "binding": "LAMP_FIRST_RUN",
+      "environment": "LAMP_FIRST_RUN",
+      "optional": true
+    },
+    {
       "binding": "SETUP_TOKEN",
       "environment": "SETUP_TOKEN"
     },
@@ -150,15 +179,24 @@
   "originVar": "LAMP_LOCAL_ORIGIN",
   "deployGuide": "https://run-lamp.com/docs/deploy",
   "publicSettings": [
-    "LAMP_APP_HOST",
-    "LAMP_PAGE_HOST",
     "LAMP_PAGE_WORKER",
     "MAIL_PROVIDER",
-    "LAMP_RESOURCE_PREFIX"
+    "LAMP_RESOURCE_PREFIX",
+    "LAMP_PAGE_NAME",
+    "LAMP_PAGE_TAGLINE",
+    "LAMP_PAGE_TIMEZONE",
+    "LAMP_ACCENT_COLOR",
+    "LAMP_FIRST_RUN"
   ],
   "vars": {
     "LAMP_QUEUE_SCHEDULED": "1",
     "MAIL_PROVIDER": "none",
     "LAMP_RESOURCE_PREFIX": ""
+  },
+  "publicWorker": {
+    "suffix": "page",
+    "hostSetting": "LAMP_PAGE_HOST",
+    "appHostSetting": "LAMP_APP_HOST",
+    "serviceBinding": "PUBLIC_PAGE_WORKER"
   }
 }

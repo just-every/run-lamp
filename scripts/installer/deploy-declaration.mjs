@@ -67,6 +67,9 @@ export function deployDeclaration() {
   const custom = customWorker(environment);
   if (custom) mappings.delete('INSTALLATION_KEY_PREVIOUS');
   declaration.secrets = [...mappings.values()];
+  // rer uploads the page Worker only on the isolated route. This hook deploys its own page Worker
+  // (and custom domains), and its hosts are its own settings again.
+  delete declaration.publicWorker;
   declaration.publicSettings.push(...preflight.publicSettings.filter(name => !declaration.publicSettings.includes(name)));
 
   const mode = check === 'hosted-check-managed.json' ? 'managed' : 'direct';
