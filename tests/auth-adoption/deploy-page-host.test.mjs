@@ -543,7 +543,7 @@ async function removalFixture({ lag, firstUpload = false } = {}) {
     credentials: {CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_API_TOKEN: token}, async close() { await edge.close(); await rm(directory, {recursive: true, force: true}); }};
 }
 
-test('Native removal uses a bulk purge and resumes from recorded resources while deletion settles', async () => {
+test('Native removal waits for deletion to settle and uses one bulk purge for the recorded bucket', async () => {
   for (const scenario of ['full', 'half', 'retired-records', 'partial-setup']) {
     const fixture = await removalFixture(scenario === 'partial-setup' ? { lag: 1, firstUpload: true } : undefined);
     const {edge, paths, names} = fixture;
@@ -584,29 +584,17 @@ test('Native removal uses a bulk purge and resumes from recorded resources while
         }
       }
       const result = await fixture.run();
+      assert.equal(result.code, 0, result.output);
+      assert.match(result.output, /read back: none remains/);
+      if (scenario === 'full') {
+        const deletes = edge.writes.filter(({method}) => method === 'DELETE');
+        assert.equal(deletes[0]?.path, `/workers/scripts/${names.publicWorker}`, 'the public Worker is removed before the app or its resources');
+      }
       if (scenario === 'full' || scenario === 'half') {
-        assert.notEqual(result.code, 0, result.output);
-        assert.match(result.output, /remove-incomplete/);
-        assert.ok(await readFile(paths.record), 'lagging provider readback preserves the deployment record');
-        if (scenario === 'full') {
-          assert.ok(edge.base.workers.has(names.worker));
-          assert.equal(edge.jobs.size, 0, 'app data removal waits for public Worker removal');
-        }
-        const resumed = await fixture.run();
-        if (scenario === 'full') {
-          assert.notEqual(resumed.code, 0, resumed.output);
-          assert.match(resumed.output, /remove-incomplete/);
-        }
-        const settled = scenario === 'full' ? await fixture.run() : resumed;
-        assert.equal(settled.code, 0, settled.output);
-        assert.match(settled.output, /read back: none remains/);
         assert.equal(edge.jobs.size, 1, 'the entire bucket is cleared by one bulk job');
         assert.ok(edge.writes.every(({path}) => !path.includes('/objects/')), 'the purge needs no per-object writes');
-      } else {
-        assert.equal(result.code, 0, result.output);
-        assert.match(result.output, /read back: none remains/);
-        if (scenario === 'retired-records') assert.deepEqual(edge.writes, [], 'retired creation records require complete readback, never fresh deletion authority');
       }
+      if (scenario === 'retired-records') assert.deepEqual(edge.writes, [], 'retired creation records require complete readback, never fresh deletion authority');
       assert.equal(edge.objects.size, 0);
       assert.deepEqual([...edge.base.workers.keys()], ['synthetic-other']);
       assert.deepEqual([...edge.databases.values()], [edge.foreign.database]);

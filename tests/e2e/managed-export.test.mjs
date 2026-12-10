@@ -125,7 +125,7 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = `http://127.0.0.1:${server.address().port}`;
-    await writeFile(input, `CLOUDFLARE_ACCOUNT_ID=${account}\nCLOUDFLARE_API_TOKEN=${lease}\n`);
+    await writeFile(input, `CLOUDFLARE_ACCOUNT_ID=${account}\nCLOUDFLARE_API_TOKEN=${lease}\n`, { mode: 0o600 });
     const runExport = output => script('scripts/export.mjs', ['--remote', '--environment', 'fixture', '--env-file', input, '--out', output], {
       RER_MANAGED_CLOUDFLARE_ORIGIN: origin, CLOUDFLARE_API_BASE_URL: `${origin}/api/business/managed-cloudflare`,
     });

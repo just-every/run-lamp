@@ -449,9 +449,9 @@ deployment can reuse the same environment. If removal reports
 `remove-incomplete`, rerun the same command with the same environment and input
 file until it says `read back: none remains`.
 Each run resumes from the retained records. In custom-domain mode there is one
-Worker. `rer deploy --remove
---yes` alone does not remove the separate public page Worker of a `workers.dev`
-installation, so use this command.
+Worker. `rer deploy --remove --yes` also removes both recorded Workers and their
+resources. Use Lamp's native command above when an immediate setup needs the
+same R2 bucket name.
 
 Lamp keeps the current and previous published snapshot versions in the files
 bucket so frequent publishing does not accumulate an unlimited archive. Cleanup

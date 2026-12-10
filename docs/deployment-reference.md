@@ -141,7 +141,11 @@ provisioning. `OPERATIONS.md` documents the complete native naming policy.
 
 `--environment` is the supported way to name a separate installation. The app
 Worker is `lamp-<environment>`, the default public Worker is
-`lamp-<environment>-page` (or the explicit `LAMP_PAGE_WORKER`), D1 is
+`lamp-<environment>-page` on your own account and `lamp-page-<environment>`
+on Managed hosting. `LAMP_PAGE_WORKER` overrides the public Worker name. A
+Managed override must start with `lamp-` and end with `-<environment>`, such as
+`lamp-status-<environment>`. Keep the matching `LAMP_PAGE_HOST` and the same
+`LAMP_PAGE_WORKER` in the original hosting input file on later deploys. D1 is
 `lamp-<environment>-db`, R2 is `lamp-<environment>-files` and the Queue is
 `lamp-<environment>-jobs`. Custom-domain hosting uses one Worker for both hosts.
 
@@ -202,9 +206,9 @@ In `workers-dev` mode, this removes the public Worker first, then the app Worker
 and its owned data resources, reading back their absence. Custom-domain mode has
 one Worker. Removal uses separate creation records for the two Workers; it never
 infers ownership from matching names. Reused or unrecorded resources need separate
-inspection. There is no removal dry run. The generic `rer deploy --remove --yes`
-handles the app's recorded topology and does not retire Lamp's separate public
-Worker. Cloudflare can briefly report a deleted Worker or R2 bucket as present,
+inspection. There is no removal dry run. `rer deploy --remove --yes` also
+reads both creation records and removes the recorded public Worker before the
+app and its resources. Cloudflare can briefly report a deleted Worker or R2 bucket as present,
 particularly after a long object purge. If removal ends with `remove-incomplete`,
 keep the records and run the same removal command again.
 

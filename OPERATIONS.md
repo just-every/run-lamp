@@ -178,8 +178,9 @@ release. The landing page is a public, indexable document on the operator name.
 
 ### Optional public Worker name on workers.dev
 
-Without an override, the app Worker remains `lamp-<environment>` and the public
-Worker remains `lamp-<environment>-page`. Name another copy with
+Without an override, the app Worker is `lamp-<environment>`. The public Worker
+is `lamp-<environment>-page` in your own account and `lamp-page-<environment>`
+on Managed hosting. Name another copy with
 `--environment staging`, which uses `lamp-staging` as its namespace. Leave
 `LAMP_RESOURCE_PREFIX` unset with `rer deploy`: a custom prefix and its owner
 claim do not mix until rer follows the recorded Worker. Existing native records
@@ -205,6 +206,9 @@ before resources are created or migrated. Keep the same selection on redeploy:
 existing creation records refuse a change of Worker identity. This option does
 not rename or replace an existing installation or change its project, edition,
 package, app Worker, D1, R2 or queue identities.
+
+On Managed hosting, an override must begin with `lamp-` and end with
+`-<environment>`, as in `lamp-status-<environment>`.
 
 Run the ordinary `rer deploy --dry-run --environment production --env-file FILE`
 to inspect both hosts and resource names and compile both Worker configurations
