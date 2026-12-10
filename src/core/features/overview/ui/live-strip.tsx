@@ -24,6 +24,7 @@ export function LiveStrip({ live, hasComponents }: { live: LiveStatus; hasCompon
     </div>
     <p><span className="live-fact">{live.publishedAt ? <>Published {formatOperatorTime(live.publishedAt)}</> : "Preparing preview…"}</span>{checkedAt && !failing ? <><span className="live-sep">·</span><span className="live-fact">{live.subscribe ? "Page and subscribe form checked" : "Page checked"} {formatOperatorTime(checkedAt)}</span></> : null}<span className="live-sep">·</span><Link className="live-link" to="/app/page">Review page</Link></p>
     {live.preview ? <p className="live-fact">This is not your customers’ address. No subscribers are notified. Return to RunEditRun and publish this version to make it live.</p> : null}
+    {live.sender.state === "off" ? <p>{live.sender.message}</p> : null}
     {problems.map((problem) => <p key={problem} className="live-problem" role="status">{problem}</p>)}
     {!live.preview ? <details className="live-details" open={failing || undefined}>
       <summary>Page address</summary>

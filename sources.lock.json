@@ -7060,7 +7060,7 @@
       "executable": false
     },
     "src/core/features/overview/ui/live-strip.tsx": {
-      "sha256": "7a06e117977b18f8fec792dc39ad47b734cf7fe990b3f776e9ac4dab00606e9b",
+      "sha256": "f0f4833723d4f4b6530cd7e37160d9daf855bce6c03c122c84b92568b790071a",
       "executable": false
     },
     "src/core/features/overview/ui/overview-page.tsx": {
