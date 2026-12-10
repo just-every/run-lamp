@@ -3,7 +3,6 @@ import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
 import { parseArgs } from "./ops-config.mjs";
-import { routeManagedCloudflare } from "./checkout-wrangler.mjs";
 import { openArchivePlatform } from "./archive-runtime.mjs";
 import { isRerBookkeepingTable, pendingOwnerEmailLink } from "./archive-validation.mjs";
 import { ownerMigrationFiles } from "./owner-migrations.mjs";
@@ -83,14 +82,13 @@ async function dependencies(database, table) {
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
-  routeManagedCloudflare();
   const output = resolve(flags.get("out") ?? `exports/lamp-${new Date().toISOString().replaceAll(/[:.]/g, "-")}`);
   await mkdir(output, { recursive: true, mode: 0o700 });
   if ((await readdir(output)).length) throw new Error("Export requires an empty output directory so an interrupted or older archive cannot be mistaken for this backup.");
   const incompletePath = join(output, ".incomplete");
   await writeFile(incompletePath, "Export in progress or interrupted. Use a new empty directory to retry.\n", { flag: "wx", mode: 0o600 });
   await mkdir(join(output, "objects"), { mode: 0o700 });
-  const archive = await openArchivePlatform(flags);
+  const archive = await openArchivePlatform(flags, { readOnly: true });
   const { platform } = archive;
   let objectProgress;
   const reportProgress = () => {
@@ -114,7 +112,7 @@ async function main() {
       const order = keys.length ? keys.map((column) => quotedIdentifier(column.name)).join(", ") : "rowid";
       if (name === "oa_tokens") {
         const fields = columns.filter(column => column.hidden !== 1).map(column => column.name === "revoked_at"
-          ? `CASE WHEN ${pendingOwnerEmailLink} THEN ? ELSE revoked_at END AS revoked_at`
+          ? `CASE WHEN ${pendingOwnerEmailLink} THEN CAST(? AS INTEGER) ELSE revoked_at END AS revoked_at`
           : quotedIdentifier(column.name));
         return platform.env.DB.prepare(`SELECT ${fields.join(", ")} FROM oa_tokens ORDER BY ${order}`).bind(Date.now());
       }

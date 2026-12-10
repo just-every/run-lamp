@@ -5,6 +5,7 @@ import { getPlatformProxy } from "wrangler";
 import { readDeployEnvFile } from "@runeditrun/rer/internal/modules/deploy-kit/env-file.mjs";
 
 import { deploymentRecordPath, readDeploymentRecord, renderRemoteArchiveWranglerToml } from "./ops-config.mjs";
+import { openManagedArchiveReader } from "./managed-archive-reader.mjs";
 
 function persistence(flags) {
   return resolve(flags.get("persist-to") ?? ".wrangler/state");
@@ -26,10 +27,10 @@ async function loadCloudflareCredentials(flags) {
   const file = flags.get("env-file");
   if (!file) return;
   const values = await readDeployEnvFile(process.cwd(), file);
-  for (const name of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]) if (values[name]) process.env[name] = values[name];
+  for (const name of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "RER_MANAGED_CLOUDFLARE_ORIGIN"]) if (values[name]) process.env[name] = values[name];
 }
 
-async function remoteConfig(flags) {
+async function remoteDeployment(flags) {
   if (flags.get("config")) throw new Error("Remote archives use the generated owner deployment record; --config is only supported for local archives.");
   const environment = archiveEnvironment(flags);
   let record;
@@ -43,13 +44,17 @@ async function remoteConfig(flags) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required for remote archive operations. Pass the deployment's private input file with --env-file, or export CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.");
   if (record.accountId && record.accountId !== accountId) throw new Error(`CLOUDFLARE_ACCOUNT_ID does not match the ${environment} deployment record.`);
+  return { environment, record, accountId };
+}
+
+async function remoteConfig({ environment, record, accountId }) {
   const path = resolve(".seed", "deployment", `${environment}.archive-proxy-${process.pid}.toml`);
   await mkdir(resolve(".seed", "deployment"), { recursive: true });
   await writeFile(path, renderRemoteArchiveWranglerToml({ accountId, ...record.resources, migrationsDir: resolve("migrations", "core") }), "utf8");
   return path;
 }
 
-export async function openArchivePlatform(flags) {
+export async function openArchivePlatform(flags, { readOnly = false } = {}) {
   if (flags.get("local") && flags.get("remote")) throw new Error("Choose exactly one of --local or --remote.");
   if (!flags.get("remote")) {
     const platform = await getPlatformProxy({
@@ -61,7 +66,12 @@ export async function openArchivePlatform(flags) {
     });
     return { platform, configPath: localConfig(flags), dispose: () => platform.dispose() };
   }
-  const configPath = await remoteConfig(flags);
+  const deployment = await remoteDeployment(flags);
+  if (readOnly && process.env.CLOUDFLARE_API_TOKEN?.startsWith("bz_cf_")) {
+    const env = openManagedArchiveReader(deployment);
+    return { platform: { env }, async dispose() {} };
+  }
+  const configPath = await remoteConfig(deployment);
   let platform;
   try {
     platform = await getPlatformProxy({ configPath, remoteBindings: true });

@@ -1,6 +1,12 @@
 # Link a self-hosted Lamp to Business
 
-In Business Set up, prepare Lamp's intended HTTPS app address first. The address can be prepared before Lamp is reachable. Business supplies the normal `rer-answers.json` and a separate `rer-business-trust.env`. Keep the answers manifest-shaped; keep your existing private deployment inputs separately. Save the trust file as an owned 0600 file, then use the displayed ordinary setup and `rer deploy --env-file rer-business-trust.env` commands.
+In Business Set up, prepare Lamp's intended HTTPS app address first. The address can be prepared before Lamp is reachable. Business supplies the normal `rer-answers.json` and a separate `rer-business-trust.env`. Save the trust file as an owned 0600 file. For a first deploy with trust already issued, use the installed rer 0.2.227 launcher and pass the company answers, your private [hosting input file](deploy.md#step-1-make-a-private-input-file) and the trust file:
+
+```sh
+rer deploy --environment production --answers rer-answers.json --env-file "$LAMP_DEPLOY_ENV" --env-file rer-business-trust.env
+```
+
+If Lamp is already deployed, use the [trust-only pairing command](deployment-reference.md#apply-a-first-business-trust) with the trust file from `app.pair`.
 
 The host validator and generated Worker variables carry the public issuer, installation ID, exact canonical app origin and public ES256 keys. A supplied app origin must match the generated app origin. Private JWKs and incomplete trust are refused. Business assigns `RER_IMPORT_DOOR=on`; standalone installations leave it unconfigured. The public file contains no signing key, setup token or session/provider secret.
 

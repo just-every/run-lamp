@@ -377,7 +377,13 @@ They need only Node 22 or later and the checkout's installed dependencies
 (`rer install`), not a global pnpm. A remote archive reads `CLOUDFLARE_ACCOUNT_ID`
 and `CLOUDFLARE_API_TOKEN` from `--env-file` (or the exported shell values) and
 the D1 and R2 names from `.seed/deployment/<environment>.json` in the deploying
-checkout. The app's **Settings → Export page data** file is separate: it holds
+checkout. For a Managed export, use the installation's scoped Business lease
+with `RER_MANAGED_CLOUDFLARE_ORIGIN` in the shell or input file. Export sends
+its D1 reads to `POST /d1/database/{database_id}/query` and reads its R2 objects
+with `GET /r2/buckets/{bucket}/objects` and `GET /r2/buckets/{bucket}/objects/{key}`
+under the recorded account on the Managed Cloudflare proxy. This path uses the
+existing data interfaces because the lease cannot open a Wrangler edge preview.
+The app's **Settings → Export page data** file is separate: it holds
 the owner's page data, not this full archive ([Backups and recovery](docs/backups-and-recovery.md)).
 
 Keep the owner's exact source revision alongside the backup. Import checks the
