@@ -11,7 +11,7 @@ export function FollowUps() {
   const { data, error, loading, refresh } = useAppData<{ followUps: FollowUp[] }>(endpoint);
   return <section className="data-card" aria-label="Follow-ups">
     <div className="card-heading"><h2>Follow-ups</h2><Button type="button" variant="secondary" disabled={loading} onClick={refresh}>Refresh follow-ups</Button></div>
-    <p>Work Lamp is carrying. Failed work stays here until completed or dismissed with a reason.</p>
+    {data && data.followUps.length > 0 ? <p>Failed follow-ups stay here until completed or dismissed with a reason.</p> : null}
     {error ? <FormError>{error}</FormError> : null}
     {loading && !data ? <p role="status">Loading follow-ups…</p> : null}
     {data ? data.followUps.length ? <div className="record-list">{data.followUps.map(item => item.kind === "mail-off" ? <MailOffRow key={item.id} item={item} /> : <FollowUpRow key={item.id} item={item} onChanged={refresh} />)}</div> : <p>No outstanding follow-ups.</p> : null}

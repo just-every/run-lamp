@@ -1214,7 +1214,16 @@ test('SETUP-001 — Overview checks the page without expecting an email form whe
   await page.goto(`${appUrl}/app`);
   await operatorHydrated(page);
   const strip = page.getByRole('region', { name: 'Your public page', exact: true });
-  await strip.getByRole('link', { name: 'Review page' }).waitFor();
+  const [publishedPage] = await Promise.all([
+    page.waitForEvent('popup'),
+    strip.getByRole('link', { name: 'View status page' }).click(),
+  ]);
+  try {
+    await publishedPage.waitForURL(`${pageUrl}/`);
+    await publishedPage.locator('main').waitFor();
+  } finally {
+    await publishedPage.close();
+  }
   assert.equal(await strip.locator('.is-failing').count(), 0);
   await previewScreens(page, 'local-overview');
   await strip.getByRole('link', { name: 'Review page' }).click();

@@ -4,9 +4,6 @@
 .app-state-empty { position: relative; isolation: isolate; display: grid; justify-items: center; gap: 12px; padding: 32px; color: var(--ink-2); font-size: 16px; text-align: center; text-wrap: pretty; }
 .app-state-empty p { max-width: 42ch; margin: 0; }
 .empty-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: var(--stage); color: var(--ink); }
-/* The small, softly lit lamp in the empty Active incidents card. */
-.empty-lamp { --lamp-static-w: 168px; --lamp-static-cord: 8px; margin: var(--lamp-static-cord) 0 calc(-.28 * var(--lamp-static-w)); opacity: .92; }
-.empty-pool { top: 0; left: 50%; width: min(100%, 520px); height: 100%; translate: -50% 0; opacity: .7; }
 
 /* An inline note inside a working form: small, white, a --down icon. */
 .form-note { display: flex; align-items: flex-start; gap: 10px; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 12px 14px; color: var(--ink-2); font-size: 14px; line-height: 1.5; }

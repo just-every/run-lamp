@@ -1,4 +1,3 @@
-import { LampPool } from "../../../../site/lamp/sections/LampPool";
 import { StaticLamp } from "../../../../site/lamp/sections/StaticLamp";
 import { Icon } from "./icon";
 import type { ReactNode } from "react";
@@ -12,11 +11,9 @@ export function ErrorState({ children, onRetry }: { children: ReactNode; onRetry
   </div>;
 }
 
-// The empty sentence of a list, centred in its card. The overview's first run hangs the softly lit lamp over its
-// empty Active incidents card; a few cards show their own line icon instead.
-export function EmptyState({ children, lamp = false, icon }: { children: ReactNode; lamp?: boolean; icon?: Parameters<typeof Icon>[0]["name"] }) {
+// The empty sentence of a list, centred in its card with an optional line icon.
+export function EmptyState({ children, icon }: { children: ReactNode; icon?: Parameters<typeof Icon>[0]["name"] }) {
   return <div className="app-state app-state-empty">
-    {lamp ? <><StaticLamp className="empty-lamp" /><LampPool className="empty-pool" /></> : null}
     {icon ? <span className="empty-icon"><Icon name={icon} width={24} height={24} /></span> : null}
     <p>{children}</p>
   </div>;

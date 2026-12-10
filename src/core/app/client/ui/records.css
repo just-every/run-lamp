@@ -1,6 +1,8 @@
 /* Overview and the record rows every list shares. */
 .overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .overview-grid > .data-card { display: grid; align-content: start; height: 100%; }
+.overview-card-heading { align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.overview-empty-note { margin: 10px 0 0; }
 .record-ref { color: var(--ink-3); font-size: 13px; font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .overdue-note { color: var(--amber-ink); font-weight: 600; }
 .state-summary-list { display: grid; margin: 16px 0 20px; }

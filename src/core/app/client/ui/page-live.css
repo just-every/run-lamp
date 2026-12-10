@@ -40,17 +40,21 @@
 .page-preview-large li { padding: 11px 0; font-size: 15px; }
 .page-preview-large li small { font-size: 13px; }
 
-/* Overview: setup reduced to one line, amber only when a check fails. */
+/* Overview: the public page and its most recent check. */
 .live-strip { border: 1px solid color-mix(in srgb, var(--ok) 22%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--ok) 7%, var(--card)); padding: 12px 18px; color: var(--ink-2); font-size: 14px; }
 .live-strip p { margin: 0; line-height: 1.7; }
+.live-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.live-heading h2 { margin: 0; color: var(--ink); font-size: 18px; }
 .live-strip.is-failing { border-color: var(--amber); background: var(--amber-wash); }
 .live-dot { display: inline-block; width: 8px; height: 8px; flex: none; margin-right: 10px; border-radius: 50%; background: var(--ok); }
 .live-dot.is-failing, .is-failing > .live-dot { background: var(--degraded); }
 .live-dot.is-pending { background: var(--quiet); }
 .live-fact { display: inline-block; }
 .live-sep { margin: 0 8px; color: var(--quiet); }
-.live-address, .live-link { color: var(--ink); font-weight: 500; text-decoration: underline 1.5px var(--link-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
-.live-address:hover, .live-link:hover { text-decoration-color: var(--ink); }
+.live-link { color: var(--ink); font-weight: 500; text-decoration: underline 1.5px var(--link-line); text-underline-offset: 3px; }
+.live-link:hover { text-decoration-color: var(--ink); }
+.live-details { overflow-wrap: anywhere; }
+.live-details summary { width: fit-content; cursor: pointer; }
 .live-strip .live-problem { margin-top: 6px; color: var(--amber-ink); font-weight: 500; }
 
 /* Settings › Page: Lamp's drawing of the page, what Lamp checked, and ways to try it. */
