@@ -480,7 +480,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "5570dde1455ce3595b9aff325702f71df3c0eaed04fbf55fd5d6bace0e2354aa",
+      "sha256": "c8253707f2c01d5b041bf9cc060d7a36e6622b1224c15c779f0cd818612620d4",
       "executable": false
     },
     "AGENTS.md": {
@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b418d702c381991c189a4063eb86994cc358751be37d71477540409b6de78b0d",
+      "sha256": "36a466acbfdd543e301806891aae0d9729ef8446f3858e647c75b9da883f24a9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,11 +552,11 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "55e6cf1a6d3a8b679f6105e2e04cc0f2b0089189283b25e69843bbef444a38bb",
+      "sha256": "5d7070a69523c3a37eb81a2615c0e7835c72698aba0027ece013e7ab9a828b12",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "2023baa2696cb08a93796b3659334ec293d37539845328a691af1ae891f051a2",
+      "sha256": "3acb9920d2290711b739c330e7e789d4b1becc1d7a381f96e200659f3e30bc29",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -564,7 +564,7 @@
       "executable": false
     },
     "docs/alerts-from-monitoring-tools.md": {
-      "sha256": "86c39c69a95a0ae44e25fa58865cd5ddffea28bb10227cc673246d0363b5949f",
+      "sha256": "59cb1a76e987d05b4a31df43b0e406c96c707e02b63697b725b00f46ac876005",
       "executable": false
     },
     "docs/backups-and-recovery.md": {
@@ -3296,7 +3296,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d1e4f259009a1c276d569182b9f2fb35dbe48c9e1fd5e81ba94aacb1adfadee7",
+      "sha256": "ad29c187939298d11e950591820f9f855b69e8503f953b6622da047c1289d92e",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3967,6 +3967,14 @@
       "sha256": "a8783c463dd988648cb93eab2d1d996536ef334113384688b123f476164722b0",
       "executable": false
     },
+    "release-history/1.11.80.CONTRACT.md": {
+      "sha256": "8f430105de30c1c10861314db61db078c66d3c6afc8ad96f92c5788216c4f5c2",
+      "executable": false
+    },
+    "release-history/1.11.80.json": {
+      "sha256": "2f072afcbdc0652e2093b25c5bfb8d7255a84c7ecddd03ec1962aa105bd401b9",
+      "executable": false
+    },
     "release-history/1.11.9.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -4072,11 +4080,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2f072afcbdc0652e2093b25c5bfb8d7255a84c7ecddd03ec1962aa105bd401b9",
+      "sha256": "eed3235d94f28e5035bb351f1e8201fc5c0a02980c64b389fb4cc566abc50a62",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "6aa4ab7752b9711fb900c0fb4b41aa1e2f09d8c3cff1b2986da93190cd61e787",
+      "sha256": "5f48fbf305b9365b215e61378d855ad0de2d0ecb99ec8b8c6cf91196c6c229e8",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5280,7 +5288,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "deb87be4d1711c29316bf211eb509a80284cc661927dd6411a0cccfb9b11857f",
+      "sha256": "abf805ec06e77e05ee5acafa7efcb7e02359c8aa9804cb0ea7492760c0901b93",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -5480,7 +5488,7 @@
       "executable": false
     },
     "src/core/agent-door/index.ts": {
-      "sha256": "2ed632fdbdab9bf72e708dfce3382298d467135f2c372e0e2e0dc3ae1947d52b",
+      "sha256": "62256105ad80554c8d177ea9b1c4428eb23d6756c7924c361fd62f54715a9a07",
       "executable": false
     },
     "src/core/agent-door/maintenance.ts": {
@@ -5513,6 +5521,10 @@
     },
     "src/core/agent-door/receiver-qualification.ts": {
       "sha256": "f07665af60360ee3011c9d0d9ec254ed93c2fece3c2fc951b065a889bc50947a",
+      "executable": false
+    },
+    "src/core/agent-door/uptime-join.ts": {
+      "sha256": "9f3cd968808ab505f84478665012d2e8fc5ae2e23318a3cdd54b9d1b36c14fcc",
       "executable": false
     },
     "src/core/api/extensions.ts": {
@@ -9816,7 +9828,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "2519de8e8eb8403827fdd5cdfd9a1c69ba963691e23174a8d249768e76dc08c9",
+      "sha256": "7d664c5cafd80d0e2312c77cc76ba97a313e41f60ad863b187a91a77b9e7d256",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
