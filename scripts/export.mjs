@@ -59,8 +59,10 @@ async function exportObjects(bucket, output, progress) {
     progress.total = new Set([...copied, ...missing, ...relisted.map(({ key }) => key)]).size;
     for (const { key } of relisted) {
       if (copied.has(key)) continue;
-      if (await copy(key)) missing.delete(key);
-      else missing.add(key);
+      if (!await copy(key)) {
+        throw new Error("An R2 object is still listed but could not be read. Retry the archive in a new empty directory.");
+      }
+      missing.delete(key);
     }
     for (const key of missing) {
       skippedObjects.push({ key, reason: "disappeared-during-export" });

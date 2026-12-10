@@ -351,8 +351,10 @@ records. The database reads run in one D1 transaction.
 Pause operator writes and scheduled work for a coordinated backup: D1 and R2 do
 not share a transaction, so the archive must not be treated as a cross-service
 point-in-time backup while data is changing. If an R2 object disappears during
-export, Lamp re-lists the bucket once. It reports any skipped keys on the console
-and in the manifest's `skippedObjects` list. An interrupted export contains an
+export, Lamp re-lists the bucket once. It records keys missing from that listing
+on the console and in the manifest's `skippedObjects` list. If a listed object
+still cannot be read, export stops. Managed export also stops if a key contains
+a backslash, an empty path segment, or a standalone `.` or `..` segment. An interrupted export contains an
 `.incomplete` marker. Use a new empty directory for the next attempt. Archive files
 are private because they include subscriber data, sessions and frozen mail.
 

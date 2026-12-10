@@ -7,14 +7,6 @@ import { managedApiBase } from "./checkout-wrangler.mjs";
 const d1Operation = "POST /d1/database/{database_id}/query";
 const r2ListOperation = "GET /r2/buckets/{bucket}/objects";
 const r2ReadOperation = `${r2ListOperation}/{key}`;
-const httpMetadataHeaders = {
-  cacheControl: "cache-control",
-  cacheExpiry: "expires",
-  contentDisposition: "content-disposition",
-  contentEncoding: "content-encoding",
-  contentLanguage: "content-language",
-  contentType: "content-type",
-};
 
 export function openManagedArchiveReader({ accountId, record }) {
   const token = process.env.CLOUDFLARE_API_TOKEN;
@@ -104,7 +96,14 @@ export function openManagedArchiveReader({ accountId, record }) {
         listed = new Map();
         const api = { envelope: path => envelope(path, r2ListOperation) };
         for await (const page of r2ObjectPages(api, bucket)) {
-          for (const object of page) listed.set(object.key, object);
+          for (const object of page) {
+            // The Managed route requires nonempty segments. A URL parser resolves
+            // dot segments, and the route rejects encoded backslashes.
+            if (object.key.includes("\\") || object.key.split("/").some(part => !part || part === "." || part === "..")) {
+              throw new Error("Managed archive cannot address a listed R2 object key containing a backslash, an empty path segment, or a standalone '.' or '..'.");
+            }
+            listed.set(object.key, object);
+          }
         }
         return { objects: [...listed.values()], truncated: false };
       },
@@ -116,9 +115,9 @@ export function openManagedArchiveReader({ accountId, record }) {
         if (object.etag && etag && object.etag !== etag) {
           throw new Error("An R2 object changed between listing and download. Retry the archive in a new empty directory.");
         }
-        const httpMetadata = object.http_metadata ?? Object.fromEntries(Object.entries(httpMetadataHeaders)
-          .flatMap(([name, header]) => response.headers[header] === undefined ? [] : [[name, response.headers[header]]]));
-        return { arrayBuffer: () => response.bytes, httpMetadata, customMetadata: object.custom_metadata ?? {} };
+        // GET headers describe the private proxy response. Only the listing
+        // describes the object's stored HTTP and custom metadata.
+        return { arrayBuffer: () => response.bytes, httpMetadata: object.http_metadata ?? {}, customMetadata: object.custom_metadata ?? {} };
       },
     },
   };

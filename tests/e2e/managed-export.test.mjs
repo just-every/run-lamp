@@ -19,8 +19,11 @@ const lease = 'bz_cf_disposable_archive_fixture';
 const scope = `/api/business/managed-cloudflare/accounts/${account}`;
 const query = `${scope}/d1/database/${database}/query`;
 const objects = `${scope}/r2/buckets/${bucket}/objects`;
-const key = 'public/../snapshot #%.json.gz';
-const encodedKey = 'public/%2E%2E/snapshot%20%23%25.json.gz';
+const key = 'public/snapshot #%.json.gz';
+const encodedKey = 'public/snapshot%20%23%25.json.gz';
+const retiredKey = 'public/rotating.json';
+const escapedKey = 'public/status%20page.json';
+const dotKey = 'public/../snapshot #%.json.gz';
 const secondKey = 'public/é.json';
 const bytes = gzipSync('{"fixture":true}');
 const metadata = { contentType: 'application/json', contentEncoding: 'gzip', cacheControl: 'max-age=60' };
@@ -58,7 +61,8 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
   const requests = [];
   const fixtureErrors = [];
   let dataBatches = 0;
-  let denyObjectRead = false;
+  let firstKey = key;
+  let readStatus = 200;
   const server = createServer(async (req, res) => {
     const [path, search] = req.url.split('?');
     requests.push([req.method, path, search]);
@@ -84,15 +88,23 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
         assert.equal(params.get('per_page'), '1000');
         const cursor = params.get('cursor');
         assert.ok(cursor === null || cursor === 'fixture+/=');
-        const object = await SNAPSHOTS.head(cursor ? secondKey : key);
-        return json([{ key: object.key, etag: object.etag, size: object.size,
-          http_metadata: object.httpMetadata, custom_metadata: object.customMetadata }],
-        { result_info: cursor ? { is_truncated: false } : { is_truncated: true, cursor: 'fixture+/=' } });
+        const object = await SNAPSHOTS.head(cursor ? secondKey : firstKey);
+        const rows = [{ key: object.key, etag: object.etag, size: object.size,
+          ...(cursor ? {} : { http_metadata: object.httpMetadata, custom_metadata: object.customMetadata }) }];
+        if (cursor && await SNAPSHOTS.head(retiredKey)) rows.push({ key: retiredKey });
+        return json(rows, { result_info: cursor ? { is_truncated: false } : { is_truncated: true, cursor: 'fixture+/=' } });
+      }
+      if (req.method === 'GET' && path === `${objects}/public/status%2520page.json`) {
+        return res.writeHead(400).end('private provider error');
+      }
+      if (req.method === 'GET' && path === `${objects}/${retiredKey}`) {
+        await SNAPSHOTS.delete(retiredKey);
+        return res.writeHead(404).end();
       }
       if (req.method === 'GET' && [encodedKey, 'public/%C3%A9.json'].some(name => path === `${objects}/${name}`)) {
-        if (denyObjectRead) return res.writeHead(403).end('private provider error');
+        if (readStatus !== 200) return res.writeHead(readStatus).end('private provider error');
         const object = await SNAPSHOTS.get(path.endsWith(encodedKey) ? key : secondKey);
-        return res.writeHead(200, { etag: object.httpEtag }).end(Buffer.from(await object.arrayBuffer()));
+        return res.writeHead(200, { etag: object.httpEtag, 'cache-control': 'no-store, no-transform' }).end(Buffer.from(await object.arrayBuffer()));
       }
       // The fixture contract grants no preview or other account operation.
       res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ success: false, errors: [{ code: 10000, message: 'Fixture scope refused this operation' }] }));
@@ -122,6 +134,7 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
     ]);
     await SNAPSHOTS.put(key, bytes, { httpMetadata: metadata, customMetadata: tags });
     await SNAPSHOTS.put(secondKey, '{"second":true}');
+    await SNAPSHOTS.put(retiredKey, 'rotating snapshot');
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = `http://127.0.0.1:${server.address().port}`;
@@ -132,13 +145,15 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
     await runExport(archive).catch(error => {
       throw new Error(`Managed export failed. Fixture operations: ${requests.map(([method, path]) => `${method} ${path}`).join(', ')}\n${error.stderr}`, { cause: error });
     });
-    assert.deepEqual(fixtureErrors, []);
     assert.equal(dataBatches, 1);
     assert.deepEqual(requests.filter(([, path]) => path.startsWith(objects)), [
       ['GET', objects, 'per_page=1000'],
       ['GET', objects, 'per_page=1000&cursor=fixture%2B%2F%3D'],
       ['GET', `${objects}/${encodedKey}`, undefined],
       ['GET', `${objects}/public/%C3%A9.json`, undefined],
+      ['GET', `${objects}/${retiredKey}`, undefined],
+      ['GET', objects, 'per_page=1000'],
+      ['GET', objects, 'per_page=1000&cursor=fixture%2B%2F%3D'],
     ]);
     assert.ok(requests.every(([, path]) => path === query || path.startsWith(objects)));
     assert.deepEqual(await readdir(recordDir), ['fixture.json']);
@@ -153,15 +168,42 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
     assert.deepEqual(manifest.objects[0].httpMetadata, metadata);
     assert.deepEqual(manifest.objects[0].customMetadata, tags);
 
-    denyObjectRead = true;
-    const refused = join(temporary, 'managed-refused-archive');
-    await assert.rejects(runExport(refused), error => {
-      assert.match(error.stderr, /GET \/r2\/buckets\/\{bucket\}\/objects\/\{key\}.*HTTP 403/);
-      assert.doesNotMatch(error.stderr, /private provider error|disposable_archive_fixture/);
-      return true;
-    });
-    assert.ok((await readdir(refused)).includes('.incomplete'));
-    assert.ok(!(await readdir(refused)).includes('manifest.json'));
+    assert.deepEqual(manifest.objects[1].httpMetadata, {});
+    assert.deepEqual(manifest.skippedObjects, [{ key: retiredKey, reason: 'disappeared-during-export' }]);
+
+    async function expectIncomplete(name, message) {
+      const output = join(temporary, name);
+      await assert.rejects(runExport(output), error => {
+        assert.equal(error.code, 1);
+        assert.match(error.stderr, message);
+        assert.doesNotMatch(error.stderr, /private provider error|disposable_archive_fixture/);
+        return true;
+      });
+      const files = await readdir(output);
+      assert.ok(files.includes('.incomplete'));
+      assert.ok(!files.includes('manifest.json'));
+    }
+
+    readStatus = 403;
+    await expectIncomplete('refused', /GET \/r2\/buckets\/\{bucket\}\/objects\/\{key\}.*HTTP 403/);
+    readStatus = 404;
+    requests.length = 0;
+    await expectIncomplete('still-listed', /still listed/);
+    assert.equal(requests.filter(([, path]) => path === `${objects}/${encodedKey}`).length, 2);
+    assert.ok(await SNAPSHOTS.head(key));
+
+    readStatus = 200;
+    await SNAPSHOTS.put(escapedKey, 'escaped');
+    firstKey = escapedKey;
+    await expectIncomplete('provider-ambiguous-path', /HTTP 400/);
+
+    await SNAPSHOTS.put(dotKey, bytes);
+    firstKey = dotKey;
+    requests.length = 0;
+    await expectIncomplete('normalized-key', /object key/);
+    assert.ok(requests.some(([, path]) => path === objects));
+    assert.ok(!requests.some(([, path]) => path.startsWith(objects + '/')));
+    assert.deepEqual(fixtureErrors, []);
 
     await script('scripts/import.mjs', ['--from', archive, '--persist-to', target]);
     const restored = await platformFor(installation, target);
@@ -174,9 +216,13 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
       assert.deepEqual(Buffer.from(await object.arrayBuffer()), bytes);
       assert.deepEqual(object.httpMetadata, metadata);
       assert.deepEqual(object.customMetadata, tags);
-      assert.equal(await (await restored.env.SNAPSHOTS.get(secondKey)).text(), '{"second":true}');
+      const second = await restored.env.SNAPSHOTS.get(secondKey);
+      assert.equal(await second.text(), '{"second":true}');
+      assert.deepEqual(second.httpMetadata, {});
+      assert.deepEqual(second.customMetadata, {});
+      assert.equal(await restored.env.SNAPSHOTS.head(retiredKey), null);
     } finally { await restored.dispose(); }
-    t.diagnostic(`Restored ${manifest.database.tables} D1 tables and ${manifest.objects.length} R2 objects; scoped GET refusal left an incomplete archive.`);
+    t.diagnostic(`Restored ${manifest.database.tables} D1 tables and ${manifest.objects.length} R2 objects; gzip bytes and explicit metadata matched, and the second object retained empty metadata. Only the deleted key was skipped. HTTP 403 on gzip, HTTP 400 on a percent-encoded key, a still-listed 404 and the normalized key each left .incomplete and no manifest. The normalized key issued no object GET.`);
   } finally {
     if (server.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await platform.dispose();
