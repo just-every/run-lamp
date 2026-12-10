@@ -66,45 +66,46 @@ test('The native deploy hook takes saved and `--answers` company answers across 
     run(_label, _program, args, options) { command = args; projected = options.env; },
     report() {},
   };
+  // The hook reads answers a deploy saved under its root, so this one starts with none.
+  const root = await mkdtemp(join(tmpdir(), 'lamp-pairing-inputs-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'src'));
+  await writeFile(join(root, 'src/first-run.json'), await readFile(new URL('../../src/first-run.json', import.meta.url)));
   const hook = lampDeploy();
-  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { ...input, unrelated: 'unused' } });
+  await hook({ root, options: { dryRun: true }, store, input: { ...input, unrelated: 'unused' } });
   for (const [name, value] of Object.entries(input)) assert.equal(projected[name], env[name] ?? value);
   assert.equal(Object.hasOwn(projected, 'unrelated'), false);
 
   // rer omits every answer equal to the checkout default from saved setup.
   const sparse = { SETUP_OPERATOR_EMAIL: input.SETUP_OPERATOR_EMAIL };
-  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: sparse });
+  await hook({ root, options: { dryRun: true }, store, input: sparse });
   assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
   assert.equal(projected.LAMP_PAGE_TAGLINE, 'Current service status');
   assert.equal(projected.LAMP_PAGE_TIMEZONE, 'UTC');
   assert.equal(projected.LAMP_ACCENT_COLOR, '#2563eb');
   env.OWNER_DISPLAY_NAME = 'Stale environment name';
-  await hook({ root: process.cwd(), options: { dryRun: true, ownerName: input.OWNER_DISPLAY_NAME }, store, input });
+  await hook({ root, options: { dryRun: true, ownerName: input.OWNER_DISPLAY_NAME }, store, input });
   assert.equal(projected.OWNER_DISPLAY_NAME, input.OWNER_DISPLAY_NAME, 'the explicit owner name wins');
   delete env.OWNER_DISPLAY_NAME;
   // A dry run refuses a custom resource prefix exactly as the real deploy's owner claim does; the default name passes.
   env.LAMP_RESOURCE_PREFIX = 'stage-test-lamp-43dc-production';
-  await assert.rejects(hook({ root: process.cwd(), options: { dryRun: true }, store, input }), /LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim[^]*--environment/);
+  await assert.rejects(hook({ root, options: { dryRun: true }, store, input }), /LAMP_RESOURCE_PREFIX cannot be combined with the deploy owner claim[^]*--environment/);
   env.LAMP_RESOURCE_PREFIX = 'lamp-production';
-  await hook({ root: process.cwd(), options: { dryRun: true }, store, input });
+  await hook({ root, options: { dryRun: true }, store, input });
   delete env.LAMP_RESOURCE_PREFIX;
   // A direct deploy can receive a name from Base without having run setup.
   // Its env still needs the required profile, even if it specifies an owner.
   env.SETUP_OPERATOR_EMAIL = sparse.SETUP_OPERATOR_EMAIL;
-  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Owner' } });
+  await hook({ root, options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Owner' } });
   assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
   assert.equal(projected.SETUP_OPERATOR_EMAIL, sparse.SETUP_OPERATOR_EMAIL);
   assert.equal(projected.LAMP_PAGE_TAGLINE, undefined);
 
   // A first deploy with `rer deploy --answers` has no saved setup: rer passes the file's answers beside the input.
   for (const name of Object.keys(input)) delete env[name];
-  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Robin Finch' }, answerInput: { answers: input } });
+  await hook({ root, options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Robin Finch' }, answerInput: { answers: input } });
   for (const [name, value] of Object.entries(input)) assert.equal(projected[name], value);
 
-  const root = await mkdtemp(join(tmpdir(), 'lamp-pairing-inputs-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, 'src'));
-  await writeFile(join(root, 'src/first-run.json'), await readFile(new URL('../../src/first-run.json', import.meta.url)));
   delete env.RER_IMPORT_DOOR;
   await saveSecrets(root, 'production', { RER_IMPORT_DOOR: 'on' });
   await hook({ root, options: { dryRun: true }, store });
