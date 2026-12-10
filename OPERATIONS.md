@@ -348,15 +348,30 @@ metadata and custom metadata. Owner mailbox proofs stay on the installation
 that verified them. Export and restore revoke pending email sign-in links for
 the original owner in the copied data. Existing sessions keep their sign-in
 records. The database reads run in one D1 transaction.
-Pause operator writes and scheduled work for a coordinated backup: D1 and R2 do
-not share a transaction, so the archive must not be treated as a cross-service
-point-in-time backup while data is changing. If an R2 object disappears during
-export, Lamp re-lists the bucket once. It records keys missing from that listing
-on the console and in the manifest's `skippedObjects` list. If a listed object
-still cannot be read, export stops. Managed export also stops if a key contains
-a backslash, an empty path segment, or a standalone `.` or `..` segment. An interrupted export contains an
-`.incomplete` marker. Use a new empty directory for the next attempt. Archive files
-are private because they include subscriber data, sessions and frozen mail.
+D1 and R2 use separate reads. A live archive can miss writes made during the
+copy. For a coordinated backup, pause operator writes and scheduled work.
+
+Managed export checks each object's strong ETag and listed size. On HTTP 409,
+HTTP 404 or an ETag mismatch, it looks up the same key in a fresh listing before
+the next GET, up to three GET attempts per key. If the key is absent from the
+fresh listing or the third attempt fails, the export stops with the key and
+reason. Other object read failures stop the export immediately. A successful
+Managed archive has an empty `skippedObjects` list.
+
+Capture stderr in the private run log. Each failed Managed object GET emits
+one line with the exact key, the one-based attempt number for that key, and a
+fixed diagnostic reason. For example,
+
+```text
+Managed R2 GET failed {"key":"public/example.json","attempt":1,"reason":"HTTP 409"}
+```
+
+Managed export also stops if a key contains a backslash, an empty path segment,
+or a standalone `.` or `..` segment. For local and direct Cloudflare exports,
+Lamp re-lists once after a missing read and records any disappeared keys in the
+manifest's `skippedObjects` list. A key that is still listed and unreadable stops
+the export. An interrupted export contains an `.incomplete` marker. Use a new
+empty directory for the next attempt. Keep archives and run logs private.
 
 A database Run Edit Run Managed installed carries Platform's own migration
 ledger, `rer_migrations`. It is installation history, not owner data: export

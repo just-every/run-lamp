@@ -1,0 +1,12 @@
+{
+  "version": "1.11.87",
+  "previousVersion": "1.11.86",
+  "date": "2026-12-10",
+  "publicReleaseNotes": "A paired Lamp manager can prepare a hidden component for a service discovered after installation and use it in an Uptime monitor mapping. The owner can publish it from Components by clearing **Hidden from the public page** and saving.\n\n### Updating an existing installation\n\nInstall v1.11.87 with `pnpm install --frozen-lockfile` and deploy to the original environment with the same database, pairing, deployment records and hosting inputs. No new migration is required. Check that the paired manager can prepare a hidden component and that the signed-out status page shows it after the owner saves it as visible.\n\n### Putting back\n\nRestore v1.11.86 using the same deployment records and inputs. Use the recorded Worker version for a custom-domain put-back or redeploy v1.11.86 for managed and workers.dev hosting.",
+  "contractChanges": {},
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Keep the same database, deployment records, hosting inputs and pairing. Install frozen dependencies and deploy to the original environment. Check component preparation with a paired manager and visibility with the owner. Restore the recorded v1.11.86 version if needed."
+}

@@ -7,6 +7,18 @@ import { managedApiBase } from "./checkout-wrangler.mjs";
 const d1Operation = "POST /d1/database/{database_id}/query";
 const r2ListOperation = "GET /r2/buckets/{bucket}/objects";
 const r2ReadOperation = `${r2ListOperation}/{key}`;
+const r2ReadAttempts = 3;
+const strongEtag = /^"[\x21\x23-\x7e]{1,128}"$/;
+
+class ManagedArchiveRequestError extends Error {
+  constructor(operation, status) {
+    super(status === undefined
+      ? `Managed archive ${operation} could not complete the request.`
+      : `Managed archive ${operation} failed (HTTP ${status}).`);
+    this.status = status;
+    this.reason = status === undefined ? "request incomplete" : `HTTP ${status}`;
+  }
+}
 
 export function openManagedArchiveReader({ accountId, record }) {
   const token = process.env.CLOUDFLARE_API_TOKEN;
@@ -27,7 +39,7 @@ export function openManagedArchiveReader({ accountId, record }) {
   // a large schema cannot open hundreds of connections to the scoped proxy.
   const agent = new client.Agent({ keepAlive: true, maxSockets: 8 });
 
-  async function request(path, operation, { body, missingObject = false } = {}) {
+  async function request(path, operation, { body } = {}) {
     const payload = body && JSON.stringify(body);
     const method = body ? "POST" : "GET";
     const headers = { Authorization: `Bearer ${token}`, "Accept-Encoding": "identity" };
@@ -42,17 +54,17 @@ export function openManagedArchiveReader({ accountId, record }) {
         outgoing.end(payload);
       });
       if (response.statusCode !== 200) {
-        response.resume();
+        // The status is sufficient. Do not wait for a provider error body.
+        response.destroy();
       } else {
         const chunks = [];
         for await (const chunk of response) chunks.push(chunk);
         bytes = Buffer.concat(chunks);
       }
     } catch {
-      throw new Error(`Managed archive ${operation} could not complete the request.`);
+      throw new ManagedArchiveRequestError(operation);
     }
-    if (missingObject && response.statusCode === 404) return null;
-    if (response.statusCode !== 200) throw new Error(`Managed archive ${operation} failed (HTTP ${response.statusCode}).`);
+    if (response.statusCode !== 200) throw new ManagedArchiveRequestError(operation, response.statusCode);
     return { bytes, headers: response.headers };
   }
 
@@ -84,6 +96,17 @@ export function openManagedArchiveReader({ accountId, record }) {
     };
   }
 
+  const listApi = { envelope: path => envelope(path, r2ListOperation) };
+
+  async function refreshObject(key) {
+    // Managed exposes cursor paging on this route. Stop as soon as the exact
+    // key is found and keep the starting entries for all other objects.
+    for await (const page of r2ObjectPages(listApi, bucket)) {
+      const object = page.find(row => row.key === key);
+      if (object) return object;
+    }
+  }
+
   let listed;
   return {
     dispose: () => agent.destroy(),
@@ -94,8 +117,7 @@ export function openManagedArchiveReader({ accountId, record }) {
     SNAPSHOTS: {
       async list() {
         listed = new Map();
-        const api = { envelope: path => envelope(path, r2ListOperation) };
-        for await (const page of r2ObjectPages(api, bucket)) {
+        for await (const page of r2ObjectPages(listApi, bucket)) {
           for (const object of page) {
             // The Managed route requires nonempty segments. A URL parser resolves
             // dot segments, and the route rejects encoded backslashes.
@@ -108,16 +130,44 @@ export function openManagedArchiveReader({ accountId, record }) {
         return { objects: [...listed.values()], truncated: false };
       },
       async get(key) {
-        const response = await request(r2ObjectPath(bucket, key), r2ReadOperation, { missingObject: true });
-        if (!response) return null;
-        const object = listed.get(key);
-        const etag = response.headers.etag?.replace(/^"|"$/g, "");
-        if (object.etag && etag && object.etag !== etag) {
-          throw new Error("An R2 object changed between listing and download. Retry the archive in a new empty directory.");
+        const path = r2ObjectPath(bucket, key);
+        const label = `Managed R2 object ${JSON.stringify(key)}`;
+        let object = listed.get(key);
+        for (let attempt = 1; ; attempt++) {
+          let response, reason;
+          let retry = false;
+          try {
+            response = await request(path, r2ReadOperation);
+          } catch (error) {
+            reason = error.reason;
+            retry = error.status === 409 || error.status === 404;
+          }
+          if (response) {
+            const etag = response.headers.etag;
+            const listedEtag = `"${object.etag ?? ""}"`;
+            if (!strongEtag.test(etag ?? "") || typeof object.etag !== "string" || !strongEtag.test(listedEtag)) {
+              reason = "missing or invalid ETag";
+            } else if (etag !== listedEtag) {
+              reason = "ETag mismatch";
+              retry = true;
+            } else if (response.bytes.length !== object.size) {
+              reason = "size mismatch";
+            } else {
+              // The listing describes the object's stored HTTP and custom metadata.
+              return { arrayBuffer: () => response.bytes, httpMetadata: object.http_metadata ?? {}, customMetadata: object.custom_metadata ?? {} };
+            }
+          }
+          console.error(`Managed R2 GET failed ${JSON.stringify({ key, attempt, reason })}`);
+          if (!retry) throw new Error(`${label}: ${reason} on GET attempt ${attempt}.`);
+          if (attempt === r2ReadAttempts) throw new Error(`${label}: ${reason} after ${attempt} GET attempts.`);
+          try {
+            object = await refreshObject(key);
+          } catch (error) {
+            const detail = error instanceof ManagedArchiveRequestError ? ` (${error.reason})` : "";
+            throw new Error(`${label}: ${reason} on GET attempt ${attempt}, then fresh listing failed${detail}.`);
+          }
+          if (!object) throw new Error(`${label}: ${reason} on GET attempt ${attempt}, then absent from a fresh listing.`);
         }
-        // GET headers describe the private proxy response. Only the listing
-        // describes the object's stored HTTP and custom metadata.
-        return { arrayBuffer: () => response.bytes, httpMetadata: object.http_metadata ?? {}, customMetadata: object.custom_metadata ?? {} };
       },
     },
   };
