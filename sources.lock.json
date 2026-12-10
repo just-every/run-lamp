@@ -3304,7 +3304,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "89d408b272dad5ca6769b9cf2916c6b821dc3342903e991132b30847d2c32368",
+      "sha256": "2c3631fca97074c252f6bfa6bda5aa3e9482fd8e091dfd0adefe8a3bd87826f0",
       "executable": false
     },
     "package.json": {
@@ -5056,7 +5056,7 @@
       "executable": false
     },
     "scripts/export.mjs": {
-      "sha256": "b50af6021a6507e3d82beab8a82e39ff053bde52bafeaa71648a4ff5159f5682",
+      "sha256": "8966ee52c6e053fc1fd4618c0b6f86fd9ef488cfbfca70d6e267778140147c9b",
       "executable": false
     },
     "scripts/generate-sorry-fixture.mjs": {
@@ -5192,7 +5192,7 @@
       "executable": false
     },
     "scripts/managed-archive-reader.mjs": {
-      "sha256": "be39e0d5848e9be5aa0d05ce08b14f04f128964afa59a5f6c6d27e42ff7a436e",
+      "sha256": "623243d3754a61435698cd9d6b9d8fe6e4b1e24a19daee6bf9148a0eced1e337",
       "executable": false
     },
     "scripts/migrate-local.mjs": {
@@ -10612,7 +10612,7 @@
       "executable": false
     },
     "tests/e2e/managed-export.test.mjs": {
-      "sha256": "1c96099c1d22804205aa9c2c65095ee72360db81b225493eda0830c3d4979391",
+      "sha256": "8ea7b214dbe28f2ffce76312d341deab16a82d0cf9412ed8a0b48f74eb4e76ef",
       "executable": false
     },
     "tests/e2e/owned-process-group.mjs": {

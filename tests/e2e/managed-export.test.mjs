@@ -25,10 +25,28 @@ const retiredKey = 'public/rotating.json';
 const escapedKey = 'public/status%20page.json';
 const dotKey = 'public/../snapshot #%.json.gz';
 const secondKey = 'public/é.json';
+const objectPaths = new Map([
+  [`${objects}/${encodedKey}`, key],
+  [`${objects}/public/%C3%A9.json`, secondKey],
+  [`${objects}/${retiredKey}`, retiredKey],
+]);
 const bytes = gzipSync('{"fixture":true}');
+const secondBytes = Buffer.from('{"second":true}');
 const metadata = { contentType: 'application/json', contentEncoding: 'gzip', cacheControl: 'max-age=60' };
 const tags = { origin: 'disposable-fixture' };
 const execute = promisify(execFile);
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const getFailure = 'Managed R2 GET failed ';
+
+function refused(res, status, message = 'Cloudflare refused the scoped request.') {
+  return res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    .end(JSON.stringify({ success: false, errors: [{ code: status, message }] }));
+}
+
+async function sendObject(res, object) {
+  return res.writeHead(200, { etag: object.httpEtag, 'cache-control': 'no-store, no-transform' })
+    .end(Buffer.from(await object.arrayBuffer()));
+}
 
 const platformFor = (installation, state) => getPlatformProxy({
   configPath: join(installation, 'wrangler.jsonc'),
@@ -62,7 +80,8 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
   const fixtureErrors = [];
   let dataBatches = 0;
   let firstKey = key;
-  let readStatus = 200;
+  let interceptRead;
+  let listStatus = 200;
   const server = createServer(async (req, res) => {
     const [path, search] = req.url.split('?');
     requests.push([req.method, path, search]);
@@ -84,6 +103,7 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
         return json(await DB.batch(statements));
       }
       if (req.method === 'GET' && path === objects) {
+        if (listStatus !== 200) return refused(res, listStatus);
         const params = new URLSearchParams(search);
         assert.equal(params.get('per_page'), '1000');
         const cursor = params.get('cursor');
@@ -91,20 +111,21 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
         const object = await SNAPSHOTS.head(cursor ? secondKey : firstKey);
         const rows = [{ key: object.key, etag: object.etag, size: object.size,
           ...(cursor ? {} : { http_metadata: object.httpMetadata, custom_metadata: object.customMetadata }) }];
-        if (cursor && await SNAPSHOTS.head(retiredKey)) rows.push({ key: retiredKey });
+        if (cursor) {
+          const retired = await SNAPSHOTS.head(retiredKey);
+          if (retired) rows.push({ key: retired.key, etag: retired.etag, size: retired.size });
+        }
         return json(rows, { result_info: cursor ? { is_truncated: false } : { is_truncated: true, cursor: 'fixture+/=' } });
       }
       if (req.method === 'GET' && path === `${objects}/public/status%2520page.json`) {
         return res.writeHead(400).end('private provider error');
       }
-      if (req.method === 'GET' && path === `${objects}/${retiredKey}`) {
-        await SNAPSHOTS.delete(retiredKey);
-        return res.writeHead(404).end();
-      }
-      if (req.method === 'GET' && [encodedKey, 'public/%C3%A9.json'].some(name => path === `${objects}/${name}`)) {
-        if (readStatus !== 200) return res.writeHead(readStatus).end('private provider error');
-        const object = await SNAPSHOTS.get(path.endsWith(encodedKey) ? key : secondKey);
-        return res.writeHead(200, { etag: object.httpEtag, 'cache-control': 'no-store, no-transform' }).end(Buffer.from(await object.arrayBuffer()));
+      if (req.method === 'GET' && objectPaths.has(path)) {
+        const objectKey = objectPaths.get(path);
+        const interruption = await interceptRead?.(objectKey, res);
+        if (interruption) return;
+        const object = await SNAPSHOTS.get(objectKey);
+        return object ? await sendObject(res, object) : refused(res, 404);
       }
       // The fixture contract grants no preview or other account operation.
       res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ success: false, errors: [{ code: 10000, message: 'Fixture scope refused this operation' }] }));
@@ -125,7 +146,7 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
       }
     }
     await DB.batch([...migrations, ['setup-initial-page.sql', 'fixture initializer']].map(([name, sql]) =>
-      DB.prepare('INSERT INTO rer_migrations(name, sha256) VALUES (?, ?)').bind(name, createHash('sha256').update(sql).digest('hex'))));
+      DB.prepare('INSERT INTO rer_migrations(name, sha256) VALUES (?, ?)').bind(name, sha256(sql))));
     await DB.batch([
       DB.prepare("INSERT INTO components (id, name, display_order, created_at, updated_at) VALUES ('fixture-component', 'Fixture Checkout', 1, '2026-01-01', '2026-01-01')"),
       DB.prepare("INSERT INTO oa_bootstrap(singleton, claim_id, claimed_at) VALUES (1, 'archive-owner', 1)"),
@@ -133,8 +154,7 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
       DB.prepare("INSERT INTO oa_tokens(id, token_hash, kind, operator_id, operator_version, return_to, created_at, expires_at) VALUES ('pending-link', 'fixture-digest', 'magic', 'archive-owner', 1, '/', 1, 4102444800000)"),
     ]);
     await SNAPSHOTS.put(key, bytes, { httpMetadata: metadata, customMetadata: tags });
-    await SNAPSHOTS.put(secondKey, '{"second":true}');
-    await SNAPSHOTS.put(retiredKey, 'rotating snapshot');
+    await SNAPSHOTS.put(secondKey, secondBytes);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = `http://127.0.0.1:${server.address().port}`;
@@ -142,87 +162,221 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
     const runExport = output => script('scripts/export.mjs', ['--remote', '--environment', 'fixture', '--env-file', input, '--out', output], {
       RER_MANAGED_CLOUDFLARE_ORIGIN: origin, CLOUDFLARE_API_BASE_URL: `${origin}/api/business/managed-cloudflare`,
     });
-    await runExport(archive).catch(error => {
-      throw new Error(`Managed export failed. Fixture operations: ${requests.map(([method, path]) => `${method} ${path}`).join(', ')}\n${error.stderr}`, { cause: error });
-    });
-    assert.equal(dataBatches, 1);
-    assert.deepEqual(requests.filter(([, path]) => path.startsWith(objects)), [
-      ['GET', objects, 'per_page=1000'],
-      ['GET', objects, 'per_page=1000&cursor=fixture%2B%2F%3D'],
-      ['GET', `${objects}/${encodedKey}`, undefined],
-      ['GET', `${objects}/public/%C3%A9.json`, undefined],
-      ['GET', `${objects}/${retiredKey}`, undefined],
-      ['GET', objects, 'per_page=1000'],
-      ['GET', objects, 'per_page=1000&cursor=fixture%2B%2F%3D'],
-    ]);
-    assert.ok(requests.every(([, path]) => path === query || path.startsWith(objects)));
-    assert.deepEqual(await readdir(recordDir), ['fixture.json']);
+    const firstPage = ['GET', objects, 'per_page=1000'];
+    const nextPage = ['GET', objects, 'per_page=1000&cursor=fixture%2B%2F%3D'];
+    const getObject = encoded => ['GET', `${objects}/${encoded}`, undefined];
+    const firstGet = getObject(encodedKey);
+    const secondGet = getObject('public/%C3%A9.json');
+    const r2Requests = () => requests.filter(([, path]) => path.startsWith(objects));
+    const failures = stderr => stderr.split('\n').filter(line => line.startsWith(getFailure))
+      .map(line => JSON.parse(line.slice(getFailure.length)));
 
-    const manifest = JSON.parse(await readFile(join(archive, 'manifest.json')));
-    const entities = JSON.parse(await readFile(join(archive, 'entities.json')));
-    assert.equal(entities.tables.some(table => table.name === 'rer_migrations'), false);
-    const backup = entities.tables.find(table => table.name === 'oa_tokens').rows.find(row => row.id === 'pending-link');
-    assert.equal(typeof backup.revoked_at, 'number');
-    assert.equal((await DB.prepare("SELECT revoked_at FROM oa_tokens WHERE id = 'pending-link'").first()).revoked_at, null);
-    assert.deepEqual(manifest.objects.map(object => object.key), [key, secondKey]);
-    assert.deepEqual(manifest.objects[0].httpMetadata, metadata);
-    assert.deepEqual(manifest.objects[0].customMetadata, tags);
+    async function checkComplete(output, expectedBytes = [bytes, secondBytes]) {
+      const manifest = JSON.parse(await readFile(join(output, 'manifest.json')));
+      const entitiesBytes = await readFile(join(output, manifest.database.file));
+      const { tables } = JSON.parse(entitiesBytes);
+      assert.equal(manifest.format, 'lamp-export.v1');
+      assert.equal(manifest.database.sha256, sha256(entitiesBytes));
+      assert.equal(manifest.database.tables, tables.length);
+      assert.equal(tables.some(table => table.name === 'rer_migrations'), false);
+      assert.ok(tables.find(table => table.name === 'components').rows.some(row => row.id === 'fixture-component'));
+      assert.deepEqual(manifest.skippedObjects, []);
+      assert.deepEqual(manifest.objects.map(object => object.key), [key, secondKey]);
+      for (const [index, entry] of manifest.objects.entries()) {
+        const stored = await readFile(join(output, 'objects', entry.file));
+        assert.deepEqual(stored, expectedBytes[index]);
+        assert.equal(entry.size, stored.length);
+        assert.equal(entry.sha256, sha256(stored));
+      }
+      assert.ok(!(await readdir(output)).includes('.incomplete'));
+      return { manifest, tables };
+    }
 
-    assert.deepEqual(manifest.objects[1].httpMetadata, {});
-    assert.deepEqual(manifest.skippedObjects, [{ key: retiredKey, reason: 'disappeared-during-export' }]);
-
-    async function expectIncomplete(name, message) {
+    async function expectIncomplete(name) {
       const output = join(temporary, name);
-      await assert.rejects(runExport(output), error => {
-        assert.equal(error.code, 1);
-        assert.match(error.stderr, message);
-        assert.doesNotMatch(error.stderr, /private provider error|disposable_archive_fixture/);
-        return true;
-      });
+      const outcome = await runExport(output).catch(error => error);
+      if (outcome.code === undefined) {
+        const manifest = JSON.parse(await readFile(join(output, 'manifest.json')));
+        assert.fail(`Export succeeded with ${manifest.objects.length} objects and skippedObjects ${JSON.stringify(manifest.skippedObjects)}.`);
+      }
+      assert.equal(outcome.code, 1);
+      assert.doesNotMatch(outcome.stderr, /private provider error|disposable_archive_fixture|Cloudflare refused the scoped request/);
       const files = await readdir(output);
       assert.ok(files.includes('.incomplete'));
       assert.ok(!files.includes('manifest.json'));
+      return outcome.stderr;
     }
 
-    readStatus = 403;
-    await expectIncomplete('refused', /GET \/r2\/buckets\/\{bucket\}\/objects\/\{key\}.*HTTP 403/);
-    readStatus = 404;
-    requests.length = 0;
-    await expectIncomplete('still-listed', /still listed/);
-    assert.equal(requests.filter(([, path]) => path === `${objects}/${encodedKey}`).length, 2);
-    assert.ok(await SNAPSHOTS.head(key));
+    await t.test('plain export verifies and restores D1 and R2 with zero skips', async t => {
+      const { stderr } = await runExport(archive);
+      assert.equal(stderr, '');
+      assert.equal(dataBatches, 1);
+      assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, secondGet]);
+      assert.ok(requests.every(([, path]) => path === query || path.startsWith(objects)));
+      assert.deepEqual(await readdir(recordDir), ['fixture.json']);
 
-    readStatus = 200;
-    await SNAPSHOTS.put(escapedKey, 'escaped');
-    firstKey = escapedKey;
-    await expectIncomplete('provider-ambiguous-path', /HTTP 400/);
+      const { manifest, tables } = await checkComplete(archive);
+      const backup = tables.find(table => table.name === 'oa_tokens').rows.find(row => row.id === 'pending-link');
+      assert.equal(typeof backup.revoked_at, 'number');
+      assert.equal((await DB.prepare("SELECT revoked_at FROM oa_tokens WHERE id = 'pending-link'").first()).revoked_at, null);
+      assert.deepEqual(manifest.objects[0].httpMetadata, metadata);
+      assert.deepEqual(manifest.objects[0].customMetadata, tags);
+      assert.deepEqual(manifest.objects[1].httpMetadata, {});
 
-    await SNAPSHOTS.put(dotKey, bytes);
-    firstKey = dotKey;
-    requests.length = 0;
-    await expectIncomplete('normalized-key', /object key/);
-    assert.ok(requests.some(([, path]) => path === objects));
-    assert.ok(!requests.some(([, path]) => path.startsWith(objects + '/')));
+      await script('scripts/import.mjs', ['--from', archive, '--persist-to', target]);
+      const restored = await platformFor(installation, target);
+      try {
+        const restoredComponent = await restored.env.DB.prepare("SELECT name FROM components WHERE id = 'fixture-component'").first();
+        assert.equal(restoredComponent.name, 'Fixture Checkout');
+        const restoredToken = await restored.env.DB.prepare("SELECT revoked_at FROM oa_tokens WHERE id = 'pending-link'").first();
+        assert.equal(restoredToken.revoked_at, backup.revoked_at);
+        const object = await restored.env.SNAPSHOTS.get(key);
+        assert.deepEqual(Buffer.from(await object.arrayBuffer()), bytes);
+        assert.deepEqual(object.httpMetadata, metadata);
+        assert.deepEqual(object.customMetadata, tags);
+        const second = await restored.env.SNAPSHOTS.get(secondKey);
+        assert.deepEqual(Buffer.from(await second.arrayBuffer()), secondBytes);
+        assert.deepEqual(second.httpMetadata, {});
+        assert.deepEqual(second.customMetadata, {});
+        assert.equal(await restored.env.SNAPSHOTS.head(retiredKey), null);
+      } finally { await restored.dispose(); }
+      t.diagnostic(`Verified ${manifest.database.tables} D1 tables and ${manifest.objects.length} R2 objects with zero skips and matching sizes and SHA-256.`);
+    });
+
+    await t.test('HTTP 409 re-lists and recovers just the changed key', async () => {
+      requests.length = 0;
+      const newBytes = Buffer.from('{"updated":true,"privateFixtureObject":true}');
+      interceptRead = async (objectKey, res) => {
+        if (objectKey !== key) return;
+        await SNAPSHOTS.put(key, newBytes, { httpMetadata: { contentType: 'application/json' }, customMetadata: { origin: 'updated' } });
+        interceptRead = undefined;
+        return refused(res, 409);
+      };
+      const output = join(temporary, 'recovered');
+      try {
+        const { stderr } = await runExport(output).catch(async error => {
+          assert.fail(`Export exited ${error.code} with ${JSON.stringify(await readdir(output))}. ${error.stderr.trim()}`);
+        });
+        assert.deepEqual(failures(stderr), [{ key, attempt: 1, reason: 'HTTP 409' }]);
+        assert.doesNotMatch(stderr, /Cloudflare refused the scoped request|privateFixtureObject/);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, firstPage, firstGet, secondGet]);
+        const { manifest } = await checkComplete(output, [newBytes, secondBytes]);
+        assert.deepEqual(manifest.objects[0].httpMetadata, { contentType: 'application/json' });
+        assert.deepEqual(manifest.objects[0].customMetadata, { origin: 'updated' });
+      } finally {
+        interceptRead = undefined;
+        await SNAPSHOTS.put(key, bytes, { httpMetadata: metadata, customMetadata: tags });
+      }
+    });
+
+    await t.test('a persistently changing key fails after three GETs', async () => {
+      requests.length = 0;
+      let change = 0;
+      interceptRead = async (objectKey, res) => {
+        assert.equal(objectKey, key);
+        change += 1;
+        await SNAPSHOTS.put(key, `privateFixtureObject ${change}`);
+        if (change === 2) return refused(res, 409);
+        return sendObject(res, await SNAPSHOTS.get(key));
+      };
+      try {
+        const stderr = await expectIncomplete('unstable');
+        assert.ok(stderr.includes(`Managed R2 object ${JSON.stringify(key)}: ETag mismatch after 3 GET attempts.`), stderr);
+        assert.doesNotMatch(stderr, /privateFixtureObject/);
+        assert.deepEqual(failures(stderr), [
+          { key, attempt: 1, reason: 'ETag mismatch' },
+          { key, attempt: 2, reason: 'HTTP 409' },
+          { key, attempt: 3, reason: 'ETag mismatch' },
+        ]);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, firstPage, firstGet, firstPage, firstGet]);
+      } finally {
+        interceptRead = undefined;
+        await SNAPSHOTS.put(key, bytes, { httpMetadata: metadata, customMetadata: tags });
+      }
+    });
+
+    await t.test('a deleted key is logged and an absent fresh listing fails closed', async () => {
+      requests.length = 0;
+      await SNAPSHOTS.put(retiredKey, 'rotating snapshot');
+      interceptRead = async objectKey => {
+        if (objectKey === retiredKey) await SNAPSHOTS.delete(retiredKey);
+      };
+      try {
+        const stderr = await expectIncomplete('deleted');
+        assert.ok(stderr.includes(`Managed R2 object ${JSON.stringify(retiredKey)}: HTTP 404 on GET attempt 1, then absent from a fresh listing.`), stderr);
+        assert.deepEqual(failures(stderr), [{ key: retiredKey, attempt: 1, reason: 'HTTP 404' }]);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, secondGet, getObject(retiredKey), firstPage, nextPage]);
+      } finally {
+        interceptRead = undefined;
+        await SNAPSHOTS.delete(retiredKey);
+      }
+    });
+
+    await t.test('a still-listed 404 is bounded', async () => {
+      requests.length = 0;
+      interceptRead = (_, res) => refused(res, 404);
+      const stderr = await expectIncomplete('still-listed');
+      assert.ok(stderr.includes(`Managed R2 object ${JSON.stringify(key)}: HTTP 404 after 3 GET attempts.`), stderr);
+      assert.deepEqual(failures(stderr), [1, 2, 3].map(attempt => ({ key, attempt, reason: 'HTTP 404' })));
+      assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, firstPage, firstGet, firstPage, firstGet]);
+      assert.ok(await SNAPSHOTS.head(key));
+    });
+
+    await t.test('a failed refresh names the key and leaves the archive incomplete', async () => {
+      requests.length = 0;
+      interceptRead = (_, res) => {
+        listStatus = 503;
+        return refused(res, 409);
+      };
+      try {
+        const stderr = await expectIncomplete('refresh-refused');
+        assert.ok(stderr.includes(`Managed R2 object ${JSON.stringify(key)}: HTTP 409 on GET attempt 1, then fresh listing failed (HTTP 503).`), stderr);
+        assert.deepEqual(failures(stderr), [{ key, attempt: 1, reason: 'HTTP 409' }]);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, firstPage]);
+      } finally {
+        listStatus = 200;
+      }
+    });
+
+    for (const [name, read, reason] of [
+      ['refused', (_, res) => refused(res, 403, 'private provider error'), 'HTTP 403'],
+      ['connection-lost', (_, res) => res.destroy(), 'request incomplete'],
+      ['weak-etag', async (_, res) => {
+        const object = await SNAPSHOTS.head(key);
+        return res.writeHead(200, { etag: `W/${object.httpEtag}` }).end(bytes);
+      }, 'missing or invalid ETag'],
+      ['short-body', async (_, res) => {
+        const object = await SNAPSHOTS.head(key);
+        return res.writeHead(200, { etag: object.httpEtag }).end('privateFixtureObject');
+      }, 'size mismatch'],
+    ]) {
+      await t.test(`${name} GET fails once and records only the key, attempt and reason`, async () => {
+        requests.length = 0;
+        interceptRead = read;
+        const stderr = await expectIncomplete(name);
+        assert.ok(stderr.includes(`Managed R2 object ${JSON.stringify(key)}: ${reason} on GET attempt 1.`), stderr);
+        assert.doesNotMatch(stderr, /privateFixtureObject/);
+        assert.deepEqual(failures(stderr), [{ key, attempt: 1, reason }]);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet]);
+      });
+    }
+
+    await t.test('provider-ambiguous and normalized keys remain refused', async () => {
+      interceptRead = undefined;
+      await SNAPSHOTS.put(escapedKey, 'escaped');
+      firstKey = escapedKey;
+      const refusedPath = await expectIncomplete('provider-ambiguous-path');
+      assert.deepEqual(failures(refusedPath), [{ key: escapedKey, attempt: 1, reason: 'HTTP 400' }]);
+
+      await SNAPSHOTS.put(dotKey, bytes);
+      firstKey = dotKey;
+      requests.length = 0;
+      const unsafe = await expectIncomplete('normalized-key');
+      assert.match(unsafe, /object key/);
+      assert.deepEqual(r2Requests(), [firstPage]);
+      assert.deepEqual(failures(unsafe), []);
+    });
     assert.deepEqual(fixtureErrors, []);
-
-    await script('scripts/import.mjs', ['--from', archive, '--persist-to', target]);
-    const restored = await platformFor(installation, target);
-    try {
-      const restoredComponent = await restored.env.DB.prepare("SELECT name FROM components WHERE id = 'fixture-component'").first();
-      assert.equal(restoredComponent.name, 'Fixture Checkout');
-      const restoredToken = await restored.env.DB.prepare("SELECT revoked_at FROM oa_tokens WHERE id = 'pending-link'").first();
-      assert.equal(restoredToken.revoked_at, backup.revoked_at);
-      const object = await restored.env.SNAPSHOTS.get(key);
-      assert.deepEqual(Buffer.from(await object.arrayBuffer()), bytes);
-      assert.deepEqual(object.httpMetadata, metadata);
-      assert.deepEqual(object.customMetadata, tags);
-      const second = await restored.env.SNAPSHOTS.get(secondKey);
-      assert.equal(await second.text(), '{"second":true}');
-      assert.deepEqual(second.httpMetadata, {});
-      assert.deepEqual(second.customMetadata, {});
-      assert.equal(await restored.env.SNAPSHOTS.head(retiredKey), null);
-    } finally { await restored.dispose(); }
-    t.diagnostic(`Restored ${manifest.database.tables} D1 tables and ${manifest.objects.length} R2 objects; gzip bytes and explicit metadata matched, and the second object retained empty metadata. Only the deleted key was skipped. HTTP 403 on gzip, HTTP 400 on a percent-encoded key, a still-listed 404 and the normalized key each left .incomplete and no manifest. The normalized key issued no object GET.`);
   } finally {
     if (server.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await platform.dispose();

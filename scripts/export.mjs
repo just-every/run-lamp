@@ -159,4 +159,4 @@ async function main() {
   console.log(`Exported ${manifest.database.tables} D1 entities and ${manifest.objects.length} R2 objects to ${output}.`);
 }
 
-main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exit(1); });
+main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });
