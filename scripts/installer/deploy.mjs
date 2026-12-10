@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { savedSecrets, savedSecretsFile } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs';
+import { rememberSetupAnswers, savedSetupAnswers } from '@runeditrun/rer/internal/cli/setup-answers.mjs';
 import { importDoor, pairedBindings, savedPairing } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { accentColor, deploymentConfig } from '../ops-config.mjs';
 import { claimDeploymentOwner } from './deploy-owner.mjs';
@@ -10,13 +11,15 @@ import { pageDefaults } from './defaults.mjs';
 
 // Lamp serves two hostnames, which are separate Workers on workers.dev.
 export function lampDeploy() {
- const deploy = async ({ root, options, input = {}, answerInput, store, signal, operationToken }) => {
+ const deploy = async ({ root, adapter, setupSeed, options, input = {}, answerInput, store, signal, operationToken }) => {
   // The setup's hosting answer selects workers-dev, where the deploy derives both hosts.
   const fields = ['SETUP_OPERATOR_EMAIL', 'OWNER_DISPLAY_NAME', ...Object.keys(pageDefaults), 'LAMP_FIRST_RUN', 'LAMP_HOSTING'];
-  const answers = Object.fromEntries(fields.filter(name => typeof input[name] === 'string').map(name => [name, input[name]]));
+  // rer hands this hook the `--answers` file and saves none of it, and passes no input to a version-only update or put-back.
+  const given = { ...await savedSetupAnswers({ root }, { safeKeys: fields }), ...input, ...answerInput?.answers };
+  const answers = Object.fromEntries(fields.filter(name => typeof given[name] === 'string').map(name => [name, given[name]]));
   const env = {
    ...(answers.SETUP_OPERATOR_EMAIL ? pageDefaults : {}), ...answers, ...process.env,
-   LAMP_ACCENT_COLOR: accentColor(process.env.LAMP_ACCENT_COLOR, answerInput?.answers.LAMP_ACCENT_COLOR ?? answers.LAMP_ACCENT_COLOR),
+   LAMP_ACCENT_COLOR: accentColor(process.env.LAMP_ACCENT_COLOR, answers.LAMP_ACCENT_COLOR),
    RER_LOCAL_OPERATION: operationToken, RER_ROTATE_SECRETS: options.rotateSecret ?? '',
   };
   if (options.ownerName !== undefined) env.OWNER_DISPLAY_NAME = input.OWNER_DISPLAY_NAME;
@@ -57,6 +60,8 @@ export function lampDeploy() {
    const config = deploymentConfig({ ...env, LAMP_APP_HOST: new URL(deployed.origin).hostname, LAMP_PAGE_HOST: deployed.pageHost }, environment);
    // Rer observes the native bootstrap here and retires the temporary session.
    const owner = await claimDeploymentOwner(deployed.origin, config, deployed.firstRunReview, signal);
+   // A later deploy from this checkout, with only its env file, needs the same answers.
+   if (answerInput) await rememberSetupAnswers({ root, adapter, setupSeed }, { ...await savedSetupAnswers({ root }, setupSeed.model), ...answers });
    return { ...deployed, owner };
   } finally {
    await rm(temporary, { recursive: true, force: true });

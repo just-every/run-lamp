@@ -48,7 +48,7 @@ test('Native owner dry runs use the Worker resource declaration and the selected
   }
 });
 
-test('The native deploy hook takes the saved company answers across to hosted setup', async t => {
+test('The native deploy hook takes saved and `--answers` company answers across to hosted setup', async t => {
   const input = {
     SETUP_OPERATOR_EMAIL: 'owner@harborfinch.example', OWNER_DISPLAY_NAME: 'Robin Finch',
     LAMP_PAGE_NAME: 'Harbor Finch', LAMP_PAGE_TAGLINE: 'Service availability',
@@ -95,6 +95,11 @@ test('The native deploy hook takes the saved company answers across to hosted se
   assert.equal(projected.LAMP_PAGE_NAME, 'Hosted page title');
   assert.equal(projected.SETUP_OPERATOR_EMAIL, sparse.SETUP_OPERATOR_EMAIL);
   assert.equal(projected.LAMP_PAGE_TAGLINE, undefined);
+
+  // A first deploy with `rer deploy --answers` has no saved setup: rer passes the file's answers beside the input.
+  for (const name of Object.keys(input)) delete env[name];
+  await hook({ root: process.cwd(), options: { dryRun: true }, store, input: { OWNER_DISPLAY_NAME: 'Robin Finch' }, answerInput: { answers: input } });
+  for (const [name, value] of Object.entries(input)) assert.equal(projected[name], value);
 
   const root = await mkdtemp(join(tmpdir(), 'lamp-pairing-inputs-'));
   t.after(() => rm(root, { recursive: true, force: true }));
