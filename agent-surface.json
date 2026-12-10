@@ -20,7 +20,7 @@
       "clauses": [
         "INTAKE-006"
       ],
-      "description": "Make the address Uptime posts its alerts to, with the key the agent made, and optionally pick each Uptime monitor's component. Alerts open private drafts only."
+      "description": "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only."
     },
     {
       "name": "lamp.alerts.map_uptime_monitors",
@@ -32,7 +32,7 @@
       "clauses": [
         "INTAKE-006"
       ],
-      "description": "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing."
+      "description": "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only."
     },
     {
       "name": "lamp.components.list",

@@ -480,7 +480,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "c8253707f2c01d5b041bf9cc060d7a36e6622b1224c15c779f0cd818612620d4",
+      "sha256": "bf6eeef139abb6d226c68a9cc39224d573fa1b1009e8e1776f4107f44f9603b8",
       "executable": false
     },
     "AGENTS.md": {
@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "3acb9920d2290711b739c330e7e789d4b1becc1d7a381f96e200659f3e30bc29",
+      "sha256": "38f0c7b803ab424450f3ea1f0bcdde3ce165971acb48ab16e60f84cf8f0eadf1",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -5524,7 +5524,7 @@
       "executable": false
     },
     "src/core/agent-door/uptime-join.ts": {
-      "sha256": "9f3cd968808ab505f84478665012d2e8fc5ae2e23318a3cdd54b9d1b36c14fcc",
+      "sha256": "1fbdf4266ac4cf7fb678444ee00c6fc2990849c89d6c530e0c47ee743b8545af",
       "executable": false
     },
     "src/core/api/extensions.ts": {
