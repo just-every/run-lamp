@@ -1,0 +1,101 @@
+import { z } from "zod";
+import { ToolRefusal, type ClassAndFacts, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import { publicPageOrigin } from "../app/public-origin.ts";
+import type { ComponentsService } from "../features/components/service.ts";
+import type { IntakeService } from "../features/intake/service.ts";
+import { ulidSchema } from "../shared/ids.ts";
+import { parseInput, requireOperatorAction } from "./catalogue-schema.ts";
+
+// The two set-up steps of Settings › Connected tools › Uptime, for the Business agent of an owner or admin (the same
+// people who may make or change an alert source in the console): make the address Uptime posts to, and pick each
+// Uptime monitor's component. The agent makes the address key (32 random bytes, base64url) and keeps it, so Lamp never
+// returns or stores it in plain text: the Uptime address is `address_base` + "/" + key.
+const key = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const mappings = z.array(z.strictObject({ monitor_id: z.string().trim().min(1).max(200), component_id: ulidSchema })).max(200)
+  .refine(rows => new Set(rows.map(row => row.monitor_id)).size === rows.length, "Map each Uptime monitor only once.");
+const connect = z.strictObject({ key, name: z.string().trim().min(1).max(120).optional(), monitor_mappings: mappings.optional() });
+const map = z.strictObject({ source_id: ulidSchema, monitor_mappings: mappings });
+const output = z.strictObject({ source_id: z.string(), name: z.string(), address_base: z.string(), monitor_mappings: z.array(z.strictObject({ monitor_id: z.string(), component_id: z.string() })) });
+// The preset fills its own JSON paths, as the console form leaves them empty.
+const presetPaths = { deduplicationPath: "", titlePath: "", statePath: "" };
+const live: ClassAndFacts[] = [{ class: "live", facts: { measure: 1, service: "lamp-alert-intake" } }];
+
+type Mapping = z.infer<typeof mappings>[number];
+type Source = Awaited<ReturnType<IntakeService["listSources"]>>[number];
+
+export function uptimeJoinTools(intake: IntakeService, components: ComponentsService, pageHost: string): ToolDefinition[] {
+  const requireSource = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "intake/sources");
+  const known = async (rows: Mapping[] = []) => {
+    for (const row of rows) if (!await components.get(row.component_id)) throw new ToolRefusal("not_found", `Component ${row.component_id} is not on this page.`);
+    return rows.map(row => ({ monitorId: row.monitor_id, componentId: row.component_id }));
+  };
+  const uptimeSource = async (id: string) => {
+    const source = (await intake.listSources()).find(row => row.id === id);
+    if (!source || source.preset !== "uptime") throw new ToolRefusal("not_found", "No Uptime source has that id.");
+    return source;
+  };
+  const view = (source: Source, ctx: ToolContext) => ({
+    source_id: source.id, name: source.name, address_base: `${publicPageOrigin(ctx.origin, pageHost)}${source.endpointPath}`,
+    monitor_mappings: (source.monitorMappings ?? []).map(row => ({ monitor_id: row.monitorId, component_id: row.componentId })),
+  });
+  const saved = async (work: Promise<Source>) => {
+    try { return await work; } catch (cause) {
+      if (cause instanceof ToolRefusal) throw cause;
+      throw new ToolRefusal("invalid_arguments", cause instanceof Error ? cause.message : "The Uptime source could not be saved.");
+    }
+  };
+  return [
+    {
+      name: "lamp.alerts.connect_uptime", title: "Connect Uptime",
+      description: "Make the address Uptime posts its alerts to, with the key the agent made, and optionally pick each Uptime monitor's component. Alerts open private drafts only.",
+      scope: "lamp:publish", readOnly: false, classes: ["live"], clauses: ["INTAKE-006"],
+      inputSchema: z.toJSONSchema(connect) as JsonSchemaObject, outputSchema: z.toJSONSchema(output),
+      async classify(args, ctx) {
+        requireSource(ctx);
+        await known(parseInput(connect, args).monitor_mappings);
+        return live;
+      },
+      async summary(args, ctx) {
+        requireSource(ctx);
+        const input = parseInput(connect, args);
+        return { target: { name: input.name ?? "Uptime" }, items: ["Make the Uptime alert address", `${input.monitor_mappings?.length ?? 0} monitor picks`] };
+      },
+      async run(args, ctx) {
+        requireSource(ctx);
+        const input = parseInput(connect, args);
+        const source = await saved(intake.saveSource({ ...presetPaths, name: input.name ?? "Uptime", preset: "uptime", credentialKind: "bearer-token", bearerToken: input.key, monitorMappings: await known(input.monitor_mappings) }, ctx.person.id));
+        return { result: view(source, ctx) };
+      },
+    },
+    {
+      name: "lamp.alerts.map_uptime_monitors", title: "Pick Uptime monitors' components",
+      description: "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing.",
+      scope: "lamp:publish", readOnly: false, classes: ["live"], clauses: ["INTAKE-006"],
+      inputSchema: z.toJSONSchema(map) as JsonSchemaObject, outputSchema: z.toJSONSchema(output),
+      async target(args, ctx) {
+        requireSource(ctx);
+        return { kind: "alert-source", id: (await uptimeSource(parseInput(map, args).source_id)).id };
+      },
+      async classify(args, ctx) {
+        requireSource(ctx);
+        const input = parseInput(map, args);
+        await uptimeSource(input.source_id);
+        await known(input.monitor_mappings);
+        return live;
+      },
+      async summary(args, ctx) {
+        requireSource(ctx);
+        const input = parseInput(map, args);
+        const source = await uptimeSource(input.source_id);
+        return { target: { id: source.id, name: source.name }, items: input.monitor_mappings.map(row => `${row.monitor_id} → ${row.component_id}`) };
+      },
+      async run(args, ctx) {
+        requireSource(ctx);
+        const input = parseInput(map, args);
+        const source = await uptimeSource(input.source_id);
+        const updated = await saved(intake.saveSource({ ...presetPaths, name: source.name, preset: "uptime", credentialKind: source.credentialKind, monitorMappings: await known(input.monitor_mappings) }, ctx.person.id, source.id));
+        return { result: view(updated, ctx) };
+      },
+    },
+  ];
+}

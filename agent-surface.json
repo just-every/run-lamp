@@ -11,6 +11,30 @@
   ],
   "tools": [
     {
+      "name": "lamp.alerts.connect_uptime",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "INTAKE-006"
+      ],
+      "description": "Make the address Uptime posts its alerts to, with the key the agent made, and optionally pick each Uptime monitor's component. Alerts open private drafts only."
+    },
+    {
+      "name": "lamp.alerts.map_uptime_monitors",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "INTAKE-006"
+      ],
+      "description": "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing."
+    },
+    {
       "name": "lamp.components.list",
       "scope": "lamp:read",
       "readOnly": true,

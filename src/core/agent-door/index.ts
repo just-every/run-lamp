@@ -14,6 +14,7 @@ import { lampEffectAuthority } from './effect-authority.ts';
 import { lampAgentPeople } from './people.ts';
 import { boundedPolicyRequest } from './policy-request.ts';
 import { lampReceiverQualification } from './receiver-qualification.ts';
+import { uptimeJoinTools } from './uptime-join.ts';
 
 export async function lampAgentResponse(
   request: Request, bindings: AppBindings, runtime: ReturnType<typeof createApp>, execution: ExecutionContext,
@@ -46,7 +47,8 @@ export async function lampAgentResponse(
     effectAuthority: lampEffectAuthority(bindings.DB, trust),
     receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
-    tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, work => execution.waitUntil(work))],
+    tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, work => execution.waitUntil(work)),
+      ...uptimeJoinTools(runtime.services.intake, runtime.services.components, bindings.LAMP_PAGE_HOST)],
     async currentScopes({ person }) {
       const role = OPERATOR_ROLES.find(candidate => candidate === person.role);
       if (!role) return [];

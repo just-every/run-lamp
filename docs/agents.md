@@ -23,6 +23,8 @@ publication through MCP refuses an action that would incur an SMS send.
 
 - `lamp.components.list` — Read component names, visibility, current states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
+- `lamp.alerts.connect_uptime` — Join the company's Uptime: make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component (`monitor_mappings`, monitor IDs from `uptime.monitors.list`, component IDs from `lamp.components.list`). The agent makes the address key itself (32 random bytes, base64url, 43 characters) and keeps it; Lamp stores only its hash and returns `address_base`, so the Uptime address is `address_base` + `/` + key. Give that address to Uptime's `uptime.destinations.connect_lamp`. Owner or admin only. Scope `lamp:publish`. Policy classes live.
+- `lamp.alerts.map_uptime_monitors` — Replace an Uptime source's monitor picks; a monitor left out opens nothing. Owner or admin only. Scope `lamp:publish`. Policy classes live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.discard` — Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. Scope `lamp:draft`. Policy classes destructive.

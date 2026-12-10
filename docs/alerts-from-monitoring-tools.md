@@ -83,6 +83,16 @@ Accepted evidence stays in the private incident brief, including supplied
 vantages, error category and confirmed failure time. Older envelopes without
 that optional context say it was not supplied.
 
+The company's agent can do both steps without anyone signing in, on the
+Business grant of an owner or admin. `lamp.alerts.connect_uptime` makes the
+source with a key the agent made (32 random bytes, base64url) and, given the
+monitor IDs from `uptime.monitors.list`, picks each monitor's component up
+front; it returns `address_base`, and the Uptime address is `address_base`, a
+slash and that key. Lamp keeps only the key's hash. Uptime's
+`uptime.destinations.connect_lamp` then adds the address there.
+`lamp.alerts.map_uptime_monitors` replaces the picks later, for example when a
+new monitor is added. See [Agents](agents.md).
+
 A connection made before Uptime paired by picking keeps its HMAC signing secret,
 verified over `timestamp.body` (unpadded base64url) with the same five-minute
 window, and its monitors keep their mappings.

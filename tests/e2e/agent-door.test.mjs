@@ -15,6 +15,7 @@ import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
 const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
+  'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors',
   'lamp.components.list', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
@@ -196,4 +197,42 @@ test('AGENT-008 — a long Business bearer is admitted after the adoption and en
   for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {
     assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
   }
+});
+
+test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: an Uptime alert at its address opens a private draft on the picked component', async t => {
+  const j = await openStatusJourney({ builtWorker: true });
+  t.after(() => j.close());
+  const client = await pairBusiness(j);
+  const checkout = await j.component('Checkout API');
+  const key = randomUUID().replaceAll('-', '').padEnd(43, 'k');
+  const refused = await client.tool('lamp.alerts.connect_uptime', { key: 'short', idempotency_key: randomUUID() });
+  assert.equal(errorCode(refused), 'invalid_arguments', 'a malformed key is refused');
+  const joined = await client.tool('lamp.alerts.connect_uptime', {
+    key, monitor_mappings: [{ monitor_id: 'checkout-monitor', component_id: checkout.id }], idempotency_key: randomUUID(),
+  });
+  assert.equal(joined.result.isError, false, errorCode(joined));
+  const source = joined.result.structuredContent;
+  assert.deepEqual(source.monitor_mappings, [{ monitor_id: 'checkout-monitor', component_id: checkout.id }]);
+  const address = new URL(`${source.address_base}/${key}`);
+  assert.equal(address.hostname, new URL(j.publicOrigin).hostname, 'the address is on the public page host');
+  assert.match(address.pathname, /^\/api\/intake\/[0-9A-Z]{26}\/[A-Za-z0-9_-]{43}$/, 'the address has the shape Uptime\'s LAMP_INTAKE_ORIGIN rule accepts');
+  for (const table of ['agent_door_audit', 'agent_door_calls', 'alert_sources']) {
+    assert.ok(!JSON.stringify((await j.db.prepare(`SELECT * FROM ${table}`).all()).results).includes(key), `${table} never holds the key`);
+  }
+  const alert = (monitorId, incidentKey) => j.raw(new URL(address.pathname, j.publicOrigin).href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lamp-Timestamp': new Date().toISOString() },
+    body: JSON.stringify({ schemaVersion: 2, id: `${incidentKey}:trigger`, kind: 'trigger', eventType: 'uptime.incident.firing', incidentKey, state: 'firing', title: 'Down: Checkout API', monitorId, observedAt: Date.now() - 60000, probes: [] }) });
+  const unpicked = await alert('other-monitor', 'uptime-other-1');
+  assert.equal(unpicked.status, 400, 'an unpicked monitor opens nothing');
+  await unpicked.body?.cancel();
+  const firing = await alert('checkout-monitor', 'uptime-checkout-1');
+  assert.equal(firing.status, 202, await firing.clone().text());
+  const { incidentId } = await firing.json();
+  const incident = await j.read(incidentId);
+  assert.equal(incident.title, 'Down: Checkout API');
+  assert.deepEqual(incident.components.map(row => row.componentId), [checkout.id], 'the draft is on the picked component');
+  const remapped = await client.tool('lamp.alerts.map_uptime_monitors', { source_id: source.source_id, monitor_mappings: [{ monitor_id: 'other-monitor', component_id: checkout.id }], idempotency_key: randomUUID() });
+  assert.equal(remapped.result.isError, false, errorCode(remapped));
+  const now = await alert('other-monitor', 'uptime-other-2');
+  assert.equal(now.status, 202, 'a newly picked monitor opens a draft with the same address');
+  await now.body?.cancel();
 });
