@@ -1,5 +1,12 @@
 # DIVERGENCE.md
 
+## Prepare a discovered service after installation
+
+A company's paired manager can prepare a hidden component for a service it
+discovers after Lamp is installed. The returned component ID can be used in
+the company's Uptime monitor mapping. The component becomes visible on the
+status page when the owner saves it with **Hidden from the public page** cleared.
+
 ## Agent-completed first run — 2 December 2026
 
 The company's choice in SETUP-002 can be made during installation. Passing

@@ -13,6 +13,13 @@ To declare, update or resolve an incident, give the publication tool the ID
 and revision of the saved draft. Each write requires an idempotency key.
 Component claims and maintenance cancellation also use a current revision.
 
+To prepare a service discovered after setup, call `lamp.components.prepare`
+with its `name`, optional `description`, and an `idempotency_key`. Reuse
+the same key with the same inputs if the call needs retrying. Pass the
+returned `id` as the `component_id` when connecting Uptime or mapping
+its monitors. When the owner wants to show the service, open it in
+Components, clear **Hidden from the public page**, and save.
+
 Signed Business policy can hold a customer-visible action. Follow the returned
 approval link and sign in to review the exact request. Lamp also applies its
 native publication review and recovery rules. Subscriber reporting is
@@ -24,6 +31,7 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.alerts.connect_uptime` — Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.map_uptime_monitors` — Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only. Scope `lamp:publish`. Policy classes live.
 - `lamp.components.list` — Read component names, visibility, current states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
+- `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.

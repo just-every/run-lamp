@@ -480,7 +480,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "0c6d8c89cb7d2f36ec1f20408b1e7a27da9f9477962ce63d4b80455b32027bcc",
+      "sha256": "90fab9fe96c08ba3f3a60b7cfe978ab6f01de99c15d2c7e1153e09681a13a3d0",
       "executable": false
     },
     "AGENTS.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "0e89d5676ebccd75fbe94a1f0224a1107d077d4f5317cab45ac6aca4e41d7b56",
+      "sha256": "33c54e64b398641ba64a4ef6927f20a87cd1ef2e064d7a2973179bb4befcc007",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "38f0c7b803ab424450f3ea1f0bcdde3ce165971acb48ab16e60f84cf8f0eadf1",
+      "sha256": "81d0f7c30589f8ac38f5f6b2d86bf34abb9587dc127434bb227758fa652c4c6c",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -4196,7 +4196,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "036811faef99912c24e06fb8440facfb7b4eb5e306fc633b702361e0a884062d",
+      "sha256": "ebb6d058cea366e94b6c496c18df22bc0269d6422b135ffe98a0618dd6a0fb00",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
@@ -5516,7 +5516,7 @@
       "executable": false
     },
     "src/core/agent-door/components.ts": {
-      "sha256": "ce3266568999487909d5152a8888da801a22b25c989f689a51d857ea388b5d07",
+      "sha256": "52071f7d1d1d5f5b4c1ef8b880057acd2d5e8eb48598183077dced7f92b157f3",
       "executable": false
     },
     "src/core/agent-door/draft-evidence.ts": {
@@ -9884,7 +9884,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "7d664c5cafd80d0e2312c77cc76ba97a313e41f60ad863b187a91a77b9e7d256",
+      "sha256": "005916dafc984472d88aa992d3ce8b1251ae043c46ca83760712ceac3b2cdf0d",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
@@ -10064,7 +10064,7 @@
       "executable": false
     },
     "tests/e2e/helpers/follow-ups-runtime.mjs": {
-      "sha256": "21c1425e7c34f353a76048ac806f1a73f5f672c078b8248a3cc9175dfcb745ca",
+      "sha256": "beb3137362f4662bd820e74303df29c4f8ba7a60b7bd39133d7f81c986f97c69",
       "executable": false
     },
     "tests/e2e/helpers/follow-ups-worker.ts": {

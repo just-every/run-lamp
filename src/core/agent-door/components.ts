@@ -3,11 +3,16 @@ import { ToolRefusal, type JsonSchemaObject, type ToolContext, type ToolDefiniti
 import { StandingClaimRevisionConflict, type ComponentsService, type ComponentView } from "../features/components/service.ts";
 import { COMPONENT_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
+import { componentCreateSchema } from "../shared/schemas.ts";
 import { currentNoticeRecipients } from "./audience.repository.ts";
 import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { withReadEffect } from "./read-effect.ts";
 
 const state = z.enum(COMPONENT_STATES);
+const prepareInput = componentCreateSchema.pick({ name: true }).extend({
+  description: componentCreateSchema.shape.description.optional(),
+});
+const preparedComponent = z.strictObject({ id: ulidSchema, name: z.string(), internal: z.literal(true) });
 const change = z.strictObject({ id: ulidSchema, state: state.nullable(), revision: z.string().min(1).max(512) });
 const component = z.strictObject({ id: z.string(), name: z.string(), internal: z.boolean(), state, standing_claim: state.nullable(), revision: z.string() });
 
@@ -18,6 +23,7 @@ function record(component: ComponentView, revision: string) {
 export function componentTools(components: ComponentsService): ToolDefinition[] {
   const plans = new WeakMap<Record<string, unknown>, { item: ComponentView; recipientLimit: number }>();
   const lists = new WeakMap<Record<string, unknown>, ReturnType<typeof record>[]>();
+  const requirePrepare = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "components");
   const requireChange = (ctx: ToolContext) => requireOperatorAction(ctx, "PUT", "components/component/standing-claim");
   const resolved = async (id: string) => {
     const item = await components.get(id);
@@ -46,6 +52,30 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         return { result: { components: listed } };
       },
     }),
+    {
+      name: "lamp.components.prepare", title: "Prepare a hidden component",
+      description: "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying.",
+      scope: "lamp:draft", readOnly: false, classes: ["standard"], clauses: ["COMP-005", "AGENT-008"],
+      inputSchema: z.toJSONSchema(prepareInput) as JsonSchemaObject, outputSchema: z.toJSONSchema(preparedComponent), untrusted: true,
+      classify(_args, ctx) {
+        requirePrepare(ctx);
+        return [standard];
+      },
+      summary(args, ctx) {
+        requirePrepare(ctx);
+        const { name } = parseInput(prepareInput, args);
+        return { target: { name }, items: ["Create a hidden component"] };
+      },
+      async run(args, ctx) {
+        requirePrepare(ctx);
+        const { name, description } = parseInput(prepareInput, args);
+        const displayOrder = (await components.list()).reduce((next, item) => Math.max(next, item.displayOrder + 1), 0);
+        const created = await components.create({
+          name, description: description ?? "", groupId: null, internal: true, displayOrder, note: "",
+        }, ctx.person.id);
+        return { result: { id: created.id, name: created.name, internal: created.internal } };
+      },
+    },
     {
       name: "lamp.components.set", title: "Set a standing component claim", description: "Set or clear the operator's standing claim without replacing incident and maintenance claims.",
       scope: "lamp:publish", readOnly: false, classes: ["standard", "external", "live"], clauses: ["COMP-003", "COMP-005", "COMP-006"],

@@ -6,7 +6,7 @@ import {
   accessToken, autonomousPolicy, policyEnvelope, seconds, signJws,
 } from '../../modules/agent-door/conformance/crypto.mjs';
 import { APPROVAL, createProtocol, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
-import { dayBearerPhase } from '../../modules/agent-door/conformance/day-bearer.mjs';
+import { advertisedLifetime, dayBearerPhase, longBearer } from '../../modules/agent-door/conformance/day-bearer.mjs';
 import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
@@ -16,7 +16,7 @@ import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors',
-  'lamp.components.list', 'lamp.components.set',
+  'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts',
@@ -60,6 +60,7 @@ async function pairBusiness(j) {
   const adopted = await post('/api/rer/agent-policy', { policy: signed.policy });
   assert.equal(adopted.status, 200, 'Lamp accepts the signed policy before admitting a Business agent');
   assert.deepEqual((await adopted.json()).adopted, { seq: 1, revision: 1 });
+  client.adoptedSecond = seconds();
   return client;
 }
 
@@ -102,7 +103,7 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.components.list', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read',
+    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -197,6 +198,85 @@ test('AGENT-008 — a long Business bearer is admitted after the adoption and en
   for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {
     assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
   }
+});
+
+test('COMP-005 AGENT-008 — a first-day manager prepares a component after install for the Uptime join and the owner makes it public', async t => {
+  const j = await openStatusJourney({
+    builtWorker: true, pageHost: 'orchard-status.example.test',
+    company: { name: 'Synthetic Orchard', components: ['Orchard Web'] },
+  });
+  t.after(() => j.close());
+  const other = await openStatusJourney({
+    builtWorker: true, pageHost: 'harbor-status.example.test',
+    company: { name: 'Synthetic Harbor', components: ['Harbor Web'] },
+  });
+  t.after(() => other.close());
+  const manager = await pairBusiness(j);
+  const foreignManager = await pairBusiness(other);
+  const dayAccess = async client => {
+    const lifetime = await advertisedLifetime(client);
+    assert.equal(lifetime, 86400);
+    return { token: await longBearer(client, lifetime, client.adoptedSecond) };
+  };
+  const [access, foreignAccess] = await Promise.all([dayAccess(manager), dayAccess(foreignManager)]);
+
+  const publicNames = async company => JSON.parse(await company.publicText('/api/public/v1/components')).data.map(row => row.name);
+  await j.visible('/', 'Orchard Web');
+  await other.visible('/', 'Harbor Web');
+  assert.deepEqual(await publicNames(j), ['Orchard Web']);
+  assert.deepEqual(await publicNames(other), ['Harbor Web']);
+  const list = async (client, grant) => {
+    const answer = await client.tool('lamp.components.list', {}, grant);
+    assert.equal(answer.result?.isError, false, errorCode(answer));
+    return answer.result.structuredContent.components;
+  };
+  assert.deepEqual((await list(manager, access)).map(row => row.name), ['Orchard Web']);
+  const name = 'Orchard Checkout';
+  const args = { name, description: 'Synthetic checkout endpoint', idempotency_key: randomUUID() };
+  const prepared = await manager.tool('lamp.components.prepare', args, access);
+  assert.equal(prepared.result?.isError, false, `Paired manager prepare: ${errorCode(prepared)} (HTTP ${prepared.status})`);
+  const component = prepared.result.structuredContent;
+  assert.equal(component.name, name);
+  assert.equal(component.internal, true);
+  assert.deepEqual(prepared.decision.classes.map(item => item.class), ['standard']);
+  const discovered = await manager.mcp('tools/list', {}, access);
+  const offered = discovered.result.tools.find(tool => tool.name === 'lamp.components.prepare');
+  assert.deepEqual(Object.keys(offered.inputSchema.properties).sort(), ['description', 'idempotency_key', 'name']);
+  const retry = await manager.tool('lamp.components.prepare', args, access);
+  assert.deepEqual(retry.result?.structuredContent, component);
+  const changedRetry = await manager.tool('lamp.components.prepare', { ...args, name: 'Different Checkout' }, access);
+  assert.equal(errorCode(changedRetry), 'idempotency_conflict');
+  const readOnly = { token: await accessToken(manager, { scope: 'lamp:read' }) };
+  assert.equal((await manager.tool('lamp.components.prepare', args, readOnly)).status, 403);
+  assert.equal((await manager.tool('lamp.components.prepare', args, foreignAccess)).status, 401);
+
+  const join = { key: 'conformance-fixture-key-not-a-secret-000000', monitor_mappings: [
+    { monitor_id: 'orchard-checkout', component_id: component.id },
+  ], idempotency_key: randomUUID() };
+  assert.equal(errorCode(await foreignManager.tool('lamp.alerts.connect_uptime', join, foreignAccess)), 'not_found');
+  const joined = await manager.tool('lamp.alerts.connect_uptime', join, access);
+  assert.equal(joined.result?.isError, false, errorCode(joined));
+  assert.deepEqual(joined.result.structuredContent.monitor_mappings, join.monitor_mappings);
+  assert.deepEqual((await list(foreignManager, foreignAccess)).map(row => row.name), ['Harbor Web']);
+  const privateRows = (await list(manager, access)).filter(row => row.name === name);
+  assert.deepEqual(privateRows.map(row => [row.id, row.internal]), [[component.id, true]]);
+
+  await j.tick(Date.now());
+  assert.deepEqual(await publicNames(j), ['Orchard Web']);
+  assert.ok(!(await j.publicText('/')).includes(name));
+  const ownerRows = (await j.json('/api/app/components')).components;
+  const saved = ownerRows.find(row => row.id === component.id);
+  assert.equal(saved.internal, true);
+  const { groupId, description, note } = saved;
+  const published = await j.json(`/api/app/components/${component.id}`, 'PUT', { groupId, name, description, note, internal: false });
+  assert.equal(published.component.id, component.id);
+  await j.visible('/', name);
+  assert.deepEqual(await publicNames(j), ['Orchard Web', name]);
+  assert.deepEqual(await publicNames(other), ['Harbor Web']);
+  for (const company of [j, other]) {
+    assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
+  }
+  t.diagnostic('Two installed companies. One private component ID on replay. Foreign bearer refused and foreign mapping unresolved. Owner save alone added Orchard Checkout to the reader page and API.');
 });
 
 test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: an Uptime alert at its address opens a private draft on the picked component', async t => {

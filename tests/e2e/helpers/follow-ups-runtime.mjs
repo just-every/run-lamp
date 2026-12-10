@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { unstable_splitSqlQuery } from "wrangler";
+import { setupPageSettingsStatement, stageFirstRunStatement } from "../../../scripts/ops-config.mjs";
 import { ownerMigrationFiles } from "../../../scripts/owner-migrations.mjs";
 import { withDraftVersion } from "../draft-version-helper.mjs";
 import { startMiniflare } from "../worker-startup.mjs";
@@ -26,8 +27,9 @@ export async function eventuallyFollowUp(read, predicate, description) {
 
 /** Disposable migrated Worker. Only the email/webhook network edges are fake;
  * Queue outage injection is the existing queue-outage.worker.ts boundary. */
-export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceiver, pageHost = "status.example.test", extraBindings = {}, providerEdge, builtWorker = false, installation, signInInitially = true, workerEntry = "tests/e2e/helpers/follow-ups-worker.ts" } = {}) {
+export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceiver, pageHost = "status.example.test", extraBindings = {}, providerEdge, builtWorker = false, installation, company, signInInitially = true, workerEntry = "tests/e2e/helpers/follow-ups-worker.ts" } = {}) {
   const state = await mkdtemp(join(tmpdir(), "lamp-follow-ups-"));
+  const setupToken = "synthetic-lamp-setup-1".repeat(4);
   const messages = [], webhookRequests = [], channelRequests = [], mailReceipts = [];
   let runtime, db, webhookOutage = true, cookie;
   const sessions = new Map();
@@ -53,11 +55,13 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       bindings: {
         LAMP_PAGE_HOST: pageHost, LAMP_APP_HOST: "127.0.0.1",
         AUTH_ORIGIN: appOrigin, AUTH_LOCAL: "true", SETUP_OPERATOR_EMAIL: "synthetic-lamp-owner@example.test",
-        SESSION_SECRET: "synthetic-lamp-session-1".repeat(4), SETUP_TOKEN: "synthetic-lamp-setup-1".repeat(4),
+        SESSION_SECRET: "synthetic-lamp-session-1".repeat(4), SETUP_TOKEN: setupToken,
         SUBSCRIBER_TOKEN_SECRET: "synthetic-lamp-subscriber-1".repeat(4),
         WEBHOOK_SIGNING_SECRET: "synthetic-lamp-webhook-1".repeat(4),
-        MAIL_PROVIDER: "resend", MAIL_PROVIDER_API_KEY: "synthetic-lamp-mail-1",
-        MAIL_FROM_ADDRESS: "synthetic-lamp-sender@example.test",
+        ...(company ? { MAIL_PROVIDER: "none" } : {
+          MAIL_PROVIDER: "resend", MAIL_PROVIDER_API_KEY: "synthetic-lamp-mail-1",
+          MAIL_FROM_ADDRESS: "synthetic-lamp-sender@example.test",
+        }),
         ...(resendWebhookSecret ? { RESEND_WEBHOOK_SECRET: resendWebhookSecret } : {}),
         ...(pageHost === "localhost" ? { LAMP_LOCAL_ORIGIN: appOrigin } : {}),
         ...extraBindings, ...bindingOverrides,
@@ -127,8 +131,15 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       for (const migration of await ownerMigrationFiles()) {
         await execute(await readFile(join("migrations/ext", migration), "utf8"));
       }
-      // Installation identity and settings are fixture prerequisites. Every
-      // obligation below is created through an operator or public HTTP request.
+    }
+    if (company) {
+      await execute(setupPageSettingsStatement({
+        pageName: company.name, pageHost, pageTagline: "Service status",
+        pageAccentColor: "#16794C", pageTimezone: "UTC", mailFromAddress: "",
+      }));
+      await execute(stageFirstRunStatement({ components: company.components, groups: [] }));
+    } else if (!installation) {
+      // Existing journeys start with an installed owner and page.
       await execute(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES ('01J00000000000000000000091','${['synthetic-lamp-owner', 'example.test'].join('@')}','Synthetic Lamp owner','owner','active',${Date.now()});
       INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'01J00000000000000000000091',${Date.now()});
       INSERT INTO page_settings(id,page_name,tagline,accent_color,timezone,hostname,feed_id,mail_from_address,created_at,updated_at) VALUES('default','Synthetic Lamp follow-ups','Durable obligation fixture','#16794C','UTC','${pageHost}','synthetic-lamp-feed-1','synthetic-lamp-sender@example.test','2026-10-01','2026-10-01');
@@ -171,7 +182,16 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       sessions.set(email, cookie);
       consumedSignInMessages.add(ownerMail);
     }
-    if (signInInitially) await signIn();
+    if (company) {
+      const response = await raw("/auth/bootstrap", {
+        method: "POST",
+        headers: { Origin: appOrigin, "Content-Type": "application/json", "X-Lamp-Resume-First-Run": "1" },
+        body: JSON.stringify({ token: setupToken, displayName: `${company.name} owner` }),
+      });
+      assert.equal(response.status, 303, await response.clone().text());
+      cookie = response.headers.get("set-cookie").split(";")[0];
+      await response.body?.cancel();
+    } else if (signInInitially) await signIn();
     return {
       get runtime() { return runtime; }, get db() { return db; },
       /** A new Worker over the same storage; `bindings` replace the ones it started with, as a deploy does. */

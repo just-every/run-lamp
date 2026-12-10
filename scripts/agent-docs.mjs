@@ -20,6 +20,13 @@ To declare, update or resolve an incident, give the publication tool the ID
 and revision of the saved draft. Each write requires an idempotency key.
 Component claims and maintenance cancellation also use a current revision.
 
+To prepare a service discovered after setup, call \`lamp.components.prepare\`
+with its \`name\`, optional \`description\`, and an \`idempotency_key\`. Reuse
+the same key with the same inputs if the call needs retrying. Pass the
+returned \`id\` as the \`component_id\` when connecting Uptime or mapping
+its monitors. When the owner wants to show the service, open it in
+Components, clear **Hidden from the public page**, and save.
+
 Signed Business policy can hold a customer-visible action. Follow the returned
 approval link and sign in to review the exact request. Lamp also applies its
 native publication review and recovery rules. Subscriber reporting is

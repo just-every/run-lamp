@@ -49,6 +49,19 @@
       "description": "Read component names, visibility, current states, standing claims and revisions."
     },
     {
+      "name": "lamp.components.prepare",
+      "scope": "lamp:draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "COMP-005",
+        "AGENT-008"
+      ],
+      "description": "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying."
+    },
+    {
       "name": "lamp.components.set",
       "scope": "lamp:publish",
       "readOnly": false,
@@ -579,6 +592,18 @@
       ]
     },
     {
+      "id": "component-prepare",
+      "tool": "lamp.components.prepare",
+      "args": {
+        "name": "Synthetic discovered service"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "uptime-connect",
       "tool": "lamp.alerts.connect_uptime",
       "args": {
@@ -587,7 +612,7 @@
           {
             "monitor_id": "conformance-monitor",
             "component_id": {
-              "$fixture": "component",
+              "$from": "component-prepare",
               "pointer": "/id"
             }
           }
