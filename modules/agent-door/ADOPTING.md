@@ -105,6 +105,16 @@ covers migrations removed from the inventory to preserve applied SQL and
 one-time forward migrations. Preserve the migration's filename and bytes. See
 the [exact-path ignore rule](../catalogue-ordering/ADOPTING.md#fresh-schema-and-populated-cutover).
 
+## Retiring a Business access token
+
+Route `POST /api/rer/agent-access/revoke` to the agent door. Copy the shared
+`modules/agent-access-revocation` module and apply its `schema.sql` as a new migration
+on existing installations before switching Workers. The fresh agent-door schema includes it.
+Keep the table in same-installation backups. Preserve all active denials when restoring older
+data or keep Business bearer access closed until every outstanding denied token expires.
+An older Worker can accept a token its successor already acknowledged as retired.
+Keep enforcement in service through the last such expiry before returning to that Worker.
+
 ## Refreshing a copy older than 0.2.96
 
 The tagged schemas in `rer-v0.2.93` and `rer-v0.2.94` are identical.

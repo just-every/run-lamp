@@ -239,12 +239,43 @@
       ]
     },
     {
+      "path": "migrations/core/0109_agent_access_revocations.sql",
+      "originPath": "modules/agent-access-revocation/schema.sql",
+      "revision": "ef203004d67210d83b7772585179c3db606a2ca6",
+      "files": {
+        "migrations/core/0109_agent_access_revocations.sql": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe"
+      },
+      "modes": {
+        "migrations/core/0109_agent_access_revocations.sql": "100644"
+      },
+      "originFiles": [
+        "modules/agent-access-revocation/schema.sql"
+      ]
+    },
+    {
+      "path": "modules/agent-access-revocation",
+      "originPath": "modules/agent-access-revocation",
+      "revision": "ef203004d67210d83b7772585179c3db606a2ca6",
+      "files": {
+        "modules/agent-access-revocation/index.ts": "ff2fface8cc7ad228bae2e0f6bb0887f664fb9f54ff99ddf7b1ae29ea4f4def0",
+        "modules/agent-access-revocation/schema.sql": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe"
+      },
+      "modes": {
+        "modules/agent-access-revocation/index.ts": "100644",
+        "modules/agent-access-revocation/schema.sql": "100644"
+      },
+      "originFiles": [
+        "modules/agent-access-revocation/index.ts",
+        "modules/agent-access-revocation/schema.sql"
+      ]
+    },
+    {
       "path": "modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "562a3a18daa3b47a032aa0397a824fcacea5bb0a",
+      "revision": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
       "files": {
         "modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
-        "modules/agent-door/ADOPTING.md": "716d88a977ed13c9595a8744e67104374965dda4dcfb22b58ca0270848b59897",
+        "modules/agent-door/ADOPTING.md": "6c302be9e4b935b2fa783ba91b6d8661751ea7289ba5297874316cd499c5ebcc",
         "modules/agent-door/approval-execution.ts": "8e285487e9016943fef3c4999f6075baf5916b05a4ef4947208cbcfed79c4faa",
         "modules/agent-door/approvals.ts": "d72cbfbc4d00b92ad7db25ce715a9329124803314021991470e013478fbf4c45",
         "modules/agent-door/audit.ts": "aeaba13677c57f32acf15201bb3b2aad6b42dfc56a3801cce6cd68efb077b4ae",
@@ -295,7 +326,7 @@
         "modules/agent-door/conformance/webhooks.mjs": "0ab018eacc5568b8f4e9c6302ed1ca28c01221cad943723136ff96544bf2a7ee",
         "modules/agent-door/continuation-audit.ts": "2ddc73d07e8085e2f16d5fead7e5b455ab79185cdc186f905fb0a42737fa1a07",
         "modules/agent-door/counting.ts": "d717bf439971c254f06e183d7748da5c327441587c75bb071f84a0e4a5b44470",
-        "modules/agent-door/credentials.ts": "49f56ff945e4608d24fa0f05bd81922f46492e768c9be79f83cfa8c7b7b7b5c4",
+        "modules/agent-door/credentials.ts": "a0eb9c80fbf2f87421f28c396d3a9b3ba0682fa800fe155c9159b805a3dfbdc4",
         "modules/agent-door/dispatch-approval.ts": "5a17e5d5db9eaac9b49d52a5d2f959b33d929ba609360ccc6552968cd4b6c7d5",
         "modules/agent-door/effect-admission.ts": "ea91997f472847a65646dd91f14095c29d7d4b5106ba197c400e9c055546af6b",
         "modules/agent-door/effect-types.ts": "052ee50445409ee73beadcb72173755564499b0f475658647b0859500ce00958",
@@ -305,7 +336,7 @@
         "modules/agent-door/errors.ts": "eddb4f4e05a028fb91ecf33cec78568424bf2bb329c6ca3c9b45abbcc84a56fd",
         "modules/agent-door/events.ts": "0618fd09fdb05ba490b5623c59f7afceb6ddc45a16eff9283b6bc0563efb93e4",
         "modules/agent-door/execution.ts": "9e0affffbfed906cc15ce07a36cf97a20c8938916c7b42034a28bf4ab0e4d329",
-        "modules/agent-door/index.ts": "056b1e7b2ef0f98a40ad762ea51588814fb5b07e623425c93c56f2c2ef59bf68",
+        "modules/agent-door/index.ts": "740636db5d08156ac549392da07536885d5e9c49c3c944bef1a985b94069595b",
         "modules/agent-door/installer-continuity.ts": "b922c9c51936ac7365e26df27182d1f10d06193cf9b99b15ce748435244c89c9",
         "modules/agent-door/installer-grants.ts": "d6a958b6c5688e5db70b11e8964e631ab4f69f352bb75ae00ccd58678647240a",
         "modules/agent-door/json-schema.ts": "65870e0cf79242318ec88ccb791d58062c1c7b417eb2cedabbfe26d8295755c9",
@@ -341,7 +372,7 @@
         "modules/agent-door/resource-tool.ts": "836ea881ca6d0fce40dde63b6b064c63f412c58d04bd1cba16c2085047f3a0f5",
         "modules/agent-door/retired-refs.ts": "a4d189941dc10e66f8dd61e7271ec2f8b357efe45a5481c0661bfac469ca056e",
         "modules/agent-door/reviews.ts": "584b18608e390300946a3ffe79e073cbc6ce9c988acd90c6e6f834a02952b10b",
-        "modules/agent-door/schema/agent-door.sql": "25a9912e871e116010309ed43adc05fee83ffa8b7135272579ed8f0f90933dbc",
+        "modules/agent-door/schema/agent-door.sql": "5af88212cbe9cdab98b0335f2fe2f871dad72ac57898379d1369340dd8e469bb",
         "modules/agent-door/schema/effect-head.sql": "8e08e30935508ca95d8f904b983ca2dc74002324617df902dc213f285a38992d",
         "modules/agent-door/schema/owner-sponsor.sql": "ee5412ae6d199ca3942928fc17463f58789cb231fcc5a3c998249e6be37d1fe0",
         "modules/agent-door/schema/receiver-qualification.sql": "2ef2e1c1de2303203f8db160195e8572e4afedf89e7cb020a1cd050b2e259b21",
@@ -574,6 +605,7 @@
         "modules/agent-door/settings-effect-authority.ts",
         "modules/agent-door/subscriptions.ts",
         "modules/agent-door/target.ts",
+        "modules/agent-door/tests/access-revocation.mjs",
         "modules/agent-door/tests/business-admission.test.ts",
         "modules/agent-door/tests/effect-adoption.mjs",
         "modules/agent-door/tests/fixtures/credentials-0.2.95.ts",

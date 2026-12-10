@@ -39,6 +39,8 @@ const decisions = `SELECT decision_id FROM agent_door_calls WHERE ${calls}
 const match = (sql: string) => ({ sql, params: ["values"] });
 
 export const operatorAgentArtifacts: AgentArtifactMap = { artifacts: [
+  { table: "agent_door_access_revocations", columns: ["issuer", "origin", "business", "installation_id", "token_id", "token_exp"],
+    unrelated: "Scoped bearer denials carry no operator identity or signing evidence and survive operator erasure." },
   { table: "agent_door_receiver_qualifications", columns: ["id", "business_id", "installation_id", "seed", "scope", "statement_json", "withdrawn_at"],
     unrelated: "Native operator erasure redacts matching enrollment statements and withdraws authority in its own transaction." },
   { table: "agent_door_effect_head", columns: ["id", "business", "installation", "seq", "revision", "authority", "iat"],

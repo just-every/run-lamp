@@ -16,6 +16,7 @@ import { NATIVE_APPROVAL_READ_PATH, relayNativeApproval } from './native-approva
 import { advertiseOwnerBinding, bindOwner, OWNER_SPONSOR_BINDING_PATH } from './bind-owner.ts'
 import { policyAdoptedData } from './policy-event.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
+import { ACCESS_REVOCATION_PATH, revokeAccess } from '../agent-access-revocation/index.ts'
 
 export { REPLAY_WINDOW_MS, expireReplayCalls, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
 export type { AgentArtifactMap, AgentArtifact, Tombstone } from './erasure.ts'
@@ -51,6 +52,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'], ...(options.trust ? { bearer_max_lifetime_seconds: BEARER_MAX_LIFETIME_SECONDS } : {}) })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
+      if (path === ACCESS_REVOCATION_PATH) return revokeAccess(rt, request)
       if (path === NATIVE_APPROVAL_READ_PATH) return relayNativeApproval(rt, request)
       if (path === OWNER_SPONSOR_BINDING_PATH) return bindOwner(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)

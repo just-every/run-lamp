@@ -915,6 +915,31 @@ The paired Business may pull the shared 17-field decision projection through its
 
 Deleting an operator retires the operator's local policy references and redacts linked agent evidence in the native erasure transaction. Value-free suppression digests travel with the native archive. A previously signed policy envelope stays intact until Business delivers a revision without the retired reference. The native archive's trusted redaction checkpoint fences older copies. Remote directory archives are independent private backups and require their own retention and deletion handling.
 
+### Business access revocations
+
+Lamp acknowledges signed bearer revocations at `POST /api/rer/agent-access/revoke`
+on the paired app host after recording the denial in D1. A denial applies to the
+recorded issuer, app origin, Business, installation, token ID and expiry. Both
+full archive formats and same-database upgrades preserve those rows. The rows
+contain scoped token IDs and expiries. The signed command and bearer stay out of
+revocation storage.
+
+Use two synthetic bearers in a disposable installation for the revocation
+check. Both should read successfully before revocation. After Business delivers
+and repeats one revocation, its bearer should receive 401 and the other should
+still read after each acknowledgement.
+
+Before reopening Business access after a restore, confirm the destination has
+all unexpired revocations the source acknowledged. A backup can predate an
+acknowledgement. In that case, have Business deliver the missing revocations
+again and confirm the new acknowledgements, or keep Business access closed on
+Lamp until the affected bearers expire.
+
+Before putting back a Lamp version earlier than 1.11.85, wait until every
+acknowledged bearer revocation has expired, or close Business access on Lamp.
+Keep it closed until the affected bearers expire or a version that checks the
+revocation rows serves again. Keep the forward migration and its rows in place.
+
 <!-- Run Edit Run fleet, 2026-11-16: clarify the checkout rer pin and installed CLI version. -->
 
 <!-- Run Edit Run fleet, 2026-11-16: deploy-fault documentation follow-up. -->

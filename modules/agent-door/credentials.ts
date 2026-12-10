@@ -3,6 +3,7 @@ import { ownerAdmission } from './owner-sponsor.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
 import { INSTALLER_TOKEN, installerPrincipal } from './installer-grants.ts'
 import { IAT_SKEW_SECONDS, SHORT_BEARER_SECONDS, issuedBeforeCurrentPolicy } from './bearer-revision.ts'
+import { tokenRevoked } from '../agent-access-revocation/index.ts'
 
 /** The longest Business bearer this door admits. Stop, sponsor loss and every policy revision are read per request, so expiry is not the control. */
 export const BEARER_MAX_LIFETIME_SECONDS = 86400
@@ -114,6 +115,7 @@ export async function authenticate(
           installation:options.trust.installationId,business:claims.business,expires:claims.exp,
           seq:Number(policy.seq),revision:Number(policy.revision),policyDigest:policy.document_sha256,catalogue:policy.catalogue}
       }
+      if (await tokenRevoked(options, claims.business, claims.jti, claims.exp)) return null
       return {
         person, source: 'business',
         ...(grant ? {grant} : {}),
