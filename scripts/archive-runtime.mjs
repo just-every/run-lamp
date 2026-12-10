@@ -68,8 +68,8 @@ export async function openArchivePlatform(flags, { readOnly = false } = {}) {
   }
   const deployment = await remoteDeployment(flags);
   if (readOnly && process.env.CLOUDFLARE_API_TOKEN?.startsWith("bz_cf_")) {
-    const env = openManagedArchiveReader(deployment);
-    return { platform: { env }, async dispose() {} };
+    const { DB, SNAPSHOTS, dispose } = openManagedArchiveReader(deployment);
+    return { platform: { env: { DB, SNAPSHOTS } }, dispose };
   }
   const configPath = await remoteConfig(deployment);
   let platform;

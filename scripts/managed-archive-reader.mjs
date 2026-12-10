@@ -31,6 +31,9 @@ export function openManagedArchiveReader({ accountId, record }) {
   }
   const accountPath = `${base.pathname}/accounts/${accountId}`;
   const client = base.protocol === "https:" ? https : http;
+  // The export inspects table schemas concurrently. Reuse a bounded pool so
+  // a large schema cannot open hundreds of connections to the scoped proxy.
+  const agent = new client.Agent({ keepAlive: true, maxSockets: 8 });
 
   async function request(path, operation, { body, missingObject = false } = {}) {
     const payload = body && JSON.stringify(body);
@@ -42,7 +45,7 @@ export function openManagedArchiveReader({ accountId, record }) {
       // Preserve opaque R2 paths and stored bytes. Fetch normalizes dot segments
       // and may decompress a body carrying the object's Content-Encoding.
       response = await new Promise((resolve, reject) => {
-        const outgoing = client.request(base, { path: accountPath + path, method, headers, signal: AbortSignal.timeout(120_000) }, resolve);
+        const outgoing = client.request(base, { agent, path: accountPath + path, method, headers, signal: AbortSignal.timeout(120_000) }, resolve);
         outgoing.on("error", reject);
         outgoing.end(payload);
       });
@@ -91,6 +94,7 @@ export function openManagedArchiveReader({ accountId, record }) {
 
   let listed;
   return {
+    dispose: () => agent.destroy(),
     DB: {
       prepare: statement,
       batch: statements => query({ batch: statements.map(({ body }) => body) }, statements.length),
