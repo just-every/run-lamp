@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { withOwnerClaimStatus } from '@runeditrun/rer/internal/modules/demo/owner-claim-status.mjs';
 import { ownerSigninDigest } from '@runeditrun/rer/internal/modules/operator-auth/owner-signin-grant.mjs';
 import { database, load } from '../operator-readiness/runtime.mjs';
 import { openSnapshotCacheRuntime } from '../e2e/snapshot-cache-runtime.mjs';
@@ -36,7 +37,8 @@ test('ordinary host configuration carries public Business trust into a read-only
   const env = { ...vars, MAIL_PROVIDER:'none', SESSION_SECRET:inputs.SESSION_SECRET, SETUP_TOKEN:inputs.SETUP_TOKEN,
    DB:storage.db, SNAPSHOT_CACHE:cache.namespace, SNAPSHOTS:storage.bucket };
   const { app, services }=createApp(env);
-  const call=(path,init={})=>app.fetch(new Request(origin+path,{...init,headers:{Host:new URL(origin).host,Origin:origin,'CF-Connecting-IP':'192.0.2.1',...init.headers}}),env);
+  const worker = withOwnerClaimStatus({ fetch: (request, bindings) => app.fetch(request, bindings) });
+ const call=(path,init={})=>worker.fetch(new Request(origin+path,{...init,headers:{Host:new URL(origin).host,Origin:origin,'CF-Connecting-IP':'192.0.2.1',...init.headers}}),env);
   const grant=(patch={},key=privateKey)=>{
    const now=Math.floor(Date.now()/1000),payload={v:1,iss:issuer,aud:origin,installationId,email:inputs.SETUP_OPERATOR_EMAIL,jti:randomUUID(),iat:now,exp:now+120,action:'owner-claim-status',...patch};
    const input=`${json64({alg:'ES256',typ:'rer-import-grant+jwt',kid})}.${json64(payload)}`;

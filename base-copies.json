@@ -5303,9 +5303,9 @@
     {
       "path": "src/base/owner-claim-status.ts",
       "originPath": "foundation/runtime/owner-claim-status.ts",
-      "revision": "2b7e96eb292c8e73f3dc4d08a6fb2b62df7ad81a",
+      "revision": "53122e47d64dec59773260e1b38492b6daf672be",
       "files": {
-        "src/base/owner-claim-status.ts": "c4cecefeb05b1e3d9f329a51a676b3fbedf0258ccbb6398e81100f43a0234b26"
+        "src/base/owner-claim-status.ts": "baa8c262a155c8a05a85a17714c6ccfdb7f25e28c62ad60960898be0dc1f94cf"
       },
       "modes": {
         "src/base/owner-claim-status.ts": "100644"
