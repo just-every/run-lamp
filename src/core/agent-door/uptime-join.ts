@@ -4,6 +4,7 @@ import { publicPageOrigin } from "../app/public-origin.ts";
 import type { ComponentsService } from "../features/components/service.ts";
 import type { IntakeService } from "../features/intake/service.ts";
 import { ulidSchema } from "../shared/ids.ts";
+import { freeName } from "../features/intake/ui/tools.ts";
 import { parseInput, requireOperatorAction } from "./catalogue-schema.ts";
 
 // The two set-up steps of Settings › Connected tools › Uptime, for the Business agent of an owner or admin (the same
@@ -63,7 +64,9 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
       async run(args, ctx) {
         requireSource(ctx);
         const input = parseInput(connect, args);
-        const source = await saved(intake.saveSource({ ...presetPaths, name: input.name ?? "Uptime", preset: "uptime", credentialKind: "bearer-token", bearerToken: input.key, monitorMappings: await known(input.monitor_mappings) }, ctx.person.id));
+        // Without a name the source is named as the console names it: "Uptime", then "Uptime 2" and on.
+        const name = input.name ?? freeName("Uptime", (await intake.listSources()).map(row => row.name));
+        const source = await saved(intake.saveSource({ ...presetPaths, name, preset: "uptime", credentialKind: "bearer-token", bearerToken: input.key, monitorMappings: await known(input.monitor_mappings) }, ctx.person.id));
         return { result: view(source, ctx) };
       },
     },

@@ -577,6 +577,58 @@
           "class": "destructive"
         }
       ]
+    },
+    {
+      "id": "uptime-connect",
+      "tool": "lamp.alerts.connect_uptime",
+      "args": {
+        "key": "conformance-fixture-key-not-a-secret-000000",
+        "monitor_mappings": [
+          {
+            "monitor_id": "conformance-monitor",
+            "component_id": {
+              "$fixture": "component",
+              "pointer": "/id"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "uptime-map",
+      "tool": "lamp.alerts.map_uptime_monitors",
+      "args": {
+        "source_id": {
+          "$from": "uptime-connect",
+          "pointer": "/source_id"
+        },
+        "monitor_mappings": [
+          {
+            "monitor_id": "conformance-monitor-2",
+            "component_id": {
+              "$fixture": "component",
+              "pointer": "/id"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "alert-source",
+        "id": {
+          "$from": "uptime-connect",
+          "pointer": "/source_id"
+        }
+      }
     }
   ],
   "verification": {
