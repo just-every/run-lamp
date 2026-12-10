@@ -15,11 +15,12 @@ commands provision a real D1 database, R2 bucket and Queue by environment name,
 apply migrations, initialize the first operator and page settings, build the
 Worker and publish the emitted artifact. `rer deploy` runs all of these;
 `node scripts/setup.mjs --environment <name> --env-file <file>` runs the
-provisioning alone. Setup reads applied migrations back from D1 and resumes a
-partial apply within the same command, with a bounded pass budget and no retry
-without progress. If it still cannot finish, it stops and names the missing
-migrations instead of reporting success. (`rer setup` is the local first-owner
-setup.)
+provisioning alone. A newly created database applies the ordered core files in
+D1 batches and confirms its migration ledger before writing page settings. An
+interrupted first deploy can resume from that ledger with the same command.
+On an existing database, setup resumes a partial Wrangler apply within the
+same command, with a bounded pass budget and no retry without progress.
+(`rer setup` is the local first-owner setup.)
 
 Hosted deploy and `node scripts/setup.mjs` maintain `rer_migrations` in the
 `DB` database: each migration confirmed applied in D1 gets its filename and the

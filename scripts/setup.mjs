@@ -11,7 +11,7 @@ import { inZonePageRoute } from "./page-host-zone.mjs";
 import { assertWorkersDevRoutes } from "./workers-dev-routes.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
-import { applyShippedMigrations } from "./setup-migrations.mjs";
+import { applyFreshMigrations, applyShippedMigrations } from "./setup-migrations.mjs";
 import { setupPlan } from "./setup-plan.mjs";
 import { routeManagedCloudflare, wrangler } from "./checkout-wrangler.mjs";
 import { deriveWorkersDevHosts, readWorkersDevSubdomain } from "./workers-dev-hosts.mjs";
@@ -25,10 +25,15 @@ function d1Id(record) {
 }
 
 async function ensureD1(ownership, resources) {
+  let created = false;
   const row = await ownership.resource('d1', resources.database,
     async () => (await ownership.api.list('/d1/database')).find(row => row.name === resources.database),
-    () => ownership.api.request('/d1/database', { method: 'POST', body: { name: resources.database } }));
-  return d1Id(row);
+    async () => {
+      const database = await ownership.api.request('/d1/database', { method: 'POST', body: { name: resources.database } });
+      created = true;
+      return database;
+    });
+  return { databaseId: d1Id(row), created };
 }
 
 async function ensureBucket(ownership, resources) {
@@ -89,7 +94,7 @@ async function provision(config, names, recordPath, restoreFrom) {
     config = { ...config, pageHostRoute: { zone: zoneRoute.zone } };
   }
   await ownership.checkWorkers();
-  const databaseId = await ensureD1(ownership, names);
+  const { databaseId, created } = await ensureD1(ownership, names);
   await ensureBucket(ownership, names);
   await ensureQueue(ownership, names);
   const resources = { ...names, databaseId };
@@ -99,7 +104,8 @@ async function provision(config, names, recordPath, restoreFrom) {
     const imported = spawnSync(process.execPath, ["scripts/import.mjs", "--remote", "--environment", config.environment, "--from", resolve(restoreFrom)], { stdio: "inherit" });
     if (imported.status !== 0) throw new Error("Restore did not complete. The Worker has not been deployed; preserve the archive and use a fresh environment for recovery.");
   }
-  applyShippedMigrations(wrangler, "wrangler.toml");
+  if (created && !restoreFrom) await applyFreshMigrations(api, databaseId);
+  else applyShippedMigrations(wrangler, "wrangler.toml");
   await applyOwnerMigrations("wrangler.toml", ["--remote"]);
   wrangler(["d1", "execute", "DB", "--remote", "--config", "wrangler.toml", "--command", `${setupPageSettingsStatement(config)} ${stageFirstRunStatement(config.firstRun, config.firstRunExplicit || config.firstRunCompany, { preserveReview: !config.firstRunExplicit })} ${pageDeploymentBindingsStatement(config)}`]);
   if (!existsSync("wrangler.toml")) throw new Error("Setup did not generate wrangler.toml.");

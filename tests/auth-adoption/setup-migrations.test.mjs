@@ -185,9 +185,26 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     return observation;
   };
   const workersSettings = { free_tier: true };
-  const edge = await cloudflareEdge({ accountId: credentials.CLOUDFLARE_ACCOUNT_ID, token: credentials.CLOUDFLARE_API_TOKEN, subdomain: 'synthetic-owner', workersSettings, d1: { prepare: (...args) => db.prepare(...args), batch: (...args) => db.batch(...args) }, workerHost: { host: 'app.example.test', name: 'lamp-setup-migrations' }, app: () => new Response('Lamp') });
+  let batchesBeforeRefusal;
+  const edge = await cloudflareEdge({ accountId: credentials.CLOUDFLARE_ACCOUNT_ID, token: credentials.CLOUDFLARE_API_TOKEN, subdomain: 'synthetic-owner', workersSettings,
+    d1: { prepare: (...args) => db.prepare(...args), batch: async statements => {
+      if (batchesBeforeRefusal !== undefined && batchesBeforeRefusal-- === 0) {
+        batchesBeforeRefusal = undefined;
+        return db.batch([...statements, db.prepare('SELECT * FROM missing_test_table')]);
+      }
+      return db.batch(statements);
+    } }, workerHost: { host: 'app.example.test', name: 'lamp-setup-migrations' }, app: () => new Response('Lamp') });
+  async function interruptedFirstDeploy(batches) {
+    await writeFile(join(directory, 'ledger.json'), JSON.stringify({ applied: [], executed: [], observations: [] }));
+    batchesBeforeRefusal = batches;
+    const result = await setup(directory, edge, credentials);
+    assert.notEqual(result.code, 0, result.output);
+    assert.equal(batchesBeforeRefusal, undefined, result.output);
+    assert.doesNotMatch(result.output, /migrations and page settings are initialized/);
+  }
   try {
-    await writeFile(join(directory, 'package.json'), JSON.stringify({ private: true, scripts: { 'setup:cloudflare': `${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, 'scripts/setup.mjs'))}` } }));
+    const { packageManager } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+    await writeFile(join(directory, 'package.json'), JSON.stringify({ private: true, packageManager, scripts: { 'setup:cloudflare': `${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, 'scripts/setup.mjs'))}` } }));
     await mkdir(join(directory, 'node_modules/wrangler/bin'), { recursive: true });
     const wrangler = join(directory, 'node_modules/wrangler/bin/wrangler.js');
     await cp(new URL('../helpers/fake-wrangler.mjs', import.meta.url), wrangler);
@@ -197,7 +214,13 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     await symlink(join(root, 'migrations'), join(directory, 'migrations'));
     const before = await runtime.dispatchFetch('https://app.example.test/health');
     assert.equal((await before.json()).schemaObservation.reason, 'ledger_missing');
-    const cut = Math.ceil(shipped.length * 0.7);
+    await interruptedFirstDeploy(1);
+    const committed = (await db.prepare('SELECT name FROM d1_migrations ORDER BY name').all()).results.map(row => row.name);
+    assert.ok(committed.length > 0 && committed.length < shipped.length);
+    assert.deepEqual(committed, shipped.slice(0, committed.length), 'D1 read-back names only files in the committed batch');
+    const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));
+    assert.deepEqual(await rows(), completeRows.slice(0, committed.length), 'a committed batch includes its health ledger entries');
+    const cut = Math.ceil((shipped.length - committed.length) * 0.7);
     const complete = await setup(directory, edge, credentials, cut);
     assert.equal(complete.code, 0, complete.output);
     const generatedConfig = { config: join(directory, 'wrangler.toml') };
@@ -214,9 +237,8 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
     assert.ok(componentColumns.results.some(row => row.name === 'statuspage_uptime_json'));
     assert.equal(complete.ledger.executed.length, 1, 'page settings are written only once the list is complete');
     const first = await observe();
-    const completeRows = expected.map(([name, sha256]) => ({ name, sha256 }));
     assert.deepEqual(await rows(), completeRows, 'fresh setup records exact bytes, one complete row per applied file');
-    assert.deepEqual(complete.ledger.observations[0], completeRows.slice(0, cut), 'the first short pass records only its committed subset');
+    assert.deepEqual(complete.ledger.observations[0], completeRows.slice(0, committed.length + cut), 'the first short pass records only its committed subset');
     assert.equal(await platformLedgerRows(db), null, 'native health inventory does not masquerade as a managed archive ledger');
     const columns = (await db.prepare('PRAGMA table_info(rer_migrations)').all()).results;
     assert.deepEqual(columns.map(({ name, type, pk, notnull }) => ({ name, type, pk, notnull })), [
@@ -239,7 +261,7 @@ test('Setup resumes migration apply, backfills the installed-health ledger and s
       assert.equal((await observe()).inventorySha256, first.inventorySha256);
     }
     t.diagnostic(`PROBE: fresh apply, re-deploy, missing/empty/subset backfill -> /health ${first.state}, ${first.completeCount}, ${first.inventorySha256}`);
-    t.diagnostic(`PROBE: clean early return after ${cut} -> same setup command finishes ${shipped.length} migrations`);
+    t.diagnostic(`PROBE: refused fresh batch with ${committed.length} committed, then a short Wrangler pass -> same setup command finishes ${shipped.length} migrations`);
 
     for (const [limit, reason, interrupt] of [[0, /made no progress/, false], [Math.max(1, Math.floor(shipped.length / 6)), /five-pass migration budget/, false], [cut, /Synthetic interruption/, true]]) {
       // Fresh D1 per interrupted deployment, including migration effects rather

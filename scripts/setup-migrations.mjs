@@ -1,9 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { query } from '@runeditrun/rer/internal/modules/deploy-kit/migrations.mjs';
 
 // Wrangler's own ledger for the core migrations (no custom migrations_table is set for migrations/core).
 export const coreLedgerQuery = "SELECT name FROM d1_migrations ORDER BY name";
+const coreLedger = "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);";
+const observationLedger = "CREATE TABLE IF NOT EXISTS rer_migrations (name TEXT PRIMARY KEY, sha256 TEXT NOT NULL);";
+const literal = value => `'${value.replaceAll("'", "''")}'`;
+const observation = (name, bytes) => {
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  return `INSERT OR IGNORE INTO rer_migrations (name, sha256) VALUES (${literal(name)}, ${literal(hash)});`;
+};
 
 export function shippedMigrations(directory = "migrations/core") {
   return readdirSync(directory).filter(name => name.endsWith(".sql")).sort();
@@ -13,6 +21,10 @@ export function shippedMigrations(directory = "migrations/core") {
 export function ledgerNames(output) {
   let parsed;
   try { parsed = JSON.parse(output); } catch { throw new Error("Setup could not read the migration ledger back from D1: wrangler did not return JSON."); }
+  return namesFromResults(parsed);
+}
+
+function namesFromResults(parsed) {
   const entries = Array.isArray(parsed) ? parsed : [parsed];
   if (!entries.length || entries.some(entry => entry?.success !== true || !Array.isArray(entry.results)
     || entry.results.some(row => typeof row?.name !== "string"))) {
@@ -34,13 +46,31 @@ export function assertMigrationsApplied(shipped, applied, reason = "the migratio
 /** Mirror only D1-confirmed core files; retries/backfills never replace a recorded hash. */
 export function observationLedgerSql(shipped, applied, directory = "migrations/core") {
   const recorded = new Set(applied);
-  const literal = value => `'${value.replaceAll("'", "''")}'`;
-  const statements = ["CREATE TABLE IF NOT EXISTS rer_migrations (name TEXT PRIMARY KEY, sha256 TEXT NOT NULL)"];
-  for (const name of shipped.filter(name => recorded.has(name))) {
-    const hash = createHash("sha256").update(readFileSync(join(directory, name))).digest("hex");
-    statements.push(`INSERT OR IGNORE INTO rer_migrations (name, sha256) VALUES (${literal(name)}, ${literal(hash)})`);
+  return [observationLedger, ...shipped.filter(name => recorded.has(name)).map(name => observation(name, readFileSync(join(directory, name))))].join("\n");
+}
+
+/** Each D1 query batch commits its ordered files and both ledgers together.
+ * An interrupted install can resume from these same names through Wrangler. */
+export async function applyFreshMigrations(api, databaseId) {
+  const directory = "migrations/core";
+  const shipped = shippedMigrations(directory);
+  // Leave room for the ledger writes while grouping small files. A larger file
+  // stays a single request, just as on Wrangler's existing-install path.
+  const targetBytes = 80_000;
+  let batch = `${coreLedger}\n${observationLedger}\n`;
+  for (const name of shipped) {
+    const bytes = readFileSync(join(directory, name));
+    const migration = `${bytes.toString('utf8')}\n;\nINSERT INTO d1_migrations (name) VALUES (${literal(name)});\n${observation(name, bytes)}\n`;
+    if (batch && Buffer.byteLength(batch) + Buffer.byteLength(migration) > targetBytes) {
+      await query(api, databaseId, batch);
+      batch = '';
+    }
+    batch += migration;
   }
-  return statements.join(";\n") + ";";
+  await query(api, databaseId, batch);
+  const applied = namesFromResults(await query(api, databaseId, coreLedgerQuery));
+  assertMigrationsApplied(shipped, applied, "D1 did not confirm the fresh migration batches");
+  console.log(`Cloudflare confirmed ${shipped.length} core migrations on the new database.`);
 }
 
 /** Apply the shipped core migrations to the configured remote D1 and record them in the
