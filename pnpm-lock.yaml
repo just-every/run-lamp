@@ -74,8 +74,8 @@ importers:
         specifier: 1.63.0
         version: 1.63.0
       '@runeditrun/rer':
-        specifier: 0.2.209
-        version: 0.2.209
+        specifier: 0.2.230
+        version: 0.2.230
       '@simplewebauthn/server':
         specifier: 14.0.3
         version: 14.0.3
@@ -783,8 +783,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@runeditrun/rer@0.2.209':
-    resolution: {integrity: sha512-sF7v1WOlK10Pp3b3zw75OMQvFweQ/dxHf9AL/h4HliK8bNt/cC37xwVB7nepTO6LAS6afLL6o9pEgrGvRozjQg==}
+  '@runeditrun/rer@0.2.230':
+    resolution: {integrity: sha512-TkOhkegCT3cdI4qlL6EPCXShnx+dA3OH8N1qwIyG/vWuQeqnvnaZDalnvvuNC36+taVH7uaujYopSAz9DAHE6Q==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2364,7 +2364,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@runeditrun/rer@0.2.209': {}
+  '@runeditrun/rer@0.2.230': {}
 
   '@simplewebauthn/server@14.0.3':
     dependencies:

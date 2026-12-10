@@ -1,18 +1,18 @@
-# Lamp 1.11.82
+# Lamp 1.11.83
 
-Lamp 1.11.82 lets the first deploy take the company's answers. Lamp pins rer 0.2.209, as 1.11.81 did, and adds no migration.
+Lamp 1.11.83 pins rer 0.2.230 and uses scoped reads for Managed backups. It adds no migrations.
 
-- `rer deploy --answers FILE` now supplies the page name, page description, time zone, accent colour, owner email and owner name to Lamp's deploy. Before, the deploy refused with "Missing deployment inputs" unless the env file repeated them. A value in the env file still wins.
-- Once the owner is claimed, the deploy keeps those answers in `.seed/installer/setup-answers.json` (private to you, ignored by Git), so a later deploy from the same checkout needs only the env file.
+- A new D1 database applies the shipped core migrations in ordered batches and confirms both migration ledgers before setup continues.
+- A custom-domain update waits for Cloudflare to make the uploaded Worker version readable before activation. It verifies the exact version before it switches traffic.
+- An existing Business installation can apply its trust file with `rer deploy --pair`. Pairing checks the installation identity and preserves the public page Worker and its deployed settings.
+- A Managed backup reads D1 and R2 through the installation's lease. The lease must allow D1 queries, R2 listing, and individual R2 object reads. A refused read or a still-listed object with missing bytes leaves the archive incomplete. Managed export also refuses keys that the provider URL would normalize.
 
-### Upgrading from 1.11.81
+### Upgrading from 1.11.82
 
-1.11.82 adds no migration and changes no data. An env file that holds the page fields keeps working as it is.
+1. Keep the deployment records and record the currently serving Worker version ID from `.rer/deploy/<environment>.json`.
+2. Update to v1.11.83 and run `pnpm install --frozen-lockfile`.
+3. With your own Cloudflare account and custom domains, use `rer deploy --version-only --environment production --env-file FILE`. On workers.dev and Managed hosting, use the standard deploy on the original environment. Keep the existing `LAMP_PAGE_WORKER` and its matching hostname in the hosting inputs if configured.
 
-1. Record the serving Worker version ID; it is the put-back target. It is `receipt.provider.versionId` in `.rer/deploy/<environment>.json` and must be the only version serving in Cloudflare.
-2. Move the checkout to v1.11.82 and run `pnpm install --frozen-lockfile`.
-3. A custom-domain installation updates in place with `rer deploy --version-only --environment production --env-file <input file>`; on your own Cloudflare account put `RER_DEPLOY_TRUST=operator-trusted` in front. A workers.dev installation, and one on managed hosting, uses the standard `rer deploy`.
+### Putting back to 1.11.82
 
-### Putting back to 1.11.81
-
-No schema or data changes, so nothing needs undoing. From this v1.11.82 checkout, before switching its source back, run `rer deploy --put-back <the version ID you recorded> --environment production --env-file <input file>` (with `RER_DEPLOY_TRUST=operator-trusted` in front on your own Cloudflare account), then move the checkout back to v1.11.81 and run `pnpm install --frozen-lockfile`. A workers.dev or managed installation puts back with the standard `rer deploy` from a v1.11.81 checkout; keep the page fields and `SETUP_OPERATOR_EMAIL` in its env file or keep the saved answers file.
+With custom domains, use `rer deploy --put-back VERSION_ID --environment production --env-file FILE` from the updated checkout before switching source back. Use the Worker version ID you recorded before the update. On workers.dev or Managed hosting, use the standard deploy from the v1.11.82 checkout with the original deployment records and hosting inputs.

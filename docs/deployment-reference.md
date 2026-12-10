@@ -174,7 +174,7 @@ The added schema stays in place. A put-back can itself be put back. A release th
 
 ### Apply a first Business trust
 
-`app.pair` returns five public values for an existing installation: `RER_OWNER_CLAIM_ISSUER`, `RER_OWNER_CLAIM_INSTALLATION_ID`, `RER_OWNER_CLAIM_APP_ORIGIN`, `RER_OWNER_CLAIM_PUBLIC_KEYS` and `RER_BUSINESS_TRUST`. Save them together in `rer-business-trust.env`. From the original deploy checkout, use the installed rer 0.2.227 launcher with the installation's existing deployment access:
+`app.pair` returns five public values for an existing installation: `RER_OWNER_CLAIM_ISSUER`, `RER_OWNER_CLAIM_INSTALLATION_ID`, `RER_OWNER_CLAIM_APP_ORIGIN`, `RER_OWNER_CLAIM_PUBLIC_KEYS` and `RER_BUSINESS_TRUST`. Save them together in `rer-business-trust.env`. From the original deploy checkout, use rer 0.2.230 with the installation's existing deployment access:
 
 ```sh
 rer deploy --pair --environment production --env-file rer-business-trust.env
@@ -182,7 +182,7 @@ rer deploy --pair --environment production --env-file rer-business-trust.env
 
 This applies the five values to the recorded app Worker's serving version. It keeps the public page Worker, including a custom `LAMP_PAGE_WORKER`, and preserves the routes, `RER_IMPORT_DOOR` and other app bindings. Keep the five values in your private hosting input file for later full deploys.
 
-On the checkout's pinned rer 0.2.209, the custom-domain `--version-only` flow above applies the first complete set when the serving version holds none of the five values. Keep the five values supplied for the put-back to the version that served before:
+The custom-domain `--version-only` flow above can also apply the first complete set when the serving version holds none of the five values. Keep those values in the input file if you put back the previous serving version:
 
 ```sh
 rer deploy --put-back <previous version ID> --environment production --env-file <input file>
