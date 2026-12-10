@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "36a466acbfdd543e301806891aae0d9729ef8446f3858e647c75b9da883f24a9",
+      "sha256": "3fb77c9e3d83f3df6d0e652506f9b5f463546ab5b9b59331f76947c6e09feefa",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "5d7070a69523c3a37eb81a2615c0e7835c72698aba0027ece013e7ab9a828b12",
+      "sha256": "d670b27d7e2dff1168da875aaa340d29f027c12059753a862d2d092d537537bd",
       "executable": false
     },
     "docs/agents.md": {
@@ -3296,7 +3296,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ad29c187939298d11e950591820f9f855b69e8503f953b6622da047c1289d92e",
+      "sha256": "db4c5b4e98d1f9fc692cd4a1deec224131b5cd45996723b64a988616f1964089",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3975,6 +3975,14 @@
       "sha256": "2f072afcbdc0652e2093b25c5bfb8d7255a84c7ecddd03ec1962aa105bd401b9",
       "executable": false
     },
+    "release-history/1.11.81.CONTRACT.md": {
+      "sha256": "8f430105de30c1c10861314db61db078c66d3c6afc8ad96f92c5788216c4f5c2",
+      "executable": false
+    },
+    "release-history/1.11.81.json": {
+      "sha256": "eed3235d94f28e5035bb351f1e8201fc5c0a02980c64b389fb4cc566abc50a62",
+      "executable": false
+    },
     "release-history/1.11.9.CONTRACT.md": {
       "sha256": "2dc299fabd2361bf0fc61199d664c27646c2b38cd1ccb50d50a7ee581382c33c",
       "executable": false
@@ -4080,11 +4088,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "eed3235d94f28e5035bb351f1e8201fc5c0a02980c64b389fb4cc566abc50a62",
+      "sha256": "1a0dcc064ae5d160cd2233fb3c2534a287b0cf85de1c4e7c17e5f87490cd8c5c",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "5f48fbf305b9365b215e61378d855ad0de2d0ecb99ec8b8c6cf91196c6c229e8",
+      "sha256": "290bb659b908ea31ff13412ef1a81e6a0e06da779ed46f4bdfb8c03afc9d167a",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5052,7 +5060,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "2149f516e668253c29e6624490bbd546b54a54d1ce8755603cfab18bacff6271",
+      "sha256": "ca3c70132aefcb1eff7ba199edfda92f698a58133b7cb7423d3d4baecda65392",
       "executable": false
     },
     "scripts/installer/first-run-publication.mjs": {
@@ -5288,7 +5296,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "abf805ec06e77e05ee5acafa7efcb7e02359c8aa9804cb0ea7492760c0901b93",
+      "sha256": "8c28ba62e72c3ed138ad2791683dbaf3728ebe9d29d4b5cd8870b6bc5735def3",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -9720,7 +9728,7 @@
       "executable": false
     },
     "tests/auth-adoption/deploy-page-host.test.mjs": {
-      "sha256": "439160a4254508ebbc5847d6d7f4b28d449aaa5fc1ecfc45e301f6ac74086067",
+      "sha256": "a73e9d3888a44aabe90288fc295b7b318bb33e9ed26205dc9c6c744e080f40c0",
       "executable": false
     },
     "tests/auth-adoption/fixtures/prechange.sql": {
