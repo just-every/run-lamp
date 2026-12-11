@@ -3,6 +3,7 @@ import https from "node:https";
 
 import { r2ObjectPages, r2ObjectPath } from "@runeditrun/rer/internal/modules/deploy-kit/r2-objects.mjs";
 import { managedApiBase } from "./checkout-wrangler.mjs";
+import { authorityUnavailable, managedObjectFailure } from "./managed-archive-failure.mjs";
 
 const d1Operation = "POST /d1/database/{database_id}/query";
 const r2ListOperation = "GET /r2/buckets/{bucket}/objects";
@@ -11,12 +12,15 @@ const r2ReadAttempts = 3;
 const strongEtag = /^"[\x21\x23-\x7e]{1,128}"$/;
 
 class ManagedArchiveRequestError extends Error {
-  constructor(operation, status) {
+  constructor(operation, status, { diagnostics, retry } = {}) {
     super(status === undefined
       ? `Managed archive ${operation} could not complete the request.`
       : `Managed archive ${operation} failed (HTTP ${status}).`);
-    this.status = status;
-    this.reason = status === undefined ? "request incomplete" : `HTTP ${status}`;
+    this.reason = diagnostics?.code === authorityUnavailable
+      ? `Managed hosting authority unavailable (HTTP ${status})`
+      : status === undefined ? "request incomplete" : `HTTP ${status}`;
+    this.diagnostics = diagnostics;
+    this.retry = retry;
   }
 }
 
@@ -53,10 +57,7 @@ export function openManagedArchiveReader({ accountId, record }) {
         outgoing.on("error", reject);
         outgoing.end(payload);
       });
-      if (response.statusCode !== 200) {
-        // The status is sufficient. Do not wait for a provider error body.
-        response.destroy();
-      } else {
+      if (response.statusCode === 200) {
         const chunks = [];
         for await (const chunk of response) chunks.push(chunk);
         bytes = Buffer.concat(chunks);
@@ -64,7 +65,11 @@ export function openManagedArchiveReader({ accountId, record }) {
     } catch {
       throw new ManagedArchiveRequestError(operation);
     }
-    if (response.statusCode !== 200) throw new ManagedArchiveRequestError(operation, response.statusCode);
+    if (response.statusCode !== 200) {
+      const failure = operation === r2ReadOperation ? await managedObjectFailure(response) : undefined;
+      if (!failure) response.destroy();
+      throw new ManagedArchiveRequestError(operation, response.statusCode, failure);
+    }
     return { bytes, headers: response.headers };
   }
 
@@ -134,13 +139,14 @@ export function openManagedArchiveReader({ accountId, record }) {
         const label = `Managed R2 object ${JSON.stringify(key)}`;
         let object = listed.get(key);
         for (let attempt = 1; ; attempt++) {
-          let response, reason;
+          let response, reason, diagnostics;
           let retry = false;
           try {
             response = await request(path, r2ReadOperation);
           } catch (error) {
             reason = error.reason;
-            retry = error.status === 409 || error.status === 404;
+            diagnostics = error.diagnostics;
+            retry = error.retry;
           }
           if (response) {
             const etag = response.headers.etag;
@@ -157,7 +163,7 @@ export function openManagedArchiveReader({ accountId, record }) {
               return { arrayBuffer: () => response.bytes, httpMetadata: object.http_metadata ?? {}, customMetadata: object.custom_metadata ?? {} };
             }
           }
-          console.error(`Managed R2 GET failed ${JSON.stringify({ key, attempt, reason })}`);
+          console.error(`Managed R2 GET failed ${JSON.stringify({ key, attempt, reason, ...diagnostics })}`);
           if (!retry) throw new Error(`${label}: ${reason} on GET attempt ${attempt}.`);
           if (attempt === r2ReadAttempts) throw new Error(`${label}: ${reason} after ${attempt} GET attempts.`);
           try {

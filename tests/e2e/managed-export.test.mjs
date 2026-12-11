@@ -37,10 +37,17 @@ const tags = { origin: 'disposable-fixture' };
 const execute = promisify(execFile);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const getFailure = 'Managed R2 GET failed ';
+const requestId = '12345678-1234-4234-8234-123456789abc';
+const privateError = 'private provider error';
 
 function refused(res, status, message = 'Cloudflare refused the scoped request.') {
   return res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     .end(JSON.stringify({ success: false, errors: [{ code: status, message }] }));
+}
+
+function platformFailure(res, code, fields = {}, id = requestId) {
+  return res.writeHead(409, { 'Content-Type': 'application/json', 'X-Request-Id': id })
+    .end(JSON.stringify({ code, error: privateError, requestId, ...fields }));
 }
 
 async function sendObject(res, object) {
@@ -243,22 +250,26 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
       t.diagnostic(`Verified ${manifest.database.tables} D1 tables and ${manifest.objects.length} R2 objects with zero skips and matching sizes and SHA-256.`);
     });
 
-    await t.test('HTTP 409 re-lists and recovers just the changed key', async () => {
+    await t.test('a coded object conflict re-lists and recovers just the changed key', async () => {
       requests.length = 0;
       const newBytes = Buffer.from('{"updated":true,"privateFixtureObject":true}');
       interceptRead = async (objectKey, res) => {
         if (objectKey !== key) return;
         await SNAPSHOTS.put(key, newBytes, { httpMetadata: { contentType: 'application/json' }, customMetadata: { origin: 'updated' } });
         interceptRead = undefined;
-        return refused(res, 409);
+        return platformFailure(res, 'managed_cloudflare_r2_provider_conflict', {
+          success: false, errors: [{ code: 409, message: privateError }],
+        });
       };
       const output = join(temporary, 'recovered');
       try {
         const { stderr } = await runExport(output).catch(async error => {
           assert.fail(`Export exited ${error.code} with ${JSON.stringify(await readdir(output))}. ${error.stderr.trim()}`);
         });
-        assert.deepEqual(failures(stderr), [{ key, attempt: 1, reason: 'HTTP 409' }]);
-        assert.doesNotMatch(stderr, /Cloudflare refused the scoped request|privateFixtureObject/);
+        assert.deepEqual(failures(stderr), [{
+          key, attempt: 1, reason: 'HTTP 409', code: 'managed_cloudflare_r2_provider_conflict', requestId,
+        }]);
+        assert.doesNotMatch(stderr, /private provider error|privateFixtureObject/);
         assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet, firstPage, firstGet, secondGet]);
         const { manifest } = await checkComplete(output, [newBytes, secondBytes]);
         assert.deepEqual(manifest.objects[0].httpMetadata, { contentType: 'application/json' });
@@ -269,7 +280,53 @@ test('HIST-004 PORT-001 — scoped Managed export restores D1 records and R2 byt
       }
     });
 
-    await t.test('a persistently changing key fails after three GETs', async () => {
+    await t.test('unavailable authority fails without refreshing the listing', async () => {
+      for (const [name, platformReason, safeReason] of [
+        ['authority-refused', 'verification_refused', 'verification_refused'],
+        ['legacy-authority-refused', undefined, undefined],
+        ['authority-unknown-reason', privateError, undefined],
+      ]) {
+        requests.length = 0;
+        interceptRead = (_, res) => platformFailure(res, 'managed_cloudflare_unavailable', { reason: platformReason });
+        const stderr = await expectIncomplete(name);
+        const reason = 'Managed hosting authority unavailable (HTTP 409)';
+        assert.deepEqual(failures(stderr), [{
+          key, attempt: 1, reason, code: 'managed_cloudflare_unavailable', requestId,
+          ...(safeReason ? { platformReason: safeReason } : {}),
+        }], name);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet], name);
+      }
+    });
+
+    await t.test('ambiguous 409 responses keep only safe diagnostics and cannot trigger a refresh', async () => {
+      for (const [name, read, safeId] of [
+        ['unrecognized-envelope', res => platformFailure(res, privateError, {
+          success: false, errors: [{ code: 409, message: privateError }], reason: privateError,
+        }, privateError), undefined],
+        ['malformed-envelope', res => res.writeHead(409, {
+          'Content-Type': 'application/json', 'X-Request-Id': requestId,
+        }).end(`{"reason":"${privateError}`), requestId],
+        ['missing-envelope', res => res.writeHead(409).end(), undefined],
+        ['oversized-envelope', res => {
+          res.writeHead(409, { 'Content-Type': 'application/json', 'X-Request-Id': 'a'.repeat(1024) });
+          // Send a chunked envelope without closing it, including a plausible
+          // conflict code before the oversized content.
+          res.write('{"code":"managed_cloudflare_r2_provider_conflict","error":"');
+          res.write(privateError.repeat(10_000));
+          return res;
+        }, undefined],
+      ]) {
+        requests.length = 0;
+        interceptRead = (_, res) => read(res);
+        const stderr = await expectIncomplete(name);
+        assert.deepEqual(failures(stderr), [{
+          key, attempt: 1, reason: 'HTTP 409', ...(safeId ? { requestId: safeId } : {}),
+        }], name);
+        assert.deepEqual(r2Requests(), [firstPage, nextPage, firstGet], name);
+      }
+    });
+
+    await t.test('successful validator drift and a legacy numeric conflict share the three-GET bound', async () => {
       requests.length = 0;
       let change = 0;
       interceptRead = async (objectKey, res) => {

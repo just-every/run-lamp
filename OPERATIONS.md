@@ -351,20 +351,22 @@ records. The database reads run in one D1 transaction.
 D1 and R2 use separate reads. A live archive can miss writes made during the
 copy. For a coordinated backup, pause operator writes and scheduled work.
 
-Managed export checks each object's strong ETag and listed size. On HTTP 409,
-HTTP 404 or an ETag mismatch, it looks up the same key in a fresh listing before
-the next GET, up to three GET attempts per key. If the key is absent from the
-fresh listing or the third attempt fails, the export stops with the key and
-reason. Other object read failures stop the export immediately. A successful
-Managed archive has an empty `skippedObjects` list.
+Managed export checks each object's strong ETag and listed size. An explicit
+object conflict, HTTP 404, or an ETag mismatch looks up the same key in a fresh
+listing before the next GET, up to three GET attempts per key. An absent key
+or a failed third attempt stops the export. Older Platform releases identify
+object conflicts with a numeric 409 in the provider error envelope. A 409
+without a recognized conflict stops the export immediately, including an
+unavailable Managed hosting grant parent. Other object read failures stop the
+export immediately. A successful Managed archive has an empty
+`skippedObjects` list.
 
-Capture stderr in the private run log. Each failed Managed object GET emits
-one line with the exact key, the one-based attempt number for that key, and a
-fixed diagnostic reason. For example,
-
-```text
-Managed R2 GET failed {"key":"public/example.json","attempt":1,"reason":"HTTP 409"}
-```
+Capture stderr in the private run log. Each failed Managed object GET emits a
+JSON record with the exact `key`, one-based `attempt`, and fixed diagnostic
+`reason`. It can also include an allowlisted Platform `code`, an allowlisted
+`platformReason` for unavailable authority, and a UUID `requestId` from the
+`X-Request-Id` response header. Lamp bounds its read of the error envelope and
+discards upstream messages and response bodies.
 
 Managed export also stops if a key contains a backslash, an empty path segment,
 or a standalone `.` or `..` segment. For local and direct Cloudflare exports,
