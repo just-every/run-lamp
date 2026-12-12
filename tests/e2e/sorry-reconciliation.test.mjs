@@ -151,3 +151,43 @@ test('MOVE-001 Move in explains how Sorry component rows arrive as components an
     t.diagnostic('PROBE: the nested group still warns about flattening');
   } finally { await runtime.close(); }
 });
+
+test('MOVE-013 — a reviewed Sorry import keeps opt-outs, resolves duplicates and detects scope drift on reread', { timeout: 300_000 }, async () => {
+  const runtime = await openStatusJourney();
+  try {
+    const move = moveInDoor((path, body, headers) => runtime.api(path, body === undefined
+      ? { headers } : { method: 'POST', body: JSON.stringify(body), headers }));
+    const capture = files('authenticated');
+    const subscribers = capture.find(file => file.name === 'sorry-subscribers.json');
+    const email = (id, name, component_ids = [10]) => ({ id, email: name + '@example.invalid', notify_by_email: true, component_ids });
+    const response = [
+      email(1, 'billing'), email(2, 'BILLING', [11]), email(3, 'all', []),
+      email(4, 'optout'), { ...email(5, 'OPTOUT'), unsubscribed: true },
+      email(6, 'ambiguous'), email(7, 'ambiguous', []),
+    ];
+    subscribers.text = JSON.stringify({ count: response.length, response });
+    const input = { source: 'sorry', pageId: 'synthpage01', publicAccessAcknowledged: true, files: capture };
+    const preview = await move.preview(input);
+    assert.equal(preview.status, 200, preview.text);
+    const summary = preview.body.report.subscriberReconciliation;
+    assert.deepEqual([summary.source, summary.mapped, summary.duplicate, summary.suppressed, summary.unresolved], [7, 2, 1, 2, 2]);
+    assert.deepEqual(summary.scope, { all: 1, selected: 1, selections: [{ componentIds: '11', count: 1 }] });
+    assert.doesNotMatch(JSON.stringify(summary), /@|billing|ambiguous/i);
+    const applied = await move.apply(preview.body);
+    assert.equal(applied.status, 200, applied.text);
+    const read = async () => (await move.read(applied.body.job.id)).body.report.subscriberReconciliation;
+    assert.deepEqual(await read(), { ...summary, basis: 'native' });
+    const active = await runtime.db.prepare("SELECT destination FROM subscribers WHERE state='active' ORDER BY destination").all();
+    assert.deepEqual(active.results.map(row => row.destination), ['all@example.invalid', 'billing@example.invalid']);
+    await runtime.db.prepare("UPDATE subscribers SET selection_mode='all' WHERE destination='billing@example.invalid'").run();
+    await runtime.db.prepare("UPDATE subscribers SET state='deactivated', deactivation_reason='unsubscribed' WHERE destination='all@example.invalid'").run();
+    const changed = await read();
+    assert.deepEqual([changed.source, changed.mapped, changed.suppressed, changed.unresolved], [7, 0, 3, 3]);
+    assert.ok(changed.reasons.some(row => row.code === 'scope'));
+    assert.ok(changed.reasons.some(row => row.code === 'optedOut'));
+    const repeated = await move.preview(input);
+    assert.deepEqual(repeated.body.report.subscriberReconciliation, changed);
+    assert.equal((await move.apply(repeated.body)).body.job.id, applied.body.job.id);
+    assert.deepEqual(await read(), changed);
+  } finally { await runtime.close(); }
+});

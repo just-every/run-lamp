@@ -197,6 +197,9 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     const held = await apply(authenticatedFiles), moved = await snapshot();
     assert.ok(moved.subscribers.length && moved.subscribers.every(row => row.state === 'active'), 'enabled Sorry email subscribers arrive subscribed');
     assert.equal(held.report.cutover.subscribers, moved.subscribers.length);
+    const breakdown = held.report.subscriberReconciliation;
+    assert.deepEqual([breakdown.basis, breakdown.source, breakdown.mapped, breakdown.suppressed, breakdown.unsupported], ['native', 4, 1, 1, 2]);
+    assert.deepEqual(breakdown.scope.selections, [{ componentIds: '11', count: 1 }]);
     const channels = Object.fromEntries(held.report.subscriberChannels.map(row => [row.channel, row]));
     assert.equal(channels.Email.carried, moved.subscribers.length, 'the report counts every carried email subscriber');
     for (const name of Object.keys(channels).filter(name => name !== 'Email')) assert.ok(channels[name].notCarried > 0 && channels[name].carried === 0, `${name} is counted as not carried`);
@@ -224,6 +227,10 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
       }
       return uploadId;
     };
+    const checked = await door('reconcile', 'sorry', { planId: held.door.planId });
+    assert.equal(checked.status, 200, JSON.stringify(checked.body));
+    assert.deepEqual(checked.body.subscriberReconciliation, breakdown);
+    assert.doesNotMatch(JSON.stringify(breakdown), /@|https?:/);
     const saved = await upload('sorry', authenticatedFiles, 'sorry-final.json');
     const archive = await door('archive', 'sorry', { uploadId: saved, tool: 'sorry', takenAt: new Date().toISOString() }); assert.equal(archive.status, 200, JSON.stringify(archive.body));
     const restored = await door('restore-check', 'sorry', { archiveId: archive.body.archiveId }); assert.equal(restored.status, 200, JSON.stringify(restored.body));
@@ -232,6 +239,9 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     const subscriber = moved.subscribers[0]; assert.ok(await custodyHolds(runtime, subscriber.destination));
     assert.equal((await owner(`/api/app/subscribers/${subscriber.id}`, undefined, 'DELETE')).status, 204);
     assert.equal(await custodyHolds(runtime, subscriber.destination), false);
+    const afterErasure = (await moveIn.read(held.job.id)).body.report.subscriberReconciliation;
+    assert.deepEqual([afterErasure.source, afterErasure.mapped, afterErasure.suppressed], [4, 0, 2]);
+    assert.ok(afterErasure.reasons.some(reason => reason.code === 'erased'));
     const erasedArchive = await door('restore-check', 'sorry', { archiveId: archive.body.archiveId }); assert.equal(erasedArchive.status, 410);
     await undo(held);
 

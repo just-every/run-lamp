@@ -42,3 +42,11 @@
 
 .move-in-page .data-card > .table-scroll .subscriber-channel-counts { min-width: 0; }
 .move-in-page .subscriber-channel-counts th, .move-in-page .subscriber-channel-counts td { padding: 8px; white-space: normal; }
+
+.subscriber-breakdown { margin: 20px 0; padding-block: 16px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+.subscriber-breakdown h3 { margin: 0; font-size: 17px; }
+.subscriber-breakdown dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; }
+.subscriber-breakdown dt { color: var(--ink-2); font-size: 14px; }
+.subscriber-breakdown dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.subscriber-breakdown summary::before { content: "+"; margin-right: 8px; }
+.subscriber-breakdown details[open] > summary::before { content: "−"; }

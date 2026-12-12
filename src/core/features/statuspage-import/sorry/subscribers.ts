@@ -30,7 +30,7 @@ function consent(row: SorrySubscriber) {
  * An exclusion wins regardless of the order of the supplied pages. */
 export function subscriberChoices(rows: SorrySubscriber[], scope: Map<string, string[]>) {
   const blocked = new Set<string>(), choices = new Map<string, string>(), conflicts = new Set<string>();
-  const decisions = rows.map(row => {
+  const decisions = rows.map<{ row: SorrySubscriber; email?: string; components: string[]; exclusion?: Exclusion }>(row => {
     const email = row.email?.trim().toLowerCase();
     const ids = row.components?.map(component => component.id) ?? row.component_ids;
     let exclusion: Exclusion | undefined = consent(row);

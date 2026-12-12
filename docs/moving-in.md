@@ -137,6 +137,22 @@ the dry run and the import names, for each channel the source rows had, how many
 were read, came across subscribed, stayed inactive or could not be carried. A
 Business import's dry run answers the same counts as `subscriberChannels`.
 
+For an authenticated Sorry export, **Subscriber breakdown** counts each source
+record once. Mapped, suppressed, unsupported, duplicate and unresolved rows add
+up to the original total. A second channel does not add a subscriber. Expand
+**View component choices** to check selections by source component ID. A parent
+selection includes its children. An explicit empty selection means all components.
+Leave opt-outs in place and resolve conflicting choices at the source before
+reviewing another export.
+
+After import, open **Your imports → View report** in Move in to check the
+current Lamp records against the reviewed choices. The Business plan and
+reconcile responses expose the same address-free `subscriberReconciliation`
+breakdown. A completed job checks the journal, active address and exact component
+set. An erased record stays in the suppressed count. The channel and field
+tables describe the original review. Check relay acceptance and delivery
+independently before switching.
+
 On Managed hosting the platform's mail relay sends subscriber updates and holds
 who may be mailed. Until the relay accepts a carried list as subscribed, an
 update to a carried subscriber the relay has not confirmed is recorded as
