@@ -1,3 +1,4 @@
+import { readSubscriberReconciliation } from './sorry/subscriber.repository';
 import { canonicalJson, readD1ImportJob, readD1PersistedImport, sha256, type D1ImportContext, type ImportPlan, type TargetRow } from '../../../../modules/import-kit/src/d1/index';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs';
 import { attachmentHash } from '../../../../modules/import-kit/src/provenance/identity';
@@ -101,6 +102,8 @@ export async function readImportVerification(id: string, context: D1ImportContex
     (SELECT count(*) FROM statuspage_import_invites) AS invitations
     WHERE ${authority.sql}`).bind(...authority.params ?? []).first<{ outbox: number; deliveries: number; invitations: number }>();
   if (!notifications) throw new Error('NOT_AUTHORIZED');
+  const sourcePlan = moveInPlan(plan);
+  const subscriberReconciliation = await readSubscriberReconciliation(context.storage.database, id, sourcePlan);
   const after = await readD1ImportJob(id, context);
   if (canonicalJson(before) !== canonicalJson(after)) throw new Error('The import changed while its verification evidence was read.');
 
@@ -128,7 +131,6 @@ export async function readImportVerification(id: string, context: D1ImportContex
     revisionsByTarget.set(identity, revisionsByTarget.has(identity) ? null : row.revision);
   }
   const revisions = actualProvenance.filter(row => revisionsByTarget.get(key(row.targetKind, row.targetId)) !== row.appliedRevision).length;
-  const sourcePlan = moveInPlan(plan);
   const mappingPolicy = sourcePlan.namespace === 'sorry' ? sorryMappingPolicy
     : `Lamp Move in mapping v1 (${sourcePlan.namespace}): the reviewed plan identifies each source record, the fields transformed or omitted, and its native targets. Historical updates retain their publication times. Import does not notify subscribers.`;
   const differences = { rows: difference(manifests.rows.source, manifests.rows.target), provenance: difference(manifests.provenance.source, manifests.provenance.target), attachments: difference(manifests.attachments.source, manifests.attachments.target), revisions };
@@ -138,6 +140,7 @@ export async function readImportVerification(id: string, context: D1ImportContex
     mapping: { version: plan.mappingVersion, policy: mappingPolicy, policySha256: sha256(mappingPolicy) },
     reconciliation: { rows: comparison(manifests.rows.source, manifests.rows.target), provenance: comparison(manifests.provenance.source, manifests.provenance.target), attachments: comparison(manifests.attachments.source, manifests.attachments.target) },
     ...(plan.entries.some(entry => (entry.source.payload as { fieldLedger?: unknown }).fieldLedger) ? { fieldLedger: reportFromPlan(plan).fieldLedger } : {}),
+    subscriberReconciliation,
     rowReconciliation: sorryRowReconciliation(sourcePlan) ?? null,
     unmapped: { count: items.length, itemManifestSha256: digest(items), items },
     sourceCounts: sourcePlan.namespace === 'statuspage' ? statuspageSourceCounts(sourcePlan) : entityCounts(expectedRows, sourcePlan.namespace),

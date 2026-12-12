@@ -18,7 +18,9 @@ import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
 import { reviewedPage } from './door-plan';
-import { reportFromPlan, subscriberChannelCounts } from './planning';
+import { reportFromPlan } from './planning';
+import { moveInPlan } from './door-plan';
+import { readSubscriberReconciliation } from './sorry/subscriber.repository';
 import { withCredentialNames } from '../../../../modules/import-kit/src/provenance/credential-names';
 import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/authority';
 
@@ -189,12 +191,18 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     });
     const response = await handle(read?.request ?? c.req.raw);
     if (!response) return c.notFound();
-    if (action !== 'plan' || !response.ok) return settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
-    // Business reads what the move does to the company's subscribers from the dry run itself: by channel, how many
-    // come across subscribed and how many cannot. Counts only, never an address.
+    if (!['plan', 'reconcile'].includes(action) || !response.ok) return settle(c.req.path, response, owner, authority, work => c.executionCtx.waitUntil(work));
+    // Only enrich successful, grant-checked reads of this installation's own plan.
     const planned = await response.json() as { planId?: string };
     const saved = typeof planned.planId === 'string' ? await repository.planSnapshot(key, planned.planId) : null;
-    return c.json(saved ? { ...planned, subscriberChannels: subscriberChannelCounts(reportFromPlan(saved.plan).items) } : planned, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    const report = saved && action === 'plan' ? reportFromPlan(saved.plan) : undefined;
+    const job = saved?.jobId ?? saved?.previousJobId;
+    const subscriberReconciliation = saved && job
+      ? await readSubscriberReconciliation(bindings.DB, job, moveInPlan(saved.plan), !saved.jobId)
+      : report?.subscriberReconciliation;
+    if (!await repository.allowed(authority)) return c.json({error:'owner_required'},403);
+    return c.json({ ...planned, ...(report ? { subscriberChannels: report.subscriberChannels } : {}), subscriberReconciliation },
+      200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 
   // The native Move in door accepts the Owner or the installation's rer agent
@@ -316,6 +324,6 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const plan = await response.json() as { planId?: string };
     if (!plan.planId) return c.json(plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const saved = await repository.planSnapshot(key, plan.planId);
-    return c.json(saved ? { ...plan, ...await service.planReport(saved.plan, saved.jobId, session, authority) } : plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return c.json(saved ? { ...plan, ...await service.planReport(saved.plan, saved.jobId, session, authority, saved.previousJobId) } : plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 }

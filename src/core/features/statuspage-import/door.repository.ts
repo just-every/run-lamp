@@ -115,10 +115,12 @@ export function createImportDoorRepository(db: D1Database) {
     },
     /** A saved door plan as the owner reviews it, and its import job when one started. */
     async planSnapshot(installationId: string, planId: string) {
-      const row = await db.prepare('SELECT job_id FROM ik_door_plans WHERE id=? AND installation_id=? AND complete=1').bind(planId,installationId).first<{job_id:string|null}>();
+      const row = await db.prepare(`SELECT p.job_id, prior.job_id AS previous_job FROM ik_door_plans p
+        LEFT JOIN ik_door_plans prior ON prior.id=p.previous_id AND prior.installation_id=p.installation_id AND prior.namespace=p.namespace
+        WHERE p.id=? AND p.installation_id=? AND p.complete=1`).bind(planId,installationId).first<{job_id:string|null;previous_job:string|null}>();
       const chunks = (await db.prepare('SELECT body FROM ik_door_plan_chunks WHERE plan_id=? ORDER BY ordinal').bind(planId).all<{body:string}>()).results;
       if (!row || !chunks.length) return null;
-      return {plan:(JSON.parse(chunks.map(chunk=>chunk.body).join('')) as {plan:ImportPlan}).plan,jobId:row.job_id};
+      return {plan:(JSON.parse(chunks.map(chunk=>chunk.body).join('')) as {plan:ImportPlan}).plan,jobId:row.job_id,previousJobId:row.previous_job};
     },
     /** A namespace's snapshots undo newest first. */
     async assertNewest(planId: string) {

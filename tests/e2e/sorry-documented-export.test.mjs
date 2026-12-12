@@ -100,6 +100,16 @@ test('documented Sorry exports account for every field through preview, saved jo
       assert.deepEqual([report.counts.incident.imported, report.counts.maintenance.imported], [census.nativeIncidents, census.nativeMaintenance]);
       assert.equal(report.counts.subscriber.imported, mode === 'authenticated' ? census.eligibleHeldEmailSubscribers : 0);
       if (mode === 'authenticated') {
+        const { source, mapped, suppressed, unsupported, duplicate, unresolved, scope, reasons, basis } = report.subscriberReconciliation;
+        assert.deepEqual({ source, mapped, suppressed, unsupported, duplicate, unresolved, basis },
+          { source: 1003, mapped: 994, suppressed: 3, unsupported: 3, duplicate: 0, unresolved: 3, basis: 'review' });
+        assert.equal(scope.all, 0);
+        assert.equal(scope.selected, mapped);
+        assert.equal(scope.selections.length, 52);
+        assert.equal(scope.selections.reduce((n, group) => n + group.count, 0), mapped);
+        assert.deepEqual(Object.fromEntries(reasons.map(row => [row.code, row.count])),
+          { invalid: 1, preferences: 2, disabled: 1, inactive: 2, unsupported: 3 });
+        assert.doesNotMatch(JSON.stringify(report.subscriberReconciliation), /@|synthetic-lamp|https?:/);
         const refusedIds = [...new Set(fields.filter(field => field.kind === 'subscriber' && field.outcome === 'refused').map(field => field.sourceId))].sort();
         assert.deepEqual(refusedIds, census.skippedSubscriberIds);
         assert.equal(find('sorry-subscribers.json', '/response/0/phone_number').outcome, 'deleted');
@@ -155,6 +165,10 @@ test('documented Sorry exports account for every field through preview, saved jo
       const verification = await send('/api/app/statuspage-import/jobs/' + applied.body.job.id + '/verification');
       assert.equal(verification.status, 200, JSON.stringify(verification.body));
       assert.deepEqual(verification.body.fieldLedger, fields);
+      if (mode === 'authenticated') {
+        assert.deepEqual(applied.body.report.subscriberReconciliation, { ...report.subscriberReconciliation, basis: 'native' });
+        assert.deepEqual(verification.body.subscriberReconciliation, applied.body.report.subscriberReconciliation);
+      } else assert.equal(applied.body.report.subscriberReconciliation, undefined);
       assert.equal(verification.body.unexplainedDifferences, 0);
       assert.deepEqual(verification.body.nativeCounts, {
         group: census.nativeGroups, component: census.nativeComponents, incident: census.nativeIncidents,
@@ -177,6 +191,7 @@ test('documented Sorry exports account for every field through preview, saved jo
       assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
       assert.equal(repeated.body.report.state, 'already imported');
       assert.deepEqual(repeated.body.report.fieldLedger, fields);
+      assert.deepEqual(repeated.body.report.subscriberReconciliation, applied.body.report.subscriberReconciliation);
       const repeatedApply = await move.apply(repeated.body);
       assert.equal(repeatedApply.status, 200);
       assert.deepEqual(await importedRecordInventory(runtime), inventory, 'repeating source never duplicates native records');

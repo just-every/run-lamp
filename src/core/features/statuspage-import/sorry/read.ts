@@ -2,6 +2,7 @@ import { canonicalJson, sha256 } from "../../../../../modules/import-kit/src/d1/
 import type { SourceArtifact, SourceRecord } from "../../../../../modules/import-kit/src/types.ts";
 import type { Accounting } from "../rows.ts";
 import type { ReadSource, SavedFile, SourceData } from "../source.ts";
+import { exclusions, subscriberChoices } from "./subscribers.ts";
 import { normalizeSorryComponents } from "./groups.ts";
 import { retainedSorry, sorrySubscriberChannels } from "./json.ts";
 import { normalizeSorryNotice } from "./notices.ts";
@@ -78,10 +79,9 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
     const incident = normalizeSorryNotice(row, parsedUpdates, saved.isPublic, componentScope, accounting);
     if (incident) (kind === "maintenance" ? data.maintenance : data.incidents).push(incident);
   }
-  for (const { raw: row, origin } of saved.subscribers) {
-    add("subscriber", row.id, row, origin);
-    const selected = row.components?.map((component) => component.id) ?? row.component_ids;
-    let reason: string | undefined;
+  const choices = subscriberChoices(saved.subscribers.map(item => item.raw), componentScope);
+  for (const [index, { row, components, exclusion }] of choices.entries()) {
+    add("subscriber", row.id, row, saved.subscribers[index].origin);
     const otherChannels = Object.entries(row).filter(([key, value]) => key.startsWith("notify_by_") && key !== "notify_by_email" && value === true).map(([key]) => {
       const field = key.replace("notify_by_", "");
       return sorrySubscriberChannels[field as keyof typeof sorrySubscriberChannels] ?? field;
@@ -89,12 +89,12 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
     const others = [...new Set([...otherChannels, ...Object.entries(sorrySubscriberChannels).filter(([field]) => Boolean(row[field])).map(([, label]) => label)])];
     const channels = [...(row.notify_by_email && row.email ? ["Email"] : []), ...others];
     const omitted = others.length ? ` ${others.join(", ")} channels were not carried; their values were not retained.` : "";
-    if (!row.notify_by_email || !row.email) reason = "Sorry subscription has no enabled email channel; no subscriber was created.";
-    else if (row.confirmed === false || row.verified === false || row.email_verified === false || row.unsubscribed === true || row.unsubscribed_at || row.deleted_at || row.deactivated_at) reason = "Sorry subscription is explicitly unconfirmed, unsubscribed or inactive; consent was not carried.";
-    else if (!selected || selected.some((id) => !componentScope.has(id))) reason = "Sorry component preferences are absent or unresolved; importing would broaden the subscription.";
-    else if (row.components && row.component_ids && canonicalJson([...selected].sort()) !== canonicalJson([...row.component_ids].sort())) reason = "Sorry subscription component_ids and included components disagree.";
-    if (reason) { accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "skipped", reason: reason + omitted, channels }); continue; }
-    data.subscribers.push({ id: row.id, mode: "email", email: row.email, components: [...new Set(selected!.flatMap(id => componentScope.get(id)!))] });
+    if (exclusion) {
+      accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "skipped",
+        reason: exclusions[exclusion][1] + omitted, channels, exclusion });
+      continue;
+    }
+    data.subscribers.push({ id: row.id, mode: "email", email: row.email, components });
     accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "changed", reason: "From Sorry's enabled email preference." + omitted, channels });
   }
   return { namespace: "sorry", fieldLedger: saved.fieldLedger, fieldMetadata: saved.fieldMetadata, records, artifacts: saved.artifacts, data, origins, accounting, publicAddresses,

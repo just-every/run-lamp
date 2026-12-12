@@ -1,3 +1,4 @@
+import type { Exclusion } from "./sorry/subscribers";
 import { mergeComponentUptime, type StatuspageUptime } from "./component-uptime";
 import type { OwnedPageSubscriber } from "./ownership.repository";
 import { mapStatuspageSubscriber } from "./statuspage-subscribers";
@@ -17,7 +18,7 @@ export type EntityKind = "page" | "group" | "component" | "incident" | "maintena
 export interface NativeValue { tables: Record<string, Row[]> }
 /** `channels`: on a subscriber, every channel the source row had (Email, SMS / phone, Slack and so on), so the report counts
  * by channel what arrived subscribed, stayed inactive or could not be represented. */
-export interface Accounting { kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string; sourceOnlyFields?: string[]; channels?: string[]; subscriberState?: "active" | "pending" | "deactivated" }
+export interface Accounting { exclusion?: Exclusion; kind: string; sourceId: string; name: string; outcome: "imported" | "changed" | "skipped" | "rejected" | "kept-private"; reason: string; sourceOnlyFields?: string[]; channels?: string[]; subscriberState?: "active" | "pending" | "deactivated" }
 /** A source subscriber mode as the report's channel label. */
 export const subscriberChannel = (mode: string) => ({ email: "Email", sms: "SMS / phone", webhook: "Webhook", slack: "Slack", teams: "Microsoft Teams" } as Record<string, string>)[mode] ?? mode;
 export interface Snapshot {
@@ -420,16 +421,19 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
  * import. Every later notification carries its own unsubscribe link (deliveries' stableTokens). */
 function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { id: string }>, snapshot: Snapshot, asOf: string, identify: typeof stableId, namespace: string): Mapped {
   const channels = [subscriberChannel(subscriber.mode)];
-  const skip = (reason: string): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason, channels }] });
+  const skip = (reason: string, exclusion?: Exclusion): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason, channels, ...(namespace === "sorry" && exclusion ? { exclusion } : {}) }] });
   if (subscriber.mode !== "email") return skip(`Lamp carries email subscribers; ${subscriber.mode} subscribers subscribe again here.`);
   const email = subscriber.email?.trim().toLowerCase();
-  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email)) return skip("No valid email address.");
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email)) return skip("No valid email address.", "invalid");
   if (subscriber.quarantined_at) return skip("Quarantined at the source after delivery failures.");
   // Keyed on the source record alone, so every plan of it names the same native
   // subscriber; the one this source already imported is not someone else's.
   const since = subscriber.created_at ?? "1970-01-01T00:00:00.000Z";
   const id = identify(`subscriber:${subscriber.id}`, since);
-  if (snapshot.destinations.has(email) && snapshot.destinations.get(email) !== id) return skip("This address already has a subscription here.");
+  if (namespace === "sorry" && snapshot.destinations.has(email) && snapshot.countedDestinations && !snapshot.countedDestinations.has(email)) {
+    return skip("This subscription is deactivated in Lamp. Preserve the opt-out.", "optedOut");
+  }
+  if (snapshot.destinations.has(email) && snapshot.destinations.get(email) !== id) return skip("This address already has a subscription here.", "existing");
   snapshot.destinations.set(email, id);
   if (subscriber.components?.some((code) => !components.has(code))) return skip("A selected component is missing; preferences cannot be broadened.");
   const selected = subscriber.components ?? [];

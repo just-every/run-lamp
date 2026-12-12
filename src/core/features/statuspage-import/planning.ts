@@ -1,3 +1,4 @@
+import { subscriberReconciliation, type SubscriberReconciliation } from "./sorry/subscriber-report";
 import type { SorryRead } from "./sorry/read";
 import type { SorryField } from "./sorry/schema";
 import { noteSourceOnlyFields } from "./statuspage-field-notes";
@@ -81,7 +82,8 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     if (owner && !owner.value && field.outcome !== "deleted") {
       field.outcome = "refused"; delete field.target;
       field.reason = owner.accounting.map(item => item.reason).join(" ");
-      field.action = "Fix the source row or recreate it separately, then review a fresh dry run.";
+      field.action = field.kind === "subscriber" ? "Check the subscriber breakdown. Respect exclusions and opt-outs before reviewing again."
+        : "Fix the source row or recreate it separately, then review a fresh dry run.";
     }
     if (field.target === "components.display_order" && owner?.value?.tables.components?.[0]?.page_order !== undefined) {
       field.target = "components.page_order";
@@ -213,7 +215,7 @@ function statuspageChildCounts(plan: ImportPlan) {
   return counts;
 }
 
-export interface MoveInReport { childCounts?: ReturnType<typeof statuspageChildCounts>; subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
+export interface MoveInReport { subscriberReconciliation?: SubscriberReconciliation; childCounts?: ReturnType<typeof statuspageChildCounts>; subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
 
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {
@@ -224,7 +226,7 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
     // Catch-up can refuse a replacement after the source mapper described it.
     // Its final decision also applies to children owned by the refused target.
     const reason = entry.rejection;
-    if (plan.namespace === "statuspage" && reason) {
+    if ((plan.namespace === "statuspage" || plan.namespace === "sorry" && entry.source.kind === "subscriber") && reason) {
       return items.map(item => item.outcome === "rejected" || item.outcome === "skipped" ? item
         : { ...item, outcome: "rejected" as const, reason });
     }
@@ -258,5 +260,5 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
       return { ...dictionary.rules[field[2]], file: dictionary.files[field[0]], path: field[1],
         kind: field[3] ?? entry.source.kind, sourceId: field[4] ?? entry.source.sourceId };
     })) : undefined;
-  return { ...(plan.namespace === "statuspage" ? { childCounts: statuspageChildCounts(plan) } : {}), ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
+  return { subscriberReconciliation: subscriberReconciliation(plan), ...(plan.namespace === "statuspage" ? { childCounts: statuspageChildCounts(plan) } : {}), ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
 }

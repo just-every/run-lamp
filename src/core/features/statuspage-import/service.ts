@@ -1,3 +1,4 @@
+import { readSubscriberReconciliation } from "./sorry/subscriber.repository";
 import { savedStatuspageHistory } from "../components/imported-catalogue.repository";
 import { createSmsRepository } from "../sms/repository";
 import { readImportPageSettings } from "./page-settings.repository";
@@ -236,6 +237,9 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const report = reportFromPlan(plan, job.state);
     report.cutover = cutover;
+    if (job.state === "completed" && report.subscriberReconciliation) {
+      report.subscriberReconciliation = await readSubscriberReconciliation(db, id, moveInPlan(plan));
+    }
     const existingAddresses = resolvePublicAddresses((await readImportedPublicRecords(db)).map((record) => ({ ...record, target: `${record.targetKind}:${record.targetId}` })));
     report.unavailableAddresses = [...new Set([...report.unavailableAddresses, ...cutover.unavailable])];
     await assertAuthority(context);
@@ -326,13 +330,17 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     },
     /** The dry-run report of a door plan, from the plan the owner reviews. A
      * plan whose import already finished reads as already imported. */
-    async planReport(plan: ImportPlan, jobId: string | null, actor: MoveInActor, authority?: D1Sql) {
+    async planReport(plan: ImportPlan, jobId: string | null, actor: MoveInActor, authority?: D1Sql, previousJobId?: string | null) {
       if (jobId) {
         const current = await result(jobId, actor, authority);
         if (current.job.state === "completed") return { report: { ...current.report, state: "already imported" }, jobId };
       }
+      const report = reportFromPlan(plan);
+      if (previousJobId && report.subscriberReconciliation) {
+        report.subscriberReconciliation = await readSubscriberReconciliation(db, previousJobId, moveInPlan(plan), true);
+      }
       await assertAuthority(importContext(db, actor, "statuspage", actor.operator.id, authority));
-      return { report: reportFromPlan(plan) };
+      return { report };
     },
     async resume(id: string, actor: MoveInActor) {
       const context = await contextForLegacyJob(id, actor);
