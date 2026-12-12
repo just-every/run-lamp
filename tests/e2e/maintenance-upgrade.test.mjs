@@ -51,7 +51,12 @@ test('legacy operator schedules and reschedules send reminders and start after /
   try {
     await migrate(j.db, name => name < '0104');
     await migrateOwner(j.db);
-    await j.execute(await readFile(new URL('../fixtures/legacy-maintenance.sql', import.meta.url), 'utf8'));
+    // The Worker clock advances through the captured schedule, but D1 checks
+    // confirmation expiry against real UTC. Move the entire schedule together
+    // so the reader subscribes today, still 48 hours before all three starts.
+    const fixture = await readFile(new URL('../fixtures/legacy-maintenance.sql', import.meta.url), 'utf8');
+    const shift = Date.now() + 48 * hour - Date.parse('2026-12-10T23:58:18.036Z');
+    await j.execute(fixture.replace(/2026-12-\d\dT[\d:.]+Z/g, timestamp => new Date(Date.parse(timestamp) + shift).toISOString()));
     await migrate(j.db, name => name >= '0104');
 
     const startsAt = Date.parse(await j.db.prepare('SELECT min(starts_at) FROM maintenance').first('min(starts_at)'));

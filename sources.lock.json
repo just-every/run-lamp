@@ -10660,7 +10660,7 @@
       "executable": false
     },
     "tests/e2e/maintenance-upgrade.test.mjs": {
-      "sha256": "6e51912fd9a74122bbba3b91507432e18633f65d45ea83f7ca8f7bafe013a92b",
+      "sha256": "9e60a245c19a1a768e8fdc347ce5a4b3ffef870734645020d088302aa0226e5e",
       "executable": false
     },
     "tests/e2e/managed-export.test.mjs": {
