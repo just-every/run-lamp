@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, readdir, rm, appendFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { readDevKey } from '@runeditrun/rer/internal/modules/operator-auth/dev/sign-in-as.mjs';
@@ -20,14 +20,13 @@ async function digestTree(root) {
 
 test('disposable demo opens signed in, mocks effects and leaves owner state intact', { timeout: 900000 }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'lamp-demo-')), servers = await mkdtemp(join(tmpdir(), 'lamp-demo-servers-'));
-  const cache = await mkdtemp(join(resolve('node_modules'), '.lamp-demo-vite-'));
   const { RER_LOCAL_OPERATION, RER_ONBOARDING_PROCESS_OWNER, ...inherited } = process.env;
-  const env = { ...inherited, LAMP_VITE_CACHE_DIR: cache, RER_SERVER_JOURNEY: '1', RER_SERVERS_DIR: servers, CI: 'true', X_LOCAL_EXPLORER: 'false' };
+  const env = { ...inherited, LAMP_VITE_CACHE_DIR: join(root, 'node_modules/.vite'), RER_SERVER_JOURNEY: '1', RER_SERVERS_DIR: servers, CI: 'true', X_LOCAL_EXPLORER: 'false' };
   const cli = (...args) => spawnSync(process.execPath, ['node_modules/@runeditrun/rer/bin/rer.mjs', ...args], { cwd: root, env, encoding: 'utf8', timeout: 600000 });
   let child, browser, firstResult;
   const stop = async () => { if (child?.exitCode === null) { const result = cli('demo', '--stop'); assert.equal(result.status, 0); await new Promise(done => child.exitCode !== null ? done() : child.once('exit', done)); } child = undefined; };
   try {
-    await workingCheckout(process.cwd(), root);
+    await workingCheckout(process.cwd(), root, { installDependencies: true });
     const port = await reservePort(), origin = `http://127.0.0.1:${port}`, pageOrigin = `http://localhost:${port}`;
     const setup = cli('setup', '--owner-email', 'owner@example.invalid', '--non-interactive', '--port', String(port));
     if (setup.status !== 0) {
@@ -52,7 +51,6 @@ test('disposable demo opens signed in, mocks effects and leaves owner state inta
       assert.ok(demoState && (await stat(demoState)).isDirectory(), 'the running demo has its own state directory');
       const key = await readDevKey(root);
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-      await context.route(url => url.pathname.startsWith('/@fs/'), route => route.continue({ headers: { ...route.request().headers(), 'x-rer-dev-key': key } }));
       const page = await context.newPage();
       const browserErrors=[];
       page.on('pageerror',error=>browserErrors.push(error.message));
@@ -84,5 +82,5 @@ test('disposable demo opens signed in, mocks effects and leaves owner state inta
       await assert.rejects(stat(demoState), { code: 'ENOENT' }, 'stopped demo data removed');
       assert.equal(await digestTree(join(root, '.wrangler/state')), before, 'owner state bytes unchanged');
     }
-  } finally { await browser?.close(); await stop(); await rm(root, { recursive: true, force: true }); await rm(servers, { recursive: true, force: true }); await rm(cache, { recursive: true, force: true }); }
+  } finally { await browser?.close(); await stop(); await rm(root, { recursive: true, force: true }); await rm(servers, { recursive: true, force: true }); }
 });

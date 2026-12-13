@@ -18,7 +18,7 @@ export async function checkout(root, destination) {
 }
 // Browser journeys need the complete current working tree, including edits that
 // have not been staged yet. Missing tracked paths are deliberate deletions.
-export async function workingCheckout(root, destination) {
+export async function workingCheckout(root, destination, { installDependencies = false } = {}) {
   await mkdir(destination, { recursive: true });
   const { stdout } = await exec('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate'], { cwd: root, maxBuffer: 4 * 1024 * 1024 });
   for (const path of stdout.split('\0').filter(Boolean)) {
@@ -26,15 +26,21 @@ export async function workingCheckout(root, destination) {
     await mkdir(dirname(join(destination, path)), { recursive: true });
     await copyFile(join(root, path), join(destination, path));
   }
-  await symlink(join(root, 'node_modules'), join(destination, 'node_modules'));
-  // Vite resolves dependency modules through the shared link before it records
-  // safe imported paths. Admit that dependency tree in this disposable copy;
-  // the original checkout and all private-state paths remain outside fs.allow.
-  const configPath = join(destination, 'vite.config.ts');
-  const config = await readFile(configPath, 'utf8');
-  if (!/allow:\s*\[/.test(config)) throw Error('The native journey could not find Vite dependency admission.');
-  const dependencies = await realpath(join(root, 'node_modules'));
-  await writeFile(configPath, config.replace(/allow:\s*\[/, 'allow: [' + JSON.stringify(dependencies) + ', '));
+  if (installDependencies) {
+    // The native demo owner has no dev credential for Vite's /@fs/ URLs.
+    // Keep its dependencies and browser assets inside the installation.
+    await exec('pnpm', ['install', '--offline', '--frozen-lockfile'], { cwd: destination });
+  } else {
+    await symlink(join(root, 'node_modules'), join(destination, 'node_modules'));
+    // Vite resolves dependency modules through the shared link before it records
+    // safe imported paths. Admit that dependency tree in this disposable copy;
+    // the original checkout and all private-state paths remain outside fs.allow.
+    const configPath = join(destination, 'vite.config.ts');
+    const config = await readFile(configPath, 'utf8');
+    if (!/allow:\s*\[/.test(config)) throw Error('The native journey could not find Vite dependency admission.');
+    const dependencies = await realpath(join(root, 'node_modules'));
+    await writeFile(configPath, config.replace(/allow:\s*\[/, 'allow: [' + JSON.stringify(dependencies) + ', '));
+  }
   await installSharedBuild(root, destination);
 }
 // The installed rer verb in that checkout.

@@ -9944,7 +9944,7 @@
       "executable": false
     },
     "tests/demo/journey.test.mjs": {
-      "sha256": "b534d7c06b5a91f645dd3db725ed96bfeecea132b71e5a4b69fa0ad482dd2f9d",
+      "sha256": "a77b07a78b572c2f6aa303f495cf96eb2fd572fd297c269a5e7cf5f770e404bb",
       "executable": false
     },
     "tests/demo/owner-claim-status.test.mjs": {
@@ -12220,7 +12220,7 @@
       "executable": false
     },
     "tests/helpers/native-transfer.mjs": {
-      "sha256": "a3886741e9fffeeffafeecc3b1b5996b1203f6de2c119d1676e2646ce3d03b4c",
+      "sha256": "7984daf7213c60e6a0b4b03a8ad437369b2dc43fdbb9e5d47f4e2a9511ede6b3",
       "executable": false
     },
     "tests/helpers/public-meaning.mjs": {
