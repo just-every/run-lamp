@@ -12,6 +12,18 @@ uses Business access tokens scoped to Lamp. Connect the company
 and deliver its signed policy before asking an agent to act. The live MCP
 catalogue reports the input and output schemas for each available tool.
 
+With only \`lamp:read\`, call \`lamp.components.list\` with \`{}\` once. Match
+each component's \`group_id\` to \`groups[].id\`. Ungrouped components have
+null \`group_id\` and \`group_name\`. The catalogue includes internal components.
+
+For active and resolved public incidents, call \`lamp.incidents.list\` with
+\`{}\`. Pass each non-null \`next_cursor\` object unchanged as \`cursor\` on
+the next call. Stop at null. The optional \`limit\` counts updates, from
+1 to 50 (default 20). Append each page's updates by incident ID. Incidents
+are in ID order and updates in ascending publication time, then update ID.
+The read uses current public wording. Repeat the traversal if records
+change during comparison. These reads are available from Lamp 1.11.91.
+
 A private draft opens in the owner console and sends no notifications. Use
 the returned ID to read it again. To discard it, pass its current revision.
 Discard requires the sponsoring operator to have native delete permission.

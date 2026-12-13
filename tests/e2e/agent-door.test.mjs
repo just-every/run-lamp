@@ -11,13 +11,14 @@ import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
+import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
 const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors',
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
-  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
+  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts',
 ];
@@ -103,7 +104,7 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.read',
+    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -273,6 +274,7 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   await j.visible('/', name);
   assert.deepEqual(await publicNames(j), ['Orchard Web', name]);
   assert.deepEqual(await publicNames(other), ['Harbor Web']);
+  await comparePublishedHistory(j, manager, foreignManager, foreignAccess);
   for (const company of [j, other]) {
     assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
   }

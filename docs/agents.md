@@ -5,6 +5,18 @@ uses Business access tokens scoped to Lamp. Connect the company
 and deliver its signed policy before asking an agent to act. The live MCP
 catalogue reports the input and output schemas for each available tool.
 
+With only `lamp:read`, call `lamp.components.list` with `{}` once. Match
+each component's `group_id` to `groups[].id`. Ungrouped components have
+null `group_id` and `group_name`. The catalogue includes internal components.
+
+For active and resolved public incidents, call `lamp.incidents.list` with
+`{}`. Pass each non-null `next_cursor` object unchanged as `cursor` on
+the next call. Stop at null. The optional `limit` counts updates, from
+1 to 50 (default 20). Append each page's updates by incident ID. Incidents
+are in ID order and updates in ascending publication time, then update ID.
+The read uses current public wording. Repeat the traversal if records
+change during comparison. These reads are available from Lamp 1.11.91.
+
 A private draft opens in the owner console and sends no notifications. Use
 the returned ID to read it again. To discard it, pass its current revision.
 Discard requires the sponsoring operator to have native delete permission.
@@ -30,10 +42,11 @@ publication through MCP refuses an action that would incur an SMS send.
 
 - `lamp.alerts.connect_uptime` — Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.map_uptime_monitors` — Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only. Scope `lamp:publish`. Policy classes live.
-- `lamp.components.list` — Read component names, visibility, current states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
+- `lamp.components.list` — Read component groups, order, visibility, states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
 - `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
+- `lamp.incidents.list` — Read public incidents in ID order, with oldest updates first. Pass next_cursor as cursor until null. Append updates by incident ID across pages. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.discard` — Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. Scope `lamp:draft`. Policy classes destructive.
 - `lamp.incidents.declare` — Publish the saved first update to the public status page. Scope `lamp:publish`. Policy classes external, live.

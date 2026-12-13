@@ -2,7 +2,7 @@ import type { PublicSnapshotSource } from "./repository";
 import type { PublicIncident } from "./record-markup";
 
 /** Project the immutable update into public fields before any surface renders it. */
-export function publicUpdate(source: PublicSnapshotSource, update: PublicSnapshotSource["updates"][number], visibleComponentIds: ReadonlySet<string>): PublicIncident["updates"][number] {
+export function publicUpdate(source: Pick<PublicSnapshotSource, "incidentComponents" | "protectedPage"> & { components: { id: string }[] }, update: PublicSnapshotSource["updates"][number], visibleComponentIds: ReadonlySet<string>): PublicIncident["updates"][number] {
   const attachments = source.incidentComponents.filter(row => row.incidentId === update.incidentId);
   const componentChanges = (update.componentChanges ?? []).filter(change => (source.protectedPage || !change.internal) && attachments.some(row =>
     row.componentId ? row.componentId === change.componentId && visibleComponentIds.has(row.componentId) :

@@ -43,10 +43,11 @@
       ],
       "clauses": [
         "COMP-001",
+        "COMP-002",
         "COMP-005",
         "COMP-006"
       ],
-      "description": "Read component names, visibility, current states, standing claims and revisions."
+      "description": "Read component groups, order, visibility, states, standing claims and revisions."
     },
     {
       "name": "lamp.components.prepare",
@@ -90,6 +91,18 @@
         "AGENT-008"
       ],
       "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident."
+    },
+    {
+      "name": "lamp.incidents.list",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AGENT-008"
+      ],
+      "description": "Read public incidents in ID order, with oldest updates first. Pass next_cursor as cursor until null. Append updates by incident ID across pages. Limit counts updates (1–50, default 20)."
     },
     {
       "name": "lamp.incidents.read",
@@ -478,6 +491,16 @@
           "pointer": "/id"
         }
       }
+    },
+    {
+      "id": "published-history",
+      "tool": "lamp.incidents.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
     },
     {
       "id": "maintenance",

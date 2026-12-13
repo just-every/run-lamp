@@ -16,13 +16,18 @@ const preparedComponent = z.strictObject({ id: ulidSchema, name: z.string(), int
 const change = z.strictObject({ id: ulidSchema, state: state.nullable(), revision: z.string().min(1).max(512) });
 const component = z.strictObject({ id: z.string(), name: z.string(), internal: z.boolean(), state, standing_claim: state.nullable(), revision: z.string() });
 
+const group = z.strictObject({ id: z.string(), name: z.string(), display_order: z.number() });
+const listedComponent = component.extend({
+  group_id: z.string().nullable(), group_name: z.string().nullable(), display_order: z.number(), page_order: z.number().nullable(),
+});
+
 function record(component: ComponentView, revision: string) {
   return { id: component.id, name: component.name, internal: component.internal, state: component.publicState, standing_claim: component.standingClaimState, revision };
 }
 
 export function componentTools(components: ComponentsService): ToolDefinition[] {
   const plans = new WeakMap<Record<string, unknown>, { item: ComponentView; recipientLimit: number }>();
-  const lists = new WeakMap<Record<string, unknown>, ReturnType<typeof record>[]>();
+  const lists = new WeakMap<Record<string, unknown>, { components: z.infer<typeof listedComponent>[]; groups: z.infer<typeof group>[] }>();
   const requirePrepare = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "components");
   const requireChange = (ctx: ToolContext) => requireOperatorAction(ctx, "PUT", "components/component/standing-claim");
   const resolved = async (id: string) => {
@@ -32,24 +37,27 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
   };
   return [
     withReadEffect({
-      name: "lamp.components.list", title: "List components", description: "Read component states and the revision for each standing claim.",
-      scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["COMP-001", "COMP-005", "COMP-006"],
-      inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ components: z.array(component) })), untrusted: true,
+      name: "lamp.components.list", title: "List components", description: "Read component groups, order, visibility, states, standing claims and revisions.",
+      scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["COMP-001", "COMP-002", "COMP-005", "COMP-006"],
+      inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ components: z.array(listedComponent), groups: z.array(group) })), untrusted: true,
       async classify(args, ctx) {
         requireOperatorAction(ctx, "GET", "components");
         const revisions = await components.standingClaimRevisions();
-        const listed = (await components.list()).flatMap(item => {
+        const listed = (await components.list()).map(item => {
           const revision = revisions.get(item.id);
-          return revision === undefined ? [] : [record(item, revision)];
+          if (revision === undefined) throw new ToolRefusal("revision_conflict");
+          return { ...record(item, revision), group_id: item.groupId, group_name: item.groupName,
+            display_order: item.displayOrder, page_order: item.pageOrder };
         });
-        lists.set(args, listed);
+        const groups = (await components.listGroups()).map(({ id, name, displayOrder }) => ({ id, name, display_order: displayOrder }));
+        lists.set(args, { components: listed, groups });
         return [{ class: "standard", facts: { measure: listed.length } }];
       },
       async run(args, ctx) {
         requireOperatorAction(ctx, "GET", "components");
         const listed = lists.get(args);
         if (!listed) throw new ToolRefusal("read_plan_missing");
-        return { result: { components: listed } };
+        return { result: listed };
       },
     }),
     {
