@@ -59,7 +59,7 @@ export function lampDeploy() {
    // The native deploy derives blank workers.dev hosts; its result names the ones it used.
    const config = deploymentConfig({ ...env, LAMP_APP_HOST: new URL(deployed.origin).hostname, LAMP_PAGE_HOST: deployed.pageHost }, environment);
    // Rer observes the native bootstrap here and retires the temporary session.
-   const owner = await claimDeploymentOwner(deployed.origin, config, deployed.firstRunReview, signal);
+   const owner = deployed.owner === 'kept' ? 'kept' : await claimDeploymentOwner(deployed.origin, config, deployed.firstRunReview, signal);
    // A later deploy from this checkout, with only its env file, needs the same answers.
    if (answerInput) await rememberSetupAnswers({ root, adapter, setupSeed }, { ...await savedSetupAnswers({ root }, setupSeed.model), ...answers });
    return { ...deployed, owner };

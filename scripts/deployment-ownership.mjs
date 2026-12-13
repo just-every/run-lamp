@@ -1,3 +1,4 @@
+import { verifiedUpload } from './workers-dev-inheritance.mjs';
 import { resolve } from 'node:path';
 import { cloudflare, definiteProviderRefusal } from '@runeditrun/rer/internal/modules/deploy-kit/provider.mjs';
 import { withStateLock } from '@runeditrun/rer/internal/modules/deploy-kit/owner.mjs';
@@ -83,26 +84,29 @@ export function deploymentOwnership(config, env = process.env) {
         return made;
       });
     },
-    async upload(page, identity, action, { requestedDoor, preserveDoor = false } = {}) {
+    async upload(page, identity, action, { requestedDoor, preserveDoor = false, prior } = {}) {
       const selected = uploadTarget(page);
-      await nativeUpload({
+      const receipt = { origin: selected.target.origin, source: { sha: identity.source } };
+      return nativeUpload({
         ...selected,
         fingerprint: identity.fingerprint,
-        receipt: { origin: selected.target.origin, source: { sha: identity.source } },
+        receipt,
         upload: async () => {
-          if (!preserveDoor) return action(requestedDoor);
-          // nativeUpload records the verified prior identity under its lock before calling us.
-          const { pendingUpload } = await read(page);
-          const live = await activeWorker(api, selected.target.worker);
-          if (!sameDeployment(live, pendingUpload.previous)) {
-            throw new Error(`Worker ${selected.target.worker}: could not verify the installed import setting. Retry the deployment.`);
+          if (!preserveDoor && prior === undefined) return action(requestedDoor);
+          const state = await read(page);
+          const { worker } = selected.target;
+          const live = await activeWorker(api, worker);
+          if (!sameDeployment(live, state.pendingUpload.previous)) {
+            throw new Error(`Worker ${worker}: could not verify the installed import setting. Keep the deployment record.`);
           }
-          if (!live) return action(requestedDoor);
-          const held = live.settings.bindings.find(({ name }) => name === importDoor);
-          // Saved input can initialize a fresh Worker. An existing Worker
-          // only opens on an explicit input or a verified installed on value.
-          if (!held) return action(requestedDoor === 'on' ? 'off' : requestedDoor);
-          return action(held.type === 'plain_text' && held.text === 'on' ? 'on' : 'off');
+          let door = requestedDoor;
+          if (preserveDoor && live) {
+            const held = live.settings.bindings.find(({ name }) => name === importDoor);
+            if (held) door = held.type === 'plain_text' && held.text === 'on' ? 'on' : 'off';
+            else if (door === 'on') door = 'off';
+          }
+          if (prior === undefined) return action(door);
+          return verifiedUpload({ api, worker, state, live, prior, action: () => action(door), receipt });
         },
       });
     },

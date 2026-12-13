@@ -28,7 +28,7 @@ export async function withPageCheckBinding(builtPath, names, action) {
   }), action);
 }
 
-async function withWorkerConfig(builtPath, filename, configure, action) {
+export async function withWorkerConfig(builtPath, filename, configure, action) {
   const path = join(dirname(builtPath), filename);
   try {
     await writeFile(path, JSON.stringify(configure(JSON.parse(await readFile(builtPath, 'utf8')))), { flag: 'wx' });

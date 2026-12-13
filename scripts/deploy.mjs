@@ -3,16 +3,19 @@ import { rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { deploymentConfig, firstRunReviewQuery, mailEnvironmentNames, parseArgs, resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
-import { ignoredOidcSecretNotice, keptSecrets, replacedSecrets, withDeploymentSecrets } from "./deployment-secrets.mjs";
+import { checkInheritedInputs, ignoredOidcSecretNotice, keptSecrets, replacedSecrets, withDeploymentSecrets } from "./deployment-secrets.mjs";
 import { withPageCheckBinding, withPublicWorkerConfig } from "./native-public-worker.mjs";
 import { readOperations } from "./operations.mjs";
 import { dryRunInputFailure, realDeployInputFailure, realDeployNotice } from "./deploy-preflight.mjs";
 import { buildGeneratedWorker, run } from "./deploy-build.mjs";
 import { deployFingerprint, deploySource, identityVars, reportsIdentity } from "./deployment-identity.mjs";
+import { predecessor } from './workers-dev-inheritance.mjs';
+import { uploadWorkersDev } from './workers-dev-upload.mjs';
 import { deploymentOwnership } from './deployment-ownership.mjs';
 import { configuredWorkerCpuLimit } from './deployment-cpu-limit.mjs';
 import { wranglerDatabase } from './signin-link/database.mjs';
 import { routeManagedCloudflare } from './checkout-wrangler.mjs';
+import { readFirstRunState } from './installer/first-run-publication.mjs';
 import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
@@ -86,35 +89,51 @@ async function main() {
     if (notice) console.log(notice);
     return;
   }
+  const ownership = deploymentOwnership(config);
+  const replace = replacedSecrets();
+  const workersDev = config.hosting === "workers-dev";
+  const app = workersDev && await predecessor(ownership, false);
+  const priorPage = workersDev && await predecessor(ownership, true);
+  if (priorPage && (!app || app.provider.versionId === priorPage.provider.versionId)) {
+    throw new Error("Lamp needs separate app and page Worker identities. Preserve both deployment records.");
+  }
+  for (const prior of [app, priorPage]) {
+    if (prior) checkInheritedInputs(config, prior, replace);
+  }
   run("pnpm", ["run", "setup:cloudflare", "--", "--environment", config.environment, ...restoreArgs]);
   if (!existsSync("wrangler.toml")) throw new Error("pnpm setup must generate wrangler.toml before deployment.");
   const { path: builtConfig } = await buildGeneratedWorker(resolve("wrangler.toml"), config);
   const identity = { source: deploySource(), fingerprint: await deployFingerprint() };
-  const ownership = deploymentOwnership(config);
-  const replace = replacedSecrets();
   const preserveDoor = config.importDoor === undefined || flags.get('import-door-source') === 'saved';
-  // Each Worker keeps the signing secrets it already holds (deployment-secrets.mjs).
-  const upload = async (page, deploy) => {
-    const kept = keptSecrets(await ownership.heldSecrets(page), replace);
-    if (kept.length) console.log(`Kept ${kept.join(", ")} on ${page ? names.publicWorker : names.worker}, so existing subscriber links, operator sessions and sign-ins in progress keep working.`);
+  const updates = [];
+  if (workersDev) {
+    const upload = async (isPage, path, prior) => {
+      const worker = ownership.target(isPage).worker;
+      const receipt = await ownership.upload(isPage, identity, door => uploadWorkersDev({
+        path, worker, prior, replace, config, door, identity, options: wranglerOptions,
+      }), { requestedDoor: config.importDoor, preserveDoor, prior });
+      if (receipt.settingsInheritance) {
+        updates.push({ worker, ...receipt.settingsInheritance });
+        console.log(`Worker ${worker} inherited its existing secrets from version ${receipt.settingsInheritance.from}. Supplied secret values were not applied.`);
+      }
+    };
+    // Create the unbound app first when the page does not exist. Its second
+    // upload inherits from that new app, never from the page or the old app.
+    const deployApp = prior => withPageCheckBinding(builtConfig, names, path => upload(false, path, prior));
+    if (priorPage) await deployApp(app);
+    else await upload(false, builtConfig, app);
+    await withPublicWorkerConfig(builtConfig, names, path => upload(true, path, priorPage));
+    if (!priorPage) await deployApp(await predecessor(ownership, false));
+  } else {
+    const kept = keptSecrets(await ownership.heldSecrets(false), replace);
+    if (kept.length) console.log(`Kept ${kept.join(", ")} on ${names.worker}, so existing subscriber links, operator sessions and sign-ins in progress keep working.`);
     const ignored = ignoredOidcSecretNotice(config, kept);
     if (ignored) console.log(ignored);
-    await withDeploymentSecrets(config, kept, file => ownership.upload(page, identity, door => deploy(file, door), { requestedDoor: config.importDoor, preserveDoor }));
-  };
-  const deployWorker = (page, path) => upload(page, (file, door) => {
-    const doorOverride = door === config.importDoor ? [] : ['--var', `${importDoor}:${door}`];
-    run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...doorOverride, ...identityVars(identity)], wranglerOptions);
-  });
-  if (config.hosting === "workers-dev") {
-    // The page needs the app's Durable Objects, and the app can only bind an
-    // existing page Worker. A fresh install first creates the unbound app.
-    const pageExists = (await ownership.read(true)).owned.worker?.status === 'created';
-    const deployApp = () => withPageCheckBinding(builtConfig, names, path => deployWorker(false, path));
-    if (pageExists) await deployApp();
-    else await deployWorker(false, builtConfig);
-    await withPublicWorkerConfig(builtConfig, names, path => deployWorker(true, path));
-    if (!pageExists) await deployApp();
-  } else await deployWorker(false, builtConfig);
+    await withDeploymentSecrets(config, kept, file => ownership.upload(false, identity, door => {
+      const doorOverride = door === config.importDoor ? [] : ['--var', `${importDoor}:${door}`];
+      run("pnpm", ["exec", "wrangler", "deploy", "--config", builtConfig, "--secrets-file", file, ...doorOverride, ...identityVars(identity)], wranglerOptions);
+    }, { requestedDoor: config.importDoor, preserveDoor }));
+  }
   // A new workers.dev Worker can answer 404 for a few seconds after its first upload.
   let response, health;
   for (const healthDeadline = Date.now() + 90_000; ; await new Promise((resolve) => setTimeout(resolve, 3_000))) {
@@ -133,14 +152,25 @@ async function main() {
   const [choice] = await wranglerDatabase({ remote: true, config: "wrangler.toml" })(firstRunReviewQuery);
   if (choice?.review !== 0 && choice?.review !== 1) throw new Error("Could not read the installation's first-run choice.");
   const firstRunReview = choice.review === 1;
-  if (!flags.get("result-file")) {
+  // An existing recorded owner needs no new setup token. The bootstrap
+  // endpoint requires that token even to answer "already initialized".
+  if (app?.claimed) {
+    if (!firstRunReview && await readFirstRunState(`https://${config.appHost}`) !== 'claimed') {
+      throw new Error('The existing Lamp first run is incomplete. Preserve the deployment and its records.');
+    }
+  } else if (!flags.get("result-file")) {
     await claimDeploymentOwner(`https://${config.appHost}`, config, firstRunReview);
   }
   // An in-zone page host on a zone route whose record is still DNS-only reaches the record's origin, not Lamp.
   const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(ownership.api, config.pageHost) : undefined;
   const page = zoneRoute?.proxied === false ? { state: "not-proxied" } : await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
   if (page.state === "not-proxied") console.log(`Page host ${config.pageHost} is the Workers route ${config.pageHost}/* on ${zoneRoute.zone}, but its DNS record is not proxied: skipped.`);
-  if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment, firstRunReview, origin: `https://${config.appHost}`, pageHost: config.pageHost }) + '\n', { mode: 0o600, flag: 'wx' });
+  if (flags.get("result-file")) {
+    const result = { deployed: true, environment, firstRunReview, origin: `https://${config.appHost}`, pageHost: config.pageHost };
+    if (workersDev) result.workerUploads = updates;
+    if (app?.claimed) result.owner = "kept";
+    await writeFile(resolve(flags.get("result-file")), JSON.stringify(result) + "\n", { mode: 0o600, flag: "wx" });
+  }
   console.log(`Deployment smoke check passed for ${config.appHost}.`);
   const closing = {
     detached: `Sign in at https://${config.appHost} (page host ${config.pageHost} is detached).`,

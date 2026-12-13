@@ -45,10 +45,8 @@ export function keptSecrets(held, replace = []) {
     ...(held.includes(installationKeySecret) ? [installationKeySecret] : [])];
 }
 
-export async function withDeploymentSecrets(config, kept, action) {
-  const directory = await mkdtemp(join(tmpdir(), 'lamp-deploy-secrets-'));
-  const file = join(directory, 'secrets.json');
-  const values = {
+function deploymentSecrets(config) {
+  return {
     // Wrangler preserves omitted secrets. Empty known optional bindings
     // explicitly disable removed integrations without touching owner secrets.
     RER_MAIL_RELAY_SECRET: config.relaySecret ?? "",
@@ -77,7 +75,29 @@ export async function withDeploymentSecrets(config, kept, action) {
     TWILIO_FROM_NUMBER: config.twilioFromNumber ?? "",
     TWILIO_MESSAGING_SERVICE: config.twilioMessagingService ?? "",
   };
+}
+
+// A supplied optional value absent from a Worker could otherwise cause rer
+// to add it after the hook, invalidating that Worker's upload receipt.
+export function checkInheritedInputs(config, prior, replace) {
+  const values = deploymentSecrets(config);
+  if (replace.some(name => !values[name])) throw new Error('Missing replacement secret.');
+  const added = Object.keys(values).filter(name => name !== 'SETUP_TOKEN' && values[name]
+    && !replace.includes(name) && !prior.required.includes(name));
+  if (added.length) throw new Error(`Worker ${prior.worker} cannot inherit ${added.join(', ')}. A workers.dev code update cannot add integration secrets. Keep the existing deployment and records.`);
+  const notice = ignoredOidcSecretNotice(config, keptSecrets(prior.required, replace));
+  if (notice) console.log(notice);
+}
+
+export async function withDeploymentSecrets(config, kept, action, only) {
+  const values = deploymentSecrets(config);
   for (const name of kept) delete values[name];
+  if (only) {
+    if (only.some(name => !values[name])) throw new Error('Missing replacement secret.');
+    for (const name of Object.keys(values)) if (!only.includes(name)) delete values[name];
+  }
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-deploy-secrets-'));
+  const file = join(directory, 'secrets.json');
   try {
     await writeFile(file, JSON.stringify(values), { mode: 0o600 });
     return await action(file);

@@ -1,11 +1,11 @@
-# Lamp 1.11.91
+# Lamp 1.11.92
 
-Paired agents with `lamp:read` can compare component groups and traverse published incident history. `lamp.components.list` includes group membership and order. `lamp.incidents.list` returns active and resolved public incidents with ordered updates. Follow each cursor until it is null. The existing private draft read is unchanged.
+On workers.dev, Lamp now updates the operator app and public page using each Worker's own existing secrets. A successful code update returns two entries in `workerUploads`. Each names the Worker and links its prior version to the uploaded version. A dry run, first installation or explicit secret replacement cannot establish both links.
 
 ### Updating an existing installation
 
-Install v1.11.91 with `pnpm install --frozen-lockfile`. Preserve the database, pairing, policy and deployment inputs. No migration is required.
+Use rer 0.2.251 and run `pnpm install --frozen-lockfile`. Keep the database, saved settings, deployment records and private backups. No migration is required. A code update ignores new values for existing secrets and stops if an integration needs a secret the Worker lacks. If either record is incomplete or an upload is uncertain, stop and preserve both records, including any pending upload.
 
 ### Putting back
 
-Restore the recorded Worker version on a custom domain or redeploy signed v1.11.90 on Managed and workers.dev hosting. Keep the database and pairing. The earlier release lacks these paired comparison fields and history.
+Reverting the source leaves deployed Workers unchanged. Do not redeploy v1.11.91 to recover workers.dev secrets. Before considering recovery, verify each Worker's serving version, settings and upload history independently. A later change can invalidate an earlier link.
