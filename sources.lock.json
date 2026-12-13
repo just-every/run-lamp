@@ -10340,7 +10340,7 @@
       "executable": false
     },
     "tests/e2e/helpers/paired-history.mjs": {
-      "sha256": "d635c2523e41fc5339768c903cac71955f4bb3a4957f652032c380cf6e477f8f",
+      "sha256": "4bd4ef2e21dd0563a5689659451d15981f645c95837d50cd0bcb60cf30f40710",
       "executable": false
     },
     "tests/e2e/helpers/per-update-channels-flow.mjs": {

@@ -19,7 +19,7 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
   const unpublished = await j.incident('Private investigation', [api]);
   await j.save(unpublished.id, { customerImpact: 'Private initial draft' });
   const publish = async (id, body, patch = {}) => {
-    await j.save(id, { customerImpact: body, ...patch });
+    await j.save(id, { customerImpact: body, affectedAudience: 'Store visitors', whatStillWorks: 'The help centre is available.', details: '', ...patch });
     return (await j.publish(id)).update;
   };
   const first = await publish(closed.id, 'Basket requests are slow.');
