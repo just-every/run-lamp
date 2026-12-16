@@ -7500,7 +7500,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/history.ts": {
-      "sha256": "f15c87dd83cce43296fca6cdf698b81ef2cadb2f6b82d2ed3864b3f2adbee6fd",
+      "sha256": "c33b39fd02738e20774456a76323b7e046ed86155e502d93c8cabc148cbb7556",
       "executable": false
     },
     "src/core/features/public-snapshot/home.ts": {
@@ -10164,7 +10164,7 @@
       "executable": false
     },
     "tests/e2e/helpers/history-assertions.mjs": {
-      "sha256": "f8c7020c4e76b304c26be04ff6f9b3a37843e5a4932aa14fcad6b532ca307f14",
+      "sha256": "06a6c200b33a87787fadfa28d1a31a71113135228594af0463493891aec67c97",
       "executable": false
     },
     "tests/e2e/helpers/history-catchup-flow.mjs": {
@@ -10388,7 +10388,7 @@
       "executable": false
     },
     "tests/e2e/helpers/public-history-flow.mjs": {
-      "sha256": "994c3331f3e32147aee89297542573d96d58b8472cfee9fbef827327e33b4ace",
+      "sha256": "ec758a1aa3656a0071b57321a3f7789cbb1c38e527d0ac2600c91fab2def9daa",
       "executable": false
     },
     "tests/e2e/helpers/public-history-selection-flow.mjs": {

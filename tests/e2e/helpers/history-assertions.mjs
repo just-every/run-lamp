@@ -29,16 +29,18 @@ export function historyRecord(html, href) {
   return records[0];
 }
 
-export function assertHistoryRecord(html, { href, title, state, startsAt, endsAt, duration, components, updates }) {
+export function assertHistoryRecord(html, { href, title, state, startsAt, endsAt, completedAt, duration, components, updates }) {
   const record = historyRecord(html, href);
   const header = record.childNodes.find(node => node.tagName === 'header');
   assert.equal(historyText(descendants(header).find(node => node.tagName === 'h3')), title);
   assert.equal(historyText(descendants(header).find(node => hasClass(node, 'lifecycle-pill'))), state);
   const metadata = record.childNodes.find(node => hasClass(node, 'incident-meta'));
   const times = descendants(metadata).filter(node => node.tagName === 'time');
+  const instants = completedAt ? [startsAt, endsAt, completedAt] : [startsAt, endsAt];
   assert.deepEqual(times.map(node => [attr(node, 'datetime'), historyText(node)]),
-    [startsAt, endsAt].map(instant => [instant, historyTime(instant)]), `${href}: start and end belong to the record metadata`);
-  assert.ok(historyText(metadata).includes(` · lasted ${duration} · affected ${components.join(', ')}`), `${href}: exact duration and affected component names`);
+    instants.map(instant => [instant, historyTime(instant)]), `${href}: start and end belong to the record metadata`);
+  const interval = completedAt ? `(${duration} after scheduled start)` : ` · lasted ${duration}`;
+  assert.ok(historyText(metadata).includes(`${interval} · affected ${components.join(', ')}`), `${href}: exact duration and affected component names`);
   const container = record.childNodes.find(node => hasClass(node, 'updates'));
   const articles = container.childNodes.filter(node => node.tagName === 'article');
   assert.equal(articles.length, updates.length, `${href}: the complete retained publication inventory`);
