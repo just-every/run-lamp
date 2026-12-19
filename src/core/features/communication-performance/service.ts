@@ -2,14 +2,26 @@ import { defaultPostmortemDuePolicy, type PostmortemDuePolicy } from "../reports
 import { calendarMonth, pageMonth } from "./month";
 import { commitmentCounts, definitions, incidentPerformance, reachSummary } from "./measurement";
 import type { CommunicationPerformanceRepository } from "./repository";
-import type { IncidentReachResponse, PerformanceResponse } from "./types";
+import type { ChannelReach, IncidentReachResponse, PerformanceResponse } from "./types";
 
 export interface CommunicationPerformanceService {
+  publicUpdateReach(incidentId: string, updateId: string): Promise<(ChannelReach & { uncertain: number | null })[] | null>;
   incidentReach(incidentId: string, updateId?: string): Promise<IncidentReachResponse | null>;
   monthly(input: { month?: string; incidentId?: string }): Promise<PerformanceResponse>;
 }
 export function createCommunicationPerformanceService(repository: CommunicationPerformanceRepository, duePolicy: PostmortemDuePolicy = defaultPostmortemDuePolicy, now: () => string = () => new Date().toISOString()): CommunicationPerformanceService {
   return {
+    async publicUpdateReach(incidentId, updateId) {
+      const facts = await repository.read({ incidentId, publicUpdateId: updateId, measuredAt: now() });
+      if (!facts.updates.length) return null;
+      const scopeId = `update:${updateId}`;
+      return reachSummary(facts, scopeId, facts.updates).channels.map(row => {
+        // The dispatch log closes ambiguous submissions as failed to prevent resends.
+        // Split those out until a provider callback establishes a final outcome.
+        const uncertain = facts.channels.find(fact => fact.scopeId === scopeId && fact.channel === row.channel)?.uncertainFailures ?? 0;
+        return { ...row, uncertain: row.failed === null ? null : uncertain, failed: row.failed === null ? null : row.failed - uncertain };
+      });
+    },
     async incidentReach(incidentId, updateId) {
       const measuredAt = now(), timezone = await repository.timezone();
       const facts = await repository.read({ incidentId, measuredAt });

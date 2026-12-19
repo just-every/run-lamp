@@ -41,8 +41,8 @@ export interface DeliveriesService {
   /** A mail sender is bound, so operator alert email can be sent. */
   readonly mailBound: boolean;
   dispatchDue(origin: string, limit?: number): Promise<void>;
-  dispatchEvent(eventId: string, origin: string): Promise<string | null>;
-  dispatchDelivery(deliveryId: string, origin: string): Promise<void>;
+  dispatchEvent(eventId: string, origin: string, source?: "publication"): Promise<string | null>;
+  dispatchDelivery(deliveryId: string, origin: string, source?: "publication"): Promise<void>;
   handleProviderEvent(input: { id: string; providerMessageId: string | null; type: "delivered" | "bounced" | "complained"; hardBounce?: boolean }): Promise<void>;
   queueOperatorAlert(input: { eventId: string; title: string; text: string; recipients?: string[] }): Promise<void>;
 }
@@ -449,11 +449,11 @@ export function createDeliveriesService(
         await applyPendingProviderEvents(providerMessageId);
       }
     },
-    async dispatchEvent(eventId, origin) {
+    async dispatchEvent(eventId, origin, source) {
       if (options.effectsPaused) return null;
       let firstFailure: unknown = null;
       for (const deliveryId of await repository.listQueuedDeliveryIdsForEvent(eventId)) {
-        try { await this.dispatchDelivery(deliveryId, origin); }
+        try { await this.dispatchDelivery(deliveryId, origin, source); }
         catch (error) { firstFailure ??= error; }
       }
       const retryAt = await repository.rescheduleOutboxForEvent(eventId, nowIso());
@@ -463,7 +463,7 @@ export function createDeliveriesService(
       }
       return retryAt;
     },
-    async dispatchDelivery(deliveryId, origin) {
+    async dispatchDelivery(deliveryId, origin, source) {
       if (options.effectsPaused) return;
       const claimAt = nowIso();
       const reclaimBefore = new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString();
@@ -477,8 +477,14 @@ export function createDeliveriesService(
       try {
         if (!await maySend(delivery, delivery.destination)) return;
         if (delivery.channel === "email") await sendEmail(delivery, origin); else await sendWebhook(delivery, origin);
-      } catch (error) { if (!(error instanceof TransportAuthorityUnavailable)) await recordFailure(delivery, error); throw error; }
-      finally { await repository.releaseDeliveryClaim(deliveryId); }
+      } catch (error) {
+        if (error instanceof TransportAuthorityUnavailable) throw error;
+        await recordFailure(delivery, error);
+        // The provider classified this attempt and the outbox owns any retry.
+        // Keep unexpected errors and Queue failures visible to their callers.
+        const classified = error instanceof Error && "retryable" in error && typeof error.retryable === "boolean";
+        if (source !== "publication" || !classified) throw error;
+      } finally { await repository.releaseDeliveryClaim(deliveryId); }
     },
     async handleProviderEvent(input) {
       const now = nowIso();

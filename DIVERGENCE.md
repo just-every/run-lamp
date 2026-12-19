@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Subscriber reach for incident communicators
+
+A scoped reader following a public incident needs to tell which updates
+reached subscribers without seeing who subscribed. Each update keeps its
+own counts across retries and duplicate receipts. Provider acceptance alone
+cannot establish delivery. An unconfirmed submission must remain distinct
+from a rejection so the communicator can avoid prompting a duplicate send.
+
 ## Prepare a discovered service after installation
 
 A company's paired manager can prepare a hidden component for a service it

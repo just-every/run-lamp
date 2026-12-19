@@ -11,6 +11,7 @@ import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
+import { pairedReach } from './helpers/paired-reach.mjs';
 import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
@@ -18,24 +19,26 @@ const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors',
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
-  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
+  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts',
 ];
 
-async function pairBusiness(j) {
+async function pairBusiness(j, overrides = {}) {
   const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const origin = j.appOrigin;
   const issuer = 'https://business.example.test', kid = 'lamp-door-test';
   const installationId = randomUUID(), business = randomUUID(), sub = randomUUID();
   const keys = { [kid]: await webcrypto.subtle.exportKey('jwk', pair.publicKey) };
-  await j.restart({ bindings: {
+  const reopen = () => j.restart({ bindings: {
+    ...overrides,
     RER_OWNER_CLAIM_ISSUER: issuer,
     RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
     RER_OWNER_CLAIM_APP_ORIGIN: origin,
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
     RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer, audience: origin, subject: installationId, keys }),
   } });
+  await reopen();
   assert.equal(j.appOrigin, origin, 'the test Worker retains its canonical origin on restart');
   const iat = seconds();
   const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
@@ -62,11 +65,10 @@ async function pairBusiness(j) {
   assert.equal(adopted.status, 200, 'Lamp accepts the signed policy before admitting a Business agent');
   assert.deepEqual((await adopted.json()).adopted, { seq: 1, revision: 1 });
   client.adoptedSecond = seconds();
-  return client;
+  return Object.assign(client, { reopen });
 }
 
-async function addSubscriber(j, component) {
-  const email = 'synthetic-lamp-door-subscriber@example.test';
+async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
   const started = await submitPublicSubscription(j.raw, new URL('/subscribe', j.publicOrigin).href, {
     method: 'POST', body: new URLSearchParams({ email, componentId: component.id }),
   });
@@ -104,7 +106,7 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.read',
+    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -185,6 +187,10 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const readPublishedDraft = await client.tool('lamp.incidents.read', { id }, { token: draftToken });
   assert.equal(errorCode(readPublishedDraft), 'incident_not_found');
   assert.equal(readPublishedDraft.result.structuredContent, undefined);
+});
+
+test('NOTIFY-015 AGENT-008 — read per-update reach across declaration, unsubscribe and resolution', async t => {
+  await pairedReach(t, pairBusiness, addSubscriber);
 });
 
 test('AGENT-008 — a long Business bearer is admitted after the adoption and ended by the next policy revision and by Pause', async t => {

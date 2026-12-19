@@ -61,7 +61,7 @@ export interface UpdateFact {
   updateId: string; incidentId: string; lifecycle: string; publishedAt: string; createdAt: string;
   nextUpdateAt: string | null; isRetroactive: number; retainedImport: number;
 }
-export interface ChannelFact extends Omit<ChannelReach, "coverage"> { scopeId: string }
+export interface ChannelFact extends Omit<ChannelReach, "coverage"> { scopeId: string; uncertainFailures: number }
 export interface PostFact extends OperatorPosts { scopeId: string }
 export interface SelectionFact { updateId: string; channel: SubscriberChannel }
 export interface PerformanceFacts {

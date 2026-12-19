@@ -17,6 +17,22 @@ are in ID order and updates in ascending publication time, then update ID.
 The read uses current public wording. Repeat the traversal if records
 change during comparison. These reads are available from Lamp 1.11.91.
 
+For one public update, call `lamp.incidents.reach` with the incident `id`
+and `update_id` returned by declaration, update or resolution. In history,
+use the incident ID and the ID of its nested update. Repeat this read with
+`lamp:read` as receipts arrive. Email and webhook counts are separate.
+
+- `pending` includes queued retries and accepted email awaiting a receipt.
+- `uncertain` counts unconfirmed mail submissions closed to automatic
+  resending. The operator delivery log includes these in failed attempts.
+- `failed` excludes those uncertain submissions. Bounces, complaints and
+  suppressed sends have their own counts.
+- `provider_accepted` overlaps outcomes. Only `delivered` counts a confirmed
+  delivery. A webhook succeeds when its endpoint accepts it.
+
+Unknown historical counts are null. Partial coverage includes only known
+Lamp deliveries. Each send counts once across retries and repeated receipts.
+
 A private draft opens in the owner console and sends no notifications. Use
 the returned ID to read it again. To discard it, pass its current revision.
 Discard requires the sponsoring operator to have native delete permission.
@@ -47,6 +63,7 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.list` — Read public incidents in ID order, with oldest updates first. Pass next_cursor as cursor until null. Append updates by incident ID across pages. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
+- `lamp.incidents.reach` — Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.discard` — Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. Scope `lamp:draft`. Policy classes destructive.
 - `lamp.incidents.declare` — Publish the saved first update to the public status page. Scope `lamp:publish`. Policy classes external, live.

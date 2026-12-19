@@ -105,6 +105,19 @@
       "description": "Read public incidents in ID order, with oldest updates first. Pass next_cursor as cursor until null. Append updates by incident ID across pages. Limit counts updates (1–50, default 20)."
     },
     {
+      "name": "lamp.incidents.reach",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-015",
+        "AGENT-008"
+      ],
+      "description": "Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery."
+    },
+    {
       "name": "lamp.incidents.read",
       "scope": "lamp:read",
       "readOnly": true,
@@ -491,6 +504,25 @@
           "pointer": "/id"
         }
       }
+    },
+    {
+      "id": "resolution-reach",
+      "tool": "lamp.incidents.reach",
+      "args": {
+        "id": {
+          "$from": "resolve",
+          "pointer": "/id"
+        },
+        "update_id": {
+          "$from": "resolve",
+          "pointer": "/update_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
     },
     {
       "id": "published-history",

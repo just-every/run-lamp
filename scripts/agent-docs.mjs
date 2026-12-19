@@ -24,6 +24,22 @@ are in ID order and updates in ascending publication time, then update ID.
 The read uses current public wording. Repeat the traversal if records
 change during comparison. These reads are available from Lamp 1.11.91.
 
+For one public update, call \`lamp.incidents.reach\` with the incident \`id\`
+and \`update_id\` returned by declaration, update or resolution. In history,
+use the incident ID and the ID of its nested update. Repeat this read with
+\`lamp:read\` as receipts arrive. Email and webhook counts are separate.
+
+- \`pending\` includes queued retries and accepted email awaiting a receipt.
+- \`uncertain\` counts unconfirmed mail submissions closed to automatic
+  resending. The operator delivery log includes these in failed attempts.
+- \`failed\` excludes those uncertain submissions. Bounces, complaints and
+  suppressed sends have their own counts.
+- \`provider_accepted\` overlaps outcomes. Only \`delivered\` counts a confirmed
+  delivery. A webhook succeeds when its endpoint accepts it.
+
+Unknown historical counts are null. Partial coverage includes only known
+Lamp deliveries. Each send counts once across retries and repeated receipts.
+
 A private draft opens in the owner console and sends no notifications. Use
 the returned ID to read it again. To discard it, pass its current revision.
 Discard requires the sponsoring operator to have native delete permission.

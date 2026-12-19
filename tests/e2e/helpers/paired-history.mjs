@@ -51,8 +51,18 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
   assert.deepEqual(complete.incidents.map(row => row.updates.length), [2, 1]);
   assert.equal(complete.next_cursor, null);
   assert.deepEqual((await other.tool(history, {}, foreignAccess)).result.structuredContent, { incidents: [], next_cursor: null });
+  const reach = 'lamp.incidents.reach';
+  const published = { id: closed.id, update_id: first.id };
+  for (const answer of [
+    await other.tool(reach, published, foreignAccess),
+    await client.tool(reach, { ...published, id: active.id }, read),
+    await client.tool(reach, { ...published, id: unpublished.id }, read),
+  ]) {
+    assert.equal(errorCode(answer), 'incident_not_found');
+    assert.equal(answer.result?.structuredContent, undefined);
+  }
   const denied = async (tool, access, expected) => {
-    const answer = await client.tool(tool, {}, access);
+    const answer = await client.tool(tool, tool === reach ? published : {}, access);
     assert.equal(answer.result?.structuredContent, undefined);
     assert.doesNotMatch(JSON.stringify(answer.body), /Basket|Orchard|Private/);
     if (typeof expected === 'number') assert.equal(answer.status, expected);
@@ -60,7 +70,7 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
     else assert.ok(answer.status >= 400 || answer.result?.isError || answer.message?.error);
   };
   const noRead = { token: await accessToken(client, { scope: 'lamp:draft' }) };
-  const tools = ['lamp.components.list', history];
+  const tools = ['lamp.components.list', history, reach];
   for (const tool of tools) {
     await denied(tool, foreignAccess, 401);
     await denied(tool, noRead, 403);

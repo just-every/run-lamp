@@ -186,7 +186,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     const results = await Promise.allSettled([
       // Inline publication shares the durable retry eligibility and outbox
       // wakeup used by Cron and Queue; it cannot spend an early retry.
-      notificationOrigin(bindings).then(origin => deliveries.dispatchEvent(update.id, origin)),
+      notificationOrigin(bindings).then(origin => deliveries.dispatchEvent(update.id, origin, "publication")),
       // Agent admission applies to this update's delivery. Cron handles
       // unrelated pending messages and captured component notifications.
       ...(!agentPublication ? [channels.dispatchPending(), social.dispatchPending(), sms.dispatchPending()] : []),
