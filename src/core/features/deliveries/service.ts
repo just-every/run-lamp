@@ -31,6 +31,9 @@ const PROVIDER_CALLBACK_CLAIM_MS = 5 * 60 * 1000;
 const UNMATCHED_PROVIDER_CALLBACK_MS = 3 * PROVIDER_CALLBACK_CLAIM_MS;
 
 class TransportAuthorityUnavailable extends Error {}
+class ClassifiedMailFailure extends Error {
+  constructor(readonly failure: Error) { super(failure.message, { cause: failure }); }
+}
 
 type FrozenMailPayload = MailMessage & { frozenAt: string };
 
@@ -279,7 +282,14 @@ export function createDeliveriesService(
       // The relay refuses anyone not confirmed with it. Only its "unsubscribed" ends the subscription here: an address
       // the relay has not confirmed (yet, or never, as with subscribers kept from another mode) keeps its row and gets nothing.
       const state = relay ? await relay.status(delivery.destination) : "confirmed";
-      if (state === "confirmed") throw error;
+      if (state === "confirmed") {
+        // Only the sender's classification can settle a publication attempt.
+        // Local envelope and rendering errors also carry a retry policy.
+        if (error instanceof Error && "retryable" in error && typeof error.retryable === "boolean") {
+          throw new ClassifiedMailFailure(error);
+        }
+        throw error;
+      }
       const timestamp = nowIso();
       await repository.markOutcome(delivery.id, "suppressed", timestamp, timestamp);
       if (state === "unsubscribed") await deactivateSubscriber(delivery, "unsubscribed", timestamp);
@@ -479,11 +489,9 @@ export function createDeliveriesService(
         if (delivery.channel === "email") await sendEmail(delivery, origin); else await sendWebhook(delivery, origin);
       } catch (error) {
         if (error instanceof TransportAuthorityUnavailable) throw error;
-        await recordFailure(delivery, error);
-        // The provider classified this attempt and the outbox owns any retry.
-        // Keep unexpected errors and Queue failures visible to their callers.
-        const classified = error instanceof Error && "retryable" in error && typeof error.retryable === "boolean";
-        if (source !== "publication" || !classified) throw error;
+        const failure = error instanceof ClassifiedMailFailure ? error.failure : error;
+        await recordFailure(delivery, failure);
+        if (source !== "publication" || !(error instanceof ClassifiedMailFailure)) throw failure;
       } finally { await repository.releaseDeliveryClaim(deliveryId); }
     },
     async handleProviderEvent(input) {

@@ -1,11 +1,11 @@
-# Lamp 1.11.93
+# Lamp 1.11.94
 
-Public History now shows the scheduled maintenance window separately from the recorded completion. If a five-hour window starts at 20:00 and completion is recorded at 21:41, History shows 1 h 41 min after the scheduled start. Cancelled maintenance shows no duration. When the scheduled end is the only evidence of completion, History marks the time as unconfirmed.
+Paired agents with `lamp:read` can call `lamp.incidents.reach` with an incident ID and update ID to check aggregate email and webhook outcomes for one public update. Provider acceptance can overlap pending and delivered counts. Unconfirmed mail submissions appear separately from failures.
 
 ### Updating an existing installation
 
-Use rer 0.2.251 and run `pnpm install --frozen-lockfile`. Keep your data, settings, backups and deployment records. No migration is required. Check the History index and month page after the next public snapshot is published.
+Use rer 0.2.251 with frozen dependencies. No migration is required. Keep the database, settings, backups and deployment records. Recheck the same update as receipts arrive. Never resend an uncertain notification.
 
 ### Putting back
 
-Restore signed v1.11.92 in a separate checkout with frozen dependencies to compare the previous display. That version shows the planned interval as elapsed time. Changing the checkout leaves deployed Workers and existing snapshots unchanged.
+Restore signed v1.11.93 on the same stores. Keep delivery history, pending work and unsubscribe records. Use the operator log to reconcile outstanding receipts without replaying publications.
