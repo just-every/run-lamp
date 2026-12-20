@@ -1,13 +1,28 @@
 import { z } from "zod";
 import { CATALOGUE } from "../../../modules/agent-door/policy/catalogue";
 import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index";
+import type { AppBindings } from "../app/types";
+import { createImportDoorRepository } from "../features/statuspage-import/door.repository";
+import { sorryPreflight } from "../features/statuspage-import/sorry/preflight.repository";
+import { reasons } from "../features/statuspage-import/sorry/preflight-reasons";
 import { batchInput, stageInput, receiptSchema, reportSchema } from "../features/statuspage-import/sorry/preference-batch";
 import { preferenceRepository } from "../features/statuspage-import/sorry/preference.repository";
-import { requireOperatorAction } from "./catalogue-schema";
+import { parseInput, requireOperatorAction } from "./catalogue-schema";
 import { readInput, schema } from "./incident-inputs";
 
+export const preflightName = "lamp.subscribers.preflight_sorry_inactive";
+export const preflightScope = "lamp:sorry-preflight";
 export const stageScope = "lamp:sorry-stage";
 export const reconcileScope = "lamp:sorry-reconcile";
+
+const noInput = z.strictObject({});
+const reason = z.enum(Object.keys(reasons) as (keyof typeof reasons)[]);
+const parity = z.literal("unknown");
+const preflightResult = z.union([
+  z.strictObject({ status: z.literal("ready_for_input"), parity, groups: z.int().nonnegative(), components: z.int().nonnegative() }),
+  z.strictObject({ status: z.literal("blocked"), parity, reason: reason.exclude(["unavailable"]) }),
+  z.strictObject({ status: z.literal("unknown"), parity, reason: z.literal("unavailable") }),
+]);
 
 function manager(ctx: ToolContext) {
   requireOperatorAction(ctx, "POST", "statuspage-import");
@@ -37,12 +52,37 @@ async function privateResult<T>(load: () => Promise<T>) {
   catch { throw new ToolRefusal("preference_batch_unavailable"); }
 }
 
-export function sorryPreferenceTools(db: D1Database, installation: string): ToolDefinition[] {
+export function sorryPreferenceTools(bindings: AppBindings, installation: string, request?: Pick<Request, "json">): ToolDefinition[] {
+  const db = bindings.DB;
+  const door = createImportDoorRepository(db);
+  let original: Promise<{ params: { arguments: unknown } }> | undefined;
   const batches = preferenceRepository(db, installation);
   const clauses = ["MOVE-013", "AGENT-008"];
   const sensitive = (measure: number) => ({ class: "sensitive" as const, facts: { kind: "inactive email preferences", measure } });
   const target = (id: string) => ({ kind: "sorry-preferences", id });
   return [{
+    name: preflightName, title: "Check the public Sorry import",
+    description: "Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required.",
+    scope: preflightScope, readOnly: true, classes: ["sensitive"], clauses,
+    inputSchema: schema(noInput), outputSchema: { type: "object", ...z.toJSONSchema(preflightResult) },
+    async classify(args, ctx) {
+      manager(ctx);
+      // Base projects declared fields before classification. Check the bounded
+      // original on MCP calls and the saved empty arguments on approval.
+      if (request) original ??= request.json();
+      parseInput(noInput, original ? (await original).params.arguments : args);
+      // Decisions and events describe one check, independent of its outcome.
+      return [{ class: "sensitive", facts: { kind: "public Sorry import check", measure: 1 } }];
+    },
+    async run(args, ctx) {
+      parseInput(noInput, args);
+      const guard = authority(ctx, installation);
+      if (!await door.allowed(guard)) throw new ToolRefusal("native_permission_required");
+      const result = await sorryPreflight(bindings);
+      if (!await door.allowed(guard)) throw new ToolRefusal("native_permission_required");
+      return { result };
+    },
+  }, {
     name: "lamp.subscribers.stage_sorry_inactive", title: "Stage inactive Sorry preferences",
     description: "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the native subscriber review. Retry with the original idempotency_key.",
     scope: stageScope, readOnly: false, classes: ["standard", "sensitive"], clauses,

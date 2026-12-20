@@ -18,10 +18,25 @@ null \`group_id\` and \`group_name\`. The catalogue includes internal components
 
 ## Preserve Sorry preferences
 
-Use the first catalogue with an owner or admin sponsor and explicit Business
-scopes. Start with a [native subscriber-only review](moving-in.md#subscriber-only-sorry-batches)
-over an existing public Sorry import. Keep saved responses and subscriber
-identities out of agent calls and approvals.
+Before collecting private files, ask a current Lamp owner or admin to
+sponsor a signed Business grant with only \`lamp:sorry-preflight\`. In the
+first catalogue, check \`tools/list\` for
+\`lamp.subscribers.preflight_sorry_inactive\` and call it with \`{}\` on
+the installation holding the public import. Sensitive policy applies.
+Keep page IDs, batch references, saved responses and subscriber data
+out of this check.
+
+Only \`ready_for_input\` gives group and component counts. For \`blocked\` or
+\`unknown\`, stop and follow the [native reason](moving-in.md#check-the-public-import-first).
+Management parity stays \`unknown\` in every case. The result cannot establish
+list access or consent. If approval is required, resume with \`{}\` and the
+returned \`requestState\`. Both approval and resume read current evidence.
+A refusal says nothing about the import. Revocation, a lost role or Stop
+can end access. The second catalogue does not offer this check.
+
+A [native subscriber-only review](moving-in.md#subscriber-only-sorry-batches)
+is still required before staging. Keep subscriber identities and files
+out of agent calls and approvals.
 
 * With \`lamp:sorry-stage\`, call \`lamp.subscribers.stage_sorry_inactive\`
   with \`batch_id\`, \`reviewed_fingerprint\` and a fresh \`idempotency_key\`.
@@ -35,9 +50,10 @@ identities out of agent calls and approvals.
   counts. A changed mapping or missing source bodies prevent verification.
   Ask a manager to use native undo on the original installation if needed.
 
-Neither scope implies the other. Existing Lamp and import grants give no
-access to these operations. The agent cannot upload, apply public history,
-activate a subscription or send a message through them.
+Each scope requires its own opt-in. A known batch grants no installation
+check. Existing Lamp and import grants give no access to these operations.
+The agent cannot upload, apply public history, activate a subscription or
+send a message through them.
 
 ## Maintain one Uptime source
 

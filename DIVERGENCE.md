@@ -1,5 +1,15 @@
 # DIVERGENCE.md
 
+## Delegated public Sorry check — 2026-12-20 22:25:21 UTC
+
+For MOVE-013 and AGENT-008, a manager needs to know whether Lamp can
+accept files for review before anyone collects private data. Reading one
+known batch does not authorize inspecting an installation's import history.
+The first catalogue therefore requires separate Business consent for a
+single current readiness report. An approval authorizes a fresh check.
+No preflight result belongs in the policy facts or approval display.
+Existing scopes and second-catalogue qualifications stay unchanged.
+
 ## Public Sorry import check — 20 December 2026 UTC
 
 For MOVE-013, owners and admins need to know when a saved public import

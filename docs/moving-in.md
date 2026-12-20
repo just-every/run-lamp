@@ -625,6 +625,14 @@ for `GET /api/operator/import/preferences-preflight` with no parameters or body.
 The response is private and marked `no-store`. The check uses the saved import
 settings and does not open the Business import door or repair the import.
 
+For a delegated check, explicitly grant [the Business agent](agents.md#preserve-sorry-preferences)
+`lamp:sorry-preflight` under the first catalogue's sensitive policy.
+Only a current native owner or admin can sponsor it. The tool takes `{}`
+and returns the same result. Ordinary read, import, stage and known-batch
+reconciliation grants cannot inspect this history. Neither route fetches
+from Sorry, reads subscribers or establishes list access. A refusal or
+pending approval carries no finding.
+
 * **Blocked** means a required check failed. Check installation configuration
   (`installation`), saved settings and the Sorry destination (`settings`,
   `binding`), pending work (`pending`), the completed import and its history
@@ -637,6 +645,14 @@ settings and does not open the Business import door or repair the import.
   The public records passed at the time of this read. Management parity stays
   `unknown`. The check grants no authority, establishes no consent and stages
   nothing.
+
+**Removing access and rolling back.** Revoke the preflight consent to end
+delegation. This read creates no import state to undo. To withdraw the
+candidate, pause writes and scheduled work and restore the prior 1.11.103
+Worker on the same stores with its bindings, migrations, policy, revocations,
+audit, public import and private custody intact. No schema change is needed.
+Use the separate native batch undo below on the original store to reverse
+eligible staged preferences. Leave the public import in place.
 
 If you have the original public capture and saved management page and
 component responses, compare them locally from the installed source tree.
@@ -679,7 +695,7 @@ approve a batch or predict whether it fits one transaction.
    Lamp component IDs with counts, and reasons for exclusions. Save
    `batch_id` and `reviewed_fingerprint`. Only these references go to the
    agent. There is no whole-source plan or apply step.
-3. Within 30 minutes, use [the two agent tools](agents.md#preserve-sorry-preferences)
+3. Within 30 minutes, use [the two batch tools](agents.md#preserve-sorry-preferences)
    to stage and check the batch. A change to the reviewed input, head,
    mapping or resulting choices requires fresh review. One upload can commit
    once. The batch must fit one database transaction. An interrupted write

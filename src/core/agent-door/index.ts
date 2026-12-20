@@ -1,5 +1,5 @@
 import { CORE_CAPABILITIES, createAgentDoor } from '../../../modules/agent-door/index.ts';
-import { rpcError } from '../../../modules/agent-door/wire.ts';
+import { headerName, rpcError } from '../../../modules/agent-door/wire.ts';
 import { notificationOrigin } from '../app/mail.ts';
 import type { createApp } from '../app/server.ts';
 import type { AppBindings } from '../app/types.ts';
@@ -15,7 +15,7 @@ import { lampEffectAuthority } from './effect-authority.ts';
 import { lampAgentPeople } from './people.ts';
 import { boundedPolicyRequest } from './policy-request.ts';
 import { lampReceiverQualification } from './receiver-qualification.ts';
-import { sorryPreferenceTools, stageScope, reconcileScope } from './sorry-preferences';
+import { sorryPreferenceTools, preflightName, preflightScope, stageScope, reconcileScope } from './sorry-preferences';
 import { uptimeJoinTools } from './uptime-join.ts';
 
 export async function lampAgentResponse(
@@ -39,6 +39,12 @@ export async function lampAgentResponse(
     issuer: claim.issuer, installationId: claim.installationId,
     appOrigin: claim.appOrigin, publicKeys: claim.publicKeys,
   };
+  // Older MCP clients may omit the name header. Read this copy only after
+  // the door has authenticated, bounded and parsed a preflight call.
+  const named = headerName(request.headers.get('mcp-name'));
+  const method = request.headers.get('mcp-method');
+  const preflightRequest = url.pathname === '/mcp' && request.method === 'POST' &&
+    (!method || method === 'tools/call') && (!named || named === preflightName) ? request.clone() : undefined;
   const door = createAgentDoor({
     db: bindings.DB, origin, trust, seed: 'lamp', name: 'Lamp', specialist: 'incident-communicator',
     capabilities: CORE_CAPABILITIES, scopedToolDiscovery: true, nativeApprovalRead: ["lamp.incidents.discard"],
@@ -50,13 +56,13 @@ export async function lampAgentResponse(
     receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
     tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, await notificationOrigin(bindings), work => execution.waitUntil(work)),
-      ...sorryPreferenceTools(bindings.DB, trust?.installationId ?? ''),
+      ...sorryPreferenceTools(bindings, trust?.installationId ?? '', preflightRequest),
       ...uptimeJoinTools(runtime.services.intake, runtime.services.components, bindings.LAMP_PAGE_HOST)],
     async currentScopes({ person, scopes, source }) {
       const role = OPERATOR_ROLES.find(candidate => candidate === person.role);
       if (!role) return [];
       const requested = source === 'business' && managesTeam(role)
-        ? scopes.filter(scope => scope === stageScope || scope === reconcileScope) : [];
+        ? scopes.filter(scope => scope === preflightScope || scope === stageScope || scope === reconcileScope) : [];
       return [...requested, 'lamp:read', ...(drafts(role) ? ['lamp:draft'] : []), ...(publishes(role) ? ['lamp:publish'] : [])];
     },
   });
@@ -65,5 +71,9 @@ export async function lampAgentResponse(
     if (!bounded) return Response.json({ code: 'policy_too_large' }, { status: 413, headers: { 'cache-control': 'no-store' } });
     return door.handle(bounded);
   }
-  return door.handle(request);
+  try {
+    return await door.handle(request);
+  } finally {
+    if (preflightRequest && !preflightRequest.bodyUsed) void preflightRequest.body?.cancel();
+  }
 }

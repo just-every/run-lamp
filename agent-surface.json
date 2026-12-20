@@ -295,6 +295,19 @@
       "description": "Read aggregate counts by channel and subscription state."
     },
     {
+      "name": "lamp.subscribers.preflight_sorry_inactive",
+      "scope": "lamp:sorry-preflight",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "MOVE-013",
+        "AGENT-008"
+      ],
+      "description": "Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required."
+    },
+    {
       "name": "lamp.subscribers.reconcile_sorry_inactive",
       "scope": "lamp:sorry-reconcile",
       "readOnly": true,
@@ -879,6 +892,20 @@
           "pointer": "/id"
         }
       }
+    },
+    {
+      "id": "sorry-preflight",
+      "tool": "lamp.subscribers.preflight_sorry_inactive",
+      "args": {},
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "public Sorry import check",
+            "measure": 1
+          }
+        }
+      ]
     },
     {
       "id": "sorry-stage",

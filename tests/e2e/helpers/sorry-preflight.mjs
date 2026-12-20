@@ -14,13 +14,14 @@ export async function checkPreflightRoles(j) {
   }
 }
 
-export async function checkBaseline(j, move, first) {
+export async function checkBaseline(j, move, first, compare) {
   const state = async () => {
     const response = await j.request(preflight);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const result = await response.json();
     assert.equal(result.parity, 'unknown');
+    if (compare) await compare(result);
     return result;
   };
   const denied = async reason => assert.deepEqual(await state(), { status: 'blocked', reason, parity: 'unknown' });

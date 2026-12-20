@@ -3,13 +3,12 @@ import prepare from '../agent-conformance/fixtures.mjs';
 import { preferenceFixture } from './helpers/sorry-inactive-flow.mjs';
 import { sorryPreferences, changedPreferences } from './helpers/sorry-preferences.mjs';
 import assert from 'node:assert/strict';
-import { randomUUID, webcrypto } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { pairBusiness } from './helpers/pair-business.mjs';
+import { agentPreflight } from './helpers/sorry-agent-preflight.mjs';
 import { test } from 'node:test';
-import {
-  accessToken, autonomousPolicy, policyEnvelope, seconds, signJws,
-} from '../../modules/agent-door/conformance/crypto.mjs';
-import { APPROVAL, createProtocol, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
+import { accessToken, autonomousPolicy } from '../../modules/agent-door/conformance/crypto.mjs';
+import { APPROVAL, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
 import { advertisedLifetime, dayBearerPhase, longBearer } from '../../modules/agent-door/conformance/day-bearer.mjs';
 import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
@@ -22,61 +21,13 @@ import { pairedReach } from './helpers/paired-reach.mjs';
 import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
-const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.list_uptime_mappings', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.patch_uptime_monitors', 'lamp.alerts.uptime_monitors',
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
-  'lamp.subscribers.counts', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
+  'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
-
-async function pairBusiness(j, team = null) {
-  const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-  const origin = j.appOrigin;
-  const issuer = 'https://business.example.test', kid = 'lamp-door-test';
-  const installationId = randomUUID(), business = randomUUID(), sub = randomUUID();
-  const keys = { [kid]: await webcrypto.subtle.exportKey('jwk', pair.publicKey) };
-  const reopen = (overrides = {}) => j.restart({ bindings: {
-    ...overrides,
-    RER_OWNER_CLAIM_ISSUER: issuer,
-    RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
-    RER_OWNER_CLAIM_APP_ORIGIN: origin,
-    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
-    RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer, audience: origin, subject: installationId, keys }),
-  } });
-  await reopen();
-  assert.equal(j.appOrigin, origin, 'the test Worker retains its canonical origin on restart');
-  const post = (path, body) => j.raw(path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
-  const settings = async (rev, changes) => {
-    const iat = seconds();
-    const signed = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
-      v: 1, iss: issuer, aud: origin, sub: installationId, business, email: ownerEmail, owner_id: sub,
-      jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...changes,
-    });
-    const paired = await post('/api/rer/business-settings', { settings: signed });
-    assert.equal(paired.status, 200, 'Lamp accepts settings signed by its installation Business');
-    assert.equal((await paired.json()).rev, rev);
-  };
-  await settings(1, { team });
-
-  const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
-  const client = createProtocol({
-    fetch: j.raw, origin, surface, business, signer: { privateKey: pair.privateKey, issuer, kid, installationId },
-    person: { email: ownerEmail, cookie: j.cookie, sub }, consent: randomUUID(), agentId: randomUUID(),
-    points: [], seq: 0, revision: 0,
-  });
-  const policy = autonomousPolicy();
-  policy.rules.push({ id: 'hold-customer-publication', class: 'external', do: 'approval', approver: ['sponsor'], wait: 'PT1H' });
-  const signed = await policyEnvelope(client, policy);
-  const adopted = await post('/api/rer/agent-policy', { policy: signed.policy });
-  assert.equal(adopted.status, 200, 'Lamp accepts the signed policy before admitting a Business agent');
-  assert.deepEqual((await adopted.json()).adopted, { seq: 1, revision: 1 });
-  client.adoptedSecond = seconds();
-  return Object.assign(client, { reopen, stop: () => settings(2, { detached: true }), adoptedPolicy: signed.payload });
-}
 
 async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
   const started = await submitPublicSubscription(j.raw, new URL('/subscribe', j.publicOrigin).href, {
@@ -225,6 +176,7 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
     assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
   }
   await checkPreflightRoles(j);
+  await agentPreflight();
   await approvedPreferences(t);
   await changedPreferences(t, pairBusiness);
   await sorryPreferences(t, pairBusiness);
