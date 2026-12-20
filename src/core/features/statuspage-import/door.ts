@@ -6,6 +6,7 @@ import { createImportDoorHandler, DoorError, type ImportDoorSource } from '../..
 import { createImportOperatorHandler } from '../../../../modules/import-kit/src/door/operator';
 import { canonicalJson, sha256, type D1Sql } from '../../../../modules/import-kit/src/d1/index';
 import type { Json } from '../../../../modules/import-kit/src/types';
+import { sorryPreflight } from './sorry/preflight.repository';
 import { preferenceRepository } from './sorry/preference.repository';
 import { stageInput } from './sorry/preference-batch';
 import { businessOwnerTrust, ownerClaimConfig } from '../../platform/auth/claim';
@@ -210,6 +211,24 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (!await repository.allowed(authority)) return c.json({error:'owner_required'},403);
     return c.json({ ...planned, ...(report ? { subscriberChannels: report.subscriberChannels } : {}), subscriberReconciliation },
       200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  });
+
+  // Handle every method before the general operator handler can initialize settings.
+  app.all(`${operatorPrefix}preferences-preflight`, async c => {
+    c.header('Cache-Control', 'no-store');
+    if (c.req.method !== 'GET') return c.json({ error: 'get_required' }, 405);
+    const origin = c.req.header('Origin');
+    if ((origin && origin !== authOrigin(bindings)) || c.req.header('Sec-Fetch-Site') === 'cross-site')
+      return c.json({ error: 'origin_required' }, 403);
+    const session = await auth().getSession(c.req.raw);
+    if (!session) return c.json({ error: 'owner_required' }, 401);
+    const authority = sessionAuthority(session);
+    if (!await repository.allowed(authority)) return c.json({ error: 'owner_required' }, 403);
+    if (!z.strictObject({}).safeParse(c.req.query()).success || c.req.raw.body)
+      return c.json({ error: 'no_input_expected' }, 400);
+    const result = await sorryPreflight(bindings);
+    if (!await repository.allowed(authority)) return c.json({ error: 'owner_required' }, 403);
+    return c.json(result);
   });
 
   // The native Move in door accepts the Owner or the installation's rer agent

@@ -18,7 +18,15 @@ export async function metricsFlow({t}) {
   const made=await post("/api/app/components",{name:"synthetic-lamp-23",groupId:null,description:"API response times",internal:false,displayOrder:0,note:""});assert.equal(made.status,201,made.text);
   const componentId=made.body.component.id;
   const create=async input=>{const result=await post("/api/app/metrics",{componentId,name:"synthetic-lamp-24",unit:"ms",...input});assert.equal(result.status,201,result.text);return result.body.metric;};
-  const page=async()=>{const response=await raw(publicOrigin+"/");assert.equal(response.status,200);return response.text();};
+  const page=async()=>{
+    // Metric writes enqueue publication. Observe completion before the one public read.
+    await eventuallyFollowUp(
+      () => fixture.db.prepare("SELECT requested_revision, completed_revision FROM public_snapshot_work WHERE id='default'").first(),
+      work => work.completed_revision === work.requested_revision,
+      "the queued metric snapshot is published",
+    );
+    const response=await raw(publicOrigin+"/");assert.equal(response.status,200);return response.text();
+  };
   const tick=async at=>{const result=await (await fixture.runtime.getWorker()).scheduled({cron:"* * * * *",scheduledTime:at});assert.equal(result.outcome,"ok");};
   try {
     const push=await create({provider:"push"});
@@ -111,8 +119,12 @@ export async function metricsFlow({t}) {
     const event={schemaVersion:2,id:"synthetic-lamp-44",kind:"trigger",eventType:"uptime.incident.firing",incidentKey:"synthetic-lamp-45",state:"firing",title:"synthetic-lamp-46",monitorId:"synthetic-lamp-42",observedAt:minute-60_000,probes:[],webhookContext:{responseTimeMs:123}};
     async function send(payload,secret="synthetic-lamp-41") {const body=JSON.stringify(payload),timestamp=new Date().toISOString();return raw(publicOrigin+uptime.body.source.endpointPath,{method:"POST",headers:{"Content-Type":"application/json","X-Lamp-Timestamp":timestamp,"X-Lamp-Signature":createHmac("sha256",secret).update(`${timestamp}.${body}`).digest("base64url")},body});}
     assert.equal((await send(event,"synthetic-lamp-47")).status,401);assert.equal((await api("/api/app/metrics")).body.metrics.find(row=>row.id===timing.id).lastReportedAt,null);
-    assert.equal((await send(event)).status,202);assert.ok((await page()).includes("123 ms"),"authenticated paired Uptime event timings fill the chart");
+    assert.equal((await send(event)).status,202);
+    const timingArticle=(await page()).match(new RegExp(`<article[^>]*data-metric="${timing.id}"[\\s\\S]*?</article>`))?.[0];
+    assert.ok(timingArticle?.includes(`data-metric-chart="${timing.id}"`),"the paired Uptime metric renders its own inline chart");
+    assert.match(timingArticle, /<p[^>]*>123 ms\b/, "authenticated paired Uptime event timings fill the chart");
     const savedPoints=(await fixture.db.prepare("SELECT * FROM metric_points WHERE metric_id=? ORDER BY bucket").bind(timing.id).all()).results;
+    assert.deepEqual(savedPoints.map(({bucket,value_sum,samples})=>[bucket,value_sum,samples]),[[event.observedAt,123,1]]);
     assert.equal((await send({...event,id:"synthetic-lamp-48",observedAt:minute,webhookContext:{}})).status,202);
     assert.deepEqual((await fixture.db.prepare("SELECT * FROM metric_points WHERE metric_id=? ORDER BY bucket").bind(timing.id).all()).results,savedPoints,"Uptime events with no timing fabricate no sample");
     await auditPublicCharts(publicOrigin);

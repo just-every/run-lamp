@@ -14,7 +14,7 @@ export function agree(left: ObjectValue, right: ObjectValue, fields: readonly st
 export const accessFields = ["private", "password_enabled", "sso_enabled", "audience_ids", "published", "draft", "should_publish", "access_mode"] as const;
 export const noticeFacts = ["id", "type", "subject", "state", "began_at", "ended_at", "begins_at", "ends_at", "created_at", "updated_at", "components", "component_ids", ...accessFields] as const;
 
-export async function readSorryFiles(files: SavedFile[], pageId?: string, capturePublicUrl?: string, inactive = false) {
+async function openSorryFiles(files: SavedFile[], pageId?: string, capturePublicUrl?: string) {
   if (!files.length || files.length > sorryLimits.files) throw new Error("Choose between 1 and 200 saved Sorry response files.");
   const bytes = files.reduce((sum, file) => sum + new TextEncoder().encode(file.text).length, 0);
   if (bytes > sorryLimits.maxBytes) throw new Error("Saved Sorry responses exceed the 8 MiB limit.");
@@ -53,7 +53,7 @@ export async function readSorryFiles(files: SavedFile[], pageId?: string, captur
 
   function collection(stem: string, resource: string, perPage?: number): SavedRow[] {
     const rows: SavedRow[] = [];
-    let total: number | undefined;
+    let total: number | undefined, pages: number | undefined;
     for (let number = 1; number <= sorryLimits.pages; number++) {
       const name = `sorry-${stem}${number === 1 ? "" : `-${number}`}.json`;
       const entry = envelopes.get(name);
@@ -73,11 +73,13 @@ export async function readSorryFiles(files: SavedFile[], pageId?: string, captur
       } else if (entry.value.pagination != null) {
         const pagination = object(entry.value.pagination);
         if (pagination.current !== number || !Number.isSafeInteger(pagination.pages) || Number(pagination.pages) < number || !Number.isSafeInteger(pagination.per_page) || Number(pagination.per_page) < list.length || !Number.isSafeInteger(pagination.count)) throw new Error("Sorry authenticated pagination is inconsistent.");
-        if (total !== undefined && total !== pagination.count) throw new Error("Sorry authenticated pagination changed while being captured.");
+        if (total !== undefined && (total !== pagination.count || pages !== pagination.pages)) throw new Error("Sorry authenticated pagination changed while being captured.");
         total = Number(pagination.count);
-        next = number < Number(pagination.pages);
+        pages = Number(pagination.pages);
+        next = number < pages;
         if (pagination.next !== (next ? number + 1 : null) || next && !list.length || !next && total !== rows.length) throw new Error("Sorry authenticated pagination is incomplete.");
       } else {
+        if (pages !== undefined) throw new Error("Sorry authenticated pagination is incomplete.");
         if (entry.value.count !== list.length) throw new Error("Sorry authenticated response count does not match its records.");
         if (perPage && list.length > perPage) throw new Error("Sorry subscribers exceed the documented page size.");
         next = Boolean(perPage && list.length === perPage);
@@ -87,6 +89,33 @@ export async function readSorryFiles(files: SavedFile[], pageId?: string, captur
     throw new Error("Sorry collection exceeds 50 pages; nothing was truncated.");
   }
   const components = collection("components", "components").map(({ raw, origin }) => ({ raw: componentSchema.parse(raw), origin }));
+  function checkPage(value: unknown): void {
+    if (Array.isArray(value)) { value.forEach(checkPage); return; }
+    if (!value || typeof value !== "object") return;
+    const raw = value as ObjectValue;
+    if (raw.page_id != null && String(raw.page_id) !== page.id) throw new Error("A Sorry record belongs to another page.");
+    Object.values(raw).forEach(checkPage);
+  }
+  function finish(collections: SavedRow[][] = [], extra: SavedRow[] = []) {
+    if ([...envelopes.keys()].some((name) => !used.has(name))) throw new Error("A Sorry response is extraneous, duplicated, orphaned or follows a completed pagination chain.");
+    for (const rows of [components, ...collections]) {
+      if (new Set(rows.map(({ raw }) => raw.id)).size !== rows.length) throw new Error("Sorry collection repeats source identities across pages.");
+      for (const { raw } of rows) checkPage(raw);
+    }
+    for (const { raw } of extra) checkPage(raw);
+  }
+  return { envelopes, artifacts, count, used, collection, finish, isPublic, page, sourceUrl, components };
+}
+
+/** The local comparison receives only the page and the component chain. */
+export async function readSorryComponentFiles(files: SavedFile[]) {
+  const { isPublic, page, components, finish } = await openSorryFiles(files);
+  finish();
+  return { isPublic, page, components };
+}
+
+export async function readSorryFiles(files: SavedFile[], pageId?: string, capturePublicUrl?: string, inactive = false) {
+  const { envelopes, artifacts, count, used, collection, finish, isPublic, page, sourceUrl, components } = await openSorryFiles(files, pageId, capturePublicUrl);
   const notices = collection("notices", "notices").map(({ raw, origin }) => ({ raw: noticeSchema.parse(raw), origin }));
   const subscribers = isPublic ? [] : collection("subscribers", "subscribers", 500).map(({ raw, origin }) => ({ raw: (inactive ? inactiveSubscriberSchema : subscriberSchema).parse(raw), origin }));
   function templates(stem: "notice" | "update") {
@@ -132,16 +161,7 @@ export async function readSorryFiles(files: SavedFile[], pageId?: string, captur
     if (separate && raw.updates && !equal(raw.updates, parsed.map(({ raw: update }) => update))) throw new Error("Sorry detail and separate update history disagree.");
     updates.set(raw.id, parsed);
   }
-  if ([...envelopes.keys()].some((name) => !used.has(name))) throw new Error("A Sorry response is extraneous, duplicated, orphaned or follows a completed pagination chain.");
-  for (const rows of [components, notices, subscribers, noticeTemplates, updateTemplates]) if (new Set(rows.map(({ raw }) => raw.id)).size !== rows.length) throw new Error("Sorry collection repeats source identities across pages.");
-  function checkPage(value: unknown): void {
-    if (Array.isArray(value)) { value.forEach(checkPage); return; }
-    if (!value || typeof value !== "object") return;
-    const raw = value as ObjectValue;
-    if (raw.page_id != null && String(raw.page_id) !== page.id) throw new Error("A Sorry record belongs to another page.");
-    Object.values(raw).forEach(checkPage);
-  }
-  for (const { raw } of [...components, ...notices, ...subscribers, ...noticeTemplates, ...updateTemplates, ...details.values(), ...[...updates.values()].flat()]) checkPage(raw);
+  finish([notices, subscribers, noticeTemplates, updateTemplates], [...details.values(), ...[...updates.values()].flat()]);
   for (const rows of [noticeTemplates, updateTemplates]) for (const { raw } of rows) {
     if (raw.component_id != null && !components.some(component => component.raw.id === raw.component_id)) throw new Error(`Sorry template ${raw.name} has a collection-page scope outside the selected page; no scope was broadened.`);
   }

@@ -1,3 +1,4 @@
+import { checkPreflightRoles } from './helpers/sorry-preflight.mjs';
 import prepare from '../agent-conformance/fixtures.mjs';
 import { preferenceFixture } from './helpers/sorry-inactive-flow.mjs';
 import { sorryPreferences, changedPreferences } from './helpers/sorry-preferences.mjs';
@@ -223,6 +224,7 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
   for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {
     assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
   }
+  await checkPreflightRoles(j);
   await approvedPreferences(t);
   await changedPreferences(t, pairBusiness);
   await sorryPreferences(t, pairBusiness);

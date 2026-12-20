@@ -180,6 +180,8 @@ export async function automationRulesBrowserFlow({ origin, publicOrigin, cookie,
     await rules.getByText("Automatic change undone. Earlier publications and history are retained.",{exact:true}).waitFor();
     const afterUndo=(await api("/api/app/intake/rule-runs")).body.runs.find(row=>row.id===undoRun.id);
     assert.ok(afterUndo.undoneAt&&afterUndo.undoneByOperatorId);
+    // The success message follows the POST. The active list refreshes separately.
+    await undoButton.waitFor({state:"detached"});
     assert.equal(await undoButton.count(),0,"the ended change is no longer offered for Undo");
     await page.goto(`${origin}/app/incidents/${undoRun.incidentId}`);await operatorHydrated(page);
     await page.getByRole("button",{name:"Notes",exact:true}).click();

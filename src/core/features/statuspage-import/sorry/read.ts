@@ -6,7 +6,7 @@ import { exclusions, subscriberChoices } from "./subscribers.ts";
 import { normalizeSorryComponents } from "./groups.ts";
 import { retainedSorry, sorrySubscriberChannels } from "./json.ts";
 import { normalizeSorryNotice } from "./notices.ts";
-import { accessFields, agree, readSorryFiles } from "./saved.ts";
+import { accessFields, agree, readSorryComponentFiles, readSorryFiles } from "./saved.ts";
 import { SorryReadError } from "./errors.ts";
 import { noticeSchema, publicUrl, updateSchema, type ObjectValue, type SorryField } from "./schema.ts";
 
@@ -16,6 +16,10 @@ function restricted(value: unknown): boolean {
   const raw = value as ObjectValue;
   if (raw.private === true || raw.password_enabled === true || raw.sso_enabled === true || raw.published === false || raw.draft === true || raw.access_mode && !["public", "unrestricted"].includes(String(raw.access_mode)) || ["audiences", "audience_ids", "allowed_ips", "ip_allowlist"].some((field) => Array.isArray(raw[field]) ? (raw[field] as unknown[]).length > 0 : Boolean(raw[field]))) return true;
   return Object.values(raw).some(restricted);
+}
+
+function assertUnrestricted(value: unknown) {
+  if (restricted(value)) throw new SorryReadError("restricted", "Private, unpublished, password-protected or audience-scoped Sorry history cannot become a public Lamp page.");
 }
 
 export interface SorryRead extends ReadSource {
@@ -28,6 +32,25 @@ export interface SorryRead extends ReadSource {
 }
 export interface SorryReadOptions { subscriberMode?: 'inactive' | 'live'; pageId?: string; publicAccessAcknowledged?: boolean; publicUrl?: string }
 
+function sourceRecord(kind: string, sourceId: string, raw: unknown, origin: SourceArtifact): SourceRecord {
+  const payload = retainedSorry(raw);
+  return { namespace: "sorry", kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } };
+}
+
+function componentData(saved: Awaited<ReturnType<typeof readSorryComponentFiles>>, accounting: Accounting[]) {
+  assertUnrestricted(saved.page);
+  for (const { raw } of saved.components) assertUnrestricted(raw);
+  const { groups, components } = normalizeSorryComponents(saved.components.map(({ raw }) => raw), accounting);
+  const groupIds = new Set(groups.map(group => group.id));
+  const records = saved.components.map(({ raw, origin }) => sourceRecord(groupIds.has(raw.id) ? "group" : "component", raw.id, raw, origin));
+  return { groups, components, records };
+}
+
+export async function readSorryComponentSnapshot(files: SavedFile[]) {
+  const saved = await readSorryComponentFiles(files);
+  return { isPublic: saved.isPublic, pageId: saved.page.id, records: componentData(saved, []).records };
+}
+
 /** Public snapshots have no subscriber authority. Both modes require owner
  * confirmation of unrestricted publication; authentication never implies it. */
 export async function readSorryResponses(files: SavedFile[], options: SorryReadOptions = {}): Promise<SorryRead> {
@@ -35,11 +58,11 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
   const saved = await readSorryFiles(files, options.pageId, options.publicUrl, inactive);
   if (inactive && saved.isPublic) throw new SorryReadError("invalid", "Public captures have no subscriber authority.");
   if (!options.publicAccessAcknowledged) throw new SorryReadError("invalid", "Confirm that this Sorry page and all supplied history are published and unrestricted, without private access or visitor SSO.");
-  if (restricted(saved.page) || [...saved.components, ...saved.notices, ...saved.details.values()].some(({ raw }) => restricted(raw)) || [...saved.updates.values()].flat().some(({ raw }) => restricted(raw))) throw new SorryReadError("restricted", "Private, unpublished, password-protected or audience-scoped Sorry history cannot become a public Lamp page.");
-  const records: SourceRecord[] = [], accounting: Accounting[] = [];
-  const origins = new Map<string, SourceArtifact>();
+  for (const { raw } of [...saved.notices, ...saved.details.values(), ...[...saved.updates.values()].flat()]) assertUnrestricted(raw);
+  const accounting: Accounting[] = [];
+  const { groups, components: normalizedComponents, records } = componentData(saved, accounting);
+  const origins = new Map(records.map(({ kind, sourceId }, i) => [`${kind}:${sourceId}`, saved.components[i].origin]));
   const publicAddresses: Record<string, string[]> = {};
-  const { groups, components: normalizedComponents } = normalizeSorryComponents(saved.components.map(({ raw }) => raw), accounting);
   const data: SourceData = { groups, components: normalizedComponents, incidents: [], maintenance: [], subscribers: [], sorryTemplates: [], sharedComponentPositions: true };
   if (inactive) data.inactiveSorryPage = saved.page.id;
   const components = new Set(data.components.map((row) => row.id));
@@ -47,12 +70,8 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
   const leaves = (id: string): string[] => components.has(id) ? [id] : (children.get(id) ?? []).flatMap(leaves);
   const componentScope = new Map(saved.components.map(({ raw }) => [raw.id, leaves(raw.id)]));
   function add(kind: string, sourceId: string, raw: unknown, origin: SourceArtifact) {
-    const payload = retainedSorry(raw);
-    records.push({ namespace: "sorry", kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
+    records.push(sourceRecord(kind, sourceId, raw, origin));
     origins.set(`${kind}:${sourceId}`, origin);
-  }
-  for (const { raw, origin } of saved.components) {
-    add(data.groups.some((group) => group.id === raw.id) ? "group" : "component", raw.id, raw, origin);
   }
   for (const [kind, rows] of [["notice", saved.noticeTemplates], ["update", saved.updateTemplates]] as const) {
     for (const { raw, origin } of rows) {

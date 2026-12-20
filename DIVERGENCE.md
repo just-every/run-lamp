@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Public Sorry import check — 20 December 2026 UTC
+
+For MOVE-013, owners and admins need to know when a saved public import
+cannot support subscriber-only review before they collect private files.
+They can check the installation read-only and compare the original public
+components with saved management components offline. Neither check replaces
+the review or changes who can stage preferences.
+
 ## Subscriber-only Sorry batches — 20 December 2026 UTC
 
 After a public Sorry import, the owner needs to preserve email choices

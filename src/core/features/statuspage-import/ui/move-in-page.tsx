@@ -1,3 +1,4 @@
+import { SorryPreflightPanel } from "./sorry-preflight";
 import { SubscriberBreakdown } from "./subscriber-breakdown";
 import { rememberCutover, clearCutover } from "./cutover-draft";
 import { AccountHelp, PageFinder, SavedResponsesHelp } from "./source-help";
@@ -172,6 +173,7 @@ export function MoveInPage() {
     <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications. {source === "statuspage" ? "Email, SMS and webhook subscriptions keep their source status. The move sends nothing." : source === "sorry" ? "Public captures supply history only. For saved authenticated responses, choose how to import email preferences below." : "Email subscribers come across subscribed, as they were, and are sent nothing by the move."}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
     <section className="data-card"><form className="move-in-form" onSubmit={dryRun}>
       <label className="form-label">Source<select value={source} disabled={busy || !hydrated} onChange={event => { detectionApplied.current = true; setSource(event.target.value as typeof source); setPreview(null); setResult(null); setFiles([]); setPageId(""); setInactive(false); setPublicUrl(""); setApiKey(""); setAcknowledged(false); setPublicAccessAcknowledged(false); setError(null); clearCutover(); }}><option value="statuspage">Statuspage</option><option value="betterstack">Better Stack</option><option value="instatus">Instatus</option><option value="sorry">Sorry</option></select></label>
+      {source === "sorry" && <SorryPreflightPanel key={String(busy)} busy={busy} />}
       <fieldset><legend>From your {sourceLabel} account</legend><AccountHelp source={source} />
         {source === "betterstack" || source === "instatus" || source === "sorry" ? <>
           <label className="form-label">{source === "instatus" ? "API key" : "API token"}<input type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value.trim())} /></label>

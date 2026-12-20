@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -13,6 +13,60 @@ import { importedRecordInventory, notificationInventory, publicAliasInventory, m
 const root = resolve('tests/fixtures/sorry/generated');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const load = async mode => Promise.all((await readdir(join(root, mode))).sort().map(async name => ({ name, text: await readFile(join(root, mode, name), 'utf8') })));
+
+async function compareSavedComponents(directory) {
+  const published = join(directory, 'public'), management = join(directory, 'authenticated');
+  const compare = status => {
+    const result = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/sorry-compare.mjs', published, management], { encoding: 'utf8', timeout: 15_000 });
+    assert.equal(result.status, status, result.stderr);
+    assert.doesNotMatch(result.stdout + result.stderr, /synthetic-lamp|example\.invalid|900719925474099|[a-f0-9]{64}|lamp-sorry-generated/i);
+    return JSON.parse(result.stdout);
+  };
+  const statusFile = join(published, 'sorry-status.json');
+  const status = JSON.parse(await readFile(statusFile, 'utf8'));
+  assert.equal(compare(2).code, 'explicit_page_id_required');
+  status.page.id = 'synthetic-lamp-other';
+  await writeFile(statusFile, JSON.stringify(status));
+  assert.equal(compare(1).code, 'page_mismatch');
+  status.page.id = JSON.parse(await readFile(join(management, 'sorry-page.json'), 'utf8')).response.id;
+  await writeFile(statusFile, JSON.stringify(status));
+
+  // A subscriber path cannot even be read as a file. Only the component
+  // chain matters. The public navigation and uptime display have no management counterpart.
+  const subscriber = join(management, 'sorry-subscribers.json');
+  await rm(subscriber);
+  await mkdir(subscriber);
+  const pages = await Promise.all(['', '-2', '-3'].map(async suffix =>
+    JSON.parse(await readFile(join(published, 'sorry-components' + suffix + '.json'), 'utf8'))));
+  const rows = pages.flatMap(page => page.components);
+  assert.equal(compare(0).unchanged, rows.length);
+  const first = join(published, 'sorry-components.json');
+  const original = structuredClone(pages[0]);
+  rows[0].links.children.count++;
+  rows[1].links.settings = { enabled: true };
+  rows[4].metrics_summary.percentage_uptime.private_setting = false;
+  rows[5].future = { links: null };
+  rows[6].state = rows[6].state === 'operational' ? 'degraded' : 'operational';
+  await writeFile(first, JSON.stringify(pages[0]));
+  assert.equal(compare(1).changed, 5);
+  await writeFile(first, JSON.stringify(original));
+  rows.splice(0, original.components.length, ...original.components);
+  const last = join(published, 'sorry-components-3.json');
+  rows.at(-1).id = JSON.rawJSON('9007199254740992');
+  await writeFile(last, JSON.stringify(pages.at(-1)));
+  const save = () => writeFile(join(management, 'sorry-components.json'), JSON.stringify({
+    count: rows.length, response: rows.map(row => Object.fromEntries(Object.entries(row).reverse())).reverse(),
+  }));
+  await save();
+  assert.equal(compare(0).unchanged, rows.length);
+  rows[0].description = 'synthetic-lamp changed parent';
+  rows.at(-1).id = JSON.rawJSON('9007199254740993');
+  await save();
+  const { changed, publicOnly, managementOnly } = compare(1);
+  assert.deepEqual([changed, publicOnly, managementOnly], [1, 1, 1]);
+  await rm(last);
+  assert.equal(compare(2).code, 'invalid_public_capture');
+}
 
 test('documented Sorry generator reproduces all bytes and hashes without provider reads', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-sorry-generated-'));
@@ -36,6 +90,7 @@ test('documented Sorry generator reproduces all bytes and hashes without provide
     const actual = await walk(join(directory, 'first'));
     assert.deepEqual(actual, await walk(join(directory, 'second')));
     assert.deepEqual(actual, await walk(root), 'committed fixture bytes are exactly reproducible');
+    await compareSavedComponents(join(directory, 'first'));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

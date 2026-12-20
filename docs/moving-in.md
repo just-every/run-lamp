@@ -606,8 +606,61 @@ Start with a completed public Sorry import on this Business installation.
 Its current plan body must still be available, with an explicit page ID in
 `sorry-status.json` and no pending import. The authenticated page ID and
 the complete component and group records must agree with the public source.
-Envelope paths may differ. Lamp checks native values, revisions, ownership
+Envelope paths may differ. The public API adds child navigation
+(`links.children`) and an uptime display (`metrics_summary`, sometimes null).
+Lamp derives hierarchy from `parent_id`. It checks the child link and count
+against those rows. The summary supplies no native history or subscriber
+choices. Only these documented public additions may be absent from management.
+Shared fields, extra settings and nested metadata must agree. The comparison
+leaves original bytes, hashes and ownership evidence intact.
+
+Lamp checks native values, revisions, ownership
 and import markers. A matching name or number of components is insufficient.
+
+#### Check the public import first
+
+Before collecting subscriber files, choose **Settings → Move in → Sorry →
+Check public import**. Owners and admins can also use the same native session
+for `GET /api/operator/import/preferences-preflight` with no parameters or body.
+The response is private and marked `no-store`. The check uses the saved import
+settings and does not open the Business import door or repair the import.
+
+* **Blocked** means a required check failed. Check installation configuration
+  (`installation`), saved settings and the Sorry destination (`settings`,
+  `binding`), pending work (`pending`), the completed import and its history
+  (`head`, `job`), retained plan bytes (`body`), the explicit public page ID
+  (`page`), or ownership and local edits (`provenance`, `native`). A legacy
+  history entry alone is insufficient.
+* **Unknown** means Lamp could not verify a consistent result. Wait to collect
+  files and check again on the original installation.
+* **Ready for input** (`ready_for_input`) gives group and leaf component counts.
+  The public records passed at the time of this read. Management parity stays
+  `unknown`. The check grants no authority, establishes no consent and stages
+  nothing.
+
+If you have the original public capture and saved management page and
+component responses, compare them locally from the installed source tree.
+
+```sh
+node --experimental-strip-types scripts/sorry-compare.mjs PUBLIC_DIR MANAGEMENT_DIR
+```
+
+Use the directory containing `sorry-status.json` first and the one containing
+`sorry-page.json` second. Each needs its own `sorry-components.json` and all
+numbered continuation pages. The command reads only those resources, with no
+network or upload. It returns a code and aggregate counts. Exit 0 means both
+page IDs and every retained group and component match. Exit 1 means a difference,
+including extra fields or different timestamps on the same IDs. Exit 2 means
+the inputs could not be verified. Without the original capture, a comparison
+cannot establish parity with the installed import. A fresh public capture can
+differ from it.
+
+#### Review and stage separately
+
+The following review rechecks the installed import and actual management
+records. It still needs complete history, subscriber pages, choices and
+exclusions, local opt-outs and erasure checks. The local comparison cannot
+approve a batch or predict whether it fits one transaction.
 
 1. As a signed-in owner or admin, use the existing operator upload API.
    Send same-origin JSON POSTs with `X-Import-Source: sorry`. Upload the

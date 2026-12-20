@@ -1,3 +1,4 @@
+import { preflight, checkBaseline } from './sorry-preflight.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -15,6 +16,12 @@ const list = (key, values) => ({ [key]: values, meta: { count: values.length, to
 function sources() {
   const input = capture([...rows, ...Array.from({ length: 24 }, (_, i) => email(100 + i, 'extra-' + i))]);
   const components = JSON.parse(input.files[1].text).response;
+  // Only public rows carry child navigation and an uptime display.
+  for (const row of components) {
+    row.links = { children: { href: '/api/v1/components?filter[parent_id_eq]=' + row.id,
+      count: components.filter(child => child.parent_id === row.id).length } };
+    row.metrics_summary = null;
+  }
   const files = readdirSync(directory).map(name => {
     const value = JSON.parse(readFileSync(directory + '/' + name));
     if (value.page) value.page.id = input.pageId;
@@ -75,6 +82,8 @@ export async function sorryPreferences(t, pairBusiness) {
   };
   const before = await publicState();
   assert.equal(before.statuspage_import_targets.length, 5);
+  assert.equal((await j.json(preflight)).status, 'ready_for_input');
+  assert.deepEqual(await publicState(), before);
   const source = await upload(input);
   const direct = (path, session) => j.raw('/api/operator/import/' + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Import-Source': 'sorry', ...session },
@@ -113,6 +122,10 @@ export async function sorryPreferences(t, pairBusiness) {
   swap.response[1].id = 13;
   swapped.files[1].text = JSON.stringify(swap);
   await call('preferences-review', await upload(swapped), 409);
+  swap.response[1].id = 11;
+  swap.response[1].description = 'Same ID, different record';
+  swapped.files[1].text = JSON.stringify(swap);
+  await call('preferences-review', await upload(swapped), 409);
   const denyStage = async () => {
     const result = await client.tool(stage, { ...args, idempotency_key: randomUUID() }, write);
     assert.equal(errorCode(result), 'preference_batch_unavailable', JSON.stringify(result.message));
@@ -148,6 +161,7 @@ export async function sorryPreferences(t, pairBusiness) {
   await change('INSERT INTO statuspage_import_targets(kind,id,revision) VALUES(?,?,?)', marker.kind, leaf.id, marker.revision);
   const [chunk] = await select('SELECT * FROM ik_door_plan_chunks WHERE plan_id=? AND ordinal=0', plan.planId);
   await change('DELETE FROM ik_door_plan_chunks WHERE plan_id=? AND ordinal=0', plan.planId);
+  assert.equal((await j.json(preflight)).reason, 'body');
   await denyStage();
   await change('INSERT INTO ik_door_plan_chunks(plan_id,ordinal,body) VALUES(?,?,?)', plan.planId, 0, chunk.body);
 
@@ -327,10 +341,10 @@ export async function sorryPreferences(t, pairBusiness) {
 export async function changedPreferences(t, pairBusiness) {
   const { j, send, move, silent, tick, close } = await preferenceFixture();
   t.after(close);
+  assert.equal((await j.json(preflight)).reason, 'installation');
   const client = await pairBusiness(j);
   const { first, input } = sources();
-  const plan = await move.plan(first);
-  await move.apply(plan.planId, plan.fingerprint);
+  await checkBaseline(j, move, first);
   const bytes = Buffer.from(JSON.stringify(input)), hash = createHash('sha256').update(bytes).digest('hex');
   const { uploadId } = await (await send('uploads', {
     name: 'sorry-move-in.json', bundleSha256: hash, totalBytes: bytes.length,
@@ -343,6 +357,7 @@ export async function changedPreferences(t, pairBusiness) {
     await publicAliasInventory(j);
     const state = () => j.db.prepare('SELECT requested_revision,completed_revision,(SELECT count(*) FROM snapshot_builds) builds FROM public_snapshot_work').first();
     const before = await state();
+    assert.equal((await j.json(preflight)).reason, 'native');
     assert.equal((await review()).status, 409);
     assert.equal(errorCode(await client.tool(stage, { batch_id, reviewed_fingerprint, idempotency_key: randomUUID() })), 'preference_batch_unavailable');
     await tick();
@@ -358,5 +373,6 @@ export async function changedPreferences(t, pairBusiness) {
   await j.db.prepare("UPDATE oa_operators SET role='member' WHERE id<>'other'").run();
   assert.equal((await client.tool(stage, { batch_id, reviewed_fingerprint, idempotency_key: randomUUID() })).status, 401);
   assert.equal((await client.tool(reconcile, { batch_id })).status, 401);
+  assert.equal((await j.request(preflight)).status, 401, 'role change invalidated the old session');
   assert.ok([401, 403].includes((await send('preferences-undo', { batch_id, reviewed_fingerprint })).status));
 }

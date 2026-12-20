@@ -1,13 +1,13 @@
-# Lamp 1.11.102
+# Lamp 1.11.103
 
-For an existing public Sorry import, a manager can review saved authenticated responses and authorize an agent to stage only inactive email preferences. Check the original counts, current evidence and reversible rows without exposing addresses. This operation leaves the public page and history alone. Move in still imports the whole source and can replace history, even when you choose inactive email.
+In Settings → Move in, select Sorry and choose Check public import before collecting subscriber files. Owners and admins can see whether Lamp still has the public evidence required for subscriber-only review. The check cannot establish consent or compare management records.
 
-Direct Resend and SendGrid setup now asks for a sender and private key. Fresh local setup keeps email off. The dispatch-only project build installs pinned pnpm under Node 22.20.0.
+Compare saved page and component responses locally with scripts/sorry-compare.mjs. Both responses need an explicit matching page ID. The comparison and subscriber-only review now recognize public child links and uptime summaries that management omits. Review still checks ownership and edits. Staging keeps preferences inactive. Move in still applies the whole source.
 
 ### Updating an existing installation
 
-Keep the original stores, ext/0006 and all earlier migrations. Apply ext/0007_sorry_preferences.sql once before starting this Worker. Keep rer 0.2.251 and frozen dependencies. Existing grants stay unchanged. With the first Business policy catalogue, explicitly authorize lamp:sorry-stage and lamp:sorry-reconcile separately. See docs/moving-in.md for the 30-minute review and native reversal. An earlier local trial may have saved SendGrid. Choose MAIL_PROVIDER none explicitly to keep local mail off.
+Keep the existing stores, bindings, migration history, grants and policies. No new migrations or dependencies are required from v1.11.102. Keep rer 0.2.251. See docs/moving-in.md for the offline comparison and the separate review and staging steps.
 
 ### Putting back
 
-Pause writes and scheduled work. Reverse unchanged preferences on this version with the reviewed batch ID and fingerprint if needed. Keep edited records and erasures. Restore signed v1.11.101 on the same stores with both extension migrations, bindings, keys, policies, approvals and history intact. Leave subscriber operations paused until returning to v1.11.102. Never undo the original public import to reverse a subscriber batch.
+Pause writes and scheduled work. Restore signed v1.11.102 on the same stores. Keep import evidence, existing batches and erasures. Use native batch undo on the original installation to reverse unchanged staged preferences. Leave the public import in place.
