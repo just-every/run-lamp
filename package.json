@@ -1,6 +1,6 @@
 {
   "name": "lamp",
-  "version": "1.11.100",
+  "version": "1.11.101",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.12.4",
@@ -38,6 +38,7 @@
     "rer": "rer",
     "dev:app": "node scripts/dev.mjs",
     "build:app": "node scripts/build.mjs",
+    "check:delivery": "node scripts/delivery/import-source.mjs",
     "verify:app": "node scripts/verification/run.mjs",
     "setup:cloudflare": "node scripts/setup.mjs",
     "deploy:cloudflare": "node scripts/deploy.mjs",

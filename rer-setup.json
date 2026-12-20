@@ -18,7 +18,7 @@
     {
       "id": "mail",
       "label": "Online mail settings",
-      "help": "Choose a mail provider for online hosting, or deliberately turn email off. With email off, the deployment owner uses rer signin from the original checkout with its deployment record and Cloudflare credentials; email links, invitations and email alerts are unavailable."
+      "help": "Hosted imports require mail. Use assigned mail settings or choose a provider. A direct deployment can also turn email off. With email off, the deployment owner uses rer signin from the original checkout with its deployment record and Cloudflare credentials; email links, invitations and email alerts are unavailable."
     },
     {
       "id": "sms",
@@ -76,7 +76,8 @@
       "kind": "email",
       "required": true,
       "group": "owner",
-      "businessField": "owner_email"
+      "businessField": "owner_email",
+      "prefill": "account-email"
     },
     {
       "name": "OWNER_DISPLAY_NAME",
@@ -135,7 +136,7 @@
         },
         {
           "value": "none",
-          "label": "Email off"
+          "label": "Email off (direct deployment only)"
         }
       ]
     },
@@ -366,10 +367,12 @@
     {
       "name": "TWILIO_ACCOUNT_SID",
       "label": "Twilio account ID",
-      "kind": "text",
+      "kind": "secret",
       "required": false,
       "group": "sms",
-      "help": "Account identifier for your registered Twilio sender."
+      "help": "Account identifier for your registered Twilio sender.",
+      "input": "entered",
+      "ownerVisible": true
     },
     {
       "name": "TWILIO_AUTH_TOKEN",
@@ -384,18 +387,94 @@
     {
       "name": "TWILIO_FROM_NUMBER",
       "label": "Twilio sending number",
-      "kind": "text",
+      "kind": "secret",
       "required": false,
       "group": "sms",
-      "help": "Registered E.164 sending number, used without a Messaging Service."
+      "help": "Registered E.164 sending number, used without a Messaging Service.",
+      "input": "entered",
+      "ownerVisible": true
     },
     {
       "name": "TWILIO_MESSAGING_SERVICE",
       "label": "Twilio Messaging Service",
-      "kind": "text",
+      "kind": "secret",
       "required": false,
       "group": "sms",
-      "help": "Optional Messaging Service identifier used instead of the sending number."
+      "help": "Optional Messaging Service identifier used instead of the sending number.",
+      "input": "entered",
+      "ownerVisible": true
+    },
+    {
+      "name": "RESEND_WEBHOOK_SECRET",
+      "label": "Resend webhook secret",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "INSTALLATION_KEY_PREVIOUS",
+      "label": "Previous installation encryption key",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "SLACK_SIGNING_SECRET",
+      "label": "Slack signing secret",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "SLACK_CLIENT_ID",
+      "label": "Slack client ID",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "SLACK_CLIENT_SECRET",
+      "label": "Slack client secret",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "MAIL_SECONDARY_API_KEY",
+      "label": "Secondary mail provider API key",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "MAILGUN_WEBHOOK_SIGNING_KEY",
+      "label": "Mailgun webhook signing key",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "POSTMARK_WEBHOOK_SECRET",
+      "label": "Postmark webhook secret",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
+    },
+    {
+      "name": "POSTMARK_ACCOUNT_API_KEY",
+      "label": "Postmark account API key",
+      "kind": "secret",
+      "input": "managed",
+      "required": false,
+      "ownerVisible": false
     }
   ],
   "business": {
@@ -411,6 +490,13 @@
     }
   },
   "steps": [
+    {
+      "type": "owner-claim",
+      "mode": "signed",
+      "emailField": "SETUP_OPERATOR_EMAIL",
+      "tokenField": "SETUP_TOKEN",
+      "path": "/auth/owner-claim"
+    },
     {
       "type": "extension",
       "id": "lamp-native-owner"

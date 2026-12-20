@@ -1,5 +1,12 @@
 # DIVERGENCE.md
 
+## First page on project import
+
+An owner who supplies a page and components during import should see them
+after claiming the installation. Only a verified claim can apply these
+answers. A verified retry can finish interrupted setup without replacing
+the owner's edits or granting another session.
+
 ## Private Uptime inventory
 
 An operator who can read alert sources needs to check one source’s

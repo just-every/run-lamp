@@ -30,6 +30,19 @@ SnapshotCache migration `snapshot-cache-v1`, queue consumers and minute schedule
 Credential files, symlinks, undeclared bindings and undeclared public variables
 are refused. Existing migration files and identities are preserved.
 
+## Generic project import
+
+Before publishing, [generate and check the import files](scripts/delivery/README.md#publishing-a-revision-for-generic-import)
+and commit them together. Import reads them at the chosen source revision
+before a build can run. A release artifact alone cannot supply them.
+
+Choose the repository and that revision in Import. Configure the page, owner
+and initial components. The service assigns both hosts. Use the assigned mail
+settings on Managed hosting or configure a verified sender and its private
+provider key on Assisted hosting. The native email-off option is unavailable
+on this hosted path. After publication the service uses the generated setup
+token for the first owner's bootstrap. Keep it private.
+
 ## Publication and remote acceptance
 
 The Run page and local install commands follow the latest published GitHub Release.

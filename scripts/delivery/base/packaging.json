@@ -19,7 +19,7 @@
     }
   },
   "managed": {
-    "workflowRef": "runeditrun/delivery/.github/workflows/trusted-build.yml@86c8b37399c901bffd9a240dbd1148a65ec83b34",
+    "workflowRef": "runeditrun/delivery/.github/workflows/trusted-build.yml@f50b72a5fdaaed2fac2fc615716b3f1d3c62b47a",
     "artifactFile": "lamp-worker-artifact.json",
     "buildProfile": "project",
     "verificationProfiles": [
@@ -84,7 +84,12 @@
         "IDENTITY_PROVIDER",
         "MAIL_FROM",
         "MAIL_RELAY_URL",
-        "MAIL_DKIM_SELECTOR"
+        "MAIL_DKIM_SELECTOR",
+        "MAIL_SECONDARY_PROVIDER",
+        "MAILGUN_REGION",
+        "SES_REGION",
+        "SES_CONFIGURATION_SET",
+        "SES_EVENT_TOPIC_ARN"
       ],
       "secretNames": [
         "SETUP_TOKEN",
@@ -96,12 +101,17 @@
       "optionalSecretNames": [
         "RESEND_WEBHOOK_SECRET",
         "AI_PROVIDER_API_KEY",
-        "RER_MAIL_RELAY_SECRET",
-        "RER_BUSINESS_TRUST",
         "AUTH_PROVIDERS",
         "OIDC_TRANSACTION_SECRET",
         "MAIL_API_KEY",
         "MAIL_PROVIDER_API_KEY",
+        "SLACK_SIGNING_SECRET",
+        "SLACK_CLIENT_ID",
+        "SLACK_CLIENT_SECRET",
+        "MAIL_SECONDARY_API_KEY",
+        "MAILGUN_WEBHOOK_SIGNING_KEY",
+        "POSTMARK_WEBHOOK_SECRET",
+        "POSTMARK_ACCOUNT_API_KEY",
         "TWILIO_ACCOUNT_SID",
         "TWILIO_AUTH_TOKEN",
         "TWILIO_FROM_NUMBER",

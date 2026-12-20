@@ -9,6 +9,7 @@ import { identitySettingsPage } from './identity-settings-page';
 import { ownerClaimConfig } from './claim';
 import { hostedOwnerSignInReturn } from './owner-signin-return';
 import { ownerProfileResponse } from './owner-profile-http';
+import { importedBootstrap } from '../../features/setup/imported-page';
 import { finishInstallerFirstRun } from '../../features/setup/installer-first-run';
 import { createSetupRepository } from '../../features/setup/repository';
 import { openDoorAtFirstClaim } from '../../features/statuspage-import/door-claim';
@@ -55,13 +56,14 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
         claimOwner:token=>claim(new Request(config.origin+'/auth/owner-claim',{method:'POST',headers:{Host:new URL(config.origin).host,Origin:config.origin,'Content-Type':'application/json'},body:JSON.stringify({token})}))}).handle(request);
       response = dependency ?? await claim(request) ?? await createSignInHandler(publicAuth,{
         setup:async()=> env.SETUP_TOKEN&&!await services.operators.initialized()?{instructions:'Use the setup token from your installation to claim the first owner.'}:null,
-      })(request) ?? await createAuthHandler(publicAuth)(request) ?? new Response('Not found',{status:404});
+      })(request) ?? await createAuthHandler(url.pathname === '/auth/bootstrap' ? importedBootstrap(publicAuth, env) : publicAuth)(request) ?? new Response('Not found',{status:404});
     }
     if (request.method === 'POST') {
       const startedSession = response.status === 303 && response.headers.has('Set-Cookie');
       const resume = request.headers.get('X-Lamp-Resume-First-Run') === '1';
       // Base checks the installation token before returning already_initialized.
-      // Only an explicit installer retry resumes on that response. It never issues a second session.
+      // Generic imports have no separate installer to resume publication.
+      // A verified retry can finish pending answers without a second session.
       const bootstrap = url.pathname === '/auth/bootstrap';
       const claim = url.pathname === '/auth/owner-claim';
       if (startedSession && (bootstrap || claim)) {
@@ -80,7 +82,8 @@ async function authResponseInternal(request:Request,env:AppBindings,services:App
           // the owner retains access while the installer or scheduler retries.
           console.warn('Lamp could not publish the first status page at owner sign-in. Publication can be retried.');
         }
-      } else if (resume && response.status === 409 && (bootstrap || (trust && env.SETUP_TOKEN))) {
+      } else if (response.status === 409 && (resume || (bootstrap && env.LAMP_PAGE_NAME !== undefined))
+        && (bootstrap || (trust && env.SETUP_TOKEN))) {
         const code = (await response.clone().json() as { error?: string }).error;
         if (bootstrap && code === 'already_initialized') {
           await finishInstallerFirstRun(env.DB, services.overview);

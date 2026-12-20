@@ -19,7 +19,7 @@
     }
   },
   "managed": {
-    "workflowRef": "runeditrun/delivery/.github/workflows/trusted-build.yml@86c8b37399c901bffd9a240dbd1148a65ec83b34",
+    "workflowRef": "runeditrun/delivery/.github/workflows/trusted-build.yml@f50b72a5fdaaed2fac2fc615716b3f1d3c62b47a",
     "artifactFile": "lamp-worker-artifact.json",
     "buildProfile": "project",
     "verificationProfiles": [
@@ -69,6 +69,8 @@
         "LAMP_APP_HOST",
         "MAIL_FROM_ADDRESS",
         "MAIL_PROVIDER",
+        "MAIL_RECIPIENTS",
+        "MAIL_SUBSCRIBE_SITE_KEY",
         "LAMP_RESOURCE_PREFIX",
         "SENDGRID_WEBHOOK_PUBLIC_KEY",
         "AI_PROVIDER_URL",
@@ -99,8 +101,6 @@
       "optionalSecretNames": [
         "RESEND_WEBHOOK_SECRET",
         "AI_PROVIDER_API_KEY",
-        "RER_MAIL_RELAY_SECRET",
-        "RER_BUSINESS_TRUST",
         "AUTH_PROVIDERS",
         "OIDC_TRANSACTION_SECRET",
         "MAIL_API_KEY",

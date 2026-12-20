@@ -1,13 +1,11 @@
-# Lamp 1.11.100
+# Lamp 1.11.101
 
-A Viewer’s agent can now read private Uptime mappings with explicit `lamp:read` consent and native access to `GET /api/app/intake/sources`. In the first policy catalogue, call `lamp.alerts.list_uptime_mappings` with one exact `source_id`. Pass each `next_cursor` back as `cursor` until null. Restart on a revision conflict. Keep monitor and component IDs private.
+Import Lamp from this repository at v1.11.101. Enter the owner, page details and first components. Hosted projects need mail configured. Use the assigned mail settings or a verified sender and private provider key. After the owner claim, open the public page and check the components.
 
 ### Updating an existing installation
 
-Publish-only clients need explicit consent for `lamp:read` and a token with that scope to list mappings. Clients with both scopes can continue. Check `tools/list` again. No grants change automatically. Reads follow the company’s standard policy. Connecting, editing and replacing still require an owner or admin with `lamp:publish` under the live policy. Never send a single page as a full replacement.
-
-Keep rer 0.2.251 and the frozen dependencies. No migration is needed from v1.11.99.
+Existing installations can keep their current setup. The import files serve new projects. Keep the built-in installation on its own release path. No migration, rer update or new agent consent is needed.
 
 ### Putting back
 
-Pause mapping work and restore signed v1.11.99 on the same stores. Keep all sources, mappings, credentials, ledgers, policies, revocations, approvals, audit and drafts. Leave held decisions in place. Refresh tool discovery and restart pagination. Listing again requires an owner or admin with `lamp:publish`. Stop read-only inventory clients on that version.
+Pause setup and writes. Restore signed v1.11.100 on the same stores with the same bindings and keys. Keep the owner, page, components, mappings and history. That version cannot start a generic import or finish interrupted setup. Resume those operations on v1.11.101.

@@ -1,5 +1,18 @@
+import { stageFirstRunStatement } from '../../../../management/integration/first-run';
+import { setupPageSettingsStatement } from './page-statement';
+
 export function createSetupRepository(db: D1Database) {
   return {
+    async initializeImportedPage(
+      page: Parameters<typeof setupPageSettingsStatement>[0],
+      layout: Parameters<typeof stageFirstRunStatement>[0],
+    ) {
+      if (await db.prepare("SELECT 1 FROM page_settings WHERE id='default'").first()) return;
+      await db.batch([
+        db.prepare(setupPageSettingsStatement(page)),
+        db.prepare(stageFirstRunStatement(layout)),
+      ]);
+    },
     async pendingFirstRun() {
       return db.prepare(`SELECT a.evidence_key AS layout, o.id AS ownerId
         FROM setup_readiness a CROSS JOIN lamp_sign_in_owner o
