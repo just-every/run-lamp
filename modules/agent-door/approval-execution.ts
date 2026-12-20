@@ -36,7 +36,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     let principal = await livePrincipal(rt, savedPrincipal({ ...saved.principal, operationId: saved.principal.operationId ?? saved.decision_id, idempotencyKey: saved.key }, saved.door)), state = await policyState(rt)
     const scopes = principal?.scopes ?? []
     if (tool?.authority === 'none') row.authority = 'none'
-    const refusal = policyRefusal(rt, state, tool?.classes)
+    const refusal = policyRefusal(rt, state, usesEffects(state) ? [] : tool?.classes)
     if (saved.principal.consent && state.revoked.consents.includes(saved.principal.consent)) result = { ...result, outcome: 'refused', code: 'consent_revoked' }
     else if (!principal || !tool) result = { ...result, outcome: 'refused', code: 'sponsor_unavailable' }
     else if (saved.principal.scopes.some(scope => !scopes.includes(scope)) || tool.scope && !principal.scopes.includes(tool.scope)) result = { ...result, outcome: 'refused', code: 'insufficient_scope' }
@@ -70,7 +70,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
           const agent = await rt.options.db.prepare('SELECT revoked,sponsor FROM agent_door_agents WHERE id=?').bind(principal.agent.id).first<{ revoked: number; sponsor: string }>()
           if (agent?.revoked || agent && agent.sponsor !== principal.person.id) throw new ToolRefusal('sponsor_unavailable')
           if (saved.principal.scopes.some(scope => !current.scopes.includes(scope)) || tool.scope && !current.scopes.includes(tool.scope)) throw new ToolRefusal('insufficient_scope')
-          const refusal = policyRefusal(rt, state, tool.classes)
+          const refusal = policyRefusal(rt, state, usesEffects(state) ? [] : tool.classes)
           if (refusal) throw new ToolRefusal(refusal.code, undefined, refusal.fields)
           if (state.revision !== saved.revision) throw new ToolRefusal('approval_evidence_changed')
           if (rt.now() >= Date.parse(saved.expires_at)) throw new ToolRefusal('approval_expired')

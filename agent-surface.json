@@ -116,7 +116,7 @@
         "INTAKE-002",
         "AGENT-008"
       ],
-      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Requires a drafting role."
+      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision."
     },
     {
       "name": "lamp.incidents.list",

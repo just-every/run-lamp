@@ -57,7 +57,7 @@ async function ownerFence(rt:Runtime, response:OwnerReview, tool:ToolDefinition,
       !saved.principal.clientId || saved.principal.source !== 'business' || canonical(grant) !== canonical(bound.grant) ||
       saved.approvers.length !== 1 || saved.approvers[0] !== ref || state.revision !== saved.revision ||
       state.seq !== bound.seq || state.effectAdoption?.owner !== owner || !state.effectAdoption.surfaces.includes(bound.surface) ||
-      policyRefusal(rt,state,tool.classes)) return changed()
+      policyRefusal(rt,state,saved.classes.map(item => item.class))) return changed()
   const actBy = Math.min(Date.parse(saved.expires_at),state.expires,decisionDeadline)
   if (!Number.isSafeInteger(actBy) || actBy <= rt.now()) throw new ToolRefusal('approval_expired')
   const member = await rt.options.people.businessMember?.(person)

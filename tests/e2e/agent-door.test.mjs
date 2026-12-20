@@ -13,6 +13,7 @@ import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpe
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
 import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
 import { pairedReach } from './helpers/paired-reach.mjs';
+import { delegatedIncident } from './helpers/incident-delegation.mjs';
 import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
@@ -304,6 +305,7 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
     { source_id: joined.result.structuredContent.source_id, monitor_id: 'orchard-checkout' },
   ]);
   await comparePublishedHistory(j, manager, foreignManager, foreignAccess, [monitorTool, monitorArgs]);
+  await delegatedIncident(other, foreignManager);
   for (const company of [j, other]) {
     assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
   }

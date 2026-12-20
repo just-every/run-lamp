@@ -1,5 +1,56 @@
 # DIVERGENCE.md
 
+## Company-directed incident communication — 20 December 2026 UTC
+
+The company wants its communicator to follow explicit monitor mappings and
+public history through declaration, updates and resolution without a compulsory
+operator handoff. A viewer can follow public history by ID. Untouched intake,
+private wording and pending revisions remain restricted. Only an authorized
+author can edit or publish their own saved draft through this door.
+
+Lamp 1.11.79 refused replacements of unique wording and limited public sends
+to operator publications. For a qualified second-catalogue installation,
+the company now decides whether an edit may lose the last copy. A public
+notice counts as one customer communication. Native review, recovery,
+scheduling and consent still apply. An agent page grant cannot authorize
+subscriber or provider work. A publication that would queue it rolls back.
+A publication receipt proves no subscriber received anything.
+
+This edition changes BASE-AGENT-004.3 for Business bearers bound to a
+specific second-catalogue policy and deployment. The upstream 24-hour
+maximum and adoption skew remain for unbound bearers. The company can
+issue a longer explicit term for qualified work and choose the policy
+expiry independently. This increases the possible exposure of an unrevoked
+grant. Each action requires current authority and both signed deadlines.
+No grant is renewed and no pending approval becomes permission to act.
+
+### Shared changes to reconcile in Base
+
+Keep the original copy revisions and Lamp's operator adapter. Carry these
+receiver fixes upstream together, then compare the local adaptations against
+the next Base copy before retiring them.
+
+- `modules/agent-door/policy/effect-delivery.ts` and
+  `modules/agent-door/receiver-qualification.ts` tied signed choices to one
+  document digest, a 15-minute lease and two permitted claim classes.
+- `modules/agent-door/credentials.ts`, `modules/agent-door/types.ts`,
+  `modules/agent-door/effect-admission.ts` and
+  `modules/agent-access-revocation/index.ts` need consistent expiry and
+  revocation checks through approval and commit.
+- `modules/agent-door/pipeline.ts`, `modules/agent-door/approval-execution.ts`,
+  `modules/agent-door/approvals.ts` and `modules/agent-door/owner-response.ts`
+  must evaluate the actual effects, respect the selected approver and
+  preserve the distinction between read continuation and write replay.
+  `modules/agent-door/audit.ts` must count the effects against daily limits.
+
+The built Worker journey in `tests/e2e/helpers/incident-delegation.mjs`
+exercises the replacement through the existing two-company agent test.
+For rollback, stop agent work, preserve the source revision and a fresh
+backup, then revert the code commits in reverse order. Keep the database,
+policy head, revocations, approvals, audit and public history intact. No
+migration is needed. Use a correction for already published wording.
+Reverting source cannot recover overwritten private wording.
+
 ## Finding a public component’s Uptime monitors
 
 Support needs the current monitor IDs even when names differ and no alert

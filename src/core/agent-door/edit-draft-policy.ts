@@ -23,7 +23,7 @@ export function draftWording(input: DraftInput, incident: IncidentView | null) {
 export async function draftEditEvidence(input: DraftInput, ctx: ToolContext, incident: IncidentView) {
   const wording = draftWording(input, incident);
   const retained = await retainedDraftEdit(ctx.db, incident.id, incident.draft?.id ?? "-", ctx.person.id, wording);
-  if (!retained) throw new ToolRefusal("incident_draft_last_copy_requires_operator");
+  if (!retained) throw new ToolRefusal("incident_draft_not_editable");
   const digest = await evidenceDigest(JSON.stringify([retained.snapshot, wording]));
-  return { wording, digest, guard: retained.guard };
+  return { wording, digest, guard: retained.guard, soleCopy: retained.soleCopy };
 }

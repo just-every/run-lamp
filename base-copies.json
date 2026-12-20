@@ -267,7 +267,16 @@
       "originFiles": [
         "modules/agent-access-revocation/index.ts",
         "modules/agent-access-revocation/schema.sql"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-access-revocation/index.ts": "ef203004d67210d83b7772585179c3db606a2ca6"
+      },
+      "acknowledged": {
+        "modules/agent-access-revocation/index.ts": {
+          "sha256": "57af1f256e113772997caa04465d800629b9503a8d8380c4adf9f3347583f826",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door",
@@ -631,11 +640,61 @@
         "modules/agent-door/wire.ts"
       ],
       "adapted": {
-        "modules/agent-door/operator-people.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
+        "modules/agent-door/operator-people.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/approval-execution.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/approvals.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/audit.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/credentials.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/effect-admission.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/owner-response.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/pipeline.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/policy/effect-delivery.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/receiver-qualification.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/types.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
       },
       "acknowledged": {
         "modules/agent-door/operator-people.ts": {
           "sha256": "03a42eaa24d160649351e412d28230ad1f008a86cb29cd83b0314bcac99b1001",
+          "mode": "100644"
+        },
+        "modules/agent-door/approval-execution.ts": {
+          "sha256": "b1eeb746d2d7047dea7c13e6f8b9ebf5a234dede7df366e6c707e7ef43120430",
+          "mode": "100644"
+        },
+        "modules/agent-door/approvals.ts": {
+          "sha256": "237a1ab6643c7e9f17cd16086513bef96dfb2a715116d5c27e12265ddb6ff615",
+          "mode": "100644"
+        },
+        "modules/agent-door/audit.ts": {
+          "sha256": "621473b98f561199fb23945e7b3f07d4d8d25d498230a698b271843e59aecff2",
+          "mode": "100644"
+        },
+        "modules/agent-door/credentials.ts": {
+          "sha256": "f39d3135fd04035fd99f1a3e45d705c8e7b54aa21f7ed8b41461465f132822cc",
+          "mode": "100644"
+        },
+        "modules/agent-door/effect-admission.ts": {
+          "sha256": "b61e757e737db6221e5a617d2a35f19e5cce1e108f59088e4817def381452070",
+          "mode": "100644"
+        },
+        "modules/agent-door/owner-response.ts": {
+          "sha256": "37d93756d8a7c96b43a446098972d100b435cc6cde65f30da5ef158e402ea07c",
+          "mode": "100644"
+        },
+        "modules/agent-door/pipeline.ts": {
+          "sha256": "fd154455115979ce173003f31501dff1e8fb214dc279c79652ca5eb620c72b85",
+          "mode": "100644"
+        },
+        "modules/agent-door/policy/effect-delivery.ts": {
+          "sha256": "a77f13f27df30314016c2d09b07f621b7d61cabec2c5b263cf433fb87f96fdc3",
+          "mode": "100644"
+        },
+        "modules/agent-door/receiver-qualification.ts": {
+          "sha256": "681968f39f1a7843a3274c78418173663da84a1d1f07df2e69f695b26b1be9ec",
+          "mode": "100644"
+        },
+        "modules/agent-door/types.ts": {
+          "sha256": "9a1f70344c6449c7626e067fcf74441f6c8442f3c0f9fda68fc5f9c1fbcbe723",
           "mode": "100644"
         }
       }

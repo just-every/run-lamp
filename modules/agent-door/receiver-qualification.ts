@@ -40,7 +40,6 @@ const surfaceId = (value: unknown): value is string => typeof value === 'string'
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length
 const epoch = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const recognizableClass = (value: unknown): value is ClassId => isClass(value,CATALOGUE_V2)
-const autonomousClass = (value: unknown): value is ClassId => value === 'own-tool-work' || value === 'incumbent-read'
 
 export function parseReceiverAuthority(value: unknown): ReceiverAuthority | null {
   if (!record(value) || !closed(value,['epoch','bindings']) || !epoch(value.epoch) || !Array.isArray(value.bindings) ||
@@ -48,10 +47,10 @@ export function parseReceiverAuthority(value: unknown): ReceiverAuthority | null
   return {epoch:value.epoch,bindings:[...value.bindings].sort()}
 }
 
-function effects(value: unknown, validClass: (value: unknown) => value is ClassId): value is readonly ReceiverEffect[] {
+function effects(value: unknown): value is readonly ReceiverEffect[] {
   return Array.isArray(value) && value.length > 0 && value.length <= 64 && value.every(effect =>
     record(effect) && closed(effect,['surface','classes']) && surfaceId(effect.surface) && Array.isArray(effect.classes) &&
-    effect.classes.length > 0 && effect.classes.length <= 16 && effect.classes.every(validClass) && unique(effect.classes)) &&
+    effect.classes.length > 0 && effect.classes.length <= 16 && effect.classes.every(recognizableClass) && unique(effect.classes)) &&
     unique(value.map(effect => effect.surface))
 }
 
@@ -63,7 +62,7 @@ function validIdentity(value: Record<string, unknown>) {
 /** Call only for a supplied claim. A malformed claim must never acquire legacy authority. */
 export function parseReceiverClaim(value: unknown): ReceiverClaim | null {
   if (!record(value) || !closed(value,[...identity,'binding_epoch','effects']) || !validIdentity(value) ||
-      !epoch(value.binding_epoch) || !effects(value.effects,autonomousClass)) return null
+      !epoch(value.binding_epoch) || !effects(value.effects)) return null
   const claim = value as unknown as ReceiverClaim
   return Object.freeze({...claim,effects:Object.freeze(claim.effects.map(effect =>
     Object.freeze({surface:effect.surface,classes:Object.freeze([...effect.classes])})))})
@@ -88,7 +87,7 @@ function enrollment(row: Row, qualification: ReceiverQualification, nativeOwner:
   const value: unknown = JSON.parse(row.statement_json)
   if (!record(value) || !closed(value,[...identity,'effects']) || !validIdentity(value) ||
       value.id !== row.id || value.native_owner_id !== nativeOwner || scopeKey(row.scope.split(' ')) !== row.scope ||
-      !effects(value.effects,recognizableClass)) return null
+      !effects(value.effects)) return null
   const statement = value as unknown as ReceiverEnrollment
   return serves(qualification,statement) ? statement : null
 }

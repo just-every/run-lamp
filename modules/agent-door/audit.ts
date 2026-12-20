@@ -78,14 +78,19 @@ export async function recoverAudit(rt: Runtime, id: string, result: import('./ty
 }
 export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
-  const rows = (await rt.options.db.prepare('SELECT seed,specialist,agent,classes FROM agent_door_usage WHERE at>=? AND at<?').bind(day, day + 86400000).all<{ seed: string; specialist: string | null; agent: string; classes: string }>()).results
   const sums: Record<string, number> = {}, seed = policySeed(rt)
-  for (const row of rows) if (row.seed === rt.options.seed) row.seed = seed
-  for (const rule of receiverRules(rt, document, seed).rules) for (const cls of [...new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])]) {
-    const key = `${rule.id}:${cls}`
-    if (key in sums) continue
-    sums[key] = rows.reduce((sum, row) => sum + (JSON.parse(row.classes) as ClassAndFacts[]).filter(item => item.class === cls && scopeMatches(rule, row, item.facts)
-      && (typeof rule.max_per_day !== 'object' || item.facts.currency === rule.max_per_day.currency)).reduce((total, item) => total + item.facts.measure, 0), 0)
+  const rules = receiverRules(rt, document, seed).rules.filter(rule => rule.max_per_day !== undefined)
+  if (!rules.length) return sums
+  const rows = (await rt.options.db.prepare('SELECT seed,specialist,agent,classes FROM agent_door_usage WHERE at>=? AND at<?').bind(day, day + 86400000).all<{ seed: string; specialist: string | null; agent: string; classes: string }>()).results
+  // Count the classes actually reserved, including effects such as customer-send.
+  for (const row of rows) {
+    if (row.seed === rt.options.seed) row.seed = seed
+    for (const item of JSON.parse(row.classes) as ClassAndFacts[]) for (const rule of rules) {
+      if (rule.class !== '*' && rule.class !== item.class || !scopeMatches(rule, row, item.facts) ||
+          typeof rule.max_per_day === 'object' && item.facts.currency !== rule.max_per_day.currency) continue
+      const key = `${rule.id}:${item.class}`
+      sums[key] = (sums[key] ?? 0) + item.facts.measure
+    }
   }
   // Principal is explicitly part of the decision context; the scope test above uses each counted call.
   void principal

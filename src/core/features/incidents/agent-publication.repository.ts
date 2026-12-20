@@ -1,3 +1,4 @@
+import type { IncidentPublishRecord } from "./repository";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 
 /** Count the largest possible delivery set for these channels before policy
@@ -41,10 +42,15 @@ export async function agentPublicationRecipientLimit(db: D1Database, incidentId:
 /** Check what the ordinary publisher actually captured, in its transaction.
  * Paid SMS follows have no agent grant. A human may publish through the console.
  */
-export function agentPublicationDeliveryGuard(db: D1Database, updateId: string, historyIds: string[], limit: number) {
+export function agentPublicationDeliveryGuard(db: D1Database, updateId: string, historyIds: string[],
+  { recipientLimit, effectGuard }: NonNullable<IncidentPublishRecord["agentPublication"]>) {
+  // Keep the floor for legacy callers, including restored installations. For
+  // a qualified page publication, recheck authority and roll back the whole
+  // batch if native selection captured any downstream work.
+  const denied = effectGuard ? `NOT (${effectGuard.sql})` : "EXISTS (SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)";
   const componentIds = JSON.stringify(historyIds);
   return db.prepare(`
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)
+    SELECT CASE WHEN ${denied}
       THEN json_extract('[]', '$[publication_policy_changed')
       WHEN EXISTS (SELECT 1 FROM sms_deliveries WHERE event_id = ? AND outcome = 'queued')
       THEN json_extract('[]', '$[paid_notification_requires_operator')
@@ -53,12 +59,12 @@ export function agentPublicationDeliveryGuard(db: D1Database, updateId: string, 
         + (SELECT count(*) FROM component_notification_deliveries WHERE notification_event_id IN (SELECT value FROM json_each(?)))
         + (SELECT count(*) FROM channel_subscriber_events WHERE kind = 'component' AND event_id IN (SELECT value FROM json_each(?)))
         + (SELECT count(*) FROM alert_responder_posts WHERE incident_update_id = ?)
-      ) > ? THEN json_extract('[]', '$[publication_audience_changed') ELSE 1 END
-  `).bind(updateId, updateId, componentIds, componentIds, updateId, limit);
+      ) > ? THEN json_extract('[]', '$[${effectGuard ? "publication_delivery_unsupported" : "publication_audience_changed"}') ELSE 1 END
+  `).bind(...effectGuard?.values ?? [], updateId, updateId, componentIds, componentIds, updateId, effectGuard ? 0 : recipientLimit);
 }
 
 export class AgentPublicationDeliveryError extends Error {
-  constructor(readonly code: "paid_notification_requires_operator" | "publication_audience_changed" | "publication_policy_changed") {
+  constructor(readonly code: "paid_notification_requires_operator" | "publication_audience_changed" | "publication_policy_changed" | "publication_delivery_unsupported") {
     super(code);
   }
 }

@@ -50,6 +50,7 @@ export type PublishingDraft = StoredIncidentDraft & {
 
 export interface IncidentPublishRecord {
   agentPublication?: {
+    effectGuard?: EffectGuard;
     draftUpdatedAt: string;
     reviewedAt: string | null;
     reviewedByOperatorId: string | null;

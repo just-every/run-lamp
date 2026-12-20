@@ -7,8 +7,6 @@ import type { Runtime, Trust } from '../types.ts'
 import { CATALOGUE_V2 } from './catalogue.ts'
 import { canonical, document_sha256, type PolicyDocument } from './document.ts'
 
-/** Only the privately reviewed operation rules have been qualified by this receiver. */
-const reviewedDigest = 'c6d7ec891b216c877b41b2b3fb8c67fc0d9bd53442254a2bdcd7362d6c04f2bb'
 type Envelope = Record<string, unknown>
 interface SignedControl extends Envelope { seq:number; revision:number; business:string; iat:number; exp:number; paused:boolean }
 interface Head { business:string; installation:string; seq:number; revision:number; iat:number; authority:string }
@@ -17,7 +15,7 @@ const trustedKeys = ['v','iss','business','revision','document_sha256','catalogu
 export const freshDelivery = (value: Envelope, now: number) =>
   Number.isFinite(now) && Number.isSafeInteger(value.iat) && Number.isSafeInteger(value.exp) &&
   Number(value.iat) <= now / 1000 + 30 && Number(value.exp) > now / 1000 &&
-  Number(value.exp) > Number(value.iat) && Number(value.exp) - Number(value.iat) <= 900
+  Number(value.exp) > Number(value.iat) && Number.isFinite(new Date(Number(value.exp) * 1000).getTime())
 
 async function verifiedRevision(value: SignedControl, document: PolicyDocument, trust: Trust) {
   if (typeof value.revision_signature !== 'string' || value.revision === null) return null
@@ -32,8 +30,11 @@ async function verifiedRevision(value: SignedControl, document: PolicyDocument, 
 }
 
 async function nativeCoverage(rt: Runtime, trust: Trust, value: SignedControl, document: PolicyDocument, revision: {owner:string; document_sha256:string}) {
-  if (value.paused || revision.document_sha256 !== reviewedDigest || !rt.options.effectAuthority ||
-      document.rules.some(rule => rule.do === 'approval' && (rule.approver?.length !== 1 || rule.approver[0] !== 'person:' + revision.owner))) return null
+  // Verify the company's signed choice, including its review rules. An unanswered
+  // effect still fails closed at decision time.
+  if (value.paused || !rt.options.effectAuthority ||
+      document.rules.some(rule => rule.do === 'review' && !document.reviewers?.length ||
+        rule.max_per_day !== undefined && rule.seed === undefined)) return null
   try {
     if (!await businessRunning(rt.options.people)) return null
     const [native,person] = await Promise.all([

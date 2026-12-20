@@ -87,6 +87,9 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (principal.grant?.catalogue === 'rer-agent-classes/2' && !usesEffects(state)) return refuse('policy_changed')
     if (usesEffects(state)) {
       await effectIdentity(rt,state,principal)
+      const receiver = principal.grant?.receiver
+      if (receiver && !tool.effectPolicy?.surfaces.some(id => receiver.effects.some(effect => effect.surface === id)))
+        return refuse('receiver_surface_unqualified')
       if (!tool.effectPolicy || !tool.effectPolicy.surfaces.some(id => state.effectAdoption?.surfaces.includes(id))) return refuse('effect_surface_unsupported')
     }
     row.revision = state.revision
@@ -95,7 +98,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (revoked(state, principal) || agent?.revoked || agent && agent.sponsor !== principal.person.id) { status = 401; return refuse('unauthenticated') }
     const { idempotency_key: _key, expected_revision: expected, ...args } = declared
     const validInput = raw && validateSchema(tool.inputSchema, declared)
-    const refusal = policyRefusal(rt, state, tool.classes)
+    // Effect calls check their actual classes in decidePolicy after preparation.
+    const refusal = policyRefusal(rt, state, usesEffects(state) ? [] : tool.classes)
     if (refusal) {
       const ctx = context(rt, principal, door, [], approvers)
       const disposition = { agents_paused: 'paused', policy_unset: 'unset', policy_unavailable: 'unavailable' }[refusal.code] ?? 'none'
@@ -198,7 +202,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       principal = current
       row.scopes = [...principal.scopes]
       if (tool.scope && !principal.scopes.includes(tool.scope)) { status = 403; scope = tool.scope; return refuse('insufficient_scope') }
-      const refusal = policyRefusal(rt, state, tool.classes)
+      const refusal = policyRefusal(rt, state, usesEffects(state) ? [] : tool.classes)
       if (refusal) return refuse(refusal.code, refusal.fields)
       ctx = context(rt, principal, door, [], approvers)
       if (!previous && tool.revision && expected !== undefined) {
@@ -234,7 +238,10 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     const document = decisionDocument(state,principal)
     if (!document) throw new ToolRefusal('policy_unset')
-    const sums = await usage(rt, document, principal)
+    // A completed effect has already consumed its allowance. With the same
+    // policy and enrollment verified above, replay its admission counters.
+    // Pending requests and new executions always use current reservations.
+    const sums = completed && effect && previousEvidence ? previousEvidence.usage : await usage(rt, document, principal)
     let decision = decidePolicy(rt,{ document, revision: state.revision, call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
     const meta: DecisionMeta = { id: row.id, disposition: decision.result, revision: state.revision,
       classes: decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
@@ -297,7 +304,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       owned = !fence && key !== null
       result = await openApproval(rt, { decision_id: row.id, revision: state.revision, tool: name, args, digest: requestDigest, key, claimKey,
         classes, principal, summary: savedSummary, summary_sha256, approvers: decision.approvers!, expires_at: new Date(rt.now() + durationSeconds(decision.wait)! * 1000).toISOString(), door, evidence,
-        result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, fence ? {row,fence} : undefined)
+        result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, fence ? {row,fence,readOnly:tool.readOnly,wait:decision.wait!} : undefined)
       if (result.outcome !== 'pending') return { result }
       effected = true
       if (!fence) await saveCall(rt, principal, claimKey, result)

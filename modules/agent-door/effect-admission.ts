@@ -1,3 +1,4 @@
+import { tokenRevoked } from '../agent-access-revocation/index.ts'
 import { receiverFence } from './receiver-qualification.ts'
 import { grantMatchesPolicy } from './legacy-policy.ts'
 import { installerContinuity } from './installer-continuity.ts'
@@ -20,6 +21,7 @@ async function boundIdentity(rt: Runtime, state: PolicyState, principal: Princip
     !(principal.source === 'business' && principal.consent || principal.source === 'local' && principal.installerGrantId) ||
     !grant || grant.business !== state.business || !grantMatchesPolicy(state,principal) ||
     grant.issuer !== trust.issuer || grant.audience !== rt.options.origin+'/mcp' || grant.installation !== trust.installationId || rt.options.origin !== trust.appOrigin || !Number.isFinite(grant.expires)) return held('effect_principal_unavailable')
+  if (grant.tokenId && await tokenRevoked(rt.options,state.business,grant.tokenId,grant.expires)) return held('effect_principal_unavailable')
   if (state.paused || state.localPaused || !state.expires || state.expires <= rt.now() || !await businessRunning(rt.options.people)) return held('agents_paused')
   const mapped = await rt.options.people.sponsor({sub:grant.subject})
   const member = mapped?.active && mapped.id === principal.person.id && mapped.email.trim().toLowerCase() === grant.email ? await rt.options.people.businessMember?.(mapped) : null
@@ -128,15 +130,18 @@ function bindingFence(identity:Awaited<ReturnType<typeof boundIdentity>>, princi
     AND EXISTS (SELECT 1 FROM json_each(ds.envelope,'$.effect_adoption.surfaces') WHERE value=?)
     AND json_extract(ds.envelope,'$.exp')=? AND json_extract(ds.envelope,'$.exp')>unixepoch()
     AND ?>CAST(strftime('%s','now') AS INTEGER)*1000+CAST(substr(strftime('%f','now'),4,3) AS INTEGER)
+    ${grant.tokenId ? `AND NOT EXISTS (SELECT 1 FROM agent_door_access_revocations
+      WHERE issuer=? AND origin=? AND business=? AND installation_id=? AND token_id=? AND token_exp=?)` : ''}
     AND NOT EXISTS (SELECT 1 FROM json_each(ds.envelope,'$.revoked.agents') WHERE value=da.id)
     AND NOT EXISTS (SELECT 1 FROM json_each(ds.envelope,'$.revoked.consents') WHERE value=?))`,
     values:[...authority.guard.values,...installerGuard?.values ?? [],...enrollmentGuard?.values ?? [],principal.agent.id,principal.person.id,business,installation,seq,effectCatalogue,adoption.document_sha256,authority.owner,
-      grant.catalogue === effectCatalogue ? null : grant.policyDigest,grant.policyDigest,surface,leaseExpiresAt / 1000,deadlineMs,principal.consent ?? null]}
+      grant.catalogue === effectCatalogue ? null : grant.policyDigest,grant.policyDigest,surface,leaseExpiresAt / 1000,deadlineMs,
+      ...(grant.tokenId ? [grant.issuer,new URL(grant.audience).origin,business,installation,grant.tokenId,grant.expires] : []),principal.consent ?? null]}
 }
 
-export async function grantDecisionFence(rt:Runtime,state:PolicyState,principal:Principal,bound:EffectBinding,personId:string,deadline:number) {
+export async function grantDecisionFence(rt:Runtime,state:PolicyState,principal:Principal,bound:EffectBinding,ownerId:string,deadline:number) {
   const identity = await effectIdentity(rt,state,principal)
-  if (identity.nativeOwner !== personId || bound.nativeOwner && bound.nativeOwner !== personId ||
+  if (identity.nativeOwner !== ownerId || bound.nativeOwner && bound.nativeOwner !== ownerId ||
       bound.owner !== identity.authority.owner || bound.seq !== identity.seq ||
       bound.policyDigest !== identity.adoption.document_sha256 || !identity.adoption.surfaces.includes(bound.surface) ||
       !Number.isFinite(deadline) || deadline <= rt.now()) return held('approval_evidence_changed')

@@ -18,20 +18,22 @@ export interface SavedApproval {
 }
 interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
 export interface ApprovalMark { ref: string; person: string; name: string; at: string; owner_response_until?: number }
-export async function openApproval(rt: Runtime, saved: SavedApproval, guarded?: {row: AuditRow; fence:import('./effect-types.ts').EffectGuard}) {
+export async function openApproval(rt: Runtime, saved: SavedApproval, guarded?: {row: AuditRow; readOnly: boolean; wait: string; fence:import('./effect-types.ts').EffectGuard}) {
   const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ tombstone: string | null }>()
   if (erased?.tombstone) return erasedResult(JSON.parse(erased.tombstone))
   const id = crypto.randomUUID(), requestState = crypto.randomUUID()
   const approval = { id, url: `${rt.options.origin}/agents/approvals/${id}`, expires_at: saved.expires_at }
   saved.result = { ...saved.result, outcome: 'pending', approval, requestState }
-  const enrollment = guarded && await enrollOwnerResponse(rt,saved)
+  // The separate native owner response has a one-day contract. Other
+  // company deadlines always require the initiating grant to remain live.
+  const enrollment = guarded?.wait === 'P1D' && await enrollOwnerResponse(rt,saved)
   if (enrollment) saved.evidence.effect!.ownerResponse = 'named-native-owner'
   const stored = await retire(rt.options.db, saved)
   if (guarded) {
     const db = rt.options.db, {row} = guarded
     const fence = enrollment ? {sql:'('+guarded.fence.sql+') AND ('+enrollment.sql+')',
       values:[...guarded.fence.values,...enrollment.values]} : guarded.fence
-    if (!saved.claimKey) return {...saved.result, outcome:'refused' as const, code:'idempotency_key_required',approval:undefined}
+    if (!guarded.readOnly && !saved.claimKey) return {...saved.result, outcome:'refused' as const, code:'idempotency_key_required',approval:undefined}
     row.outcome = 'pending'
     row.approval = {id,by:[]}
     const outcome = await retire(db,saved.result)
@@ -40,9 +42,9 @@ export async function openApproval(rt: Runtime, saved: SavedApproval, guarded?: 
         WHERE (${fence.sql}) AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND decision_lock=? AND decision_until>?)
         AND NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id IN (?,?) AND json_extract(row,'$.tombstone') IS NOT NULL)`)
         .bind(id,stored.value,...fence.values,row.id,rt.now(),row.id,row.operation_id),
-      db.prepare(`INSERT INTO agent_door_calls(agent,key,digest,decision_id,created_at,state,outcome)
+      ...(guarded.readOnly ? [] : [db.prepare(`INSERT INTO agent_door_calls(agent,key,digest,decision_id,created_at,state,outcome)
         SELECT ?,?,?,?,?,'pending',${outcome.sql} WHERE EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=?)`)
-        .bind(saved.principal.agent.id,saved.claimKey,saved.digest,row.id,rt.now(),outcome.value,id),
+        .bind(saved.principal.agent.id,saved.claimKey,saved.digest,row.id,rt.now(),outcome.value,id)]),
       await auditInsert(rt,row,saved.evidence),
     ])
     if (!opened.meta.changes) {
@@ -116,8 +118,10 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
         ownerResponse = {id,saved,person,actBy:continuation.actBy}
       } else {
         const member = await rt.options.people.businessMember?.(person)
-        if (member?.role !== 'owner' || member.id !== bound.owner) return error('approval_evidence_changed',409)
-        guard = await grantDecisionFence(rt,await policyState(rt),saved.principal,bound,person.id,Date.parse(saved.expires_at))
+        // matchingRefs selected this person from the saved company's policy.
+        // The paired owner still has to be current, independently of who reviews.
+        if (!member?.role || !bound.nativeOwner) return error('approval_evidence_changed',409)
+        guard = await grantDecisionFence(rt,await policyState(rt),saved.principal,bound,bound.nativeOwner,Date.parse(saved.expires_at))
       }
     } catch { return error('approval_evidence_changed',409) }
   }

@@ -29,10 +29,11 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
     publicationComponentsGuard(binding, input.incidentId, input.agentPublication.components),
     binding.prepare(`
       SELECT CASE WHEN EXISTS (SELECT 1 FROM incident_drafts WHERE id = ? AND incident_id = ? AND updated_at = ?
+        AND author_operator_id = ? AND scheduled_publish_at IS NULL
         AND reviewed_at IS ? AND reviewed_by_operator_id IS ? AND corrects_update_id IS ?)
         AND (SELECT count(*) FROM incident_updates WHERE incident_id = ?) = ?
         THEN 1 ELSE json('Agent publication revision changed') END
-    `).bind(input.id, input.incidentId, input.agentPublication.draftUpdatedAt, input.agentPublication.reviewedAt,
+    `).bind(input.id, input.incidentId, input.agentPublication.draftUpdatedAt, input.authorOperatorId, input.agentPublication.reviewedAt,
       input.agentPublication.reviewedByOperatorId, input.agentPublication.correctsUpdateId, input.incidentId, input.agentPublication.updateCount),
   );
   // A competing first publication must not replace a newly committed scope.
@@ -115,13 +116,13 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
     ...notificationHistoryIds.flatMap(historyId => componentNotificationStatements(binding, historyId, input.createdAt, !input.agentPublication && !input.automation)),
   );
   if(automation)statements.push(...automation.after);
-  if (input.agentPublication) statements.push(agentPublicationDeliveryGuard(binding, input.id, notificationHistoryIds, input.agentPublication.recipientLimit));
+  if (input.agentPublication) statements.push(agentPublicationDeliveryGuard(binding, input.id, notificationHistoryIds, input.agentPublication));
   try {
     const results = await binding.batch<{ generation?: number }>(statements);
     return results[scopeGuard].results[0]?.generation ?? null;
   } catch (error) {
     if (input.agentPublication && error instanceof Error) {
-      const rejection = (["paid_notification_requires_operator", "publication_audience_changed", "publication_policy_changed"] as const)
+      const rejection = (["paid_notification_requires_operator", "publication_audience_changed", "publication_policy_changed", "publication_delivery_unsupported"] as const)
         .find(code => error.message.includes(`$[${code}`));
       if (rejection) throw new AgentPublicationDeliveryError(rejection);
     }

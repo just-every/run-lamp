@@ -11,6 +11,7 @@ export interface Agent { id: string; name: string; specialist?: string | null }
 /** Where admission came from: a signed Business token, or the seed's own credential. Embedded invocations carry none. */
 export type PrincipalSource = 'business' | 'local'
 export interface EffectGrant {
+  tokenId?: string
   receiver?: import('./receiver-qualification.ts').ReceiverClaim
   subject: string; email: string; issuer: string; audience: string; business: string; installation: string
   expires: number; seq: number; revision: number; policyDigest: string; catalogue: 'rer-agent-classes/1' | 'rer-agent-classes/2'

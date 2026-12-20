@@ -5,7 +5,7 @@ import { INSTALLER_TOKEN, installerPrincipal } from './installer-grants.ts'
 import { IAT_SKEW_SECONDS, SHORT_BEARER_SECONDS, issuedBeforeCurrentPolicy } from './bearer-revision.ts'
 import { tokenRevoked } from '../agent-access-revocation/index.ts'
 
-/** The longest Business bearer this door admits. Stop, sponsor loss and every policy revision are read per request, so expiry is not the control. */
+/** Maximum for a bearer without an exact current enrollment and policy binding. */
 export const BEARER_MAX_LIFETIME_SECONDS = 86400
 
 const encoder = new TextEncoder()
@@ -95,9 +95,8 @@ export async function authenticate(
         (claims.scope !== '' && !/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/.test(claims.scope)) ||
         !Number.isFinite(now) || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + IAT_SKEW_SECONDS ||
-        claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > BEARER_MAX_LIFETIME_SECONDS) return null
+        claims.exp <= now || claims.exp <= claims.iat || !Number.isFinite(new Date(claims.exp * 1000).getTime())) return null
       if (!nonempty(claims.consent)) return null
-      if (claims.exp - claims.iat > SHORT_BEARER_SECONDS && (stopped || await issuedBeforeCurrentPolicy(options, claims.iat))) return null
       const admission = stopped ? await ownerAdmission(options, claims.business, claims.sub, claims.email) : null
       const person = stopped ? admission?.person : await options.people.sponsor({ sub: claims.sub })
       // A token outlives no change of address: its email must still be the subject's current native email.
@@ -111,10 +110,17 @@ export async function authenticate(
             typeof policy.document_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(policy.document_sha256)) return null
         const receiver = Object.hasOwn(policy,'receiver') ? parseReceiverClaim(policy.receiver) : null
         if (Object.hasOwn(policy,'receiver') && (!receiver || policy.catalogue !== 'rer-agent-classes/2')) return null
-        grant = {...(receiver ? {receiver} : {}),subject:claims.sub,email:claims.email,issuer:options.trust.issuer,audience:options.origin+'/mcp',
+        grant = {tokenId:claims.jti,...(receiver ? {receiver} : {}),subject:claims.sub,email:claims.email,issuer:options.trust.issuer,audience:options.origin+'/mcp',
           installation:options.trust.installationId,business:claims.business,expires:claims.exp,
           seq:Number(policy.seq),revision:Number(policy.revision),policyDigest:policy.document_sha256,catalogue:policy.catalogue}
       }
+      // A qualified /2 bearer is bound to a specific policy and deployment.
+      // Its signed deadline applies immediately. Unbound tokens still need the
+      // conservative adoption-time test because they cannot prove a revision.
+      if (grant?.receiver) {
+        if (stopped || !Number.isSafeInteger(claims.exp) || !/^[\x21-\x7e]{1,256}$/.test(claims.jti)) return null
+      } else if (claims.exp - claims.iat > BEARER_MAX_LIFETIME_SECONDS ||
+        claims.exp - claims.iat > SHORT_BEARER_SECONDS && (stopped || await issuedBeforeCurrentPolicy(options, claims.iat))) return null
       if (await tokenRevoked(options, claims.business, claims.jti, claims.exp)) return null
       return {
         person, source: 'business',

@@ -46,7 +46,7 @@ export async function revokeAccess(rt: Runtime, request: Request): Promise<Respo
     claims.installation_id !== trust.installationId || !id(claims.business) || !id(claims.token_id) ||
     !second(now) || !second(claims.iat) || !second(claims.exp) || !second(claims.token_exp) ||
     claims.iat > now + 30 || claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 300 ||
-    claims.token_exp <= now || claims.token_exp <= claims.iat || claims.token_exp > claims.iat + 86400 + 30) {
+    claims.token_exp <= now || claims.token_exp <= claims.iat || !Number.isFinite(new Date(claims.token_exp * 1000).getTime())) {
     return error('revocation_invalid', 403)
   }
 
