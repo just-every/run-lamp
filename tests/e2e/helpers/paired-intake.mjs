@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { accessToken, seconds } from '../../../modules/agent-door/conformance/crypto.mjs';
 import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
+import { monitorTool } from './paired-monitors.mjs';
 
 const tool = 'lamp.incidents.inspect';
 
@@ -21,6 +22,10 @@ export async function pairedIntake(j, component, pairBusiness) {
     name: 'Synthetic checkout', preset: 'uptime', credentialKind: 'hmac-sha256', signingSecret,
     monitorMappings: [{ monitorId, componentId: component.id }],
   }, 201);
+  const monitors = () => client.tool(monitorTool, { component_id: component.id }, memberRead);
+  const visible = await monitors();
+  assert.deepEqual(visible.result.structuredContent.mappings, [{ source_id: source.id, monitor_id: monitorId }]);
+  assert.ok(!JSON.stringify(visible.body).includes(signingSecret));
   const alert = async (recovered, tamper = false) => {
     const timestamp = new Date().toISOString();
     const state = recovered ? 'recovered' : 'firing';
@@ -79,5 +84,10 @@ export async function pairedIntake(j, component, pairBusiness) {
   await denied('lamp.incidents.read', read, 'incident_not_found', privateId);
   await denied(tool, read, 'incident_not_found', privateId);
   assert.deepEqual((await client.tool('lamp.incidents.list', {}, read)).result.structuredContent.incidents, []);
+  await j.json(`/api/app/operators/${operator.id}/revoke-access`, 'POST', {}, 204);
+  const revoked = await monitors();
+  assert.equal(revoked.status, 401);
+  assert.equal(revoked.result?.structuredContent, undefined);
+  assert.ok(!JSON.stringify(revoked.body).includes(monitorId));
   return { client, id, read, inspect, intake, recover: async () => assert.equal(await alert(true), id) };
 }

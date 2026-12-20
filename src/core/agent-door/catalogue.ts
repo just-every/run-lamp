@@ -1,14 +1,51 @@
 import { z } from "zod";
-import type { ToolDefinition } from "../../../modules/agent-door/index.ts";
+import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { createApp } from "../app/server.ts";
 import { createSubscriberReportingRepository } from "../features/subscriber-reporting/repository.ts";
 import { SUBSCRIBER_STATES } from "../shared/domain.ts";
+import { ulidSchema } from "../shared/ids";
 import { componentTools } from "./components.ts";
+import { currentPublicComponentState } from "./history-window.repository";
 import { incidentHistoryTool, incidentInspectTool } from "./incident-history.ts";
 import { incidentReachTool } from "./incident-reach.ts";
+import { readInput, schema } from "./incident-inputs";
 import { maintenanceTools } from "./maintenance.ts";
 import { emptyInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { withReadEffect } from "./read-effect.ts";
+import { configuredUptimeMonitors } from "./uptime-monitors.repository";
+
+const lookup = z.strictObject({ component_id: ulidSchema });
+function requireMonitorRead(ctx: ToolContext) {
+  requireOperatorAction(ctx, "GET", "components");
+  requireOperatorAction(ctx, "GET", "intake/sources");
+}
+
+const uptimeMonitors = withReadEffect({
+  name: "lamp.alerts.uptime_monitors", title: "Find a component’s Uptime monitors",
+  description: "Read current explicit Uptime mappings for one public component by ID, even before an alert. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery.",
+  scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-006", "COMP-005"], untrusted: true,
+  inputSchema: schema(lookup),
+  outputSchema: z.toJSONSchema(lookup.extend({
+    mappings: z.array(z.strictObject({ source_id: ulidSchema, monitor_id: z.string().min(1).max(200) })),
+    evidence_limit: z.string(),
+  })),
+  target(args) {
+    return { kind: "component", id: readInput(lookup, args).component_id };
+  },
+  classify(_args, ctx) {
+    requireMonitorRead(ctx);
+    return [standard];
+  },
+  async run(args, ctx) {
+    requireMonitorRead(ctx);
+    const { component_id } = readInput(lookup, args);
+    if (await currentPublicComponentState(ctx.db, component_id) === null) throw new ToolRefusal("component_not_found");
+    return { result: {
+      component_id, mappings: await configuredUptimeMonitors(ctx.db, component_id),
+      evidence_limit: "Current Lamp configuration only. Mappings can be stale. No proof of historical routing, an observation, impact or delivery.",
+    } };
+  },
+});
 
 const count = z.number().int().nonnegative();
 const subscriberCounts = withReadEffect({
@@ -32,6 +69,6 @@ const subscriberCounts = withReadEffect({
 export function catalogueTools(runtime: ReturnType<typeof createApp>, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
   const { components, maintenance, communicationPerformance } = runtime.services;
   return [...componentTools(components), incidentHistoryTool(components, publicOrigin), incidentInspectTool(components),
-    incidentReachTool(communicationPerformance),
+    incidentReachTool(communicationPerformance), uptimeMonitors,
     ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), subscriberCounts];
 }

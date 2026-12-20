@@ -11,13 +11,14 @@ import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
+import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
 import { pairedReach } from './helpers/paired-reach.mjs';
 import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
 const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
-  'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors',
+  'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.uptime_monitors',
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
@@ -109,7 +110,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
+    'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -276,6 +277,13 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   assert.equal(joined.result?.isError, false, errorCode(joined));
   assert.deepEqual(joined.result.structuredContent.monitor_mappings, join.monitor_mappings);
   assert.deepEqual((await list(foreignManager, foreignAccess)).map(row => row.name), ['Harbor Web']);
+  const monitorArgs = { component_id: component.id };
+  for (const [client, grant] of [[manager, readOnly], [foreignManager, foreignAccess]]) {
+    const answer = await client.tool(monitorTool, monitorArgs, grant);
+    assert.equal(errorCode(answer), 'component_not_found');
+    assert.equal(answer.result?.structuredContent, undefined);
+    assert.ok(!JSON.stringify(answer.body).includes('orchard-checkout'));
+  }
   const privateRows = (await list(manager, access)).filter(row => row.name === name);
   assert.deepEqual(privateRows.map(row => [row.id, row.internal]), [[component.id, true]]);
 
@@ -291,7 +299,11 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   await j.visible('/', name);
   assert.deepEqual(await publicNames(j), ['Orchard Web', name]);
   assert.deepEqual(await publicNames(other), ['Harbor Web']);
-  await comparePublishedHistory(j, manager, foreignManager, foreignAccess);
+  const mapped = await manager.tool(monitorTool, monitorArgs, readOnly);
+  assert.deepEqual(mapped.result.structuredContent.mappings, [
+    { source_id: joined.result.structuredContent.source_id, monitor_id: 'orchard-checkout' },
+  ]);
+  await comparePublishedHistory(j, manager, foreignManager, foreignAccess, [monitorTool, monitorArgs]);
   for (const company of [j, other]) {
     assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
   }
@@ -299,7 +311,8 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
 });
 
 test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: an Uptime alert at its address opens a private draft on the picked component', async t => {
-  const j = await openStatusJourney({ builtWorker: true });
+  let outbound = 0;
+  const j = await openStatusJourney({ builtWorker: true, providerEdge() { outbound++; } });
   t.after(() => j.close());
   const client = await pairBusiness(j);
   const checkout = await j.component('Checkout API');
@@ -312,6 +325,16 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   assert.equal(joined.result.isError, false, errorCode(joined));
   const source = joined.result.structuredContent;
   assert.deepEqual(source.monitor_mappings, [{ monitor_id: 'checkout-monitor', component_id: checkout.id }]);
+  const read = { token: await accessToken(client, { scope: 'lamp:read' }) };
+  const lookup = async monitor_id => {
+    const answer = await client.tool(monitorTool, { component_id: checkout.id }, read);
+    assert.equal(answer.result?.isError, false, `Mapped component lookup: HTTP ${answer.status} ${errorCode(answer)}`);
+    assert.deepEqual(answer.result.structuredContent.mappings, [{ source_id: source.source_id, monitor_id }]);
+  };
+  const priorRequests = outbound;
+  await lookup('checkout-monitor');
+  await beforeFirstAlert(j, client, read, checkout, source.source_id);
+  assert.equal(outbound, priorRequests, 'monitor discovery makes no outbound requests');
   const address = new URL(`${source.address_base}/${key}`);
   assert.equal(address.hostname, new URL(j.publicOrigin).hostname, 'the address is on the public page host');
   assert.match(address.pathname, /^\/api\/intake\/[0-9A-Z]{26}\/[A-Za-z0-9_-]{43}$/, 'the address has the shape Uptime\'s LAMP_INTAKE_ORIGIN rule accepts');
@@ -331,6 +354,8 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   assert.deepEqual(incident.components.map(row => row.componentId), [checkout.id], 'the draft is on the picked component');
   const remapped = await client.tool('lamp.alerts.map_uptime_monitors', { source_id: source.source_id, monitor_mappings: [{ monitor_id: 'other-monitor', component_id: checkout.id }], idempotency_key: randomUUID() });
   assert.equal(remapped.result.isError, false, errorCode(remapped));
+  await lookup('other-monitor');
+  t.diagnostic('Before the first alert, both history windows were empty and two sources gave three explicit pairs. After remapping, only other-monitor remained.');
   const now = await alert('other-monitor', 'uptime-other-2');
   assert.equal(now.status, 202, 'a newly picked monitor opens a draft with the same address');
   await now.body?.cancel();

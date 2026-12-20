@@ -35,6 +35,19 @@
       "description": "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only."
     },
     {
+      "name": "lamp.alerts.uptime_monitors",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "INTAKE-006",
+        "COMP-005"
+      ],
+      "description": "Read current explicit Uptime mappings for one public component by ID, even before an alert. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery."
+    },
+    {
       "name": "lamp.components.list",
       "scope": "lamp:read",
       "readOnly": true,
@@ -735,6 +748,28 @@
         "id": {
           "$from": "uptime-connect",
           "pointer": "/source_id"
+        }
+      }
+    },
+    {
+      "id": "uptime-monitors",
+      "tool": "lamp.alerts.uptime_monitors",
+      "args": {
+        "component_id": {
+          "$fixture": "component",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ],
+      "target": {
+        "kind": "component",
+        "id": {
+          "$fixture": "component",
+          "pointer": "/id"
         }
       }
     }

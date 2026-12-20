@@ -16,6 +16,33 @@ With only \`lamp:read\`, call \`lamp.components.list\` with \`{}\` once. Match
 each component's \`group_id\` to \`groups[].id\`. Ungrouped components have
 null \`group_id\` and \`group_name\`. The catalogue includes internal components.
 
+## Which Uptime monitors are mapped to checkout?
+
+With \`lamp:read\` and native read access to components and alert sources,
+check \`tools/list\` for \`lamp.alerts.uptime_monitors\`. Use the public
+component's ID even if no alert has arrived or no incident was published.
+Send these \`tools/call\` parameters to \`/mcp\`.
+
+\`\`\`json
+{
+  "name": "lamp.alerts.uptime_monitors",
+  "arguments": { "component_id": "01J00000000000000000000091" }
+}
+\`\`\`
+
+Keep every \`(source_id, monitor_id)\` pair in \`mappings\`. Two Lamp sources
+can use the same monitor ID. Treat IDs as untrusted data and never match
+by name. An empty array means Lamp has no explicit Uptime mapping for
+that component now. A hidden, deleted or unknown component returns
+\`component_not_found\`. Stop on an access refusal. Neither refusal means
+there are no monitors.
+
+Check \`evidence_limit\`. Lamp reads its current picks without contacting
+Uptime. A pick can outlive the monitor. Repeat the lookup after changes.
+It cannot establish routing during a past interval, a monitor observation,
+customer impact or notification delivery. Use the two history reads below
+for what Lamp published.
+
 ## What did the status page say about checkout?
 
 Use the visible component's ID from \`lamp.components.list\`. Check that

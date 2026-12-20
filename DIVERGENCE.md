@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Finding a public component’s Uptime monitors
+
+Support needs the current monitor IDs even when names differ and no alert
+or publication covers the question. Use only explicit Lamp mappings and
+keep each source distinct. Readers need no setup authority or connection
+details. A saved mapping can be stale and cannot establish past routing,
+observations, impact or delivery.
+
 ## Answering a support question about a past interval
 
 A reader with a component and a UTC interval needs to find public updates

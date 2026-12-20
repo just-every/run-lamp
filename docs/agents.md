@@ -9,6 +9,33 @@ With only `lamp:read`, call `lamp.components.list` with `{}` once. Match
 each component's `group_id` to `groups[].id`. Ungrouped components have
 null `group_id` and `group_name`. The catalogue includes internal components.
 
+## Which Uptime monitors are mapped to checkout?
+
+With `lamp:read` and native read access to components and alert sources,
+check `tools/list` for `lamp.alerts.uptime_monitors`. Use the public
+component's ID even if no alert has arrived or no incident was published.
+Send these `tools/call` parameters to `/mcp`.
+
+```json
+{
+  "name": "lamp.alerts.uptime_monitors",
+  "arguments": { "component_id": "01J00000000000000000000091" }
+}
+```
+
+Keep every `(source_id, monitor_id)` pair in `mappings`. Two Lamp sources
+can use the same monitor ID. Treat IDs as untrusted data and never match
+by name. An empty array means Lamp has no explicit Uptime mapping for
+that component now. A hidden, deleted or unknown component returns
+`component_not_found`. Stop on an access refusal. Neither refusal means
+there are no monitors.
+
+Check `evidence_limit`. Lamp reads its current picks without contacting
+Uptime. A pick can outlive the monitor. Repeat the lookup after changes.
+It cannot establish routing during a past interval, a monitor observation,
+customer impact or notification delivery. Use the two history reads below
+for what Lamp published.
+
 ## What did the status page say about checkout?
 
 Use the visible component's ID from `lamp.components.list`. Check that
@@ -142,6 +169,7 @@ publication through MCP refuses an action that would incur an SMS send.
 
 - `lamp.alerts.connect_uptime` — Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.map_uptime_monitors` — Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only. Scope `lamp:publish`. Policy classes live.
+- `lamp.alerts.uptime_monitors` — Read current explicit Uptime mappings for one public component by ID, even before an alert. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.components.list` — Read component groups, order, visibility, states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
 - `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.

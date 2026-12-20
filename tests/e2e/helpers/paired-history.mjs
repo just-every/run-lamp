@@ -3,7 +3,7 @@ import { accessToken, autonomousPolicy } from '../../../modules/agent-door/confo
 import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
 import { componentWindow } from './paired-window.mjs';
 
-export async function comparePublishedHistory(j, client, other, foreignAccess) {
+export async function comparePublishedHistory(j, client, other, foreignAccess, monitorLookup) {
   const read = { token: await accessToken(client, { scope: 'lamp:read' }) };
   const history = 'lamp.incidents.list';
   const { group } = await j.json('/api/app/component-groups', 'POST', { name: 'Store services', displayOrder: 0 }, 201);
@@ -69,13 +69,13 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
   const denied = async ([tool, args], access, expected) => {
     const answer = await client.tool(tool, args, access);
     assert.equal(answer.result?.structuredContent, undefined);
-    assert.doesNotMatch(JSON.stringify(answer.body), /Basket|Orchard|Private/);
+    assert.doesNotMatch(JSON.stringify(answer.body), /Basket|Orchard|Private|orchard-checkout/);
     if (typeof expected === 'number') assert.equal(answer.status, expected);
     else if (expected) assert.equal(errorCode(answer), expected);
     else assert.ok(answer.status >= 400 || answer.result?.isError || answer.message?.error);
   };
   const noRead = { token: await accessToken(client, { scope: 'lamp:draft' }) };
-  const tools = [['lamp.components.list', {}], [history, {}], [inspect, { id: closed.id }], [reach, published], ...pages];
+  const tools = [['lamp.components.list', {}], [history, {}], [inspect, { id: closed.id }], [reach, published], monitorLookup, ...pages];
   for (const tool of tools) {
     await denied(tool, foreignAccess, 401);
     await denied(tool, noRead, 403);

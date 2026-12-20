@@ -480,7 +480,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "0de82e90a84ae3eb34d2d0ed8112c72fab0545120ec46b37ab706d8974ce978d",
+      "sha256": "91b36db5455676a1e2321531ca111e4a3a7dbd020557ce684a392cfcfb29da56",
       "executable": false
     },
     "AGENTS.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "3e2e80d5c892a408e36ad81420823d9d84775bc732f7e605e77d1066452ef2fa",
+      "sha256": "092575f27710942e9f8d2c43cf83bf2764787cf50ba4834d253a0a072f13e62d",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "ff3a93056004e19118fa4b1b2c2ebf16db4e641b3c22a6288c882896cf06e566",
+      "sha256": "9b7f064269310344a118c3450ee6f09bc164625893ea864fd5dc420e64f7af76",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -4280,7 +4280,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "f79c437cd4294fddf84eb16ea651a1701f3fc6e0166279dbba9121769d0dda4a",
+      "sha256": "7363a598c401c7757bef99702bd8ee0c88fc4cb95d8be470ef57a11f580ce553",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
@@ -5608,7 +5608,7 @@
       "executable": false
     },
     "src/core/agent-door/catalogue.ts": {
-      "sha256": "f41847b5eddf41d3e448cfdcd3540aa56494c99570092493a790320f1849dfd1",
+      "sha256": "9a2dc59f5323737ba2084c7537628b08f5bc6266420f520fe6e3590e45f20c9d",
       "executable": false
     },
     "src/core/agent-door/components.ts": {
@@ -5628,7 +5628,7 @@
       "executable": false
     },
     "src/core/agent-door/history-window.repository.ts": {
-      "sha256": "d351814ff31f78671581508f7953d24dc718b4ccc2d3d6c56c5951d6a9558ed5",
+      "sha256": "4cfb7a6db4c21e1e2485c13ec31fa71f4c84ca124d6a9e27b3b8fdb13806ebd1",
       "executable": false
     },
     "src/core/agent-door/history-window.ts": {
@@ -5701,6 +5701,10 @@
     },
     "src/core/agent-door/uptime-join.ts": {
       "sha256": "e6d9ec211de838d234f248e79b61479dce37f1325fef2bf3b4ba102d1ee6ca89",
+      "executable": false
+    },
+    "src/core/agent-door/uptime-monitors.repository.ts": {
+      "sha256": "54b791406a449dcfd3f9b0a0a41ce92d4b205cad81d0f5d4e09e21c5d2310c14",
       "executable": false
     },
     "src/core/api/extensions.ts": {
@@ -10020,7 +10024,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "4178583065d26c859fd0db068c3569f6a1ea3ab6cb11031ac7d7867de76973bf",
+      "sha256": "7fe54e58edc11c52571f88061ba10c3d6af91378495a031f6be2db6bba65d677",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
@@ -10408,11 +10412,15 @@
       "executable": false
     },
     "tests/e2e/helpers/paired-history.mjs": {
-      "sha256": "01124febb9dd824e754276dd20d54065b11c8be1819b64de4f38eb522421f9ad",
+      "sha256": "1c2b82fb8668a8c91218907695c55ea05f08359330ebf9e565a1268465847558",
       "executable": false
     },
     "tests/e2e/helpers/paired-intake.mjs": {
-      "sha256": "9d083d776b6cc6fe24217045d964350202d42139c94784266b0e473f865409f8",
+      "sha256": "7164f61203ee7ad2ceabb28f5785ace5560903f3e57ff91606b001f8625ddd21",
+      "executable": false
+    },
+    "tests/e2e/helpers/paired-monitors.mjs": {
+      "sha256": "12752a47227b3e256ec6ba641aef5746f4bd93e345757e321c4fd747d146f9e5",
       "executable": false
     },
     "tests/e2e/helpers/paired-reach.mjs": {
