@@ -131,7 +131,8 @@ export async function readImportVerification(id: string, context: D1ImportContex
     revisionsByTarget.set(identity, revisionsByTarget.has(identity) ? null : row.revision);
   }
   const revisions = actualProvenance.filter(row => revisionsByTarget.get(key(row.targetKind, row.targetId)) !== row.appliedRevision).length;
-  const mappingPolicy = sourcePlan.namespace === 'sorry' ? sorryMappingPolicy
+  const mappingPolicy = sourcePlan.namespace === 'sorry' ? sorryMappingPolicy +
+    (subscriberReconciliation?.subscriberMode === 'inactive' ? ' Email preferences are retained inactive with exact component choices. No consent to send is inferred.' : '')
     : `Lamp Move in mapping v1 (${sourcePlan.namespace}): the reviewed plan identifies each source record, the fields transformed or omitted, and its native targets. Historical updates retain their publication times. Import does not notify subscribers.`;
   const differences = { rows: difference(manifests.rows.source, manifests.rows.target), provenance: difference(manifests.provenance.source, manifests.provenance.target), attachments: difference(manifests.attachments.source, manifests.attachments.target), revisions };
   return {

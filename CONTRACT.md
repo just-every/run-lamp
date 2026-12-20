@@ -1143,17 +1143,18 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. Each incident update keeps its original publication time, and imported component state history derives from those times under INCIDENT-009.
 2. Past maintenance is completed; import creates no lifecycle maintenance notice and queues no incident or maintenance notification.
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
-4. Imported email subscribers arrive subscribed under MOVE-013; import sends them nothing.
+4. Imported email subscribers arrive subscribed by default under MOVE-013. A reviewed inactive Sorry intake keeps them inactive. Neither choice sends mail.
 
 #### MOVE-013 — Subscribers arrive as they were
 
-**Requirement.** When a company moves in from another tool, its email subscribers come across subscribed, with their component choices, without being asked to confirm again or told their updates ended. Channels Lamp cannot carry are counted, never dropped silently. (Owner, 1 December 2026, on moving his status-page subscribers: "We can't just export them?" / "Why would this not be the default?". This replaces the 2 November explicit-invitation clause.)
+**Requirement.** By default, when a company moves in from another tool, its email subscribers come across subscribed, with their component choices, without being asked to confirm again or told their updates ended. Channels Lamp cannot carry are counted, never dropped silently. (Owner, 1 December 2026, on moving his status-page subscribers: "We can't just export them?" / "Why would this not be the default?". This replaces the 2 November explicit-invitation clause.)
 
 **Acceptance.**
-1. Statuspage, Better Stack, Instatus and Sorry email subscribers that the source holds as subscribed arrive active, through Move in and through Business; the import sends no confirmation or other mail.
+1. By default, Statuspage, Better Stack, Instatus and Sorry email subscribers that the source holds as subscribed arrive active, through Move in and through Business; the import sends no confirmation or other mail.
 2. Every later notification to a carried subscriber carries a working unsubscribe link.
 3. The dry run and the import count each source subscriber channel: rows read, carried subscribed and not carried; Business's dry run answers the same counts, never an address.
-4. A Sorry old-link landing page tells carried subscribers they are still subscribed and never says their updates ended; a move that carried none offers only the Subscribe form.
+4. A Sorry old-link landing page tells active carried subscribers they are still subscribed and never says their updates ended; a move that carried none active offers only the Subscribe form.
+5. For saved authenticated Sorry responses, Move in and Business can review inactive intake. The reviewed choice binds apply. Retained email preferences keep exact component choices across restarts, without invitations, relay confirmation, incident mail or automatic activation. Existing destinations and opt-outs remain unchanged. Private reconciliation accounts for each source row once and identifies unresolved rows without disclosing addresses.
 
 #### MOVE-003 — One import per source
 

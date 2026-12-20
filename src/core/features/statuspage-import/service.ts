@@ -1,4 +1,4 @@
-import { readSubscriberReconciliation } from "./sorry/subscriber.repository";
+import { readInactiveHolds, readSubscriberReconciliation } from "./sorry/subscriber.repository";
 import { savedStatuspageHistory } from "../components/imported-catalogue.repository";
 import { createSmsRepository } from "../sms/repository";
 import { readImportPageSettings } from "./page-settings.repository";
@@ -19,13 +19,13 @@ import { stored } from "../../../../modules/import-kit/src/d1/jobs.ts";
 import { nowIso } from "../../shared/ids";
 import { draftMoveIn, reportFromPlan, type MoveInReport } from "./planning";
 import type { Accounting, Snapshot } from "./rows";
-import { assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
+import { assertSorryLineage, assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
 import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
 import type { SavedFile, SourceSubscriber } from "./source";
 import { statuspageSubscriberAddress } from "./statuspage-subscribers";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
 import { attributedStatuspageTargets } from "./targets";
-import { doorMapping, moveInPlan, readDoorExport } from './door-plan';
+import { doorMapping, moveInPlan, readDoorExport, sorryIntake } from './door-plan';
 import { approvalCaption } from '../../../../modules/import-kit/src/door/failures';
 import { readImportVerification } from './verification.repository';
 
@@ -36,9 +36,10 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
  * at the same review instant can then recheck its destination without remapping. */
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const { allocated, destinations, ownedPageSubscribers, ownedPageSubscribersByDestination: _ownedByDestination,
+  const { allocated, destinations, sorryHolds, ownedPageSubscribers, ownedPageSubscribersByDestination: _ownedByDestination,
     countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
+    ...(sorryHolds ? { sorryHolds: map(sorryHolds) } : {}),
     ...(ownedPageSubscribers?.size ? { ownedPageSubscribers: map(ownedPageSubscribers).map(([id,{sourceId: _id,...row}]) => [id, row]) } : {}),
     ...(countedDestinations?.size ? { countedDestinations: [...countedDestinations].sort() } : {}),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
@@ -123,7 +124,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     if (row?.allowed !== 1) throw new Error('NOT_AUTHORIZED');
   }
 
-  async function snapshot(context: D1ImportContext, pageId: string | undefined, componentIds: string[], subscribers: SubscriberInput[]): Promise<Snapshot> {
+  async function snapshot(context: D1ImportContext, pageId: string | undefined, componentIds: string[], subscribers: SubscriberInput[], inactiveInstallation?: string): Promise<Snapshot> {
     await assertAuthority(context);
     const [groups, components, counters, allocated, destinations, templates, references, orders] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT coalesce(max(display_order), -1) AS value FROM component_groups"),
@@ -138,7 +139,16 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     await assertAuthority(context);
     const savedHistory = pageId ? await savedStatuspageHistory(db, componentIds) : {};
     const last = Object.fromEntries(counters.results.map((row) => [row.namespace, Number(row.last_number)]));
-    const nativeDestinations = new Map(destinations.results.map((row) => [String(row.destination), row.imported === null ? null : String(row.imported)]));
+    const address = (row: Record<string, unknown>) => inactiveInstallation ? String(row.destination).trim().toLowerCase() : String(row.destination);
+    const nativeDestinations = new Map(destinations.results.map(row => [address(row), row.imported === null ? null : String(row.imported)]));
+    const countedDestinations = new Set(destinations.results.filter(row => row.state !== "deactivated").map(address));
+    const sorryHolds = inactiveInstallation ? await readInactiveHolds(db, inactiveInstallation) : undefined;
+    if (sorryHolds) for (const row of destinations.results) {
+      // A local opt-out wins even over a differently cased address.
+      if (row.state !== "deactivated" || sorryHolds.has(String(row.imported))) continue;
+      nativeDestinations.set(address(row), null);
+      countedDestinations.delete(address(row));
+    }
     const pageSubscribers = subscribers.filter(row => !row.sourceId.startsWith('incident:'));
     const sourceIds = [...new Set(pageSubscribers.map(row => row.raw?.id ?? row.sourceId))];
     const targetIds = [...new Set(pageSubscribers.flatMap(({raw}) => {
@@ -160,7 +170,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       orders: new Map(orders.results.map((row) => [String(row.id), Number(row.display_order)])),
       pageOrders: new Map(orders.results.flatMap((row) => row.page_order === null ? [] : [[String(row.id), Number(row.page_order)] as const])),
       templateNames: new Map(templates.results.map((row) => [String(row.name), row.imported === null ? null : String(row.imported)])),
-      countedDestinations: new Set(destinations.results.filter(row => row.state !== "deactivated").map(row => String(row.destination))),
+      countedDestinations, sorryHolds,
       destinations: nativeDestinations,
     };
   }
@@ -229,6 +239,18 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     return { ...report, dispositions: report.dispositions.filter((row) => !(row.targetKind === "subscriber" && expired.has(row.targetId))), expiredSubscribers: expired.size };
   }
 
+  // A catch-up can own unchanged choices through its ancestors. Count the
+  // verified inactive rows, not just writes performed by this one job.
+  function reconcileCutover(report: MoveInReport) {
+    const summary = report.subscriberReconciliation;
+    if (!summary) return;
+    report.cutover.subscriberMode = summary.subscriberMode;
+    if (summary.subscriberMode === "inactive" && (report.state === "dry run" || report.state === "completed")) {
+      report.cutover.subscribers = summary.inactive;
+      report.cutover.inactiveSubscribers = summary.inactive;
+    }
+  }
+
   async function result(id: string, actor: MoveInActor, authority?: D1Sql, legacyPrincipal?: string): Promise<MoveInResult> {
     const { context, door } = await jobOf(id, actor, authority, legacyPrincipal);
     const job = await readD1ImportJob(id, context);
@@ -240,6 +262,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     if (job.state === "completed" && report.subscriberReconciliation) {
       report.subscriberReconciliation = await readSubscriberReconciliation(db, id, moveInPlan(plan));
     }
+    reconcileCutover(report);
     const existingAddresses = resolvePublicAddresses((await readImportedPublicRecords(db)).map((record) => ({ ...record, target: `${record.targetKind}:${record.targetId}` })));
     report.unavailableAddresses = [...new Set([...report.unavailableAddresses, ...cutover.unavailable])];
     await assertAuthority(context);
@@ -260,14 +283,17 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     /** One door upload, planned as Move in has always planned a source, for the
      * door's own plan: the records it reads and the mapping it applies. Read-only;
      * the door admitted the session or grant first. */
-    async prepareDoor(bytes: Uint8Array, namespace: string, principalId: string, operatorId: string, authority: D1Sql, business: boolean, asOf = nowIso(), legacyReview = false) {
+    async prepareDoor(installationId: string, bytes: Uint8Array, namespace: string, principalId: string, operatorId: string, authority: D1Sql, business: boolean, asOf = nowIso(), legacyReview = false) {
       const {input,read} = await readDoorExport(bytes);
       if (namespace!==input.source) throw new Error('The grant namespace must match the source.');
       const context = doorPreparationContext(db, principalId, input.source, authority);
       // Imported records name the operator who imported them as their author.
       const native = await snapshot(context, read.data.page?.id as string | undefined, read.data.components.map(row => row.id),
         input.source === 'statuspage' ? read.records.filter(row => row.kind === "subscriber")
-          .map(row => ({ sourceId: row.sourceId, raw: row.payload as SourceSubscriber })) : []);
+          .map(row => ({ sourceId: row.sourceId, raw: row.payload as SourceSubscriber })) : [], input.subscriberMode === "inactive" ? installationId : undefined);
+      if (namespace === "sorry") {
+        await assertSorryLineage(db, installationId, read.sourceInfo?.pageId, input.subscriberMode === "inactive");
+      }
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);
       // Only reviews saved before the destination digest used the internal
@@ -276,20 +302,20 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         : { ...draft, principalId, fingerprint: canonicalHash(draft.entries) };
       await sourceClear(plan, business);
       await assertAuthority(context);
-      return doorMapping(plan, reviewed);
+      return { ...doorMapping(plan, reviewed), inactivePageState: input.subscriberMode === "inactive" ? reviewed : undefined };
     },
-    async reviewDestination(plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql) {
+    async reviewDestination(installationId: string, plan: ImportPlan, fingerprint: string, expected: string, principalId: string, operatorId: string, authority: D1Sql, business = false) {
       const view = moveInPlan(plan);
       const context = doorPreparationContext(db, principalId, view.namespace, authority);
       const pageId = view.entries.find(entry => entry.source.kind === "page")?.source.sourceId;
       const componentIds = view.entries.filter(entry => entry.source.kind === "component").map(entry => entry.source.sourceId);
       const subscribers = view.namespace === 'statuspage' ? view.entries.filter(entry => entry.source.kind === "subscriber")
         .map(({source}) => ({ sourceId: source.sourceId, raw: (source.payload as { raw?: SourceSubscriber }).raw })) : [];
-      if (pageState(await snapshot(context, pageId, componentIds, subscribers), operatorId) !== expected) return false;
+      if (pageState(await snapshot(context, pageId, componentIds, subscribers, sorryIntake(view).inactive ? installationId : undefined), operatorId) !== expected) return false;
       const entries = view.entries.map(entry => ({
         ...entry, identity: sourceIdentity(DESTINATION, view.namespace, entry.source.kind, entry.source.sourceId),
       }));
-      await sourceClear({ ...view, entries, fingerprint });
+      await sourceClear({ ...view, entries, fingerprint }, business);
       await assertAuthority(context);
       return true;
     },
@@ -303,7 +329,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       const rows = (await db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination=? AND namespace=? AND state NOT IN ('undone','rolled_back') ORDER BY rowid DESC").bind(legacyPrincipal, DESTINATION, namespace).all<{ id: string }>()).results;
       if (!rows.length) return null;
       const {input,read} = await readDoorExport(bytes);
-      if (namespace!==input.source) return null;
+      if (namespace!==input.source || input.subscriberMode === "inactive") return null;
       const identity = artifactIdentity(read);
       for (const row of rows) {
         const { plan } = await stored(row.id, context);
@@ -339,6 +365,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       if (previousJobId && report.subscriberReconciliation) {
         report.subscriberReconciliation = await readSubscriberReconciliation(db, previousJobId, moveInPlan(plan), true);
       }
+      reconcileCutover(report);
       await assertAuthority(importContext(db, actor, "statuspage", actor.operator.id, authority));
       return { report };
     },

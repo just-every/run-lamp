@@ -4,6 +4,7 @@ import { isLampPermalink, resolvePublicAddresses, sourceFeedPaths, type PublicAd
 
 export interface CutoverPreview {
   source?: string;
+  subscriberMode?: "inactive" | "live";
   readerGaps?: string[];
   rows: Array<{ address: string; path: string; target: string }>;
   total: number;

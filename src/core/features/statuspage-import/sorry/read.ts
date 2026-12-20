@@ -26,12 +26,14 @@ export interface SorryRead extends ReadSource {
   publicAddresses: Record<string, string[]>;
   sourceInfo: { label: string; pageId: string; publicUrl: string };
 }
-export interface SorryReadOptions { pageId?: string; publicAccessAcknowledged?: boolean; publicUrl?: string }
+export interface SorryReadOptions { subscriberMode?: 'inactive' | 'live'; pageId?: string; publicAccessAcknowledged?: boolean; publicUrl?: string }
 
 /** Public snapshots have no subscriber authority. Both modes require owner
  * confirmation of unrestricted publication; authentication never implies it. */
 export async function readSorryResponses(files: SavedFile[], options: SorryReadOptions = {}): Promise<SorryRead> {
-  const saved = await readSorryFiles(files, options.pageId, options.publicUrl);
+  const inactive = options.subscriberMode === "inactive";
+  const saved = await readSorryFiles(files, options.pageId, options.publicUrl, inactive);
+  if (inactive && saved.isPublic) throw new SorryReadError("invalid", "Public captures have no subscriber authority.");
   if (!options.publicAccessAcknowledged) throw new SorryReadError("invalid", "Confirm that this Sorry page and all supplied history are published and unrestricted, without private access or visitor SSO.");
   if (restricted(saved.page) || [...saved.components, ...saved.notices, ...saved.details.values()].some(({ raw }) => restricted(raw)) || [...saved.updates.values()].flat().some(({ raw }) => restricted(raw))) throw new SorryReadError("restricted", "Private, unpublished, password-protected or audience-scoped Sorry history cannot become a public Lamp page.");
   const records: SourceRecord[] = [], accounting: Accounting[] = [];
@@ -39,6 +41,7 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
   const publicAddresses: Record<string, string[]> = {};
   const { groups, components: normalizedComponents } = normalizeSorryComponents(saved.components.map(({ raw }) => raw), accounting);
   const data: SourceData = { groups, components: normalizedComponents, incidents: [], maintenance: [], subscribers: [], sorryTemplates: [], sharedComponentPositions: true };
+  if (inactive) data.inactiveSorryPage = saved.page.id;
   const components = new Set(data.components.map((row) => row.id));
   const children = new Map(data.groups.map(group => [group.id, group.components]));
   const leaves = (id: string): string[] => components.has(id) ? [id] : (children.get(id) ?? []).flatMap(leaves);
@@ -79,12 +82,12 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
     const incident = normalizeSorryNotice(row, parsedUpdates, saved.isPublic, componentScope, accounting);
     if (incident) (kind === "maintenance" ? data.maintenance : data.incidents).push(incident);
   }
-  const choices = subscriberChoices(saved.subscribers.map(item => item.raw), componentScope);
+  const choices = subscriberChoices(saved.subscribers.map(item => item.raw), componentScope, inactive);
   for (const [index, { row, components, exclusion }] of choices.entries()) {
     add("subscriber", row.id, row, saved.subscribers[index].origin);
     const otherChannels = Object.entries(row).filter(([key, value]) => key.startsWith("notify_by_") && key !== "notify_by_email" && value === true).map(([key]) => {
       const field = key.replace("notify_by_", "");
-      return sorrySubscriberChannels[field as keyof typeof sorrySubscriberChannels] ?? field;
+      return Object.hasOwn(sorrySubscriberChannels, field) ? sorrySubscriberChannels[field as keyof typeof sorrySubscriberChannels] : inactive ? "Other" : field;
     });
     const others = [...new Set([...otherChannels, ...Object.entries(sorrySubscriberChannels).filter(([field]) => Boolean(row[field])).map(([, label]) => label)])];
     const channels = [...(row.notify_by_email && row.email ? ["Email"] : []), ...others];
@@ -95,7 +98,8 @@ export async function readSorryResponses(files: SavedFile[], options: SorryReadO
       continue;
     }
     data.subscribers.push({ id: row.id, mode: "email", email: row.email, components });
-    accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "changed", reason: "From Sorry's enabled email preference." + omitted, channels });
+    accounting.push({ kind: "subscriber", sourceId: row.id, name: "Sorry subscriber", outcome: "changed", ...(inactive ? { subscriberState: "deactivated" as const } : {}),
+      reason: (inactive ? "Email preference only. Consent to send is not assumed." : "From Sorry's enabled email preference.") + omitted, channels });
   }
   return { namespace: "sorry", fieldLedger: saved.fieldLedger, fieldMetadata: saved.fieldMetadata, records, artifacts: saved.artifacts, data, origins, accounting, publicAddresses,
     sourceInfo: { label: "Sorry", pageId: saved.page.id ?? options.pageId ?? new URL(saved.pageUrl).hostname, publicUrl: saved.pageUrl } };

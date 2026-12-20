@@ -1481,7 +1481,7 @@ Core · published · **partial**
 1. Each incident update keeps its original publication time, and imported component state history derives from those times under INCIDENT-009.
 2. Past maintenance is completed; import creates no lifecycle maintenance notice and queues no incident or maintenance notification.
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
-4. Imported email subscribers arrive subscribed under MOVE-013; import sends them nothing.
+4. Imported email subscribers arrive subscribed by default under MOVE-013. A reviewed inactive Sorry intake keeps them inactive. Neither choice sends mail.
 
 **Evidence.** `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/sorry-import.test.mjs`
 **Gap.** Old cited evidence asserts Sorry incident update timestamps equal source times; Past Sorry maintenance is completed; Imported Better Stack maintenance has no native notice; Import queues no notification delivery. Unasserted: Complete imported component history derives from original update times; Concurrent repeated applies send no mail; Preview sends no mail; Every resume sends no mail; Cutover checks send no mail; Each imported email subscriber is pending.
@@ -1490,13 +1490,14 @@ Core · published · **partial**
 
 Core · published · **done** · From MOVE-002 · Cites BASE-MAIL-001
 
-**Requirement.** When a company moves in from another tool, its email subscribers come across subscribed, with their component choices, without being asked to confirm again or told their updates ended. Channels Lamp cannot carry are counted, never dropped silently. (Owner, 1 December 2026, on moving his status-page subscribers: "We can't just export them?" / "Why would this not be the default?". This replaces the 2 November explicit-invitation clause.)
+**Requirement.** By default, when a company moves in from another tool, its email subscribers come across subscribed, with their component choices, without being asked to confirm again or told their updates ended. Channels Lamp cannot carry are counted, never dropped silently. (Owner, 1 December 2026, on moving his status-page subscribers: "We can't just export them?" / "Why would this not be the default?". This replaces the 2 November explicit-invitation clause.)
 
 **Acceptance.**
-1. Statuspage, Better Stack, Instatus and Sorry email subscribers that the source holds as subscribed arrive active, through Move in and through Business; the import sends no confirmation or other mail.
+1. By default, Statuspage, Better Stack, Instatus and Sorry email subscribers that the source holds as subscribed arrive active, through Move in and through Business; the import sends no confirmation or other mail.
 2. Every later notification to a carried subscriber carries a working unsubscribe link.
 3. The dry run and the import count each source subscriber channel: rows read, carried subscribed and not carried; Business's dry run answers the same counts, never an address.
-4. A Sorry old-link landing page tells carried subscribers they are still subscribed and never says their updates ended; a move that carried none offers only the Subscribe form.
+4. A Sorry old-link landing page tells active carried subscribers they are still subscribed and never says their updates ended; a move that carried none active offers only the Subscribe form.
+5. For saved authenticated Sorry responses, Move in and Business can review inactive intake. The reviewed choice binds apply. Retained email preferences keep exact component choices across restarts, without invitations, relay confirmation, incident mail or automatic activation. Existing destinations and opt-outs remain unchanged. Private reconciliation accounts for each source row once and identifies unresolved rows without disclosing addresses.
 
 **Evidence.** `tests/e2e/statuspage-import.test.mjs` (owner reviews provider history, imports silently, keeps public readers, carries subscribers as subscribed and conditionally undoes), calling `tests/e2e/helpers/carried-subscribers-flow.mjs` (carriedSubscribersFlow): for Statuspage, Better Stack and Instatus every carried email subscriber is active and no mail reaches any of them at import; for Statuspage the next published update reaches a carried subscriber with no confirmation link and its one-click unsubscribe link ends the subscription. `tests/e2e/sorry-import.test.mjs` (Sorry move-in, Business approval, bounded catch-up, original archive, cutover and erasure remain one recoverable owner flow): Sorry's enabled email subscribers arrive active with no new notification, the report counts Email carried and SMS / phone and Slack not carried, Business's dry run answers subscriberChannels, a Business import's subscribers arrive active, the old-link landing page says carried subscribers still get updates and never that they ended, and a public-only move never claims it.
 **Gap.** None.

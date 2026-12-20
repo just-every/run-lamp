@@ -14,7 +14,9 @@ After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture -
    Credential reads use fixed provider origins and `GET` requests only. Keys are
    used for that read, are not stored, and are not forwarded through redirects.
    Sorry's authenticated export runs locally as described below; its key never
-   enters Lamp's Worker.
+   enters Lamp's Worker. For saved Sorry responses, choose the subscriber
+   mode before review. To keep the list out of mail delivery, choose
+   **Keep email preferences inactive**.
 3. Choose **Run dry run**. Nothing has been written. Review the read, imported,
    changed, skipped and refused counts and the reason for every non-imported row.
    You can download the exact responses read and use those saved files later.
@@ -31,13 +33,15 @@ After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture -
    your browser without cookies or credentials, follow redirects and confirm a
    successful HTML page at the exact Lamp destination. A network, CORS or browser
    access error does not prove that a link works or that it is broken.
-8. Turn off the old page's email updates once Lamp serves your hostname, so
-   subscribers hear from one page. Update old links, feeds, widgets and API
-   readers before retiring it.
+8. For active subscriptions, switch off the old page's email updates once
+   Lamp serves your hostname. For inactive Sorry intake, decide how to
+   continue email updates before retiring the old service. Update old links,
+   feeds, widgets and API readers before retiring it.
 
 Move in, `rer` and Business imports share one import door. **Run dry run**
 uploads the saved responses, unchanged, as one JSON envelope (`source`, `files`
-and the form's `pageId`, `publicAccessAcknowledged` and `publicUrl`) to the
+and the form's `pageId`, `publicAccessAcknowledged`, `publicUrl` and, for
+saved authenticated Sorry responses, optional `subscriberMode`) to the
 door's owner surface, `/api/operator/import/*`, as the signed-in owner, and
 shows the door's plan; a key or public page is first read into saved responses
 (`POST /api/app/statuspage-import/fetch`, which writes nothing). **Import**
@@ -118,7 +122,7 @@ Subject to the selected source's documented fields and the dry-run report:
 | Component groups and components | Native groups and components; supported names, descriptions, ordering and relationships are retained. |
 | Incidents and supplied updates | Native incident history at the source times the reader supports; notifications are not replayed. |
 | Scheduled maintenance | Native maintenance windows and source-specific history where supported; a window already over is imported as completed. |
-| Email subscribers | Eligible subscribers keep their component choices and receive later email updates with an unsubscribe link. |
+| Email subscribers | Eligible subscribers keep their component choices and receive later updates by default. Inactive Sorry intake stores preferences privately with delivery off. |
 | Statuspage SMS and webhooks | SMS uses the international phone number. Webhooks use the public HTTPS endpoint, contact email and Statuspage payload format. |
 | Statuspage subscriber states | The source listing establishes active, unconfirmed, quarantined or unsubscribed status. Lamp shows active, pending or deactivated, with a reason for deactivation. |
 | Other channels | The report identifies each unsupported source row and its channel. |
@@ -130,7 +134,7 @@ defaults are described below.
 Dry runs, import, **Continue**, job reads, re-running an import, undo and Cutover
 checks send no mail or trigger customer notices for imported history. Imported
 history appears on the public page. The move itself sends no mail.
-Email subscribers arrive subscribed and get your next update like any other
+By default, email subscribers arrive subscribed and get your next update like any other
 subscriber, with a working unsubscribe link in every email. The Statuspage reader also retains unconfirmed and former subscribers as inactive
 records. Other providers have their own consent rules, detailed below. The **Subscribers by channel** table in
 the dry run and the import names, for each channel the source rows had, how many
@@ -138,7 +142,7 @@ were read, came across subscribed, stayed inactive or could not be carried. A
 Business import's dry run answers the same counts as `subscriberChannels`.
 
 For an authenticated Sorry export, **Subscriber breakdown** counts each source
-record once. Mapped, suppressed, unsupported, duplicate and unresolved rows add
+record once. Mapped, inactive, suppressed, unsupported, duplicate and unresolved rows add
 up to the original total. A second channel does not add a subscriber. Expand
 **View component choices** to check selections by source component ID. A parent
 selection includes its children. An explicit empty selection means all components.
@@ -148,7 +152,7 @@ reviewing another export.
 After import, open **Your imports → View report** in Move in to check the
 current Lamp records against the reviewed choices. The Business plan and
 reconcile responses expose the same address-free `subscriberReconciliation`
-breakdown. A completed job checks the journal, active address and exact component
+breakdown. A completed job checks the journal, address, expected state and exact component
 set. An erased record stays in the suppressed count. The channel and field
 tables describe the original review. Check relay acceptance and delivery
 independently before switching.
@@ -590,6 +594,40 @@ export. Do not guess a feed endpoint or treat a recent feed window as the
 archive. Replace existing feed readers with Lamp's `/feed.atom` and JSON readers
 with `/api/public/status`. See Sorry's [feed and notification comparison](https://www.sorryapp.com/compare/sorry-vs-statuspage/notifications/).
 
+### Keep Sorry email preferences inactive
+
+Choose **Sorry**, select saved authenticated responses including
+`sorry-page.json` and all subscriber pages, then set **Subscriber mode** to
+**Keep email preferences inactive**. Run the dry run and review the breakdown.
+Changing the mode requires a new review. Public captures have no subscribers.
+
+An enabled email preference with a usable address and exact choices can be
+stored without inferring consent to send. An explicit empty list means all
+components. A parent alone selects its leaves. A parent listed with a child
+does not add that child's siblings. Missing, conflicting or unknown choices
+need review. Lamp compares trimmed, lowercased addresses across all files.
+Repeated equivalent preferences count once as inactive and the rest as
+duplicates. Withdrawals, disabled email or negative confirmation suppress
+matching rows regardless of page order. Missing or ambiguous email consent
+signals, including a missing `notify_by_email`, can be reviewed as unresolved.
+Existing destinations keep their local state and choices. A local opt-out
+stays off.
+
+**Your imports → View report** checks current records after restart. Expand
+**Review unresolved source rows** for numeric source IDs and reasons. Correct
+the source before reviewing a new upload. A local edit can change this
+breakdown. The channel table and field ledger describe the original review.
+Cutover counts matching inactive preferences including those inherited from
+earlier jobs. They stay deactivated without an expiry or release timer.
+They cannot receive incident updates, invitations or relay confirmation from
+this import. Changing the hostname does not activate them. Decide about
+activation separately before retiring any existing notification service.
+
+For catch-up, use the same page and inactive mode. Undo newest first on the
+same installation. Undo restores the earlier choices and removes unchanged
+new records. It keeps local edits and their dependencies. Deleting an imported
+subscriber withdraws retained copies and leaves an erased disposition.
+
 ### Review history and subscribers
 
 The dry run reports native mappings, unsupported records and any changes to
@@ -626,12 +664,13 @@ Teams, Google Chat and legacy Slack channels are listed as not carried in the
 dry run and counted by channel, and their values are not retained. Rows
 without an enabled email channel are skipped with a reason. Component
 preferences must resolve and are never broadened. Enabled email subscriptions
-arrive subscribed, and import sends them nothing.
+arrive subscribed by default. Inactive intake keeps delivery off. Import sends
+nothing in either mode.
 
-Switch the intended hostname using [the custom-domain guide](domains.md), check
-that Lamp serves it, then turn off Sorry's own email updates so subscribers hear
-from one page. Import, re-import, history inspection and link checks send no
-mail.
+Switch the intended hostname using [the custom-domain guide](domains.md).
+For active intake, check that Lamp serves it before turning off Sorry's email
+updates. For inactive intake, plan separately for continued delivery.
+Import, re-import, history inspection and link checks send no mail.
 
 Sorry references above checked **16 October 2026**. The public API and REST API
 describe different response envelopes; keep their captures separate and review
@@ -807,7 +846,16 @@ Business uploads the same UTF-8 JSON envelope as Move in: `source`
 (`statuspage`, `betterstack`, `instatus` or `sorry`), `files` (the unchanged
 saved responses as `{name,text}`), and the same optional `pageId`,
 `publicAccessAcknowledged` and `publicUrl` fields as Lamp's move-in form. The
-grant namespace equals `source`. The saved responses must fit Lamp's 8 MiB /
+grant namespace equals `source`. For saved authenticated Sorry responses only,
+set `"subscriberMode": "inactive"` in the uploaded JSON envelope to retain
+preferences inactive. Omission or `"live"` selects the existing active default.
+The option belongs to the reviewed bytes. Apply accepts only the plan ID and
+reviewed fingerprint. In `plan` and `reconcile`, read
+`subscriberReconciliation.subscriberMode` and `basis` (review or native).
+`source` equals `mapped` (active) plus `inactive`, `suppressed`, `unsupported`,
+`duplicate` and `unresolved`. In inactive mode, match each `unresolvedRows`
+entry's `sourceId` and `code` to the saved files and `reasons` list. Keep these
+reports private. The saved responses must fit Lamp's 8 MiB /
 5,000 record limits; the envelope, which carries them as JSON text, may take
 16 MiB. Upload chunks, per-action
 grants, plan fingerprints, reconciliation and bounded undo follow the

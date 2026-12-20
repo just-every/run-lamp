@@ -1,4 +1,4 @@
-import type { Exclusion } from "./sorry/subscribers";
+import { inactiveReason, type Exclusion } from "./sorry/subscribers";
 import { mergeComponentUptime, type StatuspageUptime } from "./component-uptime";
 import type { OwnedPageSubscriber } from "./ownership.repository";
 import { mapStatuspageSubscriber } from "./statuspage-subscribers";
@@ -43,6 +43,9 @@ export interface Snapshot {
   /** Each subscribed address, with its subscriber when an active import created it. */
   destinations: Map<string, string | null>;
   countedDestinations?: Set<string>;
+  // Only the explicit inactive intake distinguishes its own holds from
+  // local opt-outs. Never treat another import's deactivation as our hold.
+  sorryHolds?: Map<string, { destination: string; mode: string; choices: string }>;
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
 }
@@ -208,7 +211,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   const seenStatuspageDestinations = new Map<string, { sourceId: string; choices: string }>();
   const suppliedPageSubscribers = new Set(data.subscribers.filter(row => !row.incident_id).map(row => row.id));
   const subscriberResults = data.subscribers.map(subscriber => {
-    if (namespace !== "statuspage") return mapSubscriber(subscriber, components, snapshot, asOf, identify, namespace);
+    if (namespace !== "statuspage") return mapSubscriber(subscriber, components, snapshot, asOf, identify, namespace, data.inactiveSorryPage);
     const incident = subscriber.incident_id ? results.find(row => row.kind === "incident" && row.sourceId === subscriber.incident_id)?.value?.tables.incidents?.[0] : undefined;
     return mapStatuspageSubscriber(subscriber, components, snapshot, asOf, identify, seenStatuspageDestinations, suppliedPageSubscribers, incident);
   });
@@ -417,9 +420,13 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
   } }, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: notes.length ? "changed" : "imported", reason: [`${state} window with ${window.incident_updates.length} source updates. No notice is sent.`, ...notes].join(" ") }] };
 }
 
-/** A carried email subscriber arrives as it was at the source: subscribed, with its component choices, and no mail at
- * import. Every later notification carries its own unsubscribe link (deliveries' stableTokens). */
-function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { id: string }>, snapshot: Snapshot, asOf: string, identify: typeof stableId, namespace: string): Mapped {
+export function inactiveSubscriberId(pageId: string, sourceId: string) {
+  return stableId(`inactive:${pageId}:${sourceId}`, "1970-01-01T00:00:00.000Z", "sorry");
+}
+
+/** Inactive intake uses the same atomic subscriber and choice target as live
+ * imports, with a separate identity so a catch-up cannot switch modes. */
+function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { id: string }>, snapshot: Snapshot, asOf: string, identify: typeof stableId, namespace: string, inactivePage?: string): Mapped {
   const channels = [subscriberChannel(subscriber.mode)];
   const skip = (reason: string, exclusion?: Exclusion): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason, channels, ...(namespace === "sorry" && exclusion ? { exclusion } : {}) }] });
   if (subscriber.mode !== "email") return skip(`Lamp carries email subscribers; ${subscriber.mode} subscribers subscribe again here.`);
@@ -429,18 +436,25 @@ function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { i
   // Keyed on the source record alone, so every plan of it names the same native
   // subscriber; the one this source already imported is not someone else's.
   const since = subscriber.created_at ?? "1970-01-01T00:00:00.000Z";
-  const id = identify(`subscriber:${subscriber.id}`, since);
-  if (namespace === "sorry" && snapshot.destinations.has(email) && snapshot.countedDestinations && !snapshot.countedDestinations.has(email)) {
+  const id = inactivePage ? inactiveSubscriberId(inactivePage, subscriber.id) : identify(`subscriber:${subscriber.id}`, since);
+  const held = snapshot.sorryHolds?.get(id)?.destination;
+  if (held && held !== email) return skip("The stored inactive subscription has another address. Review the source identity.", "mismatch");
+  const existing = snapshot.destinations.get(email);
+  if (namespace === "sorry" && existing !== undefined && snapshot.countedDestinations && !snapshot.countedDestinations.has(email)
+      && !(existing && snapshot.sorryHolds?.has(existing))) {
     return skip("This subscription is deactivated in Lamp. Preserve the opt-out.", "optedOut");
   }
-  if (snapshot.destinations.has(email) && snapshot.destinations.get(email) !== id) return skip("This address already has a subscription here.", "existing");
+  if (existing !== undefined && (existing !== id || (inactivePage && held !== email))) return skip("This address already has a subscription here.", "existing");
   snapshot.destinations.set(email, id);
   if (subscriber.components?.some((code) => !components.has(code))) return skip("A selected component is missing; preferences cannot be broadened.");
   const selected = subscriber.components ?? [];
   return { kind: "subscriber", sourceId: subscriber.id, value: { tables: {
-    subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: "active", selection_mode: selected.length ? "selected" : "all", token_hash: sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`), deactivation_reason: null, deactivated_at: null, created_at: asOf, updated_at: asOf }],
+    subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: inactivePage ? "deactivated" : "active",
+      selection_mode: selected.length ? "selected" : "all",
+      token_hash: inactivePage ? sha256(`inactive:${id}`) : sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`),
+      deactivation_reason: inactivePage ? inactiveReason : null, deactivated_at: inactivePage ? asOf : null, created_at: asOf, updated_at: asOf }],
     subscriber_components: selected.map((code) => ({ id: identify(`subscriber-component:${subscriber.id}:${code}`, since), subscriber_id: id, component_id: components.get(code)!.id, created_at: asOf, updated_at: asOf })),
-  } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: "Carried as subscribed, with the same component choices. Import sends them nothing; each later update has an unsubscribe link.", channels }] };
+  } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: inactivePage ? "Retained inactive with the reviewed component choices. No invitations or updates." : "Carried as subscribed, with the same component choices. Import sends them nothing; each later update has an unsubscribe link.", channels }] };
 }
 
 /** The aggregate state timeline for one new component: an Operational

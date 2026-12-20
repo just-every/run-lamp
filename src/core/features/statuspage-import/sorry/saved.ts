@@ -4,7 +4,7 @@ import { safeValue } from "../../../../../modules/import-kit/src/readers/records
 import type { Json, SourceArtifact } from "../../../../../modules/import-kit/src/types.ts";
 import type { SavedFile } from "../source.ts";
 import { assertSorrySafe, parseSorryJson, retainedSorry, sorryFieldInventory, SorryFieldRefusal } from "./json.ts";
-import { componentSchema, managementPageSchema, nextPublicPage, noticeSchema, object, publicPageSchema, publicUrl, sorryLimits, subscriberSchema, updateSchema, noticeTemplateSchema, updateTemplateSchema, templatePagination, type ObjectValue } from "./schema.ts";
+import { componentSchema, managementPageSchema, nextPublicPage, noticeSchema, object, publicPageSchema, publicUrl, sorryLimits, subscriberSchema, inactiveSubscriberSchema, updateSchema, noticeTemplateSchema, updateTemplateSchema, templatePagination, type ObjectValue } from "./schema.ts";
 
 type SavedRow = { raw: ObjectValue; origin: SourceArtifact };
 const equal = (a: unknown, b: unknown) => canonicalJson(a as Json) === canonicalJson(b as Json);
@@ -14,7 +14,7 @@ export function agree(left: ObjectValue, right: ObjectValue, fields: readonly st
 export const accessFields = ["private", "password_enabled", "sso_enabled", "audience_ids", "published", "draft", "should_publish", "access_mode"] as const;
 export const noticeFacts = ["id", "type", "subject", "state", "began_at", "ended_at", "begins_at", "ends_at", "created_at", "updated_at", "components", "component_ids", ...accessFields] as const;
 
-export async function readSorryFiles(files: SavedFile[], pageId?: string, capturePublicUrl?: string) {
+export async function readSorryFiles(files: SavedFile[], pageId?: string, capturePublicUrl?: string, inactive = false) {
   if (!files.length || files.length > sorryLimits.files) throw new Error("Choose between 1 and 200 saved Sorry response files.");
   const bytes = files.reduce((sum, file) => sum + new TextEncoder().encode(file.text).length, 0);
   if (bytes > sorryLimits.maxBytes) throw new Error("Saved Sorry responses exceed the 8 MiB limit.");
@@ -88,7 +88,7 @@ export async function readSorryFiles(files: SavedFile[], pageId?: string, captur
   }
   const components = collection("components", "components").map(({ raw, origin }) => ({ raw: componentSchema.parse(raw), origin }));
   const notices = collection("notices", "notices").map(({ raw, origin }) => ({ raw: noticeSchema.parse(raw), origin }));
-  const subscribers = isPublic ? [] : collection("subscribers", "subscribers", 500).map(({ raw, origin }) => ({ raw: subscriberSchema.parse(raw), origin }));
+  const subscribers = isPublic ? [] : collection("subscribers", "subscribers", 500).map(({ raw, origin }) => ({ raw: (inactive ? inactiveSubscriberSchema : subscriberSchema).parse(raw), origin }));
   function templates(stem: "notice" | "update") {
     const rows: Array<{ raw: import("./schema.ts").SorryTemplate; origin: SourceArtifact }> = [];
     const firstName = `sorry-${stem}-templates.json`;

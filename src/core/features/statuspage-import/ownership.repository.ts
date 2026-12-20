@@ -1,3 +1,4 @@
+import { sorryIntake } from "./door-plan";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
 import type { ImportPlan } from "../../../../modules/import-kit/src/types";
 
@@ -112,4 +113,18 @@ export async function assertStatuspageSourcePage(db: D1Database, pageId: string)
     if (!previous) throw new Error("The earlier Statuspage import does not identify its page. Undo that import before starting a separate move.");
   }
   if (previous !== pageId) throw new Error("This capture belongs to a different Statuspage page. Use the original page for catch-up or start a separate Lamp installation.");
+}
+
+/** Source ids are page-local. A later upload cannot silently switch an
+ * inactive review back to the live default, including after erasure. */
+export async function assertSorryLineage(db: D1Database, installationId: string, pageId: string | undefined, inactive: boolean) {
+  const head = await db.prepare(`SELECT j.id, j.plan_json FROM ik_door_namespaces n
+    JOIN ik_door_plans p ON p.id=n.head_id AND p.installation_id=n.installation_id AND p.namespace=n.namespace
+    JOIN ik_jobs j ON j.id=p.job_id AND j.destination='lamp'
+    WHERE n.installation_id=? AND n.namespace='sorry'`).bind(installationId).first<{ id: string; plan_json: string }>();
+  if (!head) return;
+  const prior = sorryIntake((await loadPlans([head], db as never)).get(head.id)!);
+  if (!prior.inactive && !inactive) return;
+  if (!pageId || pageId !== prior.pageId) throw new Error("Use the same Sorry page for an inactive import and its catch-ups.");
+  if (!inactive) throw new Error("Keep subscribers inactive for this Sorry catch-up. The import cannot activate them.");
 }
