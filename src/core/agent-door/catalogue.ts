@@ -29,9 +29,9 @@ const subscriberCounts = withReadEffect({
   },
 });
 
-export function catalogueTools(runtime: ReturnType<typeof createApp>, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
+export function catalogueTools(runtime: ReturnType<typeof createApp>, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
   const { components, maintenance, communicationPerformance } = runtime.services;
-  return [...componentTools(components), incidentHistoryTool(components), incidentInspectTool(components),
+  return [...componentTools(components), incidentHistoryTool(components, publicOrigin), incidentInspectTool(components),
     incidentReachTool(communicationPerformance),
-    ...maintenanceTools(maintenance, components, waitUntil), subscriberCounts];
+    ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), subscriberCounts];
 }

@@ -1,5 +1,15 @@
 # DIVERGENCE.md
 
+## Answering a support question about a past interval
+
+A reader with a component and a UTC interval needs to find public updates
+and maintenance without an incident ID or a page-by-page account search.
+An earlier unresolved notice can explain a quiet interval. Support must
+distinguish that context and the notices published during the interval
+from the outcome known today. Only currently public evidence belongs in
+the reply. Gaps in the record cannot establish service health, individual
+impact or delivery.
+
 ## Following a correlated alert
 
 A drafting operator who owns an untouched alert intake needs to start a

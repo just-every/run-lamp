@@ -7,47 +7,90 @@ import { publicIncidentSubscriptionSql } from "../features/subscribers/incident-
 import { createDatabase } from "../platform/db/client";
 import type { IncidentLifecycle } from "../shared/domain";
 import { components, incidentComponents, incidents, incidentUpdates } from "../shared/schema";
+import type { HistoryWindow } from "./history-window";
+import { historyCoverage } from "./history-window.repository";
 
 type Cursor = { incident_id: string; published_at: string; update_id: string };
 
+type Filter = { incidentId: string } | { window: HistoryWindow; publicOrigin: string };
+
+// Seek each attached timeline at the lower bound, including at most one
+// predecessor. An incident may have resolved and reopened since this interval.
+// Use the saved publication scope when present. Older rows only have the
+// retained attachment and its first publication time.
+function windowUpdates(window: HistoryWindow, limit: number, cursor?: Cursor) {
+  const { from, to, component_id } = window;
+  return sql`(WITH attached AS (
+    SELECT a.incident_id, a.published_at, (
+      SELECT prior.id FROM incident_updates prior
+      WHERE prior.incident_id=a.incident_id AND julianday(prior.published_at)<julianday(${from})
+      ORDER BY julianday(prior.published_at) DESC, prior.created_at DESC, prior.id DESC LIMIT 1
+    ) AS previous_id
+    FROM incident_components a JOIN incidents i ON i.id=a.incident_id
+    JOIN components c ON c.id=a.component_id AND c.internal=0
+    WHERE a.component_id=${component_id} AND a.incident_id>=${cursor?.incident_id ?? ""}
+      AND julianday(a.published_at)<julianday(${to}) AND ${sql.raw(publicIncidentSubscriptionSql("i"))}
+  ), candidates AS (
+    SELECT a.published_at AS attached_at, u.id, u.incident_id, u.published_at, u.component_snapshot_json
+    FROM attached a JOIN incident_updates u ON u.id=a.previous_id WHERE u.lifecycle<>'Resolved'
+    UNION ALL
+    SELECT a.published_at, u.id, u.incident_id, u.published_at, u.component_snapshot_json
+    FROM attached a CROSS JOIN incident_updates u ON u.incident_id=a.incident_id
+    WHERE julianday(u.published_at)>=CASE WHEN a.incident_id=${cursor?.incident_id ?? ""}
+      THEN max(julianday(${from}),julianday(${cursor?.published_at ?? from})) ELSE julianday(${from}) END
+      AND julianday(u.published_at)<julianday(${to})
+  )
+  SELECT DISTINCT id FROM candidates WHERE julianday(attached_at)<=julianday(published_at)
+    AND (json_array_length(component_snapshot_json)=0 OR EXISTS (
+      SELECT 1 FROM json_each(component_snapshot_json) claim
+      WHERE json_extract(claim.value,'$.componentId')=${component_id} AND json_extract(claim.value,'$.internal')=0))
+    AND (incident_id,julianday(published_at),id)>(${cursor?.incident_id ?? ""},julianday(${cursor?.published_at ?? from}),${cursor?.update_id ?? ""})
+  ORDER BY incident_id,julianday(published_at),id LIMIT ${limit + 1})`;
+}
+
 // Seek on published updates so even a single long incident has bounded pages.
 // A cursor is only a position. Every page independently applies public visibility.
-export async function publishedHistory(binding: D1Database, catalogue: ComponentsService, limit: number, cursor?: Cursor, incidentId?: string) {
+export async function publishedHistory(binding: D1Database, catalogue: ComponentsService, limit: number, cursor?: Cursor, filter?: Filter) {
+  const scope = filter && "window" in filter ? filter : undefined;
+  const coverage = scope && await historyCoverage(binding, scope.window);
+  if (coverage && !coverage.current_component_state) return { coverage, incidents: [], next_cursor: null };
   const db = createDatabase(binding);
   const rows = await db.select({
     id: incidents.id, title: incidents.title, reference: incidents.reference, lifecycle: incidents.lifecycle,
     opened_at: incidents.openedAt, resolved_at: incidents.resolvedAt, update: incidentUpdates,
   }).from(incidentUpdates).innerJoin(incidents, eq(incidents.id, incidentUpdates.incidentId))
     .where(and(
-      sql.raw(publicIncidentSubscriptionSql("incidents")),
-      incidentId ? eq(incidents.id, incidentId) : undefined,
-      cursor && sql`(${incidentUpdates.incidentId}, ${incidentUpdates.publishedAt}, ${incidentUpdates.id})
-        > (${cursor.incident_id}, ${cursor.published_at}, ${cursor.update_id})`,
+      scope ? inArray(incidentUpdates.id, windowUpdates(scope.window, limit, cursor)) : sql.raw(publicIncidentSubscriptionSql("incidents")),
+      filter && "incidentId" in filter ? eq(incidents.id, filter.incidentId) : undefined,
+      !scope && cursor ? sql`(${incidentUpdates.incidentId}, ${incidentUpdates.publishedAt}, ${incidentUpdates.id})
+        > (${cursor.incident_id}, ${cursor.published_at}, ${cursor.update_id})` : undefined,
     ))
-    .orderBy(asc(incidentUpdates.incidentId), asc(incidentUpdates.publishedAt), asc(incidentUpdates.id))
+    .orderBy(asc(incidentUpdates.incidentId),
+      scope ? sql`julianday(${incidentUpdates.publishedAt})` : asc(incidentUpdates.publishedAt), asc(incidentUpdates.id))
     .limit(limit + 1).all();
   const page = rows.slice(0, limit);
   const last = page.at(-1)?.update;
   const next_cursor = rows.length > limit && last
-    ? { incident_id: last.incidentId, published_at: last.publishedAt, update_id: last.id } : null;
-  if (!page.length) return { incidents: [], next_cursor };
+    ? { incident_id: last.incidentId, published_at: last.publishedAt, update_id: last.id, ...(scope && { window: scope.window }) } : null;
+  if (!page.length) return { incidents: [], next_cursor, ...(coverage && { coverage }) };
 
   const ids = [...new Set(page.map(row => row.id))];
   const [items, attachments, updates] = await Promise.all([
-    catalogue.list(),
+    scope ? [] : catalogue.list(),
     db.select(getTableColumns(incidentComponents)).from(incidentComponents)
       .leftJoin(components, eq(incidentComponents.componentId, components.id))
       .where(and(inArray(incidentComponents.incidentId, ids), sql`incident_components.published_at IS NOT NULL`,
+        scope && eq(incidentComponents.componentId, scope.window.component_id),
         or(eq(components.internal, false), and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal=0`))))
       .orderBy(asc(incidentComponents.id)).all(),
     projectIncidentUpdateWording(binding, page.map(row => row.update)),
   ]);
-  const visible = new Set(items.filter(item => !item.internal && isPublicComponentShown({
+  const visible = new Set(scope ? [scope.window.component_id] : items.filter(item => !item.internal && isPublicComponentShown({
     ...item, state: item.publicState,
   })).map(item => item.id));
   const source = { components: items, incidentComponents: attachments };
   return {
-    next_cursor,
+    next_cursor, ...(coverage && { coverage }),
     incidents: ids.map(id => {
       const { title, reference, lifecycle, opened_at, resolved_at } = page.find(row => row.id === id)!;
       return {
@@ -58,6 +101,11 @@ export async function publishedHistory(binding: D1Database, catalogue: Component
           const update = publicUpdate(source, row, visible);
           return {
             id: update.id, published_at: update.publishedAt, lifecycle: update.lifecycle,
+            ...(scope && {
+              timing: Date.parse(update.publishedAt) < Date.parse(scope.window.from) ? "before_window" : "in_window",
+              is_retroactive: row.isRetroactive,
+              public_url: `${scope.publicOrigin}/incidents/${encodeURIComponent(reference)}#update-${update.id}`,
+            }),
             body: update.customerImpact, affected_audience: update.affectedAudience,
             what_still_works: update.whatStillWorks, details: update.details,
             next_update_at: update.lifecycle === "Resolved" ? null : update.nextUpdateAt,

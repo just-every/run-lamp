@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { accessToken, autonomousPolicy } from '../../../modules/agent-door/conformance/crypto.mjs';
 import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
+import { componentWindow } from './paired-window.mjs';
 
 export async function comparePublishedHistory(j, client, other, foreignAccess) {
   const read = { token: await accessToken(client, { scope: 'lamp:read' }) };
@@ -64,8 +65,9 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
     assert.equal(errorCode(answer), 'incident_not_found');
     assert.equal(answer.result?.structuredContent, undefined);
   }
-  const denied = async (tool, access, expected) => {
-    const answer = await client.tool(tool, tool === reach ? published : tool === inspect ? { id: closed.id } : {}, access);
+  const pages = await componentWindow(j, client, read, api, loose, publish);
+  const denied = async ([tool, args], access, expected) => {
+    const answer = await client.tool(tool, args, access);
     assert.equal(answer.result?.structuredContent, undefined);
     assert.doesNotMatch(JSON.stringify(answer.body), /Basket|Orchard|Private/);
     if (typeof expected === 'number') assert.equal(answer.status, expected);
@@ -73,7 +75,7 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
     else assert.ok(answer.status >= 400 || answer.result?.isError || answer.message?.error);
   };
   const noRead = { token: await accessToken(client, { scope: 'lamp:draft' }) };
-  const tools = ['lamp.components.list', history, inspect, reach];
+  const tools = [['lamp.components.list', {}], [history, {}], [inspect, { id: closed.id }], [reach, published], ...pages];
   for (const tool of tools) {
     await denied(tool, foreignAccess, 401);
     await denied(tool, noRead, 403);

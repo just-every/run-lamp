@@ -5,12 +5,14 @@ import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
 import { requireOperatorAction, standard } from "./catalogue-schema";
 import { allowIncidentOperation } from "./incident-drafts";
+import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
 import { incidentProgress, publishedHistory } from "./incident-history.repository";
 import { readInput, revision, schema } from "./incident-inputs";
 import { withReadEffect } from "./read-effect";
 
 const cursor = z.strictObject({ incident_id: ulidSchema, published_at: z.iso.datetime(), update_id: ulidSchema });
-const input = z.strictObject({ cursor: cursor.optional(), limit: z.number().int().min(1).max(50).optional() });
+const listCursor = cursor.extend({ window: historyWindow.optional() });
+const input = z.strictObject({ window: historyWindow.optional(), cursor: listCursor.optional(), limit: pageLimit });
 const lifecycle = z.enum(INCIDENT_LIFECYCLES);
 const state = z.enum(COMPONENT_STATES);
 const update = z.strictObject({
@@ -25,18 +27,25 @@ const incident = z.strictObject({
   components: z.array(z.strictObject({ id: ulidSchema.nullable(), name: z.string() })), updates: z.array(update),
 });
 
-export function incidentHistoryTool(components: ComponentsService): ToolDefinition {
+const listedIncident = incident.extend({
+  updates: z.array(update.extend({
+    timing: timing.optional(), is_retroactive: z.boolean().optional(), public_url: z.string().optional(),
+  })),
+});
+
+export function incidentHistoryTool(components: ComponentsService, publicOrigin: string): ToolDefinition {
   const pages = new WeakMap<Record<string, unknown>, Awaited<ReturnType<typeof publishedHistory>>>();
   return withReadEffect({
     name: "lamp.incidents.list", title: "List published incident history",
-    description: "Read public incidents in ID order, with oldest updates first. Pass next_cursor as cursor until null. Append updates by incident ID across pages. Limit counts updates (1–50, default 20).",
+    description: "Read public incidents in ID order, oldest updates first. Optional window selects one component’s UTC publications plus the last unresolved update before the start. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20).",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["AGENT-008"], untrusted: true,
     inputSchema: schema(input),
-    outputSchema: z.toJSONSchema(z.strictObject({ incidents: z.array(incident), next_cursor: cursor.nullable() })),
+    outputSchema: z.toJSONSchema(z.strictObject({ incidents: z.array(listedIncident), next_cursor: listCursor.nullable(), coverage: coverage.optional() })),
     async classify(args, ctx) {
       requireOperatorAction(ctx, "GET", "incidents");
-      const { limit, cursor } = readInput(input, args);
-      const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor);
+      const { limit, cursor, window } = readInput(input, args);
+      const scope = checkedWindow(window, cursor);
+      const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, scope && { window: scope, publicOrigin });
       pages.set(args, page);
       return [{ class: "standard", facts: { measure: page.incidents.reduce((n, row) => n + row.updates.length, 0) } }];
     },
@@ -49,7 +58,7 @@ export function incidentHistoryTool(components: ComponentsService): ToolDefiniti
   });
 }
 
-const inspect = input.extend({ id: ulidSchema });
+const inspect = z.strictObject({ cursor: cursor.optional(), limit: pageLimit, id: ulidSchema });
 const progress = incident.omit({ title: true, components: true }).extend({
   state: z.enum(["intake", "active", "resolved"]),
   revision: revision.nullable(),
@@ -76,7 +85,7 @@ export function incidentInspectTool(components: ComponentsService): ToolDefiniti
       const current = await incidentProgress(ctx.db, id, ctx.person.id);
       if (!current) throw new ToolRefusal("incident_not_found");
       if (current.state === "intake") return { result: { ...current, updates: [], next_cursor: null } };
-      const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, id);
+      const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, { incidentId: id });
       return { result: { ...current, updates: page.incidents[0]?.updates ?? [], next_cursor: page.next_cursor } };
     },
   });

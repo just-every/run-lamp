@@ -1,5 +1,6 @@
 import { CORE_CAPABILITIES, createAgentDoor } from '../../../modules/agent-door/index.ts';
 import { rpcError } from '../../../modules/agent-door/wire.ts';
+import { notificationOrigin } from '../app/mail.ts';
 import type { createApp } from '../app/server.ts';
 import type { AppBindings } from '../app/types.ts';
 import { drafts, publishes, OPERATOR_ROLES } from '../features/operators/permissions.ts';
@@ -47,7 +48,7 @@ export async function lampAgentResponse(
     effectAuthority: lampEffectAuthority(bindings.DB, trust),
     receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
-    tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, work => execution.waitUntil(work)),
+    tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, await notificationOrigin(bindings), work => execution.waitUntil(work)),
       ...uptimeJoinTools(runtime.services.intake, runtime.services.components, bindings.LAMP_PAGE_HOST)],
     async currentScopes({ person }) {
       const role = OPERATOR_ROLES.find(candidate => candidate === person.role);

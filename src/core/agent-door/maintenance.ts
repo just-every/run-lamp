@@ -6,7 +6,10 @@ import type { ComponentsService } from "../features/components/service.ts";
 import { MAINTENANCE_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { currentNoticeRecipients, previousMaintenanceRecipients } from "./audience.repository.ts";
-import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction } from "./catalogue-schema.ts";
+import { customerVisibleClasses, parseInput, requireOperatorAction } from "./catalogue-schema.ts";
+import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
+import { schema } from "./incident-inputs";
+import { maintenanceHistory } from "./maintenance-history.repository";
 import { withReadEffect } from "./read-effect.ts";
 
 const wording = z.string().trim().min(1).max(250);
@@ -21,6 +24,22 @@ const windowSchema = z.strictObject({
   auto_start: z.boolean(), auto_complete: z.boolean(), sms_notifications: z.boolean(), revision: z.string(),
 });
 
+const cursor = z.strictObject({
+  window: historyWindow, maintenance_id: ulidSchema, published_at: z.union([z.iso.datetime(), z.literal("")]),
+  notice_id: z.string().max(128),
+});
+const listInput = z.strictObject({ window: historyWindow.optional(), cursor: cursor.optional(), limit: pageLimit })
+  .refine(args => !!args.window || (!args.cursor && !args.limit));
+const historyItem = windowSchema.pick({ id: true, reference: true, title: true, starts_at: true, ends_at: true }).extend({
+  public_url: z.string(), current_state: z.enum(MAINTENANCE_STATES), recorded_completed_at: z.string().nullable(),
+  schedule_overlaps: z.boolean(),
+  notice: z.strictObject({ id: z.string(), kind: z.string(), body: z.string(), published_at: z.string(), timing }).nullable(),
+});
+const listOutput = z.union([
+  z.strictObject({ maintenance: z.array(windowSchema) }),
+  z.strictObject({ maintenance: z.array(historyItem), coverage, next_cursor: cursor.nullable() }),
+]);
+
 function record(window: MaintenanceView) {
   return {
     id: window.id, reference: window.reference, title: window.title, state: window.state, starts_at: window.startsAt, ends_at: window.endsAt,
@@ -30,10 +49,10 @@ function record(window: MaintenanceView) {
   };
 }
 
-export function maintenanceTools(maintenance: MaintenanceService, components: ComponentsService, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
+export function maintenanceTools(maintenance: MaintenanceService, components: ComponentsService, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
   const schedulePlans = new WeakMap<Record<string, unknown>, { recipientLimit: number; autoStart: boolean; autoComplete: boolean }>();
   const cancelPlans = new WeakMap<Record<string, unknown>, { window: MaintenanceView; recipientLimit: number }>();
-  const lists = new WeakMap<Record<string, unknown>, ReturnType<typeof record>[]>();
+  const lists = new WeakMap<Record<string, unknown>, { maintenance: ReturnType<typeof record>[] } | Awaited<ReturnType<typeof maintenanceHistory>>>();
   const requireRead = (ctx: ToolContext) => requireOperatorAction(ctx, "GET", "maintenance");
   const requireSchedule = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "maintenance");
   const requireCancel = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "maintenance/window/cancel");
@@ -45,20 +64,23 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
   const refresh = () => waitUntil(maintenance.refreshPublic().catch(() => console.error("Lamp could not refresh the maintenance snapshot. Scheduled work will retry it.")));
   return [
     withReadEffect({
-      name: "lamp.maintenance.list", title: "List maintenance windows", description: "Read scheduled, running and historical maintenance windows.",
+      name: "lamp.maintenance.list", title: "List maintenance windows", description: "Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20).",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["MAINT-001"],
-      inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ maintenance: z.array(windowSchema) })), untrusted: true,
+      inputSchema: schema(listInput), outputSchema: { type: "object", ...z.toJSONSchema(listOutput) }, untrusted: true,
       async classify(args, ctx) {
         requireRead(ctx);
-        const listed = (await maintenance.list({ reportOverruns: false })).map(record);
+        const { window, cursor, limit } = parseInput(listInput, args);
+        const scope = checkedWindow(window, cursor);
+        const listed = scope ? await maintenanceHistory(ctx.db, publicOrigin, scope, limit ?? 20, cursor)
+          : { maintenance: (await maintenance.list({ reportOverruns: false })).map(record) };
         lists.set(args, listed);
-        return [{ class: "standard", facts: { measure: listed.length } }];
+        return [{ class: "standard", facts: { measure: listed.maintenance.length } }];
       },
       async run(args, ctx) {
         requireRead(ctx);
         const listed = lists.get(args);
         if (!listed) throw new ToolRefusal("read_plan_missing");
-        return { result: { maintenance: listed } };
+        return { result: listed };
       },
     }),
     {
