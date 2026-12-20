@@ -6,6 +6,7 @@ import type { IntakeService } from "../features/intake/service.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { freeName } from "../features/intake/ui/tools.ts";
 import { parseInput } from "./catalogue-schema.ts";
+import { mappingSource, saveMappings } from "./uptime-monitors.repository";
 import { requireSource, uptimeMappingTools } from "./uptime-mappings";
 
 // The two set-up steps of Settings › Connected tools › Uptime, for the Business agent of an owner or admin (the same
@@ -97,8 +98,13 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
         requireSource(ctx);
         const input = parseInput(map, args);
         const source = await uptimeSource(input.source_id);
-        const updated = await saved(intake.saveSource({ ...presetPaths, name: source.name, preset: "uptime", credentialKind: source.credentialKind, monitorMappings: await known(input.monitor_mappings) }, ctx.person.id, source.id));
-        return { result: view(updated, ctx) };
+        // The legacy tool explicitly replaces the entire list, even above the form limit.
+        const prior = await mappingSource(ctx.db, source.id);
+        if (!prior || prior.updatedAt !== source.updatedAt) throw new ToolRefusal("revision_conflict");
+        const monitorMappings = await known(input.monitor_mappings);
+        const ids = [...new Set(monitorMappings.map(row => row.componentId))];
+        if (!await saveMappings(ctx.db, ctx.person.id, prior, JSON.stringify(monitorMappings), ids)) throw new ToolRefusal("revision_conflict");
+        return { result: view({ ...source, monitorMappings }, ctx) };
       },
     },
   ];

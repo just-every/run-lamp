@@ -53,7 +53,14 @@ export async function maintainMappings(j, client, source_id, early, alert, read)
   assert.equal(errorCode(await client.tool(patch, { ...first, changes: [picks[201]] })), 'idempotency_conflict');
   const second = content(await client.tool(patch, edit(saved.revision, picks.slice(200, 400))));
   assert.equal(errorCode(await client.tool(list, { source_id, cursor })), 'revision_conflict');
-  const last = content(await client.tool(patch, edit(second.revision, picks.slice(400))));
+  // The native form might have been open before these pages were added.
+  const native = { name: 'Uptime', preset: 'uptime', credentialKind: 'bearer-token' };
+  await j.json('/api/app/intake/sources/' + source_id, 'PUT', {
+    ...native, monitorMappings: [{ monitorId: 'other-monitor', componentId: early }],
+  }, 400);
+  const settings = await j.json('/api/app/intake/sources/' + source_id, 'PUT', native);
+  assert.equal(settings.source.monitorMappings.length, second.total);
+  const last = content(await client.tool(patch, edit((await page()).revision, picks.slice(400))));
   await client.reopen();
   assert.deepEqual(content(await client.tool(patch, first)), saved);
   const all = [];
@@ -67,6 +74,15 @@ export async function maintainMappings(j, client, source_id, early, alert, read)
   assert.deepEqual(all, [...initial.monitor_mappings, ...picks]);
   await route('probe-0', early);
   await route('probe-500', late);
+
+  // The old tool still supports a deliberate full replacement on a large source.
+  const grow = edit((await page(undefined, other.id)).revision, picks.slice(1, 201));
+  assert.equal(content(await client.tool(patch, { ...grow, source_id: other.id })).total, 201);
+  const replacement = [{ ...picks[0], component_id: late }];
+  content(await client.tool('lamp.alerts.map_uptime_monitors', {
+    source_id: other.id, monitor_mappings: replacement, idempotency_key: randomUUID(),
+  }));
+  assert.deepEqual((await page(undefined, other.id)).monitor_mappings, replacement);
 
   const remove = { monitor_id: 'probe-0', component_id: null };
   assert.equal(errorCode(await client.tool(patch, edit(last.revision, [remove, picks[0]]))), 'invalid_arguments');

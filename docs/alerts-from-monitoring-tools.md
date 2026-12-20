@@ -96,10 +96,11 @@ agent read the source with `lamp.alerts.list_uptime_mappings` and add or
 change up to 200 picks at a time with `lamp.alerts.patch_uptime_monitors`.
 A null component ID removes one pick. Other monitors keep their routes.
 
-The form and `lamp.alerts.map_uptime_monitors` save a **complete list**
-of up to 200 picks. An omitted monitor stops routing. Close older forms
-before the agent starts editing. Use [incremental edits](agents.md#maintain-one-uptime-source)
-to maintain larger lists.
+The form saves a **complete list** of up to 200 picks. Close it before
+the agent starts editing. Above 200, the form shows the picks read-only.
+You can still change the address. Use [incremental edits](agents.md#maintain-one-uptime-source)
+for larger lists. The older `lamp.alerts.map_uptime_monitors` tool replaces
+the entire list even on a large source. Every omitted monitor stops routing.
 
 A connection made before Uptime paired by picking keeps its HMAC signing secret,
 verified over `timestamp.body` (unpadded base64url) with the same five-minute

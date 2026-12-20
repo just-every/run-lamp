@@ -1,15 +1,13 @@
-# Lamp 1.11.98
+# Lamp 1.11.99
 
-To publish an incident on the status page without sending notifications, set `channels` to the string `"page_only"` on `lamp.incidents.declare`, `lamp.incidents.update` or `lamp.incidents.resolve`. Lamp checks native subscriptions and responder destinations in the same transaction. If delivery would be required, publication fails and the draft stays private. Omitting channels or passing an array keeps the existing delivery behavior.
+An owner or admin’s Business agent can now add, change or remove individual Uptime mappings across pages on the same source. Read `lamp.alerts.list_uptime_mappings` and pass the source ID and revision to `lamp.alerts.patch_uptime_monitors` with up to 200 changes at a time. Use the exact monitor ID and component ID. A null component ID removes that mapping. Omitted monitors keep their routes.
 
-An agent can edit or publish only its sponsoring operator’s saved draft. Viewers with read access can inspect public incident history by ID without receiving a draft revision. Publication still requires native rights and the company’s external and live policy decisions. The second policy catalogue still excludes agent publication and replacement of unique private wording.
-
-This patch updates Vite to 8.2.6, Hono to 4.13.16 and Babel’s semver 6 dependencies to 6.3.2. Semver 7 stays separate.
+The editor shows mappings read-only above 200. The older `lamp.alerts.map_uptime_monitors` tool still replaces the entire list, including on larger sources. Use it only when every omitted monitor should stop routing.
 
 ### Updating an existing installation
 
-Use rer 0.2.251 with frozen dependencies. No migration is required from v1.11.97. Keep all stores, settings and deployment records. Check tool discovery for page-only support. Keep pending decisions with their original requests. If the author or evidence differs, review the current draft before starting a new request.
+Keep rer 0.2.251 and the frozen dependencies. No migration is needed from v1.11.98. Close open forms before editing. Use the existing grant and company policy. Check tool discovery first. Retry an uncertain patch with its original key and arguments. After a revision conflict, read again and reconcile before submitting a new change.
 
 ### Putting back
 
-Pause agent work and restore signed v1.11.97 on the same stores. Keep the indexes from `migrations/ext/0006_component_history.sql`, migration ledgers, policies, revocations, approvals, audit, drafts and public history. Stop page-only calls. The prior release lacks this delivery guard and the tighter author check. Do not replay writes or deliveries. Correct published wording with a new update. Rolling back code cannot recover replaced draft text.
+Pause mapping changes. To undo individual edits, restore the previous component IDs with a fresh revision before downgrading. Restore signed v1.11.98 on the same stores. Keep the sources, credentials, indexes, ledgers, policy, revocations, approvals, audit and drafts. Leave held decisions in place. Larger lists still route, but the old editor can overwrite them. Avoid saving those sources, changing their addresses or submitting replacement lists until you upgrade again.

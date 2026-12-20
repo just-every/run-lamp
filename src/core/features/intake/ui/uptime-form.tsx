@@ -50,6 +50,7 @@ function EditUptime({ source, components, onSaved, onClose }: { source: Source; 
   const [mappings, setMappings] = useState<Mappings>(() => new Map((source.monitorMappings ?? []).map(row => [row.monitorId, row.componentId])));
   const [address, setAddress] = useState<string | null>(null);
   const monitors = monitorsOf(source);
+  const large = (source.monitorMappings?.length ?? 0) > 200;
 
   function pick(monitorId: string, componentId: string) {
     const next = new Map(mappings);
@@ -59,16 +60,17 @@ function EditUptime({ source, components, onSaved, onClose }: { source: Source; 
   }
   async function newAddress() {
     const token = createOpaqueToken();
-    await appApi(`/api/app/intake/sources/${source.id}`, { method: "PUT", body: JSON.stringify({ ...body(source, mappings), bearerToken: token }) });
+    await appApi(`/api/app/intake/sources/${source.id}`, { method: "PUT", body: JSON.stringify({ name: source.name, preset: "uptime", credentialKind: source.credentialKind, bearerToken: token }) });
     setAddress(keyedAddress(source, token)); onSaved();
   }
 
   return <section className="data-card tool-form" aria-labelledby="tool-form-title">
-    <ToolHeading title={source.name} does={monitors.length ? "Pick a component for each monitor you want on your page." : toolDoes("uptime")} close={{ label: "Close", onClick: onClose }} />
+    <ToolHeading title={source.name} does={large ? `This source has ${source.monitorMappings?.length} mappings. For more than 200, ask your Business agent to change individual monitors.` : monitors.length ? "Pick a component for each monitor you want on your page." : toolDoes("uptime")} close={{ label: "Close", onClick: onClose }} />
     {monitors.length ? <>
+      {!large && mappings.size >= 200 && <p className="tool-note">To add more than 200 mappings, ask your Business agent.</p>}
       <SaveNote phase={autosave.phase} error={autosave.error} retry={autosave.retry} held={autosave.held} />
       <ul className="monitor-picks" aria-label="Uptime monitors">{monitors.map(monitor => <li key={monitor.monitorId}>
-        <label className="form-label">{monitor.monitorName}<select aria-label={monitor.monitorName} value={mappings.get(monitor.monitorId) ?? ""} onChange={event => pick(monitor.monitorId, event.target.value)}><ComponentOptions components={components} empty="Not on your page" /></select></label>
+        <label className="form-label">{monitor.monitorName}<select disabled={large || (mappings.size >= 200 && !mappings.has(monitor.monitorId))} aria-label={monitor.monitorName} value={mappings.get(monitor.monitorId) ?? ""} onChange={event => pick(monitor.monitorId, event.target.value)}><ComponentOptions components={components} empty="Not on your page" /></select></label>
       </li>)}</ul>
     </> : <p className="tool-note">Monitors appear here after Uptime's first alert.</p>}
     {address ? <ShownOnce fields={[{ label: "Uptime address", value: address, copy: "Copy address" }]} onDone={() => setAddress(null)}>{SETUP}</ShownOnce>
