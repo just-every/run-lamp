@@ -39,7 +39,8 @@ export function createRelaySubscriberMail(bindings: AppBindings): RelaySubscribe
 
 /** Product mail is off: deliberately (MAIL_PROVIDER=none) or because only the owner's sign-in link may be sent. */
 export function productMailOff(bindings: AppBindings): boolean {
-  return bindings.MAIL_PROVIDER === 'none' || ownerOnlyMail(bindings);
+  // Local operators open their invitation in this browser. No message leaves it.
+  return ownerOnlyMail(bindings) || (bindings.MAIL_PROVIDER === 'none' && !isLocalMailExecution(bindings));
 }
 
 export function createAppMailTransport(bindings: AppBindings, extension: MailSender | undefined, _execution?: MailExecution): { sender: MailSender; local: boolean } {
@@ -53,7 +54,9 @@ export function createOwnerSignInTransport(bindings: AppBindings, extension: Mai
 }
 
 function providerMailTransport(bindings: AppBindings, extension: MailSender | undefined): { sender: MailSender; local: boolean } {
-  if (bindings.MAIL_PROVIDER === 'none') return { sender: new UnavailableMailSender(), local: false };
+  if (bindings.MAIL_PROVIDER === 'none') return isLocalMailExecution(bindings)
+    ? { sender: developmentMail(), local: true }
+    : { sender: new UnavailableMailSender(), local: false };
   if (bindings.MAIL_PROVIDER && !['rer', 'resend', 'sendgrid', 'mailgun', 'ses', 'postmark'].includes(bindings.MAIL_PROVIDER)) throw new Error('MAIL_PROVIDER must be rer, resend, sendgrid, mailgun, ses or postmark.');
   if (bindings.MAILGUN_REGION && !['us', 'eu'].includes(bindings.MAILGUN_REGION)) throw new Error('MAILGUN_REGION must be us or eu.');
   const repository = createMailSendRepository(bindings.DB);

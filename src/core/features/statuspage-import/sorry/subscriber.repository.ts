@@ -1,7 +1,7 @@
 import type { D1Database } from "../../../../../modules/import-kit/src/d1/types";
 import type { ImportPlan } from "../../../../../modules/import-kit/src/d1/index";
 import { inactiveReason } from "./subscribers";
-import { sorryIntake } from "../door-plan";
+import { sorryIntake } from "./intake.ts";
 import { subscriberReconciliation, type NativeSubscription } from "./subscriber-report";
 
 /** Include the exact choices of existing inactive targets in the review

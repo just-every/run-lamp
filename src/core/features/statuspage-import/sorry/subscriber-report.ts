@@ -1,5 +1,5 @@
 import type { ImportPlan } from "../../../../../modules/import-kit/src/d1/index";
-import { sorryIntake } from "../door-plan";
+import { sorryIntake } from "./intake.ts";
 import { inactiveSubscriberId, stableId, type Accounting, type NativeValue } from "../rows";
 import type { SorryComponent, SorrySubscriber } from "./schema";
 import { exclusions, inactiveReason, subscriberChoices, type Exclusion } from "./subscribers";

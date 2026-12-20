@@ -1,4 +1,4 @@
-import { sorryIntake } from "./door-plan";
+import { sorryIntake } from "./sorry/intake.ts";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
 import type { ImportPlan } from "../../../../modules/import-kit/src/types";
 

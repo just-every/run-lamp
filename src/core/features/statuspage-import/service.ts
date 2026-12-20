@@ -1,3 +1,4 @@
+import { sorryIntake } from './sorry/intake.ts';
 import { readInactiveHolds, readSubscriberReconciliation } from "./sorry/subscriber.repository";
 import { savedStatuspageHistory } from "../components/imported-catalogue.repository";
 import { createSmsRepository } from "../sms/repository";
@@ -25,7 +26,7 @@ import type { SavedFile, SourceSubscriber } from "./source";
 import { statuspageSubscriberAddress } from "./statuspage-subscribers";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
 import { attributedStatuspageTargets } from "./targets";
-import { doorMapping, moveInPlan, readDoorExport, sorryIntake } from './door-plan';
+import { doorMapping, moveInPlan, readDoorExport } from './door-plan';
 import { approvalCaption } from '../../../../modules/import-kit/src/door/failures';
 import { readImportVerification } from './verification.repository';
 

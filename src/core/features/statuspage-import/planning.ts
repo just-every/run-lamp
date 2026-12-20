@@ -1,3 +1,4 @@
+import { sorryIntake } from './sorry/intake.ts';
 import { subscriberReconciliation, type SubscriberReconciliation } from "./sorry/subscriber-report";
 import type { SorryRead } from "./sorry/read";
 import type { SorryField } from "./sorry/schema";
@@ -9,7 +10,7 @@ import { sourceIdentity } from "../../../../modules/import-kit/src/provenance/id
 import type { ImportMapping, Json, PlanEntry, SourceBundle } from "../../../../modules/import-kit/src/types.ts";
 import { mapSource, type Accounting, type EntityKind, type NativeValue, type Snapshot } from "./rows";
 import { entityTables } from "./rows";
-import { moveInPlan, sorryIntake } from './door-plan';
+import { moveInPlan } from './door-plan';
 import { namespace, type ReadSource } from "./source";
 import { isIntentionalParentGroup, sorryRowReconciliation, type RowReconciliation } from "./reconciliation";
 

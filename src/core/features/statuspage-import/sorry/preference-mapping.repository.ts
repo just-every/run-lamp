@@ -4,7 +4,7 @@ import { exactRows, selectedCounts } from "../../../../../modules/import-kit/src
 import { assertion, sql } from "../../../../../modules/import-kit/src/door/store";
 import type { DoorSnapshot } from "../../../../../modules/import-kit/src/door/types";
 import { decodeProvenance } from "../../../../../modules/import-kit/src/storage/provenance";
-import { sorryIntake } from "../door-plan";
+import { sorryIntake } from "./intake.ts";
 import { sealedDefaults, tablesOf } from "../native-tables";
 import type { NativeValue, Row } from "../rows";
 import type { ReadSource } from "../source";

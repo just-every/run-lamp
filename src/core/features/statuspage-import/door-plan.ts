@@ -70,14 +70,6 @@ function timeless(plan: MappingInput) {
   return sha256(asOf ? text.split(asOf).join('') : text);
 }
 
-/** Earlier plans and uploads that omit the option retain live import semantics. */
-export function sorryIntake(plan: Pick<ImportPlan, "entries">) {
-  const raw = (plan.entries.find(entry => entry.source.kind === "metadata")?.source.payload as {
-    raw?: { subscriberMode?: string; sourceInfo?: { pageId: string } }
-  } | undefined)?.raw;
-  return { inactive: raw?.subscriberMode === "inactive", pageId: raw?.sourceInfo?.pageId };
-}
-
 /** The review instant and page fingerprint a saved door plan was prepared with. */
 export function reviewedPage(plan: ImportPlan): { asOf?: string; page?: string; pageState?: string; overSubscriberLimit?:boolean } {
   const raw = (plan.entries.find(entry=>entry.source.kind==='metadata')?.source.payload as {raw?:{asOf?:string;page?:string;pageState?:string;subscriberCapacity?:{overLimit:boolean}}} | undefined)?.raw;

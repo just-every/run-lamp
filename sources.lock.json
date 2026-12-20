@@ -5960,7 +5960,7 @@
       "executable": false
     },
     "src/core/app/mail.ts": {
-      "sha256": "8c06dc5a0d1c1e87a00db321d06862142369604346da59b8f4df04baee91e825",
+      "sha256": "341c27e3a4e9d508699388cec393cea2c081e610a6c363fd77de6bbda0964e3c",
       "executable": false
     },
     "src/core/app/operator-request-path.ts": {
@@ -8188,7 +8188,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/door-plan.ts": {
-      "sha256": "b95cb61843a89121c975f19b8f827e21ea92c383f5fa5595092d9459afb6bb4a",
+      "sha256": "bacccc6861d5d8c29614ab3781f5e575cf65dc7ac9348ab9d97675b4ae88f227",
       "executable": false
     },
     "src/core/features/statuspage-import/door.repository.ts": {
@@ -8196,7 +8196,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/door.ts": {
-      "sha256": "2f644169fb70817ac98ade8555cdb21e6d127c71d256e89331cbc833681a96ca",
+      "sha256": "a0eeb2699f2da043a249d46963816b926d89f87864ab17330968bd4622c25b15",
       "executable": false
     },
     "src/core/features/statuspage-import/expiry-audit.ts": {
@@ -8260,7 +8260,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/ownership.repository.ts": {
-      "sha256": "e9dcad7b05da780f4acda8351c486157ead1300caa5dcf215454a8cf387641a6",
+      "sha256": "f5c4f82d23c4e8d7c17c6188d560665967dc67fe88dab3a5ccaf2ced366f71bd",
       "executable": false
     },
     "src/core/features/statuspage-import/page-finder.ts": {
@@ -8276,7 +8276,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/planning.ts": {
-      "sha256": "d59ac64a66686bb77206be5fc6f2a395bd12b563489d0d0ce43369bd0965bdd0",
+      "sha256": "c85dd02385b374d74f92e8fffc52fa3ec3a35c37897f8c181774902244a5841a",
       "executable": false
     },
     "src/core/features/statuspage-import/postmortems.ts": {
@@ -8332,7 +8332,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/service.ts": {
-      "sha256": "558b38899617a88ee269cd4ed7b0efa770ba6bf73c6cdbdcdbf21b378ab715a9",
+      "sha256": "82faea2a97d9ad92df2607f1e93c98080f2fdf7cf9188adda516793723ac4c57",
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/errors.ts": {
@@ -8351,6 +8351,10 @@
       "sha256": "a6b4132c64034c24404e09db5d24bf8649a1d0a82ed00ca26ab76fbfb5abfdf1",
       "executable": false
     },
+    "src/core/features/statuspage-import/sorry/intake.ts": {
+      "sha256": "b5ea0a4b443bd91fd4997624700a58b636ef4790a636eb514ee9c7aa88ca1f22",
+      "executable": false
+    },
     "src/core/features/statuspage-import/sorry/json.ts": {
       "sha256": "7dfb93ac8ec381c6c078b190407da76c2f474353fe75acb8e28da4e931d4834f",
       "executable": false
@@ -8364,7 +8368,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/preference-mapping.repository.ts": {
-      "sha256": "67988d530801eabfe3c9fe38c84b034bdcadd0706359d71be00cada786d8db6e",
+      "sha256": "b483dc803fe4a7eb4668efcfecb412b1c105cab5300d095acb76ce2e1a27d652",
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/preference.repository.ts": {
@@ -8384,11 +8388,11 @@
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/subscriber-report.ts": {
-      "sha256": "4474891fe9fc3d55d43c31eee9193098f257dfc9cc0badcd6e31f1a3bd99d38c",
+      "sha256": "02870016dceb2b90df7eac9ca1d6778ce2f50dea6e9f3103f1b44f108328a29a",
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/subscriber.repository.ts": {
-      "sha256": "5c34072f4cba55d278405642fa57585d13141223a74e7140506ec533625ac0f5",
+      "sha256": "d61663d63a16c834aef830046bf9d7545791bbde2d4406e0f5508ab5f3cfa4b8",
       "executable": false
     },
     "src/core/features/statuspage-import/sorry/subscribers.ts": {
