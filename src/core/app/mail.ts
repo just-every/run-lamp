@@ -9,6 +9,11 @@ export function isLocalMailExecution(bindings: AppBindings): boolean {
 
 // Session material is installation-local, including in each disposable demo.
 export async function prepareAppMailBindings(bindings: AppBindings, _execution?: MailExecution): Promise<AppBindings> {
+  // The disposable demo exercises subscriptions through Base's demo effects.
+  // Keep its sender independent of the local installation's mail-off default.
+  if (bindings.RER_DEMO === '1' && bindings.MAIL_PROVIDER === 'none') {
+    bindings = { ...bindings, MAIL_PROVIDER: 'sendgrid' };
+  }
   if (bindings.MAIL_PROVIDER === 'rer') bindings = { ...bindings, MAIL_FROM_ADDRESS: bindings.MAIL_FROM ?? '' };
   if (!isLocalMailExecution(bindings)) return bindings;
   if (!bindings.SESSION_SECRET) return bindings;

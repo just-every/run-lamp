@@ -5960,7 +5960,7 @@
       "executable": false
     },
     "src/core/app/mail.ts": {
-      "sha256": "635231fac739f03654d4ccf052a3c4931d2e4e613d1cd560f260510d528f679a",
+      "sha256": "8c06dc5a0d1c1e87a00db321d06862142369604346da59b8f4df04baee91e825",
       "executable": false
     },
     "src/core/app/operator-request-path.ts": {
@@ -9204,7 +9204,7 @@
       "executable": false
     },
     "src/demo.ts": {
-      "sha256": "7333c8f4fed51218b84fed73280bb897c298877743c5612c064d0decc761ddf9",
+      "sha256": "9c4a1082cf0785ce20f659c56350b67534af68e17811de08370a225896837f0b",
       "executable": false
     },
     "src/editor/editor-surface.ts": {
@@ -9364,7 +9364,7 @@
       "executable": false
     },
     "src/server-fetch.ts": {
-      "sha256": "5094ef64dc7c687d0e02883203dbf01ecfcfff4355b7746699938d648043291b",
+      "sha256": "12eb52eb971d59e99d21a7bcf54be1968b95282f3cfd5b12c638143d2aafb88d",
       "executable": false
     },
     "src/server.dev.ts": {

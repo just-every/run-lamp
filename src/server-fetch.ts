@@ -91,7 +91,7 @@ export async function fetchApplication(request: Request, bindings: AppBindings, 
   const appBindings = await prepareAppMailBindings(bindings, request);
   const runtime = createApp(appBindings, request, options);
   if (surface === "app" && (url.pathname === "/signin" || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/.well-known/rer-"))) {
-    return authResponse(request, bindings, runtime.services);
+    return authResponse(request, appBindings, runtime.services);
   }
   if (surface === "app" && isAgentDoorPath(url.pathname)) {
     const { lampAgentResponse } = await import("./core/agent-door/index");
