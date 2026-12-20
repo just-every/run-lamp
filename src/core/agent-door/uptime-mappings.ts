@@ -5,7 +5,6 @@ import { ulidSchema } from "../shared/ids";
 import { parseInput, requireOperatorAction, standard } from "./catalogue-schema";
 import { evidenceDigest } from "./draft-evidence";
 import { schema } from "./incident-inputs";
-import { withReadEffect } from "./read-effect";
 import { mappingSource, saveMappings, validDestinations, type MappingSource } from "./uptime-monitors.repository";
 
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -50,7 +49,7 @@ function destinations(input: z.infer<typeof patch>) {
 
 export function uptimeMappingTools(live: ClassAndFacts[]): ToolDefinition[] {
   return [
-    withReadEffect({
+    {
       name: "lamp.alerts.list_uptime_mappings", title: "List one Uptime source’s mappings",
       description: "Read private monitor and component IDs and the revision for one Uptime source by source_id. Requires native alert source read access. Pass next_cursor as cursor until null. Restart on revision_conflict.",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-008"], untrusted: true,
@@ -74,7 +73,7 @@ export function uptimeMappingTools(live: ClassAndFacts[]): ToolDefinition[] {
         const offset = start + monitor_mappings.length;
         return { result: { source_id, revision, total: rows.length, monitor_mappings, next_cursor: offset < rows.length ? { revision, offset } : null } };
       },
-    }),
+    },
     {
       name: "lamp.alerts.patch_uptime_monitors", title: "Change selected Uptime monitor mappings",
       description: "Use the revision from lamp.alerts.list_uptime_mappings or the last patch. Set up to 200 distinct monitor IDs per call. A null component_id removes just that mapping. Omitted monitors stay unchanged. Owner or admin only.",

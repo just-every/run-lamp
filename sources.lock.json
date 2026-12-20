@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a8e4e9e7edb5ac46e8db51a4452b0146d7824e4eb5769a07f22d45991791bc56",
+      "sha256": "c4bb65408e360cd05c4be30cd818f1e5dcfc39d302bff193c1951a9002a5b07e",
       "executable": false
     },
     "CLAUDE.md": {
@@ -548,11 +548,11 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "2db82fe29558d65ba0ce4deb497b2dbb6295b957fe2aee80238ab07bced11a48",
+      "sha256": "a6cf1e6a6875d189a36b17a00aa4789e9938a9befe1c8a2dc60f64cfa46b9956",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "dd60e92dcb15d35a693a2eb19dac3f3f08aeff9a0384233100e9555e706c19f4",
+      "sha256": "185ffd71fdfa333fee3fa736c6efeb85cb35f866926e4706f4b18f76ba0823dd",
       "executable": false
     },
     "docs/agents.md": {
@@ -3312,7 +3312,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "cc2af34a87d9b91e506d5e365e584993d18bd40334eb4f1286a1b44e8e883ebd",
+      "sha256": "23f4fe6b7dee03b2482ff845dd8114cff2f0158a588fc28b2a3d2699b0e90cba",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -4143,6 +4143,14 @@
       "sha256": "222dc154c7fe7934f1cb7f6d6eb63984d14e5fdd0fb80552edbaa3dde97e2c34",
       "executable": false
     },
+    "release-history/1.11.99.CONTRACT.md": {
+      "sha256": "16cbcdfb4ece24affdeeada7815591c90d4bb899bdd4d6e02ba4c7faab4fe941",
+      "executable": false
+    },
+    "release-history/1.11.99.json": {
+      "sha256": "b301c688152c7d77687597d043f75a45aa9466917107c40852bc06f4f020a00f",
+      "executable": false
+    },
     "release-history/1.2.0.CONTRACT.md": {
       "sha256": "4c9ba364ef456661518cb8fa4b915c271513b5270b364780fe66df621e90380b",
       "executable": false
@@ -4240,11 +4248,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b301c688152c7d77687597d043f75a45aa9466917107c40852bc06f4f020a00f",
+      "sha256": "b7318b960a42deaf5154a83eda18d9e343511c0d0d60dee4cdc80c58620a4f32",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "14433a95ce2e6e265735fb5a5e2a35404612ffc460ef20d6e2a42215aee6dc24",
+      "sha256": "68df8eca3f9942466f71c823383a99f80c32fecab2f5714f707a4f143bd267eb",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5464,7 +5472,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "e68d00c62f119cab4fe9b106d117bbd8d32597756ef546e511085e2468aface2",
+      "sha256": "72d92bd30d6a17c713253d7c00f1713b3013d20722c1c4ae0b10f78c2c2615b9",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -5728,7 +5736,7 @@
       "executable": false
     },
     "src/core/agent-door/uptime-mappings.ts": {
-      "sha256": "cc674d5a525a736458f5fb09e50c787c0b1017c4bc9987cbe7998cecc25f9b55",
+      "sha256": "b5c2c77cb70bdbc4b26f4973dbf019bdd7c7512895c2e3301b6a7ce4b4902549",
       "executable": false
     },
     "src/core/agent-door/uptime-monitors.repository.ts": {
