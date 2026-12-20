@@ -480,7 +480,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "b87d0c672b107101ea8b0def7f010d89973902aed46cac26f4680849bca50605",
+      "sha256": "981e90651307c33b991cc61f3f54f122fde2688c17b77b7b0a4199532cd02f89",
       "executable": false
     },
     "AGENTS.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "cabaefabd82ba53d6aa3e2cc05802f0f58d5cb19730e8b289fd45cd6e379bdfb",
+      "sha256": "5fec44354c21a4d5c00eadd95bfcc04ad40e8a811b2ea73f9776e34e0eeac0f3",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "9ae17c9bc14bbf03c0c7bdb4d057e94f3234fd1b6b5ebc3dc3e991075469c597",
+      "sha256": "914db84133fc3b129dd3b0dede14129a301a403f100e8904bb3f0b26ba421993",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -564,7 +564,7 @@
       "executable": false
     },
     "docs/alerts-from-monitoring-tools.md": {
-      "sha256": "59cb1a76e987d05b4a31df43b0e406c96c707e02b63697b725b00f46ac876005",
+      "sha256": "269637922e5ad2b3b78ab72abaae87df02ca6908f99aa402cc1b1d16f7341324",
       "executable": false
     },
     "docs/backups-and-recovery.md": {
@@ -4296,7 +4296,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "62e410a2fea9471f2280ffe588524c50e76428d1de5d1a985909604db624bde7",
+      "sha256": "b26005e88bb36febb16d29ce2cf870c534d560c531344d912ea29333e4e0aced",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
@@ -5716,11 +5716,15 @@
       "executable": false
     },
     "src/core/agent-door/uptime-join.ts": {
-      "sha256": "e6d9ec211de838d234f248e79b61479dce37f1325fef2bf3b4ba102d1ee6ca89",
+      "sha256": "dd8f1c76fbc8160deb4f28c4b730a45715537c098705941067db3d0db9ce8ba8",
+      "executable": false
+    },
+    "src/core/agent-door/uptime-mappings.ts": {
+      "sha256": "f350bc0794139ac318d23d4b2aaaa7155fd1a71ec3adf4243411addbdb5c7f69",
       "executable": false
     },
     "src/core/agent-door/uptime-monitors.repository.ts": {
-      "sha256": "54b791406a449dcfd3f9b0a0a41ce92d4b205cad81d0f5d4e09e21c5d2310c14",
+      "sha256": "7910fa0bfad04ce56363f97713bc43d181b37289c15718ef32b97077b0a67e32",
       "executable": false
     },
     "src/core/api/extensions.ts": {
@@ -10040,7 +10044,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "03eb42afb49dcb8add8b75a49f703569ff8f599f6c12e58ec59a99d216595e75",
+      "sha256": "08f19b78f163583ff4d77898f405f6d7de8a382c2c1860e4c3449c2ff961af37",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
@@ -10737,6 +10741,10 @@
     },
     "tests/e2e/helpers/uptime-correction-journey.mjs": {
       "sha256": "93efad1d6d77d2ed8e786d19c768fd62847b5e512797ad9c9b6a54b44f304acd",
+      "executable": false
+    },
+    "tests/e2e/helpers/uptime-mappings.mjs": {
+      "sha256": "586483e0951076631e4a1016a83a39ffc9684a83b89fafacf1de9f3307aafee1",
       "executable": false
     },
     "tests/e2e/helpers/uptime-pairing-flow.mjs": {

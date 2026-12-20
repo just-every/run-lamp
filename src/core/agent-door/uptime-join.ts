@@ -5,7 +5,8 @@ import type { ComponentsService } from "../features/components/service.ts";
 import type { IntakeService } from "../features/intake/service.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { freeName } from "../features/intake/ui/tools.ts";
-import { parseInput, requireOperatorAction } from "./catalogue-schema.ts";
+import { parseInput } from "./catalogue-schema.ts";
+import { requireSource, uptimeMappingTools } from "./uptime-mappings";
 
 // The two set-up steps of Settings › Connected tools › Uptime, for the Business agent of an owner or admin (the same
 // people who may make or change an alert source in the console): make the address Uptime posts to, and pick each
@@ -25,7 +26,6 @@ type Mapping = z.infer<typeof mappings>[number];
 type Source = Awaited<ReturnType<IntakeService["listSources"]>>[number];
 
 export function uptimeJoinTools(intake: IntakeService, components: ComponentsService, pageHost: string): ToolDefinition[] {
-  const requireSource = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "intake/sources");
   const known = async (rows: Mapping[] = []) => {
     for (const row of rows) if (!await components.get(row.component_id)) throw new ToolRefusal("not_found", `Component ${row.component_id} is not on this page.`);
     return rows.map(row => ({ monitorId: row.monitor_id, componentId: row.component_id }));
@@ -46,6 +46,7 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
     }
   };
   return [
+    ...uptimeMappingTools(live),
     {
       name: "lamp.alerts.connect_uptime", title: "Connect Uptime",
       description: "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only.",
@@ -72,7 +73,7 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
     },
     {
       name: "lamp.alerts.map_uptime_monitors", title: "Pick Uptime monitors' components",
-      description: "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only.",
+      description: "Replace all mappings on one Uptime source. Omitted monitors stop routing. For incremental changes use lamp.alerts.patch_uptime_monitors. Owner or admin only.",
       scope: "lamp:publish", readOnly: false, classes: ["live"], clauses: ["INTAKE-006"],
       inputSchema: z.toJSONSchema(map) as JsonSchemaObject, outputSchema: z.toJSONSchema(output),
       async target(args, ctx) {

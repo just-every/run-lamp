@@ -11,6 +11,7 @@ import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
+import { maintainMappings } from './helpers/uptime-mappings.mjs';
 import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
 import { delegatedIncident } from './helpers/incident-delegation.mjs';
 import { pairedReach } from './helpers/paired-reach.mjs';
@@ -19,7 +20,7 @@ import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
 const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
-  'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.uptime_monitors',
+  'lamp.alerts.connect_uptime', 'lamp.alerts.list_uptime_mappings', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.patch_uptime_monitors', 'lamp.alerts.uptime_monitors',
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
@@ -314,7 +315,7 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
 
 test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: an Uptime alert at its address opens a private draft on the picked component', async t => {
   let outbound = 0;
-  const j = await openStatusJourney({ builtWorker: true, providerEdge() { outbound++; } });
+  const j = await openStatusJourney({ builtWorker: true, company: { name: 'Synthetic Uptime', components: [] }, providerEdge() { outbound++; } });
   t.after(() => j.close());
   const client = await pairBusiness(j);
   const checkout = await j.component('Checkout API');
@@ -361,4 +362,7 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   const now = await alert('other-monitor', 'uptime-other-2');
   assert.equal(now.status, 202, 'a newly picked monitor opens a draft with the same address');
   await now.body?.cancel();
+  await maintainMappings(j, client, source.source_id, checkout.id, alert, read);
+  assert.equal(outbound, priorRequests, 'mapping and private intake need no provider');
+  t.diagnostic('502 mappings survived restart and replay. Early and late alerts routed privately. Review, approved removal, stale approval, revocation and Stop enforced.');
 });

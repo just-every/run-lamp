@@ -1,11 +1,47 @@
 // Match intake's effective preset. Never load source credentials, receipt
 // payloads or monitor names to answer a question about configured IDs.
+const uptime = "COALESCE(vendor_preset,responder_preset,uptime_preset,grouped_preset,preset)='uptime'";
+
 export async function configuredUptimeMonitors(db: D1Database, componentId: string) {
   const rows = await db.prepare(`SELECT s.id AS source_id, json_extract(m.value, '$.monitorId') AS monitor_id
     FROM alert_sources s, json_each(s.monitor_mappings_json) m
-    WHERE COALESCE(s.vendor_preset,s.responder_preset,s.uptime_preset,s.grouped_preset,s.preset)='uptime'
+    WHERE ${uptime}
       AND m.type='object' AND json_extract(m.value, '$.componentId')=?
       AND json_type(m.value, '$.monitorId')='text' AND length(monitor_id) BETWEEN 1 AND 200
     ORDER BY source_id, monitor_id`).bind(componentId).all<{ source_id: string; monitor_id: string }>();
   return rows.results;
+}
+
+export interface MappingSource {
+  id: string;
+  name: string;
+  updatedAt: string;
+  mappings: string;
+}
+
+export function mappingSource(db: D1Database, id: string) {
+  return db.prepare(`SELECT id, name, updated_at AS updatedAt, monitor_mappings_json AS mappings
+    FROM alert_sources WHERE id=? AND ${uptime}`).bind(id).first<MappingSource>();
+}
+
+// Check only the selected destinations. A stale link to a deleted component
+// must remain visible and removable without blocking unrelated changes.
+const destinationsExist = `NOT EXISTS(SELECT 1 FROM json_each(?) d
+  WHERE NOT EXISTS(SELECT 1 FROM components WHERE id=d.value))`;
+
+export function validDestinations(db: D1Database, ids: string[]) {
+  return db.prepare(`SELECT ${destinationsExist} AS valid`).bind(JSON.stringify(ids)).first<number>("valid");
+}
+
+export async function saveMappings(db: D1Database, operator: string, prior: MappingSource, mappings: string, ids: string[]) {
+  // Compare the exact stored document as well as the intake version. Never
+  // re-create a removed source or write back any of its connection settings.
+  const updatedAt = new Date(Math.max(Date.now(), Date.parse(prior.updatedAt) + 1)).toISOString();
+  const result = await db.prepare(`UPDATE alert_sources SET monitor_mappings_json=?, updated_at=?
+    WHERE id=? AND ${uptime} AND name=? AND updated_at=? AND monitor_mappings_json=?
+      AND ${destinationsExist}
+      AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin'))
+      AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)`)
+    .bind(mappings, updatedAt, prior.id, prior.name, prior.updatedAt, prior.mappings, JSON.stringify(ids), operator).run();
+  return result.meta.changes === 1 ? { ...prior, mappings, updatedAt } : null;
 }

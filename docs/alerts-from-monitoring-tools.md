@@ -90,8 +90,16 @@ monitor IDs from `uptime.monitors.list`, picks each monitor's component up
 front; it returns `address_base`, and the Uptime address is `address_base`, a
 slash and that key. Lamp keeps only the key's hash. Uptime's
 `uptime.destinations.connect_lamp` then adds the address there.
-`lamp.alerts.map_uptime_monitors` replaces the picks later, for example when a
-new monitor is added. See [Agents](agents.md).
+
+For more than 200 monitors, keep the same source and address. Have the
+agent read the source with `lamp.alerts.list_uptime_mappings` and add or
+change up to 200 picks at a time with `lamp.alerts.patch_uptime_monitors`.
+A null component ID removes one pick. Other monitors keep their routes.
+
+The form and `lamp.alerts.map_uptime_monitors` save a **complete list**
+of up to 200 picks. An omitted monitor stops routing. Close older forms
+before the agent starts editing. Use [incremental edits](agents.md#maintain-one-uptime-source)
+to maintain larger lists.
 
 A connection made before Uptime paired by picking keeps its HMAC signing secret,
 verified over `timestamp.body` (unpadded base64url) with the same five-minute

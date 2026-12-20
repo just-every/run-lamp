@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Maintaining Uptime mappings across pages
+
+A company may select monitors across many pages on one Uptime source.
+An owner or admin's agent needs to keep earlier selections when it adds
+another page. Only an explicit removal stops a selected route during an
+incremental edit. A stale page or approval must never overwrite a newer
+choice. Older clients can still deliberately replace the full list.
+
 ## Incident communication within existing grants — 20 December 2026 UTC
 
 The company can use its existing first-catalogue policy for drafting

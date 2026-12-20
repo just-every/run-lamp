@@ -23,6 +23,18 @@
       "description": "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only."
     },
     {
+      "name": "lamp.alerts.list_uptime_mappings",
+      "scope": "lamp:publish",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "INTAKE-008"
+      ],
+      "description": "Read saved mappings and revision for one Uptime source. Pass next_cursor as cursor until null. Restart on revision_conflict. Owner or admin only."
+    },
+    {
       "name": "lamp.alerts.map_uptime_monitors",
       "scope": "lamp:publish",
       "readOnly": false,
@@ -32,7 +44,19 @@
       "clauses": [
         "INTAKE-006"
       ],
-      "description": "Replace which component each Uptime monitor's alerts open drafts on. A monitor left out opens nothing. Owner or admin only."
+      "description": "Replace all mappings on one Uptime source. Omitted monitors stop routing. For incremental changes use lamp.alerts.patch_uptime_monitors. Owner or admin only."
+    },
+    {
+      "name": "lamp.alerts.patch_uptime_monitors",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "INTAKE-008"
+      ],
+      "description": "Use the revision from lamp.alerts.list_uptime_mappings or the last patch. Set up to 200 distinct monitor IDs per call. A null component_id removes just that mapping. Omitted monitors stay unchanged. Owner or admin only."
     },
     {
       "name": "lamp.alerts.uptime_monitors",
@@ -733,6 +757,63 @@
             "monitor_id": "conformance-monitor-2",
             "component_id": {
               "$fixture": "component",
+              "pointer": "/id"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "alert-source",
+        "id": {
+          "$from": "uptime-connect",
+          "pointer": "/source_id"
+        }
+      }
+    },
+    {
+      "id": "uptime-mappings",
+      "tool": "lamp.alerts.list_uptime_mappings",
+      "args": {
+        "source_id": {
+          "$from": "uptime-connect",
+          "pointer": "/source_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ],
+      "target": {
+        "kind": "alert-source",
+        "id": {
+          "$from": "uptime-connect",
+          "pointer": "/source_id"
+        }
+      }
+    },
+    {
+      "id": "uptime-patch",
+      "tool": "lamp.alerts.patch_uptime_monitors",
+      "args": {
+        "source_id": {
+          "$from": "uptime-connect",
+          "pointer": "/source_id"
+        },
+        "revision": {
+          "$from": "uptime-mappings",
+          "pointer": "/revision"
+        },
+        "changes": [
+          {
+            "monitor_id": "conformance-monitor-3",
+            "component_id": {
+              "$from": "component-prepare",
               "pointer": "/id"
             }
           }
