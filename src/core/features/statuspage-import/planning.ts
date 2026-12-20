@@ -9,7 +9,7 @@ import { sourceIdentity } from "../../../../modules/import-kit/src/provenance/id
 import type { ImportMapping, Json, PlanEntry, SourceBundle } from "../../../../modules/import-kit/src/types.ts";
 import { mapSource, type Accounting, type EntityKind, type NativeValue, type Snapshot } from "./rows";
 import { entityTables } from "./rows";
-import { moveInPlan } from './door-plan';
+import { moveInPlan, sorryIntake } from './door-plan';
 import { namespace, type ReadSource } from "./source";
 import { isIntentionalParentGroup, sorryRowReconciliation, type RowReconciliation } from "./reconciliation";
 
@@ -77,6 +77,10 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   for (const original of sorry?.fieldLedger ?? []) {
     const field = { ...original };
     const owner = byKey.get(`${field.kind}:${field.sourceId}`);
+    if (read.data.inactiveSorryPage && field.kind === "subscriber" && (field.target === "subscribers.destination" || field.target === "subscriber eligibility")) {
+      field.reason = "Email preferences are retained inactive. No consent to send is inferred.";
+      field.action = "Review the private subscriber breakdown.";
+    }
     // A row skipped by consent, preferences, validation or native capacity
     // cannot claim that any of its fields were carried into native data.
     if (owner && !owner.value && field.outcome !== "deleted") {
@@ -115,6 +119,10 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     if (id === undefined) { id = fieldRules.length; ruleIds.set(key, id); fieldRules.push(rule); }
     return metadata ? [fieldFiles.indexOf(field.file), field.path, id, field.kind, field.sourceId] : [fieldFiles.indexOf(field.file), field.path, id];
   });
+  // Parent memberships are part of the reviewed preference. An unchanged
+  // parent id can resolve to different leaves in a later capture.
+  const preferences = new Map(read.data.inactiveSorryPage
+    ? read.data.subscribers.map(row => [row.id, row.components]) : []);
   const raw = new Map(read.records.map((record) => [`${record.kind}:${record.sourceId}`, record.payload]));
   const records: SourceRecord[] = [];
   const effects = new Map<string, TargetEffect>();
@@ -127,7 +135,15 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     storedKeys.add(storedKey);
     const origin = read.origins.get(key)!;
     const uptime = entry.kind === "component" ? read.data.statuspageUptime?.[entry.sourceId] : undefined;
-    const payload = json({ raw: raw.get(key), ...(entry.historyHash ? { historyHash: entry.historyHash } : {}), ...(uptime ? { statuspageUptime: uptime } : {}), ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}), accounting: entry.accounting, ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}) });
+    const payload = json({
+      raw: raw.get(key),
+      ...(entry.kind === "subscriber" && preferences.has(entry.sourceId) ? { selectedComponents: preferences.get(entry.sourceId) } : {}),
+      ...(entry.historyHash ? { historyHash: entry.historyHash } : {}),
+      ...(uptime ? { statuspageUptime: uptime } : {}),
+      ...(sorry ? { fieldLedger: packFields(fields.get(key)) } : {}),
+      accounting: entry.accounting,
+      ...(read.publicAddresses ? { publicAddresses: read.publicAddresses[key] ?? [] } : {}),
+    });
     records.push({ namespace, kind: entry.kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: origin.sha256, location: { artifact: origin.name } });
     if (entry.value) {
       const owner = Object.keys(entityTables[entry.kind])[0];
@@ -142,7 +158,7 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
   }
   // The review instant and the source's file identities, so a report can be rebuilt from the plan alone.
   const identity = sha256(canonicalJson(read.artifacts.map((artifact) => ({ name: artifact.name, sha256: artifact.sha256 })).sort((a, b) => a.name.localeCompare(b.name))));
-  const metadata = json({ ...(sorry ? { fieldLedger: packFields(fields.get("metadata"), true), fieldLedgerDictionary: { files: fieldFiles, rules: fieldRules }, fieldMetadata: sorry.fieldMetadata } : {}), raw: { asOf, subscriberCapacity:{overLimit:mapped.some(row=>row.subscriberCapacity?.overLimit),summaries:mapped.flatMap(row=>row.subscriberCapacity?.summaries ?? [])}, ...(read.sourceInfo ? { sourceInfo: read.sourceInfo } : {}) }, accounting: [] });
+  const metadata = json({ ...(sorry ? { fieldLedger: packFields(fields.get("metadata"), true), fieldLedgerDictionary: { files: fieldFiles, rules: fieldRules }, fieldMetadata: sorry.fieldMetadata } : {}), raw: { asOf, ...(read.data.inactiveSorryPage ? { subscriberMode: "inactive" } : {}), subscriberCapacity:{overLimit:mapped.some(row=>row.subscriberCapacity?.overLimit),summaries:mapped.flatMap(row=>row.subscriberCapacity?.summaries ?? [])}, ...(read.sourceInfo ? { sourceInfo: read.sourceInfo } : {}) }, accounting: [] });
   records.push({ namespace, kind: "metadata", sourceId: identity, payload: metadata, payloadHash: sha256(canonicalJson(metadata)), artifactHash: read.artifacts[0].sha256, location: { artifact: read.artifacts[0].name } });
   const mapping: ImportMapping = {
     version: "1",
@@ -171,14 +187,14 @@ export type CountKind = EntityKind | "postmortem";
 export type Counts = Record<CountKind, { read: number; imported: number; changed: number; skipped: number; rejected: number; "kept-private": number }>;
 /** Account separately for active, inactive and unrepresented channel subscriptions. */
 export interface SubscriberChannelCount { channel: string; read: number; carried: number; inactive?: number; notCarried: number }
-export function subscriberChannelCounts(items: Accounting[]): SubscriberChannelCount[] {
+export function subscriberChannelCounts(items: Accounting[], inactiveSorry = false): SubscriberChannelCount[] {
   const counts = new Map<string, SubscriberChannelCount>();
   for (const item of items) {
     if (item.kind !== "subscriber") continue;
     for (const channel of item.channels ?? []) {
       const count = counts.get(channel) ?? { channel, read: 0, carried: 0, notCarried: 0 };
       count.read += 1;
-      if (item.outcome !== "imported" && item.outcome !== "changed") count.notCarried += 1;
+      if ((inactiveSorry && channel !== "Email") || (item.outcome !== "imported" && item.outcome !== "changed")) count.notCarried += 1;
       else if (item.subscriberState === "pending" || item.subscriberState === "deactivated") count.inactive = (count.inactive ?? 0) + 1;
       else if (item.subscriberState === "active" || channel === "Email") count.carried += 1;
       else count.notCarried += 1;
@@ -260,5 +276,5 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
       return { ...dictionary.rules[field[2]], file: dictionary.files[field[0]], path: field[1],
         kind: field[3] ?? entry.source.kind, sourceId: field[4] ?? entry.source.sourceId };
     })) : undefined;
-  return { subscriberReconciliation: subscriberReconciliation(plan), ...(plan.namespace === "statuspage" ? { childCounts: statuspageChildCounts(plan) } : {}), ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
+  return { subscriberReconciliation: subscriberReconciliation(plan), ...(plan.namespace === "statuspage" ? { childCounts: statuspageChildCounts(plan) } : {}), ...(fieldLedger ? { fieldLedger } : {}), subscriberChannels: subscriberChannelCounts(items, sorryIntake(plan).inactive), limits, cutover: cutoverFromPlan(plan), unavailableAddresses, state, asOf: metadata?.raw?.asOf ?? "", fingerprint: plan.fingerprint, counts, items, ...(reconciliation ? { reconciliation } : {}) };
 }

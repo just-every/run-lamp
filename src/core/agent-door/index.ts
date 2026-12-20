@@ -3,7 +3,7 @@ import { rpcError } from '../../../modules/agent-door/wire.ts';
 import { notificationOrigin } from '../app/mail.ts';
 import type { createApp } from '../app/server.ts';
 import type { AppBindings } from '../app/types.ts';
-import { drafts, publishes, OPERATOR_ROLES } from '../features/operators/permissions.ts';
+import { drafts, publishes, managesTeam, OPERATOR_ROLES } from '../features/operators/permissions.ts';
 import { ownerClaimConfig } from '../platform/auth/claim.ts';
 import { authOrigin } from '../platform/auth/config.ts';
 import { agentSponsorErased } from '../features/operators/agent-artifacts.repository.ts';
@@ -15,6 +15,7 @@ import { lampEffectAuthority } from './effect-authority.ts';
 import { lampAgentPeople } from './people.ts';
 import { boundedPolicyRequest } from './policy-request.ts';
 import { lampReceiverQualification } from './receiver-qualification.ts';
+import { sorryPreferenceTools, stageScope, reconcileScope } from './sorry-preferences';
 import { uptimeJoinTools } from './uptime-join.ts';
 
 export async function lampAgentResponse(
@@ -49,11 +50,14 @@ export async function lampAgentResponse(
     receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
     tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, await notificationOrigin(bindings), work => execution.waitUntil(work)),
+      ...sorryPreferenceTools(bindings.DB, trust?.installationId ?? ''),
       ...uptimeJoinTools(runtime.services.intake, runtime.services.components, bindings.LAMP_PAGE_HOST)],
-    async currentScopes({ person }) {
+    async currentScopes({ person, scopes, source }) {
       const role = OPERATOR_ROLES.find(candidate => candidate === person.role);
       if (!role) return [];
-      return ['lamp:read', ...(drafts(role) ? ['lamp:draft'] : []), ...(publishes(role) ? ['lamp:publish'] : [])];
+      const requested = source === 'business' && managesTeam(role)
+        ? scopes.filter(scope => scope === stageScope || scope === reconcileScope) : [];
+      return [...requested, 'lamp:read', ...(drafts(role) ? ['lamp:draft'] : []), ...(publishes(role) ? ['lamp:publish'] : [])];
     },
   });
   if (url.pathname === '/api/rer/agent-policy' && request.method === 'POST' && trust) {

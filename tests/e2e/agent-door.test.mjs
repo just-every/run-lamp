@@ -1,3 +1,6 @@
+import prepare from '../agent-conformance/fixtures.mjs';
+import { preferenceFixture } from './helpers/sorry-inactive-flow.mjs';
+import { sorryPreferences, changedPreferences } from './helpers/sorry-preferences.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +27,7 @@ const catalogue = [
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
-  'lamp.subscribers.counts',
+  'lamp.subscribers.counts', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
 
 async function pairBusiness(j, team = null) {
@@ -207,7 +210,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   await pairedReach(t, pairBusiness, addSubscriber);
 });
 
-test('AGENT-008 — current policy governs a long Business bearer and page-only incident communication', async t => {
+test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page-only communication and subscriber-only staging', { timeout: 480_000 }, async t => {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
   const client = await pairBusiness(j);
@@ -220,6 +223,9 @@ test('AGENT-008 — current policy governs a long Business bearer and page-only 
   for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {
     assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
   }
+  await approvedPreferences(t);
+  await changedPreferences(t, pairBusiness);
+  await sorryPreferences(t, pairBusiness);
 });
 
 test('COMP-005 AGENT-008 — a first-day manager prepares a component after install for the Uptime join and the owner makes it public', async t => {
@@ -367,3 +373,31 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   t.diagnostic('502 mappings survived restart and replay. Early and late alerts routed privately. Review, approved removal, stale approval, revocation and Stop enforced.');
   await inventoryMappings(t, pairBusiness);
 });
+
+async function approvedPreferences(t) {
+  const { j, silent, close } = await preferenceFixture();
+  t.after(close);
+  const client = await pairBusiness(j);
+  assert.deepEqual((await client.mcp('tools/list')).result.tools.map(tool => tool.name), catalogue);
+  assert.deepEqual(client.surface.tools.map(tool => tool.name).sort(), catalogue);
+  const { values } = await prepare({ database: async () => j.db, request: j.raw, origin: j.appOrigin,
+    cookie: j.cookie, phase: 'approval', now: Date.now() });
+  const policy = autonomousPolicy();
+  policy.rules.push({ id: 'review-stage', class: 'standard', do: 'approval', approver: ['sponsor'], wait: 'PT1H' });
+  await client.adopt(policy, { revision: 2, seq: 2 });
+  const args = { ...values.preferences, idempotency_key: randomUUID() };
+  const held = await client.tool('lamp.subscribers.stage_sorry_inactive', args);
+  assert.equal(held.decision?.disposition, 'approval', errorCode(held));
+  assert.equal((await client.decideApproval(held)).body.approval.state, 'executed');
+  await client.reopen();
+  const receipt = await client.tool('lamp.subscribers.stage_sorry_inactive', args);
+  assert.deepEqual(receipt.result.structuredContent, { ...values.preferences, staged: 1 });
+  const report = await client.tool('lamp.subscribers.reconcile_sorry_inactive', { batch_id: args.batch_id });
+  assert.equal(report.result.structuredContent.inactive, 1);
+  const [id] = report.result.structuredContent.original.selections[0].components;
+  await j.db.prepare("UPDATE components SET name='Edited after staging' WHERE id=?").bind(id).run();
+  const drift = (await client.tool('lamp.subscribers.reconcile_sorry_inactive', { batch_id: args.batch_id })).result.structuredContent;
+  assert.deepEqual(drift.original, report.result.structuredContent.original);
+  assert.deepEqual([drift.mapping, drift.inactive, drift.reversible], ['changed', 0, 1]);
+  await silent();
+}

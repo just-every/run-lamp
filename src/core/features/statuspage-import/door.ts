@@ -5,7 +5,9 @@ import { createImportDoorHandler, DoorError, type ImportDoorSource } from '../..
 import { createImportOperatorHandler } from '../../../../modules/import-kit/src/door/operator';
 import { canonicalJson, sha256, type D1Sql } from '../../../../modules/import-kit/src/d1/index';
 import type { Json } from '../../../../modules/import-kit/src/types';
-import { businessOwnerTrust } from '../../platform/auth/claim';
+import { preferenceRepository } from './sorry/preference.repository';
+import { stageInput } from './sorry/preference-batch';
+import { businessOwnerTrust, ownerClaimConfig } from '../../platform/auth/claim';
 import { authOrigin } from '../../platform/auth/config';
 import { readInstallationOwner } from '../../platform/auth/owner-profile.repository';
 import { sessionAuthority, statuspageAgentAuthority } from '../../platform/auth/authority';
@@ -17,9 +19,8 @@ import { openDoorAtFirstClaim } from './door-claim';
 import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
-import { reviewedPage } from './door-plan';
+import { moveInPlan, reviewedPage, sorryIntake } from './door-plan';
 import { reportFromPlan } from './planning';
-import { moveInPlan } from './door-plan';
 import { readSubscriberReconciliation } from './sorry/subscriber.repository';
 import { withCredentialNames } from '../../../../modules/import-kit/src/provenance/credential-names';
 import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/authority';
@@ -90,14 +91,14 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
   app.use('/api/rer/import/*', (_, next) => withCredentialNames(next));
   app.use(`${operatorPrefix}*`, (_, next) => withCredentialNames(next));
   /** Plans an upload exactly as Move in plans a source, under the door's authority. */
-  const prepareBytes = async (bytes: Uint8Array, namespace: string, principalId: string, operatorId: string, authority: D1Sql, business: boolean, asOf?: string, legacyReview = false): Promise<Prepared> => {
+  const prepareBytes = async (key: string, bytes: Uint8Array, namespace: string, principalId: string, operatorId: string, authority: D1Sql, business: boolean, asOf?: string, legacyReview = false): Promise<Prepared> => {
     const valueHash = sha256(canonicalJson(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Json));
-    return { ...await service.prepareDoor(bytes, namespace, principalId, operatorId, authority, business, asOf, legacyReview), valueHash };
+    return { ...await service.prepareDoor(key, bytes, namespace, principalId, operatorId, authority, business, asOf, legacyReview), valueHash };
   };
   const prepare = async (key: string, namespace: string, uploadId: unknown, principalId: string, operatorId: string, authority: D1Sql, business: boolean): Promise<Prepared> => {
     const bytes = typeof uploadId === 'string' ? await repository.uploadBytes(key, namespace, uploadId) : null;
     if (!bytes) throw new Error('No complete upload to plan.');
-    return prepareBytes(bytes, namespace, principalId, operatorId, authority, business);
+    return prepareBytes(key, bytes, namespace, principalId, operatorId, authority, business);
   };
   /** What every successful apply or undo changes, whichever authority approved
    * it. The door's response is read once and answered with the same body. */
@@ -123,7 +124,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
   /** Business's dry run (an unstarted plan the door holds) imports within the same
    * 30 minutes: its apply is refused, and so is a plan of the same bytes, which
    * names the expired plan for Business to undo before it plans them afresh. */
-  const refuseExpired = async (action: string, namespace: string, input: { uploadId?: unknown; planId?: unknown } | null | undefined) => {
+  const refuseExpired = async (action: string, namespace: string, owner: string, authority: D1Sql, input: { uploadId?: unknown; planId?: unknown } | null | undefined) => {
     const key = await repository.key(bindings);
     let planId: string | undefined, retained = false;
     if (action === 'apply' && typeof input?.planId === 'string') planId = (await repository.unstarted(key, namespace, input.planId))?.id;
@@ -138,6 +139,11 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if(action === "apply" && review?.overSubscriberLimit)throw new DoorError("This import is over the subscriber limit. Leave out subscribers or channels and run a fresh dry run.",409);
     const asOf = review?.asOf;
     if (asOf && expired(asOf)) throw new DoorError(EXPIRED, 409, action === 'plan' ? { planId } : undefined);
+    if (action === 'apply' && saved && sorryIntake(saved.plan).inactive) {
+      if (!review?.page || !review.pageState || !await service.reviewDestination(key, saved.plan, review.page, review.pageState, owner, owner, authority, true)) {
+        throw new DoorError(CHANGED, 409);
+      }
+    }
     return retained;
   };
 
@@ -175,7 +181,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       return (async () => {
         const bytes = typeof input?.archiveId === 'string' ? await repository.archiveBytes(key,namespace,input.archiveId) : null;
         if (!bytes) throw new Error('No complete archive to check.');
-        return prepareBytes(bytes,namespace,owner,owner,authority,true);
+        return prepareBytes(key, bytes,namespace,owner,owner,authority,true);
       })();
     };
     const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,ownerPrincipalId:owner,destination:'lamp',
@@ -183,7 +189,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       // Resolved once the grant is verified and before it is recorded: a Business
       // plan or apply of a dry run past its review window is refused and writes nothing.
       source:async namespace=> {
-        const retained = isImportSource(namespace) && await refuseExpired(action, namespace, input);
+        const retained = isImportSource(namespace) && await refuseExpired(action, namespace, owner, authority, input);
         // The kit returns this complete, unapplied snapshot without parsing or
         // mapping. Changed bytes still prepare; expiry and grant checks still run.
         return importSource(namespace,isImportSource(namespace) && !retained ? preparing(namespace) : null);
@@ -224,13 +230,29 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (!isImportSource(name)) return c.json({error:'unknown_import_source'},400);
     const principal = trust?.owner?.id ?? (await readInstallationOwner(bindings.DB))?.id;
     if (!principal) return c.json({error:'owner_required'},409);
+    const action = c.req.path.slice(operatorPrefix.length);
+    if (name === 'sorry' && c.req.method === 'POST' && ['preferences-review', 'preferences-undo'].includes(action)) {
+      c.header('Cache-Control', 'no-store');
+      const batches = preferenceRepository(bindings.DB, ownerClaimConfig(bindings)?.installationId ?? '');
+      const request = await readFirst(c.req.raw);
+      if (!request) return c.json({ error: 'request_too_large' }, 413);
+      const { input } = request;
+      try {
+        if (action === 'preferences-review') {
+          const { uploadId } = z.strictObject({ uploadId: z.uuid() }).parse(input);
+          return c.json(await batches.review(key, uploadId, authority));
+        }
+        return c.json(await batches.undo(stageInput.parse(input), session.operator.id, authority));
+      } catch {
+        return c.json({ error: 'Check the retained inactive upload, public Sorry import and reviewed batch.' }, 409);
+      }
+    }
     // On a Business-provisioned install the owner's claim opens the door; Move in
     // never records it closed first.
     if (!agent) {
       await openDoorAtFirstClaim(bindings);
       await repository.ensureSettings(key, authority);
     }
-    const action = c.req.path.slice(operatorPrefix.length);
     const read = c.req.method === 'POST' && ['plan', 'apply', 'undo'].includes(action) ? await readFirst(c.req.raw) : undefined;
     if (read === null) return c.json({error:'request_too_large'},413);
     const input = read?.input ?? null, request = read?.request ?? c.req.raw;
@@ -263,7 +285,8 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
      * the clock since must also have changed nothing they import. */
     const stillPlans = async (reviewed: { asOf?: string; page?: string; pageState?: string }, bytes: Uint8Array | null, now?: Prepared) => {
       if (!bytes || !reviewed.asOf || !reviewed.page || expired(reviewed.asOf)) return false;
-      const again = await prepareBytes(bytes, name, principal, session.operator.id, authority, false, reviewed.asOf, !reviewed.pageState);
+      const again = await prepareBytes(key, bytes, name, principal, session.operator.id, authority, false, reviewed.asOf, !reviewed.pageState);
+      if (again.inactivePageState && again.inactivePageState !== reviewed.pageState) return false;
       return again.page === reviewed.page && (!now || again.shape() === now.shape());
     };
     let prepared: Promise<Prepared> | null = null;
@@ -279,7 +302,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
           // A dry run is always of the page as it is now, at the current time: an
           // earlier one of these bytes stands only while it is within its review
           // window and still plans the same now, and is replaced otherwise.
-          const now = await prepareBytes(bytes, name, principal, session.operator.id, authority, false);
+          const now = await prepareBytes(key, bytes, name, principal, session.operator.id, authority, false);
           if (!existing || !await stillPlans(await reviewOf(existing.id), bytes, now)) prepared = Promise.resolve(now);
         } catch (cause) {
           // Move in shows the owner why a source cannot be imported, as it always has.
@@ -301,7 +324,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       try {
         const bytes = await repository.bundleBytes(key, name, starts.bundle_sha256);
         current = saved && reviewed.page && reviewed.pageState
-          ? !!bytes && await service.reviewDestination(saved.plan, reviewed.page, reviewed.pageState, principal, session.operator.id, authority)
+          ? !!bytes && await service.reviewDestination(key, saved.plan, reviewed.page, reviewed.pageState, principal, session.operator.id, authority)
           : await stillPlans(reviewed, bytes);
       }
       catch (cause) { return c.json({ error: refusal(cause) }, 409); }
@@ -320,6 +343,14 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       if (error === 'plan_not_found' || (starts && error === 'review_fingerprint_mismatch')) return c.json({ error: CHANGED }, 409, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     }
     const response = await settle(c.req.path, answered, session.operator.id, authority, work => c.executionCtx.waitUntil(work));
+    if (action === 'reconcile' && name === 'sorry' && response.ok) {
+      const reconciled = await response.json() as { planId: string };
+      const saved = await repository.planSnapshot(key, reconciled.planId);
+      const subscriberReconciliation = saved?.jobId
+        ? await readSubscriberReconciliation(bindings.DB, saved.jobId, moveInPlan(saved.plan)) : undefined;
+      if (!await repository.allowed(authority)) return c.json({ error: 'owner_required' }, 403);
+      return c.json({ ...reconciled, subscriberReconciliation }, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    }
     if (action !== 'plan' || !response.ok) return response;
     const plan = await response.json() as { planId?: string };
     if (!plan.planId) return c.json(plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });

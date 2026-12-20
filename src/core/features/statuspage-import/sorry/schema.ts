@@ -23,6 +23,9 @@ export const subscriberSchema = z.object({
   id: recordId, email: z.string().max(320).nullable().optional(), notify_by_email: z.boolean(),
   components: z.array(z.object({ id: recordId }).passthrough()).optional(), component_ids: z.array(recordId).optional(),
 }).passthrough();
+// Saved inactive intake can account for missing evidence without treating
+// it as permission. Ordinary live reads retain the required boolean.
+export const inactiveSubscriberSchema = subscriberSchema.extend({ notify_by_email: z.boolean().nullable().optional() });
 export const publicPageSchema = z.object({ name: text, url: z.string().url(), id: sorryId.optional(), created_at: time, updated_at: time.optional() }).passthrough();
 export const managementPageSchema = z.object({ id: sorryId, name: text, endpoint: z.string().min(1).max(2048), created_at: time, updated_at: time.optional() }).passthrough();
 /** Sorry templates expose reusable wording, not lifecycle or component-state
@@ -63,7 +66,7 @@ export function templatePagination(value: ObjectValue, number: number, before: n
 export type SorryComponent = z.infer<typeof componentSchema>;
 export type SorryNotice = z.infer<typeof noticeSchema>;
 export type SorryUpdate = z.infer<typeof updateSchema>;
-export type SorrySubscriber = z.infer<typeof subscriberSchema>;
+export type SorrySubscriber = z.infer<typeof inactiveSubscriberSchema>;
 export type ObjectValue = Record<string, unknown>;
 
 export function object(value: unknown): ObjectValue {

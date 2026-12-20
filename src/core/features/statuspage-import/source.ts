@@ -68,6 +68,7 @@ export interface SorrySourceTemplate {
 export interface SourceData {
   statuspageUptime?: Record<string, StatuspageUptime[]>;
   page?: Record<string, unknown>;
+  inactiveSorryPage?: string;
   sorryTemplates?: SorrySourceTemplate[];
   templates?: SourceTemplate[]; templateGroups?: SourceTemplateGroup[]; groups: SourceGroup[]; components: SourceComponent[]; incidents: SourceIncident[]; maintenance: SourceIncident[]; subscribers: SourceSubscriber[];
   /** Group headings and ungrouped components use a shared position on the source page. */

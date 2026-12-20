@@ -16,6 +16,29 @@ With only \`lamp:read\`, call \`lamp.components.list\` with \`{}\` once. Match
 each component's \`group_id\` to \`groups[].id\`. Ungrouped components have
 null \`group_id\` and \`group_name\`. The catalogue includes internal components.
 
+## Preserve Sorry preferences
+
+Use the first catalogue with an owner or admin sponsor and explicit Business
+scopes. Start with a [native subscriber-only review](moving-in.md#subscriber-only-sorry-batches)
+over an existing public Sorry import. Keep saved responses and subscriber
+identities out of agent calls and approvals.
+
+* With \`lamp:sorry-stage\`, call \`lamp.subscribers.stage_sorry_inactive\`
+  with \`batch_id\`, \`reviewed_fingerprint\` and a fresh \`idempotency_key\`.
+  Standard and sensitive policy apply. Save those arguments before calling.
+  If the response is lost, retry unchanged with the original key and agent
+  within the 30-day replay window. The receipt confirms the original staged
+  count even after reversal. It does not repeat the writes.
+* With \`lamp:sorry-reconcile\`, call \`lamp.subscribers.reconcile_sorry_inactive\`
+  with only \`batch_id\`. Sensitive policy applies. Compare \`original\` selections
+  and reasons with \`evidence\`, \`mapping\`, verified \`inactive\` and \`reversible\`
+  counts. A changed mapping or missing source bodies prevent verification.
+  Ask a manager to use native undo on the original installation if needed.
+
+Neither scope implies the other. Existing Lamp and import grants give no
+access to these operations. The agent cannot upload, apply public history,
+activate a subscription or send a message through them.
+
 ## Maintain one Uptime source
 
 To inventory saved mappings, request \`lamp:read\` and check \`tools/list\`

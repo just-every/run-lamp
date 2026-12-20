@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { retireD1ImportCustody, type D1ImportContext, type D1Sql } from '../../../../modules/import-kit/src/d1/index.ts';
-import { statuspageTargets } from './targets';
+import { subscriberErasureTargets } from './targets';
 
 /** A subscriber leaving Lamp, with the exact addresses they were known by. */
 export interface CustodySubject { id: string; values: string[] }
@@ -31,7 +31,7 @@ async function doorTexts(db: D1Database): Promise<string[]> {
  * through the kit; anyone else is an ordinary native deletion. */
 export async function subjectsInCustody(db: D1Database, subjects: CustodySubject[]): Promise<CustodySubject[]> {
   if (!subjects.length) return [];
-  const imported = new Set((await db.prepare("SELECT DISTINCT target_id AS id FROM ik_provenance WHERE destination='lamp' AND target_kind='subscriber' AND target_id IN (SELECT value FROM json_each(?))")
+  const imported = new Set((await db.prepare("SELECT DISTINCT target_id AS id FROM ik_provenance WHERE destination='lamp' AND target_kind='subscriber' AND target_id IN (SELECT value FROM json_each(?1)) UNION SELECT subscriber_id FROM sorry_preference_members WHERE subscriber_id IN (SELECT value FROM json_each(?1))")
     .bind(JSON.stringify(subjects.map((subject) => subject.id))).all<{ id: string }>()).results.map((row) => row.id));
   if (subjects.every((subject) => imported.has(subject.id))) return subjects;
   // Addresses compare case-insensitively: a source may spell one in any case.
@@ -49,8 +49,10 @@ export async function subjectsInCustody(db: D1Database, subjects: CustodySubject
 export async function retireSubscriberCustody(db: D1Database, subject: CustodySubject, native: D1Sql[], checkpoint: D1Sql[], authorization: { principalId: string; authority: D1Sql }) {
   const context: D1ImportContext = {
     destination: 'lamp', namespace: 'subscriber-erasure', mappingVersion: '1',
-    storage: { database: db as never, targets: statuspageTargets },
+    storage: { database: db as never, targets: subscriberErasureTargets(subject.id) },
     authorization: { principalId: authorization.principalId, predicate: () => authorization.authority },
   };
-  return retireD1ImportCustody({ target: { kind: 'subscriber', id: subject.id }, values: subject.values.filter(Boolean) }, native, context, checkpoint);
+  return retireD1ImportCustody({ target: { kind: 'subscriber', id: subject.id }, values: subject.values.filter(Boolean) }, [
+    ...native, { sql:'DELETE FROM sorry_preference_members WHERE subscriber_id=?', params:[subject.id] },
+  ], context, checkpoint);
 }

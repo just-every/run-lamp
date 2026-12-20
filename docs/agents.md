@@ -9,6 +9,29 @@ With only `lamp:read`, call `lamp.components.list` with `{}` once. Match
 each component's `group_id` to `groups[].id`. Ungrouped components have
 null `group_id` and `group_name`. The catalogue includes internal components.
 
+## Preserve Sorry preferences
+
+Use the first catalogue with an owner or admin sponsor and explicit Business
+scopes. Start with a [native subscriber-only review](moving-in.md#subscriber-only-sorry-batches)
+over an existing public Sorry import. Keep saved responses and subscriber
+identities out of agent calls and approvals.
+
+* With `lamp:sorry-stage`, call `lamp.subscribers.stage_sorry_inactive`
+  with `batch_id`, `reviewed_fingerprint` and a fresh `idempotency_key`.
+  Standard and sensitive policy apply. Save those arguments before calling.
+  If the response is lost, retry unchanged with the original key and agent
+  within the 30-day replay window. The receipt confirms the original staged
+  count even after reversal. It does not repeat the writes.
+* With `lamp:sorry-reconcile`, call `lamp.subscribers.reconcile_sorry_inactive`
+  with only `batch_id`. Sensitive policy applies. Compare `original` selections
+  and reasons with `evidence`, `mapping`, verified `inactive` and `reversible`
+  counts. A changed mapping or missing source bodies prevent verification.
+  Ask a manager to use native undo on the original installation if needed.
+
+Neither scope implies the other. Existing Lamp and import grants give no
+access to these operations. The agent cannot upload, apply public history,
+activate a subscription or send a message through them.
+
 ## Maintain one Uptime source
 
 To inventory saved mappings, request `lamp:read` and check `tools/list`
@@ -260,3 +283,5 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.maintenance.schedule` — Publish a maintenance window with customer wording and its optional automatic transitions. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.cancel` — Cancel a window at its current revision and issue the native cancellation notice. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.counts` — Read aggregate counts by channel and subscription state. Scope `lamp:read`. Policy classes standard.
+- `lamp.subscribers.reconcile_sorry_inactive` — Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required. Scope `lamp:sorry-reconcile`. Policy classes sensitive.
+- `lamp.subscribers.stage_sorry_inactive` — Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the native subscriber review. Retry with the original idempotency_key. Scope `lamp:sorry-stage`. Policy classes standard, sensitive.

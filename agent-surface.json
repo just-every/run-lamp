@@ -293,6 +293,33 @@
         "HIST-007"
       ],
       "description": "Read aggregate counts by channel and subscription state."
+    },
+    {
+      "name": "lamp.subscribers.reconcile_sorry_inactive",
+      "scope": "lamp:sorry-reconcile",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "MOVE-013",
+        "AGENT-008"
+      ],
+      "description": "Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required."
+    },
+    {
+      "name": "lamp.subscribers.stage_sorry_inactive",
+      "scope": "lamp:sorry-stage",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "MOVE-013",
+        "AGENT-008"
+      ],
+      "description": "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the native subscriber review. Retry with the original idempotency_key."
     }
   ],
   "notTools": [
@@ -306,8 +333,7 @@
     {
       "reason": "import-door",
       "clauses": [
-        "MOVE-001",
-        "MOVE-013"
+        "MOVE-001"
       ]
     },
     {
@@ -851,6 +877,68 @@
         "id": {
           "$fixture": "component",
           "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "sorry-stage",
+      "tool": "lamp.subscribers.stage_sorry_inactive",
+      "args": {
+        "batch_id": {
+          "$fixture": "preferences",
+          "pointer": "/batch_id"
+        },
+        "reviewed_fingerprint": {
+          "$fixture": "preferences",
+          "pointer": "/reviewed_fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "inactive email preferences",
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "sorry-preferences",
+        "id": {
+          "$fixture": "preferences",
+          "pointer": "/batch_id"
+        }
+      }
+    },
+    {
+      "id": "sorry-reconcile",
+      "tool": "lamp.subscribers.reconcile_sorry_inactive",
+      "args": {
+        "batch_id": {
+          "$from": "sorry-stage",
+          "pointer": "/batch_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "inactive email preferences",
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "sorry-preferences",
+        "id": {
+          "$fixture": "preferences",
+          "pointer": "/batch_id"
         }
       }
     }

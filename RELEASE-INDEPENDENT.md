@@ -20,8 +20,9 @@ node scripts/build-delivery-artifact.mjs
 ```
 
 Install the pinned Playwright Chromium assets and libxml2 XML tools first when
-running the full verifier, as `scripts/independent-build-setup.sh` does. Linux
-CI project setup installs these prerequisites itself. Do not attach deployment
+running the full verifier. The dispatch-only project build uses an isolated
+Node 22.20.0 installation. Its setup installs pnpm 10.12.4 globally in that
+environment and installs the frozen project dependencies. Do not attach deployment
 credentials to any candidate build command.
 
 The artifact contains actual emitted Worker modules/assets and a complete

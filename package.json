@@ -1,6 +1,6 @@
 {
   "name": "lamp",
-  "version": "1.11.101",
+  "version": "1.11.102",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.12.4",

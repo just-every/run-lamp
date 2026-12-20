@@ -1,3 +1,4 @@
+import { createHash, randomInt } from 'node:crypto';
 import { setupPageSettingsStatement } from '../../scripts/ops-config.mjs';
 
 async function nativeRequest({ request, origin, cookie }, path, body, status) {
@@ -42,6 +43,7 @@ export default async function prepare(context) {
   };
   const startsAt = context.now + 86_400_000;
   const values = {
+    preferences: await preferenceReview(context, db),
     component: await component(`Checkout ${context.phase}`),
     standingComponent: await component(`Payments ${context.phase}`),
     internalComponent: await component(`Internal queue ${context.phase}`, true),
@@ -52,4 +54,47 @@ export default async function prepare(context) {
     },
   };
   return { values };
+}
+
+// Native owner custody for a disposable public-first review. Only the
+// resulting opaque references enter the conformance journey.
+async function preferenceReview(context, db) {
+  const send = async (action, body) => {
+    const response = await context.request(new URL('/api/operator/import/' + action, context.origin).href, {
+      method: 'POST', headers: { Origin: context.origin, Cookie: context.cookie, 'Content-Type': 'application/json', 'X-Import-Source': 'sorry' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Synthetic subscriber review failed.');
+    return response.json();
+  };
+  const upload = async value => {
+    const bytes = Buffer.from(JSON.stringify(value));
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const { uploadId } = await send('uploads', { name: 'sorry-move-in.json', bundleSha256: hash,
+      totalBytes: bytes.length, totalChunks: 1, index: 0, chunkSha256: hash, base64: bytes.toString('base64') });
+    return { uploadId };
+  };
+  const file = (name, body) => ({ name: 'sorry-' + name + '.json', text: JSON.stringify(body) });
+  const source = { source: 'sorry', pageId: 'synthetic', publicAccessAcknowledged: true };
+  const page = { id: source.pageId, name: 'Agent fixture', created_at: '2025-02-01T00:00:00.000Z' };
+  const components = [{ id: 51, name: 'Fixture service', state: 'operational', created_at: page.created_at }];
+  if (!await db.prepare("SELECT 1 FROM ik_door_namespaces WHERE namespace='sorry' AND head_id IS NOT NULL").first()) {
+    const publicInput = await upload({ ...source, files: [
+      file('status', { page: { ...page, url: 'https://status.example.invalid' } }),
+      file('components', { components, meta: { count: 1, total_count: 1 } }),
+      file('notices', { notices: [], meta: { count: 0, total_count: 0 } }),
+    ] });
+    const { planId, fingerprint } = await send('plan', publicInput);
+    const { job } = await send('apply', { planId, reviewedFingerprint: fingerprint });
+    if (job.state !== 'completed') throw new Error('Synthetic public import did not complete.');
+  }
+  const id = randomInt(1, 2 ** 40);
+  const input = await upload({ ...source, subscriberMode: 'inactive', files: [
+    file('page', { response: { ...page, endpoint: 'status.example.invalid' } }),
+    file('components', { response: components, count: 1 }),
+    file('notices', { response: [], count: 0 }),
+    file('subscribers', { response: [{ id, email: 'fixture-' + id + '@example.invalid', notify_by_email: true, component_ids: [51] }], count: 1 }),
+  ] });
+  const { batch_id, reviewed_fingerprint } = await send('preferences-review', input);
+  return { batch_id, reviewed_fingerprint };
 }

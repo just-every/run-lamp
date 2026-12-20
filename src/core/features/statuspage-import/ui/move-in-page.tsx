@@ -92,6 +92,7 @@ export function MoveInPage() {
   const website = useAppData<{ website: WebsiteRecord | null }>("/api/app/website");
   const [source, setSource] = useState<"statuspage" | "betterstack" | "instatus" | "sorry">(website.data?.website?.statusPage?.source ?? "statuspage");
   const sourceLabel = source === "sorry" ? "Sorry" : source === "instatus" ? "Instatus" : source === "betterstack" ? "Better Stack" : "Statuspage";
+  const [inactive, setInactive] = useState(false);
   const [publicAccessAcknowledged, setPublicAccessAcknowledged] = useState(false);
   const [publicUrl, setPublicUrl] = useState("");
   const [pageId, setPageId] = useState(website.data?.website?.statusPage?.pageId ?? "");
@@ -141,9 +142,10 @@ export function MoveInPage() {
   function dryRun(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setResult(null); setAcknowledged(false);
     void run(async (): Promise<Preview> => {
+      if (source === "sorry" && inactive && !files.length) throw new Error("Choose saved authenticated Sorry files for inactive intake.");
       // A key or public page is read once, into saved responses; the import door plans those.
       const fetched = files.length ? null : (await appApi<{ files: SavedFile[] }>("/api/app/statuspage-import/fetch", { method: "POST", body: JSON.stringify({ source, publicAccessAcknowledged, pageId, ...(source === "sorry" && publicUrl ? { publicUrl } : {}), apiKey }) })).files;
-      const planned = await moveInDoor(source).plan<Omit<Preview, "files">>({ source, files: fetched ?? files, pageId, publicAccessAcknowledged, ...(source === "sorry" && publicUrl ? { publicUrl } : {}) });
+      const planned = await moveInDoor(source).plan<Omit<Preview, "files">>({ source, files: fetched ?? files, pageId, publicAccessAcknowledged, ...(source === "sorry" && inactive ? { subscriberMode: "inactive" } : {}), ...(source === "sorry" && publicUrl ? { publicUrl } : {}) });
       return { ...planned, ...(fetched ? { files: fetched } : {}) };
     }, (next) => {
       setPreview(next); rememberCutover(next.report.cutover); setApiKey("");
@@ -167,9 +169,9 @@ export function MoveInPage() {
   const saved = preview?.files ? URL.createObjectURL(new Blob([JSON.stringify(preview.files)], { type: "application/json" })) : null;
 
   return <div className="page-stack move-in-page">
-    <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications. {source === "statuspage" ? "Email, SMS and webhook subscriptions keep their source status. The move sends nothing." : "Email subscribers come across subscribed, as they were, and are sent nothing by the move."} {source === "sorry" && "Public pages supply history only; subscribers need an API key."}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
+    <section className="page-title-row"><div><a className="text-link" href="/app/settings#data">← Your data</a><h1>Move in from {sourceLabel}</h1><p>Bring your components, history and subscribers. Review a dry run before importing. Past incidents send no notifications. {source === "statuspage" ? "Email, SMS and webhook subscriptions keep their source status. The move sends nothing." : source === "sorry" ? "Public captures supply history only. For saved authenticated responses, choose how to import email preferences below." : "Email subscribers come across subscribed, as they were, and are sent nothing by the move."}</p>{detected && <p>Moving from <a className="text-link" href={detected.url} target="_blank" rel="noreferrer">{new URL(detected.url).host}</a></p>}</div></section>
     <section className="data-card"><form className="move-in-form" onSubmit={dryRun}>
-      <label className="form-label">Source<select value={source} disabled={busy || !hydrated} onChange={event => { detectionApplied.current = true; setSource(event.target.value as typeof source); setPreview(null); setResult(null); setFiles([]); setPageId(""); setPublicUrl(""); setApiKey(""); setAcknowledged(false); setPublicAccessAcknowledged(false); setError(null); clearCutover(); }}><option value="statuspage">Statuspage</option><option value="betterstack">Better Stack</option><option value="instatus">Instatus</option><option value="sorry">Sorry</option></select></label>
+      <label className="form-label">Source<select value={source} disabled={busy || !hydrated} onChange={event => { detectionApplied.current = true; setSource(event.target.value as typeof source); setPreview(null); setResult(null); setFiles([]); setPageId(""); setInactive(false); setPublicUrl(""); setApiKey(""); setAcknowledged(false); setPublicAccessAcknowledged(false); setError(null); clearCutover(); }}><option value="statuspage">Statuspage</option><option value="betterstack">Better Stack</option><option value="instatus">Instatus</option><option value="sorry">Sorry</option></select></label>
       <fieldset><legend>From your {sourceLabel} account</legend><AccountHelp source={source} />
         {source === "betterstack" || source === "instatus" || source === "sorry" ? <>
           <label className="form-label">{source === "instatus" ? "API key" : "API token"}<input type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value.trim())} /></label>
@@ -183,10 +185,21 @@ export function MoveInPage() {
       {source === "sorry" && <fieldset><legend>Or from the public status page</legend><p>No key is needed. Read published components and full notice history, including maintenance. Public pages never supply subscribers.</p><label className="form-label">Sorry public page URL<input type="url" value={publicUrl} autoComplete="off" placeholder="https://status.example.com" onChange={event => { setPublicUrl(event.target.value.trim()); setPreview(null); setFiles([]); }} /></label></fieldset>}
       <fieldset><legend>Or from saved files</legend><SavedResponsesHelp source={source} />
         <label className="form-label">Saved responses<input ref={fileInput} key={source} type="file" multiple accept={source === "statuspage" ? ".csv,text/csv,application/json,.json" : "application/json,.json"} onChange={(event) => void chooseFiles(event.target.files)} /></label>{files.length > 0 && <p>{files.length} file{files.length === 1 ? "" : "s"} selected.</p>}</fieldset>
+      {source === "sorry" && <fieldset disabled={busy}>
+        <legend>Email subscribers from saved responses</legend>
+        <label className="form-label">Subscriber mode<select value={inactive ? "inactive" : "live"} onChange={event => {
+          setInactive(event.target.value === "inactive");
+          setAcknowledged(false); setPreview(null); setResult(null); clearCutover();
+        }}>
+          <option value="live">Keep eligible subscribers active</option>
+          <option value="inactive">Keep email preferences inactive</option>
+        </select></label>
+        <p>{inactive ? "Choose saved files including sorry-page.json and sorry-subscribers.json. This imports the whole source and can replace public components and history. Only email preferences stay inactive. No invitations, confirmations or incident email." : "Eligible email subscribers receive future updates. This import sends nothing."}</p>
+      </fieldset>}
       {source === "betterstack" && <label className="checkbox-label"><input type="checkbox" checked={publicAccessAcknowledged} onChange={event => { setPublicAccessAcknowledged(event.target.checked); setPreview(null); }} /> This Better Stack page is public, with no password, IP allow-list or visitor sign-in. Lamp cannot carry those restrictions over.</label>}
       {source === "instatus" && <label className="checkbox-label"><input type="checkbox" checked={publicAccessAcknowledged} onChange={event => { setPublicAccessAcknowledged(event.target.checked); setPreview(null); }} /> This Instatus page and its history are public, with no private, allow-list or audience restrictions. Lamp cannot carry those restrictions over.</label>}
       {source === "sorry" && <label className="checkbox-label"><input type="checkbox" checked={publicAccessAcknowledged} onChange={event => { setPublicAccessAcknowledged(event.target.checked); setPreview(null); }} /> This Sorry page and supplied history are published and unrestricted. Lamp cannot preserve private-page access rules.</label>}
-      <Button disabled={busy || (source === "instatus" && !pageId) || (source !== "statuspage" && !publicAccessAcknowledged) || (!files.length && !(source === "sorry" && publicUrl) && (!pageId || !apiKey))}>{busy && !preview ? "Reading…" : "Run dry run"}</Button>
+      <Button disabled={busy || (source === "sorry" && inactive && !files.length) || (source === "instatus" && !pageId) || (source !== "statuspage" && !publicAccessAcknowledged) || (!files.length && !(source === "sorry" && publicUrl) && (!pageId || !apiKey))}>{busy && !preview ? "Reading…" : "Run dry run"}</Button>
     </form></section>
     {error && <FormError>{error}</FormError>}
     {preview && !result && <section className="data-card" aria-labelledby="move-in-dry-run"><h2 id="move-in-dry-run">{preview.report.state === "already imported" ? "Already imported" : "Dry run"}</h2>

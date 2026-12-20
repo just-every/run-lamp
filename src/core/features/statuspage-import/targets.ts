@@ -52,7 +52,7 @@ function settle(tables: NativeValue["tables"], table: string, rows: Row[]) {
 /** Imported targets (every one, or those wanted) with their owned tables, in
  * one query for the markers and one per owned table, whatever their number:
  * each table joined to its kind's markers, then grouped by owner. */
-async function readTargets(db: D1Database, destination: string, wanted?: ReadonlyArray<{ targetKind: string; targetId: string }>): Promise<TargetRow[]> {
+export async function readTargets(db: D1Database, destination: string, wanted?: ReadonlyArray<{ targetKind: string; targetId: string }>): Promise<TargetRow[]> {
   const only = wanted ? JSON.stringify(wanted.map((target) => [target.targetKind, target.targetId])) : undefined;
   const markers = (await (only
     ? db.prepare(`SELECT a.kind,a.id,a.revision FROM (${allMarkers}) a WHERE a.id IN (SELECT json_extract(value,'$[1]') FROM json_each(?1)) AND EXISTS(SELECT 1 FROM json_each(?1) w WHERE json_extract(w.value,'$[0]')=a.kind AND json_extract(w.value,'$[1]')=a.id) ORDER BY a.kind,a.id`).bind(only)
@@ -208,5 +208,34 @@ export function attributedStatuspageTargets(operatorId: string): D1TargetAdapter
     ...statuspageTargets,
     write(row) { return [audit(row.targetKind, row.targetId, "replaced"), ...statuspageTargets.write(row)]; },
     remove(destination, kind, id) { return [audit(kind, id, "deleted"), ...statuspageTargets.remove(destination, kind, id)]; },
+  };
+}
+
+/** An address in withdrawn source bytes can belong to a native subscriber
+ * outside any whole-source job. Erasure must compare that complete before
+ * image, then require the usual absent or anonymised result. Never use this
+ * reader for import admission, replacement or undo. */
+export function subscriberErasureTargets(id: string): D1TargetAdapter {
+  let unmarked: TargetRow | undefined;
+  return {
+    ...statuspageTargets,
+    async read(db, destination, kind, key) {
+      const marked = await statuspageTargets.read(db, destination, kind, key);
+      if (marked || kind !== "subscriber" || key !== id) return marked;
+      const tables: NativeValue["tables"] = {};
+      for (const [table, column] of Object.entries(tablesOf(kind))) {
+        tables[table] = (await db.prepare(`SELECT * FROM ${table} WHERE ${column}=?`).bind(id).all<Row>()).results;
+      }
+      if (!tables.subscribers.length) return;
+      unmarked = { destination, targetKind: kind, targetId: id, revision: "", value: { tables } };
+      return unmarked;
+    },
+    matchesParts(row, destination, kind, key) {
+      if (!row || row !== unmarked) return statuspageTargets.matchesParts!(row, destination, kind, key);
+      return [
+        { sql: "NOT EXISTS(SELECT 1 FROM statuspage_import_targets WHERE kind='subscriber' AND id=?)", params: [id] },
+        ...Object.entries(tablesOf(kind)).map(([table, column]) => exactRows(table, column, id, valueOf(row).tables[table])),
+      ];
+    },
   };
 }

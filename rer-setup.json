@@ -119,7 +119,7 @@
       "label": "Online mail provider",
       "kind": "select",
       "required": true,
-      "default": "sendgrid",
+      "default": "none",
       "group": "mail",
       "options": [
         {
@@ -136,7 +136,7 @@
         },
         {
           "value": "none",
-          "label": "Email off (direct deployment only)"
+          "label": "Email off (local or direct only)"
         }
       ]
     },
@@ -213,13 +213,15 @@
           "when": {
             "field": "MAIL_PROVIDER",
             "equals": "resend"
-          }
+          },
+          "required": true
         },
         {
           "when": {
             "field": "MAIL_PROVIDER",
             "equals": "sendgrid"
-          }
+          },
+          "required": true
         }
       ]
     },
@@ -259,14 +261,14 @@
             "field": "MAIL_PROVIDER",
             "equals": "resend"
           },
-          "help": "Online only. Enter the direct provider key for this sender. It remains private and is sent only through the native deployment command."
+          "required": true
         },
         {
           "when": {
             "field": "MAIL_PROVIDER",
             "equals": "sendgrid"
           },
-          "help": "Online only. Enter the direct provider key for this sender. It remains private and is sent only through the native deployment command."
+          "required": true
         }
       ],
       "when": {

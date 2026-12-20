@@ -1,0 +1,12 @@
+{
+  "version": "1.11.101",
+  "previousVersion": "1.11.100",
+  "date": "2026-12-20",
+  "publicReleaseNotes": "Import Lamp from this repository at v1.11.101. Enter the owner, page details and first components. Hosted projects need mail configured. Use the assigned mail settings or a verified sender and private provider key. After the owner claim, open the public page and check the components.\n\n### Updating an existing installation\n\nExisting installations can keep their current setup. The import files serve new projects. Keep the built-in installation on its own release path. No migration, rer update or new agent consent is needed.\n\n### Putting back\n\nPause setup and writes. Restore signed v1.11.100 on the same stores with the same bindings and keys. Keep the owner, page, components, mappings and history. That version cannot start a generic import or finish interrupted setup. Resume those operations on v1.11.101.",
+  "contractChanges": {},
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Existing installations can keep their current setup. The import files serve new projects. Keep the built-in installation on its own release path. No migration, rer update or new agent consent is needed.\n\n### Putting back\n\nPause setup and writes. Restore signed v1.11.100 on the same stores with the same bindings and keys. Keep the owner, page, components, mappings and history. That version cannot start a generic import or finish interrupted setup. Resume those operations on v1.11.101."
+}

@@ -48,6 +48,11 @@ rer setup --answers answers.json --non-interactive
 rer dev
 ```
 
+Earlier local setups could save SendGrid as the default even though local
+mail is off. If a repeat setup asks for a sender or provider key, add
+`"MAIL_PROVIDER": "none"` to your local answers file and rerun setup with
+the same owner. Keep the existing database and private settings.
+
 For a local trial with an automatically prepared owner, run this command.
 
 ```sh

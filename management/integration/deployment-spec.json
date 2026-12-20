@@ -698,6 +698,12 @@
       "name": "ext-0006_component_history.sql",
       "sha256": "f9abf0761b2cddc286c83d91e04fdbe692d435ed481c6dd620d18c024dbdb975",
       "sql": "-- Seek from the requested component, including on continuation pages.\nCREATE INDEX incident_component_history ON incident_components(component_id, incident_id, published_at);\nCREATE INDEX maintenance_component_history ON maintenance_components(component_id, maintenance_id);\n-- UTC publications may have different fractional precision. Seek by instant.\nCREATE INDEX incident_history_instant ON incident_updates(incident_id, julianday(published_at), created_at, id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "ext-0007_sorry_preferences.sql",
+      "sha256": "7a02750b1a2ff9f7a72ac2b3bad568273ef1afd20510c099d3759b89ece81d24",
+      "sql": "-- Installation-private review and receipt. No second copy of source rows.\nCREATE TABLE sorry_preference_batches (\n  id TEXT PRIMARY KEY,\n  installation TEXT NOT NULL,\n  door_key TEXT NOT NULL,\n  upload_id TEXT NOT NULL,\n  bundle_hash TEXT NOT NULL,\n  head_id TEXT NOT NULL,\n  head_hash TEXT NOT NULL,\n  mapping_hash TEXT NOT NULL,\n  reviewed_at TEXT NOT NULL,\n  fingerprint TEXT NOT NULL,\n  original_json TEXT NOT NULL,\n  operation_id TEXT UNIQUE,\n  reversed INTEGER CHECK(reversed >= 0)\n);\nCREATE UNIQUE INDEX sorry_preference_upload ON sorry_preference_batches(installation,door_key,upload_id)\n  WHERE operation_id IS NOT NULL;\nCREATE TABLE sorry_preference_members (\n  subscriber_id TEXT PRIMARY KEY REFERENCES subscribers(id) ON DELETE CASCADE,\n  batch_id TEXT NOT NULL REFERENCES sorry_preference_batches(id),\n  value_hash TEXT NOT NULL\n);\nCREATE INDEX sorry_preference_batch_members ON sorry_preference_members(batch_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

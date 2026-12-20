@@ -10,6 +10,7 @@ import { importLimits } from './source';
 export const doorExport = z.object({
   source: z.enum(importSources),
   files: z.array(z.object({name:z.string().max(80),text:z.string()}).strict()).min(1).max(importLimits.files),
+  subscriberMode: z.enum(['live', 'inactive']).optional(),
   pageId: z.string().max(64).optional(),
   publicAccessAcknowledged: z.boolean().optional(),
   publicUrl: z.string().url().max(2048).optional(),
@@ -36,7 +37,7 @@ export function moveInPlan(plan: ImportPlan): ImportPlan {
  * door reads these records from the upload and plans them with this mapping.
  * The metadata also carries the page fingerprint: Lamp's own plan of these
  * responses against the page as it stood, so an apply can tell the page changed.
- * Business and the owner's own Move in map records alike: carried subscribers arrive subscribed. */
+ * Business and the owner's own Move in share the same reviewed subscriber mode. */
 type MappingInput = Pick<MoveInDraft, 'namespace' | 'entries' | 'source'> & { fingerprint: string };
 
 export function doorMapping(plan: MappingInput, pageState: string): { records: ParsedRecord[]; mapping: ImportMapping; page: string; shape(): string } {
@@ -69,6 +70,14 @@ function timeless(plan: MappingInput) {
   return sha256(asOf ? text.split(asOf).join('') : text);
 }
 
+/** Earlier plans and uploads that omit the option retain live import semantics. */
+export function sorryIntake(plan: Pick<ImportPlan, "entries">) {
+  const raw = (plan.entries.find(entry => entry.source.kind === "metadata")?.source.payload as {
+    raw?: { subscriberMode?: string; sourceInfo?: { pageId: string } }
+  } | undefined)?.raw;
+  return { inactive: raw?.subscriberMode === "inactive", pageId: raw?.sourceInfo?.pageId };
+}
+
 /** The review instant and page fingerprint a saved door plan was prepared with. */
 export function reviewedPage(plan: ImportPlan): { asOf?: string; page?: string; pageState?: string; overSubscriberLimit?:boolean } {
   const raw = (plan.entries.find(entry=>entry.source.kind==='metadata')?.source.payload as {raw?:{asOf?:string;page?:string;pageState?:string;subscriberCapacity?:{overLimit:boolean}}} | undefined)?.raw;
@@ -79,6 +88,9 @@ export async function readDoorExport(bytes: Uint8Array) {
   // The readers hold the saved responses themselves to 8 MiB.
   if (bytes.byteLength > importLimits.maxBytes * 2) throw new Error('The saved responses exceed 8 MiB.');
   const input = doorExport.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+  if (input.subscriberMode !== undefined && (input.source !== 'sorry' || !input.files.some(file => file.name === 'sorry-page.json'))) {
+    throw new Error('Choose a subscriber mode only for saved authenticated Sorry responses.');
+  }
   const read = await sourceAdapter(input.source).read(input.files,input);
   return {input,read};
 }

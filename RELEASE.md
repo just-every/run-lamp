@@ -1,11 +1,13 @@
-# Lamp 1.11.101
+# Lamp 1.11.102
 
-Import Lamp from this repository at v1.11.101. Enter the owner, page details and first components. Hosted projects need mail configured. Use the assigned mail settings or a verified sender and private provider key. After the owner claim, open the public page and check the components.
+For an existing public Sorry import, a manager can review saved authenticated responses and authorize an agent to stage only inactive email preferences. Check the original counts, current evidence and reversible rows without exposing addresses. This operation leaves the public page and history alone. Move in still imports the whole source and can replace history, even when you choose inactive email.
+
+Direct Resend and SendGrid setup now asks for a sender and private key. Fresh local setup keeps email off. The dispatch-only project build installs pinned pnpm under Node 22.20.0.
 
 ### Updating an existing installation
 
-Existing installations can keep their current setup. The import files serve new projects. Keep the built-in installation on its own release path. No migration, rer update or new agent consent is needed.
+Keep the original stores, ext/0006 and all earlier migrations. Apply ext/0007_sorry_preferences.sql once before starting this Worker. Keep rer 0.2.251 and frozen dependencies. Existing grants stay unchanged. With the first Business policy catalogue, explicitly authorize lamp:sorry-stage and lamp:sorry-reconcile separately. See docs/moving-in.md for the 30-minute review and native reversal. An earlier local trial may have saved SendGrid. Choose MAIL_PROVIDER none explicitly to keep local mail off.
 
 ### Putting back
 
-Pause setup and writes. Restore signed v1.11.100 on the same stores with the same bindings and keys. Keep the owner, page, components, mappings and history. That version cannot start a generic import or finish interrupted setup. Resume those operations on v1.11.101.
+Pause writes and scheduled work. Reverse unchanged preferences on this version with the reviewed batch ID and fingerprint if needed. Keep edited records and erasures. Restore signed v1.11.101 on the same stores with both extension migrations, bindings, keys, policies, approvals and history intact. Leave subscriber operations paused until returning to v1.11.102. Never undo the original public import to reverse a subscriber batch.

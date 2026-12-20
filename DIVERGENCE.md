@@ -1,5 +1,27 @@
 # DIVERGENCE.md
 
+## Subscriber-only Sorry batches — 20 December 2026 UTC
+
+After a public Sorry import, the owner needs to preserve email choices
+without reapplying components or history. Even equal public records can
+have different field paths in an authenticated export. MOVE-013 and
+AGENT-008 therefore have a separate manager review, two explicit Business
+scopes and a private batch receipt. One transaction binds inactive preferences
+to the existing component mapping. The original aggregate and safe native
+undo survive withdrawal of the indivisible source bodies on this installation.
+No existing grant or role acquires either agent capability automatically.
+
+## Inactive Sorry subscriber intake — 20 December 2026
+
+MOVE-002 and MOVE-013 keep the 1 December default of carrying eligible
+subscribers across subscribed. For saved authenticated Sorry responses the
+owner also needs to verify preferences privately before deciding whether
+anyone may receive mail. An owner or an authorized Business import may
+therefore choose inactive intake at review. Its records stay inactive through
+cutover and catch-up, without invitations, confirmation or automatic release.
+Existing local choices, suppression and the normal erasure and undo guarantees
+still apply. Activation is outside this import.
+
 ## First page on project import
 
 An owner who supplies a page and components during import should see them
