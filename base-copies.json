@@ -629,7 +629,16 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/operator-people.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
+      },
+      "acknowledged": {
+        "modules/agent-door/operator-people.ts": {
+          "sha256": "03a42eaa24d160649351e412d28230ad1f008a86cb29cd83b0314bcac99b1001",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/business-settings",
@@ -3932,16 +3941,7 @@
         "modules/operator-auth/tests/runtime.mjs",
         "modules/operator-auth/tests/vendor/axe-core/axe.min.js",
         "modules/operator-auth/tests/worker.mjs"
-      ],
-      "adapted": {
-        "modules/operator-auth/index.mjs": "be59e85af6a7f70fe30ff6e28a7aec1b50ddad0d"
-      },
-      "acknowledged": {
-        "modules/operator-auth/index.mjs": {
-          "sha256": "744189adba724d95eb09675eb3c2e903b9b0a6ff98b7d79d4410d3fc92b4af19",
-          "mode": "100644"
-        }
-      }
+      ]
     },
     {
       "path": "modules/owner-claim/index.d.mts",

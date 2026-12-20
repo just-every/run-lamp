@@ -30,6 +30,7 @@ const incident = z.strictObject({
 const listedIncident = incident.extend({
   updates: z.array(update.extend({
     timing: timing.optional(), is_retroactive: z.boolean().optional(), public_url: z.string().optional(),
+    recorded_at: z.string().optional(), updated_at: z.string().optional(),
   })),
 });
 
@@ -37,7 +38,7 @@ export function incidentHistoryTool(components: ComponentsService, publicOrigin:
   const pages = new WeakMap<Record<string, unknown>, Awaited<ReturnType<typeof publishedHistory>>>();
   return withReadEffect({
     name: "lamp.incidents.list", title: "List published incident history",
-    description: "Read public incidents in ID order, oldest updates first. Optional window selects one component’s UTC publications plus the last unresolved update before the start. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20).",
+    description: "Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20).",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["AGENT-008"], untrusted: true,
     inputSchema: schema(input),
     outputSchema: z.toJSONSchema(z.strictObject({ incidents: z.array(listedIncident), next_cursor: listCursor.nullable(), coverage: coverage.optional() })),

@@ -35,9 +35,12 @@ Stop if access changes. Results reflect current visibility on each call.
 
 - **Incidents** count updates. Group by incident ID. A `before_window`
   update is the last preceding publication if the incident was unresolved.
-  Use `in_window` updates for what was published during the interval.
-  Quote the update's `body`, `published_at` and `lifecycle`. Flag backdated
-  entries (`is_retroactive`). The parent lifecycle and `resolved_at` reflect
+  Timing follows `published_at`, the displayed timeline date. Compare it
+  with `recorded_at` (row creation) and `updated_at` (latest revision).
+  Flag `is_retroactive` entries even when marked `in_window`. A backdated
+  or imported entry may have appeared later. Its displayed date cannot
+  prove when readers first saw it. Quote `body` as the retained wording
+  and use the update's `lifecycle`. The parent lifecycle and `resolved_at` reflect
   today's record. A resolution at or after the end belongs in a later note.
 - **Maintenance** counts rows. Group by maintenance ID. Each row gives one
   notice published in the interval or prior context for overlapping work.
@@ -144,7 +147,7 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Requires a drafting role. Scope `lamp:read`. Policy classes standard.
-- `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s UTC publications plus the last unresolved update before the start. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
+- `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.reach` — Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.discard` — Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. Scope `lamp:draft`. Policy classes destructive.

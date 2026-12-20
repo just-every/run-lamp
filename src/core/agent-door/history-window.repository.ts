@@ -14,7 +14,7 @@ export async function historyCoverage(db: D1Database, window: HistoryWindow) {
   return {
     window, current_component_state: visible ? state : null,
     history_limit: visible
-      ? "Current public records only. Earlier wording, visibility, attachments and schedules may be unavailable. No proof of uptime, receipt or individual impact."
+      ? "Current public records only. Timeline dates can be backdated. Earlier wording, visibility, attachments and schedules may be unavailable. No proof of uptime, receipt or individual impact."
       : "Public history unavailable for this component.",
   };
 }

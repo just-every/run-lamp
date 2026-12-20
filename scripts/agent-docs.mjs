@@ -42,9 +42,12 @@ Stop if access changes. Results reflect current visibility on each call.
 
 - **Incidents** count updates. Group by incident ID. A \`before_window\`
   update is the last preceding publication if the incident was unresolved.
-  Use \`in_window\` updates for what was published during the interval.
-  Quote the update's \`body\`, \`published_at\` and \`lifecycle\`. Flag backdated
-  entries (\`is_retroactive\`). The parent lifecycle and \`resolved_at\` reflect
+  Timing follows \`published_at\`, the displayed timeline date. Compare it
+  with \`recorded_at\` (row creation) and \`updated_at\` (latest revision).
+  Flag \`is_retroactive\` entries even when marked \`in_window\`. A backdated
+  or imported entry may have appeared later. Its displayed date cannot
+  prove when readers first saw it. Quote \`body\` as the retained wording
+  and use the update's \`lifecycle\`. The parent lifecycle and \`resolved_at\` reflect
   today's record. A resolution at or after the end belongs in a later note.
 - **Maintenance** counts rows. Group by maintenance ID. Each row gives one
   notice published in the interval or prior context for overlapping work.

@@ -102,6 +102,22 @@ export async function componentWindow(j, client, read, checkout, unrelated, publ
     ]) assert.equal(errorCode(await client.tool(tool, invalid, read)), 'invalid_arguments');
   }
   assert.deepEqual(await inventory(), prior, 'history reads leave native records and notification work untouched');
+  // A later entry can carry an earlier public timeline date.
+  const past = { ...window, from: iso(start - 48 * 3600_000), to: iso(start - 47 * 3600_000) };
+  const archived = await j.incident('Earlier card delays', [checkout], { openedAt: past.from });
+  await j.save(archived.id, { customerImpact: 'Card checks were slow.', details: '' });
+  const original = (await j.publish(archived.id, { publishedAt: past.from })).update;
+  await j.save(archived.id, { lifecycle: 'Resolved', nextUpdateAt: null });
+  await j.publish(archived.id, { publishedAt: past.to });
+  const historical = await lookup(incidents, { window: past });
+  assert.equal(historical.incidents.length, 1);
+  const [record] = historical.incidents;
+  assert.equal(record.resolved_at, past.to);
+  assert.equal(record.updates.length, 1);
+  const [entry] = record.updates;
+  assert.deepEqual([entry.id, entry.timing, entry.published_at, entry.is_retroactive],
+    [original.id, 'in_window', past.from, true]);
+  assert.ok(entry.recorded_at > past.to && entry.updated_at >= entry.recorded_at);
   const { groupId, name, description, note } = checkout;
   const visibility = internal => j.json(`/api/app/components/${checkout.id}`, 'PUT', { groupId, name, description, note, internal });
   await visibility(true);

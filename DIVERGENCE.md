@@ -8,7 +8,12 @@ An earlier unresolved notice can explain a quiet interval. Support must
 distinguish that context and the notices published during the interval
 from the outcome known today. Only currently public evidence belongs in
 the reply. Gaps in the record cannot establish service health, individual
-impact or delivery.
+impact or delivery. Show the displayed publication time separately from
+record creation and revision so a later backfill is identifiable.
+
+Lamp uses its pinned rer operator runtime for both the app and agent
+access checks. Import it at the agent people adapter so the copied
+operator-auth layer can remain identical to its recorded Base revision.
 
 ## Following a correlated alert
 

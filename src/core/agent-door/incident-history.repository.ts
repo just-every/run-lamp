@@ -103,7 +103,7 @@ export async function publishedHistory(binding: D1Database, catalogue: Component
             id: update.id, published_at: update.publishedAt, lifecycle: update.lifecycle,
             ...(scope && {
               timing: Date.parse(update.publishedAt) < Date.parse(scope.window.from) ? "before_window" : "in_window",
-              is_retroactive: row.isRetroactive,
+              is_retroactive: row.isRetroactive, recorded_at: row.createdAt, updated_at: row.updatedAt,
               public_url: `${scope.publicOrigin}/incidents/${encodeURIComponent(reference)}#update-${update.id}`,
             }),
             body: update.customerImpact, affected_audience: update.affectedAudience,
