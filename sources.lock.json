@@ -5224,7 +5224,7 @@
       "executable": false
     },
     "scripts/installer/defaults.mjs": {
-      "sha256": "fcd9bb54f6b0bf1f1040bf4f4424a003fba6357d578de2910d264316c0b62ea1",
+      "sha256": "d14e0961642570de1204e06bd559ecd64f3631a067f26fec5a3ddb406a5723ce",
       "executable": false
     },
     "scripts/installer/deploy-declaration.mjs": {
@@ -7948,11 +7948,15 @@
       "executable": false
     },
     "src/core/features/setup/imported-page.ts": {
-      "sha256": "f4ab94e043f2a708886a3c5f29e58333d347912c36ec39abf9a901175eec167c",
+      "sha256": "13def771b0b6ec57665ed9a21f166e8f087b9a99b8eaf88069cfe651e5d4990d",
       "executable": false
     },
     "src/core/features/setup/installer-first-run.ts": {
       "sha256": "f895c7e4f1c1d9a0963cfdcadd1e97c7eacfd778981698aadaab28844b9df54a",
+      "executable": false
+    },
+    "src/core/features/setup/page-defaults.ts": {
+      "sha256": "0eaae76f0e670b98c58ba1834f0b4dbebaea628e058c0dc112d605cc0800fb4a",
       "executable": false
     },
     "src/core/features/setup/page-statement.ts": {
