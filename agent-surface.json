@@ -93,6 +93,19 @@
       "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident."
     },
     {
+      "name": "lamp.incidents.inspect",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "INTAKE-002",
+        "AGENT-008"
+      ],
+      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Requires a drafting role."
+    },
+    {
       "name": "lamp.incidents.list",
       "scope": "lamp:read",
       "readOnly": true,
@@ -400,15 +413,30 @@
       }
     },
     {
-      "id": "draft-update",
-      "tool": "lamp.incidents.draft",
+      "id": "inspect",
+      "tool": "lamp.incidents.inspect",
       "args": {
         "id": {
           "$from": "declare",
           "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "draft-update",
+      "tool": "lamp.incidents.draft",
+      "args": {
+        "id": {
+          "$from": "inspect",
+          "pointer": "/id"
         },
         "revision": {
-          "$from": "declare",
+          "$from": "inspect",
           "pointer": "/revision"
         },
         "body": "Checkout traffic is recovering.",

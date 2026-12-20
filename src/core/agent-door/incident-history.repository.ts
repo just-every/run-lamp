@@ -5,21 +5,25 @@ import { publicUpdate } from "../features/public-snapshot/public-update";
 import { projectIncidentUpdateWording } from "../features/statuspage-import/imported-update.repository";
 import { publicIncidentSubscriptionSql } from "../features/subscribers/incident-visibility";
 import { createDatabase } from "../platform/db/client";
+import type { IncidentLifecycle } from "../shared/domain";
 import { components, incidentComponents, incidents, incidentUpdates } from "../shared/schema";
 
 type Cursor = { incident_id: string; published_at: string; update_id: string };
 
 // Seek on published updates so even a single long incident has bounded pages.
 // A cursor is only a position. Every page independently applies public visibility.
-export async function publishedHistory(binding: D1Database, catalogue: ComponentsService, limit: number, cursor?: Cursor) {
+export async function publishedHistory(binding: D1Database, catalogue: ComponentsService, limit: number, cursor?: Cursor, incidentId?: string) {
   const db = createDatabase(binding);
   const rows = await db.select({
     id: incidents.id, title: incidents.title, reference: incidents.reference, lifecycle: incidents.lifecycle,
     opened_at: incidents.openedAt, resolved_at: incidents.resolvedAt, update: incidentUpdates,
   }).from(incidentUpdates).innerJoin(incidents, eq(incidents.id, incidentUpdates.incidentId))
-    .where(and(sql.raw(publicIncidentSubscriptionSql("incidents")), cursor && sql`
-      (${incidentUpdates.incidentId}, ${incidentUpdates.publishedAt}, ${incidentUpdates.id})
-      > (${cursor.incident_id}, ${cursor.published_at}, ${cursor.update_id})`))
+    .where(and(
+      sql.raw(publicIncidentSubscriptionSql("incidents")),
+      incidentId ? eq(incidents.id, incidentId) : undefined,
+      cursor && sql`(${incidentUpdates.incidentId}, ${incidentUpdates.publishedAt}, ${incidentUpdates.id})
+        > (${cursor.incident_id}, ${cursor.published_at}, ${cursor.update_id})`,
+    ))
     .orderBy(asc(incidentUpdates.incidentId), asc(incidentUpdates.publishedAt), asc(incidentUpdates.id))
     .limit(limit + 1).all();
   const page = rows.slice(0, limit);
@@ -66,4 +70,29 @@ export async function publishedHistory(binding: D1Database, catalogue: Component
       };
     }),
   };
+}
+
+// The intake service saves an empty first notice for the source creator.
+// Never return a private draft ID as the revision of a public incident.
+export async function incidentProgress(binding: D1Database, id: string, operator: string) {
+  return binding.prepare(`
+    WITH totals AS (SELECT count(*) AS published FROM incident_updates WHERE incident_id=?)
+    SELECT i.id, i.reference, i.lifecycle, i.opened_at, i.resolved_at,
+      CASE WHEN published=0 THEN 'intake'
+        WHEN i.lifecycle='Resolved' THEN 'resolved' ELSE 'active' END AS state,
+      CASE WHEN published=0 THEN d.id||':0'
+        WHEN d.id IS NULL THEN '-:'||published END AS revision
+    FROM incidents i CROSS JOIN totals LEFT JOIN incident_drafts d ON d.incident_id=i.id
+    WHERE i.id=? AND ((${publicIncidentSubscriptionSql("i")}) OR (
+      published=0 AND i.deleted_at IS NULL AND i.public_hidden=0 AND i.lifecycle='Investigating'
+      AND i.created_by_operator_id=? AND d.author_operator_id=i.created_by_operator_id
+      AND d.created_at=i.created_at AND d.lifecycle=i.lifecycle
+      AND d.customer_impact='' AND d.affected_audience='' AND d.what_still_works='' AND d.details=''
+      AND d.next_update_at IS NULL AND d.scheduled_publish_at IS NULL AND d.reviewed_at IS NULL
+      AND d.corrects_update_id IS NULL AND d.component_changes_json='[]' AND d.page_paths IS NULL
+      AND EXISTS (SELECT 1 FROM alert_receipts r WHERE r.incident_id=i.id AND r.state='firing')
+    ))`).bind(id, id, operator).first<{
+      id: string; reference: string; lifecycle: IncidentLifecycle; opened_at: string; resolved_at: string | null;
+      state: "intake" | "active" | "resolved"; revision: string | null;
+    }>();
 }

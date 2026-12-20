@@ -19,18 +19,18 @@ const ownerEmail = 'synthetic-lamp-owner@example.test';
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.map_uptime_monitors',
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
-  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
+  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts',
 ];
 
-async function pairBusiness(j, overrides = {}) {
+async function pairBusiness(j, team = null) {
   const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const origin = j.appOrigin;
   const issuer = 'https://business.example.test', kid = 'lamp-door-test';
   const installationId = randomUUID(), business = randomUUID(), sub = randomUUID();
   const keys = { [kid]: await webcrypto.subtle.exportKey('jwk', pair.publicKey) };
-  const reopen = () => j.restart({ bindings: {
+  const reopen = (overrides = {}) => j.restart({ bindings: {
     ...overrides,
     RER_OWNER_CLAIM_ISSUER: issuer,
     RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
@@ -40,17 +40,20 @@ async function pairBusiness(j, overrides = {}) {
   } });
   await reopen();
   assert.equal(j.appOrigin, origin, 'the test Worker retains its canonical origin on restart');
-  const iat = seconds();
-  const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
-    v: 1, iss: issuer, aud: origin, sub: installationId, business, email: ownerEmail, owner_id: sub,
-    jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null,
-  });
   const post = (path, body) => j.raw(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  const paired = await post('/api/rer/business-settings', { settings });
-  assert.equal(paired.status, 200, 'Lamp accepts settings signed by its installation Business');
-  assert.equal((await paired.json()).rev, 1);
+  const settings = async (rev, changes) => {
+    const iat = seconds();
+    const signed = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+      v: 1, iss: issuer, aud: origin, sub: installationId, business, email: ownerEmail, owner_id: sub,
+      jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...changes,
+    });
+    const paired = await post('/api/rer/business-settings', { settings: signed });
+    assert.equal(paired.status, 200, 'Lamp accepts settings signed by its installation Business');
+    assert.equal((await paired.json()).rev, rev);
+  };
+  await settings(1, { team });
 
   const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
   const client = createProtocol({
@@ -65,7 +68,7 @@ async function pairBusiness(j, overrides = {}) {
   assert.equal(adopted.status, 200, 'Lamp accepts the signed policy before admitting a Business agent');
   assert.deepEqual((await adopted.json()).adopted, { seq: 1, revision: 1 });
   client.adoptedSecond = seconds();
-  return Object.assign(client, { reopen });
+  return Object.assign(client, { reopen, stop: () => settings(2, { detached: true }), adoptedPolicy: signed.payload });
 }
 
 async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
@@ -106,7 +109,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
+    'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -128,6 +131,10 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   assert.deepEqual(agentRead.result.structuredContent, {
     id, revision, title, body, lifecycle: 'Investigating', next_update_at: incident.draft.nextUpdateAt,
   });
+  const privateInspection = await client.tool('lamp.incidents.inspect', { id }, { token: draftToken });
+  assert.equal(errorCode(privateInspection), 'incident_not_found');
+  assert.equal(privateInspection.result.structuredContent, undefined);
+  assert.ok(!JSON.stringify(privateInspection.body).includes(body));
   const duplicate = await client.tool('lamp.incidents.draft', {
     title: 'Duplicate checkout alert', body, component_ids: [component.id], idempotency_key: randomUUID(),
   }, { token: draftToken });
@@ -187,6 +194,12 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   const readPublishedDraft = await client.tool('lamp.incidents.read', { id }, { token: draftToken });
   assert.equal(errorCode(readPublishedDraft), 'incident_not_found');
   assert.equal(readPublishedDraft.result.structuredContent, undefined);
+
+  const history = await client.tool('lamp.incidents.inspect', { id }, { token: draftToken });
+  assert.equal(history.result.structuredContent.revision, null);
+  assert.deepEqual(history.result.structuredContent.updates.map(row => row.body), [body]);
+  assert.doesNotMatch(JSON.stringify(history.body), /latency is falling/);
+  assert.ok(!JSON.stringify(history.body).includes(later.result.structuredContent.revision));
 
   await pairedReach(t, pairBusiness, addSubscriber);
 });

@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Following a correlated alert
+
+A drafting operator who owns an untouched alert intake needs to start a
+notice from its incident ID without guessing a revision or reading the raw
+alert. After publication, communicators need the public timeline and each
+update ID to check subscriber reach through resolution. Private work stays
+with its author and every publication still needs the usual authorization.
+
 ## Subscriber reach for incident communicators
 
 A scoped reader following a public incident needs to tell which updates

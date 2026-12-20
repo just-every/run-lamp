@@ -51,9 +51,12 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
   assert.deepEqual(complete.incidents.map(row => row.updates.length), [2, 1]);
   assert.equal(complete.next_cursor, null);
   assert.deepEqual((await other.tool(history, {}, foreignAccess)).result.structuredContent, { incidents: [], next_cursor: null });
+  const inspect = 'lamp.incidents.inspect';
   const reach = 'lamp.incidents.reach';
   const published = { id: closed.id, update_id: first.id };
   for (const answer of [
+    await other.tool(inspect, { id: closed.id }, foreignAccess),
+    await client.tool(inspect, { id: unpublished.id }, read),
     await other.tool(reach, published, foreignAccess),
     await client.tool(reach, { ...published, id: active.id }, read),
     await client.tool(reach, { ...published, id: unpublished.id }, read),
@@ -62,7 +65,7 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
     assert.equal(answer.result?.structuredContent, undefined);
   }
   const denied = async (tool, access, expected) => {
-    const answer = await client.tool(tool, tool === reach ? published : {}, access);
+    const answer = await client.tool(tool, tool === reach ? published : tool === inspect ? { id: closed.id } : {}, access);
     assert.equal(answer.result?.structuredContent, undefined);
     assert.doesNotMatch(JSON.stringify(answer.body), /Basket|Orchard|Private/);
     if (typeof expected === 'number') assert.equal(answer.status, expected);
@@ -70,7 +73,7 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
     else assert.ok(answer.status >= 400 || answer.result?.isError || answer.message?.error);
   };
   const noRead = { token: await accessToken(client, { scope: 'lamp:draft' }) };
-  const tools = ['lamp.components.list', history, reach];
+  const tools = ['lamp.components.list', history, inspect, reach];
   for (const tool of tools) {
     await denied(tool, foreignAccess, 401);
     await denied(tool, noRead, 403);
@@ -83,6 +86,6 @@ export async function comparePublishedHistory(j, client, other, foreignAccess) {
   await client.adopt(autonomousPolicy(), { paused: true });
   for (const tool of tools) await denied(tool, read, 'agents_paused');
   await client.adopt(autonomousPolicy());
-  await j.db.prepare('UPDATE bs_settings SET stopped=1 WHERE singleton=1').run();
+  await client.stop();
   for (const tool of tools) await denied(tool, read);
 }

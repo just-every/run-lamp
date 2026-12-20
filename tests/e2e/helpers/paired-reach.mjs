@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { accessToken } from '../../../modules/agent-door/conformance/crypto.mjs';
 import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
+import { pairedIntake } from './paired-intake.mjs';
 import { postmarkSecret } from './mail-provider-fixtures.mjs';
 import { eventually, openStatusJourney } from './status-journey.mjs';
 
@@ -22,24 +23,49 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   t.after(() => j.close());
   const component = await j.component('Checkout');
   for (const email of addresses) await addSubscriber(j, component, email);
-  const client = await pairBusiness(j, { MAIL_PROVIDER: 'postmark', POSTMARK_WEBHOOK_SECRET: postmarkSecret });
-  const read = { token: await accessToken(client, { scope: 'lamp:read' }) };
+  const { client, id, read, inspect, intake, recover } = await pairedIntake(j, component, pairBusiness);
+  const bindings = { MAIL_PROVIDER: 'postmark', POSTMARK_WEBHOOK_SECRET: postmarkSecret };
+  await client.reopen(bindings);
   const tool = 'lamp.incidents.reach';
   const publish = async (action, input) => {
-    const draft = await client.tool('lamp.incidents.draft', { ...input, affected_audience: 'Visitors', idempotency_key: randomUUID() });
+    const scoped = { token: await accessToken(client, { scope: 'lamp:read lamp:draft' }) };
+    const save = () => client.tool('lamp.incidents.draft', { id, ...input, affected_audience: 'Visitors', idempotency_key: randomUUID() }, scoped);
+    const draft = await save();
     assert.equal(draft.result?.isError, false, errorCode(draft));
+    assert.equal(draft.result.structuredContent.id, id);
+    assert.notEqual(draft.result.structuredContent.revision, input.revision);
+    assert.equal(errorCode(await save()), 'revision_conflict', 'a new write with the old revision cannot overwrite the draft');
     const args = { ...draft.result.structuredContent, channels: ['email'], idempotency_key: randomUUID() };
     const name = `lamp.incidents.${action}`;
+    assert.equal(errorCode(await client.tool(name, args, scoped)), 'insufficient_scope');
     const held = await client.tool(name, args);
     assert.equal(held.result?.resultType, 'input_required', errorCode(held));
-    assert.equal((await client.decideApproval(held)).body.approval?.state, 'executed');
+    assert.equal(held.decision.disposition, 'approval');
+    const pending = await client.tool('lamp.incidents.inspect', { id }, read);
+    if (action === 'declare') {
+      assert.equal(errorCode(pending), 'incident_not_found', 'edited intake is private');
+      assert.ok(!(await j.publicText('/')).includes('Checkout outage'));
+      assert.equal(attempts.length, 0);
+    } else {
+      assert.equal(pending.result.structuredContent.revision, null);
+      assert.equal(pending.result.structuredContent.updates.length, 1);
+      assert.doesNotMatch(JSON.stringify(pending.body), /Checkout is working/);
+    }
+    const approved = await client.decideApproval(held);
+    assert.equal(approved.body.approval?.state, 'executed', approved.body.approval?.code);
     const replay = await client.tool(name, args);
     assert.equal(replay.result?.isError, false, errorCode(replay));
     return replay.result.structuredContent;
   };
-  const first = await publish('declare', { title: 'Checkout outage', component_ids: [component.id],
+  const declaration = await publish('declare', { revision: intake.revision,
     body: 'Checkout is unavailable.', next_update_at: new Date(Date.now() + 3600000).toISOString() });
-  const { id, revision } = first;
+  const active = await inspect();
+  assert.equal(active.state, 'active');
+  assert.equal(active.revision, declaration.revision);
+  assert.equal(active.reference, intake.reference);
+  assert.deepEqual(active.updates.map(row => row.body), ['Checkout is unavailable.']);
+  const first = { update_id: active.updates[0].id };
+  assert.equal(first.update_id, declaration.update_id);
   const operator = async ({ update_id }) => (await j.json(`/api/app/incidents/${id}/reach?updateId=${update_id}`)).updates[0].channels[0];
   const reach = ({ update_id }) => client.tool(tool, { id, update_id }, read);
   const original = await eventually(() => operator(first), row => attempts.length === 5 && row.providerAccepted === 2 && row.failed === 2, 'accepted and unsuccessful submissions');
@@ -62,12 +88,35 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   const stopped = await j.raw(unsubscribe, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: j.publicOrigin }, body: 'List-Unsubscribe=One-Click' });
   assert.equal(stopped.status, 200);
   await stopped.body?.cancel();
-  const last = await publish('resolve', { id, revision, body: 'Checkout is working.', lifecycle: 'Resolved' });
+  await recover();
+  // Keep the signed policy and calls on the same clock as the native five-minute recovery check.
+  client.now = Date.now() + 301000;
+  assert.equal((await j.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: client.now }) })).status, 204);
+  const resolution = await publish('resolve', { revision: active.revision, body: 'Checkout is working.', lifecycle: 'Resolved' });
+  const closed = await inspect({ limit: 1 });
+  assert.equal(closed.state, 'resolved');
+  assert.equal(closed.lifecycle, 'Resolved');
+  assert.equal(closed.revision, resolution.revision);
+  assert.deepEqual(closed.updates, active.updates);
+  assert.ok(closed.next_cursor);
+  const mismatched = await client.tool('lamp.incidents.inspect', {
+    id, cursor: { ...closed.next_cursor, incident_id: component.id },
+  }, read);
+  assert.equal(errorCode(mismatched), 'invalid_arguments');
+  assert.equal(mismatched.result?.structuredContent, undefined);
+  const end = await inspect({ cursor: closed.next_cursor, limit: 1 });
+  assert.equal(end.next_cursor, null);
+  assert.deepEqual(end.updates.map(row => row.body), ['Checkout is working.']);
+  assert.equal(end.updates[0].published_at, closed.resolved_at);
+  const last = { update_id: end.updates[0].id };
+  assert.equal(last.update_id, resolution.update_id);
+  assert.notEqual(last.update_id, first.update_id);
   await eventually(() => operator(last), row => row.committed === 4 && row.providerAccepted === 2 && row.failed === 2, 'resolution excludes unsubscribed reader');
   await receipt(attempts.filter(row => row.To === deliveredTo)[1]);
   const resolved = await reach(last);
   await j.visible('/', 'Checkout is working.');
-  await client.reopen();
+  await client.reopen(bindings);
+  client.now = undefined;
   await receipt(delivered);
   // Pass the 429 retry deadline, then replay the original queue job over reopened storage.
   const now = Date.now() + 125000;
@@ -85,7 +134,14 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   const reconciled = await reach(first);
   assert.deepEqual(addresses.map(email => attempts.filter(row => row.To === email).length), [2, 2, 2, 2, 1], 'no further attempts for the unsubscribed reader');
 
-  t.diagnostic(`Paired reads ${[accepted, declared, resolved, retried, reconciled].map(answer => errorCode(answer) ?? answer.status).join(', ')}. One attempt for the opted-out reader across both publications and queue replay.`);
+  const history = await inspect();
+  assert.deepEqual(history.updates.map(row => row.id), [first.update_id, last.update_id]);
+  await client.stop();
+  for (const denied of [await client.tool('lamp.incidents.inspect', { id }, read), await reach(first), await reach(last)]) {
+    assert.equal(denied.status, 401);
+    assert.equal(denied.result?.structuredContent, undefined);
+  }
+  t.diagnostic(`Signed intake → approved declaration → approved resolution. Paired reads ${[accepted, declared, resolved, retried, reconciled].map(answer => errorCode(answer) ?? answer.status).join(', ')}. One attempt for the opted-out reader across both publications and queue replay.`);
   const expected = ({ update_id }, { committed, delivered, pending, suppressed = 0, uncertain = 1 }) => ({ id, update_id, channels: [
     { channel: 'email', coverage: 'known', committed, provider_accepted: 2,
       delivered, pending, uncertain, failed: 1, bounced: 0, complained: 0, suppressed },

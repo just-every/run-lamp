@@ -3,9 +3,10 @@ import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/in
 import type { ComponentsService } from "../features/components/service";
 import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
-import { requireOperatorAction } from "./catalogue-schema";
-import { publishedHistory } from "./incident-history.repository";
-import { readInput, schema } from "./incident-inputs";
+import { requireOperatorAction, standard } from "./catalogue-schema";
+import { allowIncidentOperation } from "./incident-drafts";
+import { incidentProgress, publishedHistory } from "./incident-history.repository";
+import { readInput, revision, schema } from "./incident-inputs";
 import { withReadEffect } from "./read-effect";
 
 const cursor = z.strictObject({ incident_id: ulidSchema, published_at: z.iso.datetime(), update_id: ulidSchema });
@@ -44,6 +45,39 @@ export function incidentHistoryTool(components: ComponentsService): ToolDefiniti
       const result = pages.get(args);
       if (!result) throw new ToolRefusal("read_plan_missing");
       return { result };
+    },
+  });
+}
+
+const inspect = input.extend({ id: ulidSchema });
+const progress = incident.omit({ title: true, components: true }).extend({
+  state: z.enum(["intake", "active", "resolved"]),
+  revision: revision.nullable(),
+  next_cursor: cursor.nullable(),
+});
+
+export function incidentInspectTool(components: ComponentsService): ToolDefinition {
+  return withReadEffect({
+    name: "lamp.incidents.inspect", title: "Follow an incident from alert to resolution",
+    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Requires a drafting role.",
+    scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-002", "AGENT-008"], untrusted: true,
+    inputSchema: schema(inspect), outputSchema: z.toJSONSchema(progress),
+    target(args) {
+      return { kind: "incident", id: readInput(inspect, args).id };
+    },
+    classify(_args, ctx) {
+      allowIncidentOperation(ctx.person);
+      return [standard];
+    },
+    async run(args, ctx) {
+      allowIncidentOperation(ctx.person);
+      const { id, limit, cursor } = readInput(inspect, args);
+      if (cursor && cursor.incident_id !== id) throw new ToolRefusal("invalid_arguments");
+      const current = await incidentProgress(ctx.db, id, ctx.person.id);
+      if (!current) throw new ToolRefusal("incident_not_found");
+      if (current.state === "intake") return { result: { ...current, updates: [], next_cursor: null } };
+      const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, id);
+      return { result: { ...current, updates: page.incidents[0]?.updates ?? [], next_cursor: page.next_cursor } };
     },
   });
 }

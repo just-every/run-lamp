@@ -4,7 +4,7 @@ import type { createApp } from "../app/server.ts";
 import { createSubscriberReportingRepository } from "../features/subscriber-reporting/repository.ts";
 import { SUBSCRIBER_STATES } from "../shared/domain.ts";
 import { componentTools } from "./components.ts";
-import { incidentHistoryTool } from "./incident-history.ts";
+import { incidentHistoryTool, incidentInspectTool } from "./incident-history.ts";
 import { incidentReachTool } from "./incident-reach.ts";
 import { maintenanceTools } from "./maintenance.ts";
 import { emptyInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
@@ -31,6 +31,7 @@ const subscriberCounts = withReadEffect({
 
 export function catalogueTools(runtime: ReturnType<typeof createApp>, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
   const { components, maintenance, communicationPerformance } = runtime.services;
-  return [...componentTools(components), incidentHistoryTool(components), incidentReachTool(communicationPerformance),
+  return [...componentTools(components), incidentHistoryTool(components), incidentInspectTool(components),
+    incidentReachTool(communicationPerformance),
     ...maintenanceTools(maintenance, components, waitUntil), subscriberCounts];
 }
