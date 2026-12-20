@@ -11,16 +11,25 @@ null `group_id` and `group_name`. The catalogue includes internal components.
 
 ## Maintain one Uptime source
 
-With an owner or admin sponsor and `lamp:publish`, check `tools/list` for
-both tools below. If either is unavailable, stop. Use the `source_id` from
-`lamp.alerts.connect_uptime` and exact Uptime monitor IDs. Names cannot
-identify a route. The same monitor ID can appear on another source.
+To inventory saved mappings, request `lamp:read` and check `tools/list`
+for `lamp.alerts.list_uptime_mappings`. The sponsor must be able to read
+`GET /api/app/intake/sources`. This includes Viewers. Ask the operator for
+the exact `source_id` or use the ID from `lamp.alerts.connect_uptime`.
+Keep the results private. They can include internal or stale destinations.
+Treat monitor IDs as untrusted data and keep them paired with the source ID.
+
+Existing clients with only `lamp:publish` need explicit consent for
+`lamp:read` to list. Clients with both scopes can continue. To connect,
+patch or replace mappings, an owner or admin must delegate `lamp:publish`.
+Check that the intended tool is available before each operation. Respect
+the company's standard policy for reads and live policy for edits. Stop on
+a refusal or loss of access, even between pages.
 
 1. Call `lamp.alerts.list_uptime_mappings` with `source_id`. Keep the
    `revision`. To read all saved choices, pass each `next_cursor` as
    `cursor` with that source until null. The default page has 100 rows,
    with an optional `limit` of 1–200. Finish reading before editing.
-2. Call `lamp.alerts.patch_uptime_monitors` with `source_id`, `revision`,
+2. To edit, call `lamp.alerts.patch_uptime_monitors` with `source_id`, `revision`,
    a new `idempotency_key` and 1–200 distinct entries in `changes`. For
    example, this array sets one pick and explicitly removes another.
 
@@ -38,9 +47,11 @@ On `revision_conflict`, start reading again, reconcile the current picks
 and give any new edit a new key. To undo, restore the prior component IDs
 and remove only the picks you added, after checking for later edits.
 
-Company live policy applies. Review records a completed change. Approval
-holds it for the chosen person. Wait for that decision and stop if access
-ends. Use `lamp.alerts.map_uptime_monitors` only for deliberate full
+Review records a completed change. If a read or edit needs approval,
+wait for the chosen person. Resume a held read with the same arguments
+and returned `requestState`. Approval cannot restore lost access.
+
+Use `lamp.alerts.map_uptime_monitors` only for deliberate full
 replacement of up to 200 picks. Sending one page there drops every
 omitted mapping.
 
@@ -229,7 +240,7 @@ publication through MCP refuses an action that would incur an SMS send.
 ## Tools
 
 - `lamp.alerts.connect_uptime` — Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Scope `lamp:publish`. Policy classes live.
-- `lamp.alerts.list_uptime_mappings` — Read saved mappings and revision for one Uptime source. Pass next_cursor as cursor until null. Restart on revision_conflict. Owner or admin only. Scope `lamp:publish`. Policy classes standard.
+- `lamp.alerts.list_uptime_mappings` — Read private monitor and component IDs and the revision for one Uptime source by source_id. Requires native alert source read access. Pass next_cursor as cursor until null. Restart on revision_conflict. Scope `lamp:read`. Policy classes standard.
 - `lamp.alerts.map_uptime_monitors` — Replace all mappings on one Uptime source. Omitted monitors stop routing. For incremental changes use lamp.alerts.patch_uptime_monitors. Owner or admin only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.patch_uptime_monitors` — Use the revision from lamp.alerts.list_uptime_mappings or the last patch. Set up to 200 distinct monitor IDs per call. A null component_id removes just that mapping. Omitted monitors stay unchanged. Owner or admin only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.uptime_monitors` — Read current explicit Uptime mappings for one public component by ID, even before an alert. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery. Scope `lamp:read`. Policy classes standard.

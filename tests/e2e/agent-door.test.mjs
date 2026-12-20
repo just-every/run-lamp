@@ -11,7 +11,7 @@ import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
-import { maintainMappings } from './helpers/uptime-mappings.mjs';
+import { inventoryMappings, maintainMappings } from './helpers/uptime-mappings.mjs';
 import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
 import { delegatedIncident } from './helpers/incident-delegation.mjs';
 import { pairedReach } from './helpers/paired-reach.mjs';
@@ -112,7 +112,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
+    'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -365,4 +365,5 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   await maintainMappings(j, client, source.source_id, checkout.id, alert, read);
   assert.equal(outbound, priorRequests, 'mapping and private intake need no provider');
   t.diagnostic('502 mappings survived restart and replay. Early and late alerts routed privately. Review, approved removal, stale approval, revocation and Stop enforced.');
+  await inventoryMappings(t, pairBusiness);
 });

@@ -24,7 +24,7 @@
     },
     {
       "name": "lamp.alerts.list_uptime_mappings",
-      "scope": "lamp:publish",
+      "scope": "lamp:read",
       "readOnly": true,
       "classes": [
         "standard"
@@ -32,7 +32,7 @@
       "clauses": [
         "INTAKE-008"
       ],
-      "description": "Read saved mappings and revision for one Uptime source. Pass next_cursor as cursor until null. Restart on revision_conflict. Owner or admin only."
+      "description": "Read private monitor and component IDs and the revision for one Uptime source by source_id. Requires native alert source read access. Pass next_cursor as cursor until null. Restart on revision_conflict."
     },
     {
       "name": "lamp.alerts.map_uptime_monitors",

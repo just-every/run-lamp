@@ -91,9 +91,15 @@ front; it returns `address_base`, and the Uptime address is `address_base`, a
 slash and that key. Lamp keeps only the key's hash. Uptime's
 `uptime.destinations.connect_lamp` then adds the address there.
 
-For more than 200 monitors, keep the same source and address. Have the
-agent read the source with `lamp.alerts.list_uptime_mappings` and add or
-change up to 200 picks at a time with `lamp.alerts.patch_uptime_monitors`.
+Any operator who can read alert sources can delegate `lamp:read` to
+inventory one source privately with `lamp.alerts.list_uptime_mappings`.
+Give the agent the exact source ID. A publish-only client needs explicit
+read consent to list. Connecting, editing and replacing still require an
+owner or admin with `lamp:publish`.
+
+For more than 200 monitors, keep the same source and address. After
+reading all pages, add or change up to 200 picks at a time with
+`lamp.alerts.patch_uptime_monitors`.
 A null component ID removes one pick. Other monitors keep their routes.
 
 The form saves a **complete list** of up to 200 picks. Close it before

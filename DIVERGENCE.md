@@ -1,5 +1,15 @@
 # DIVERGENCE.md
 
+## Private Uptime inventory
+
+An operator who can read alert sources needs to check one source’s
+saved monitor assignments without publication rights. An explicit
+`lamp:read` grant covers that private inventory under the company’s
+standard policy, including internal and stale component IDs visible to
+the operator. A publish-only grant no longer covers listing. Connection,
+incremental edits and full replacement still need an owner or admin,
+`lamp:publish` and the company’s live policy.
+
 ## Maintaining Uptime mappings across pages
 
 A company may select monitors across many pages on one Uptime source.
