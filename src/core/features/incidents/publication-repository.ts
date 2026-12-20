@@ -29,10 +29,11 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
     publicationComponentsGuard(binding, input.incidentId, input.agentPublication.components),
     binding.prepare(`
       SELECT CASE WHEN EXISTS (SELECT 1 FROM incident_drafts WHERE id = ? AND incident_id = ? AND updated_at = ?
+        AND author_operator_id = ? AND scheduled_publish_at IS NULL
         AND reviewed_at IS ? AND reviewed_by_operator_id IS ? AND corrects_update_id IS ?)
         AND (SELECT count(*) FROM incident_updates WHERE incident_id = ?) = ?
         THEN 1 ELSE json('Agent publication revision changed') END
-    `).bind(input.id, input.incidentId, input.agentPublication.draftUpdatedAt, input.agentPublication.reviewedAt,
+    `).bind(input.id, input.incidentId, input.agentPublication.draftUpdatedAt, input.authorOperatorId, input.agentPublication.reviewedAt,
       input.agentPublication.reviewedByOperatorId, input.agentPublication.correctsUpdateId, input.incidentId, input.agentPublication.updateCount),
   );
   // A competing first publication must not replace a newly committed scope.

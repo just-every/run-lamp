@@ -1,7 +1,7 @@
 {
   "id": "lamp",
   "name": "Lamp",
-  "version": "1.11.97",
+  "version": "1.11.98",
   "maturity": "ui-port-local-runtime",
   "category": "status",
   "spine": {

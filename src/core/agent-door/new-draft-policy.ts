@@ -16,7 +16,7 @@ export type DraftCommit = { create: NonNullable<Parameters<IncidentRepository["c
 type Run = (args: Record<string, unknown>, ctx: ToolContext, commit: DraftCommit) => Promise<{ result: unknown }>;
 
 export function incidentDraftPolicy(run: Run, allow: (person: ToolContext["person"]) => void,
-  existing: (id: string, revision: string) => Promise<IncidentView>): EffectPolicy {
+  existing: (id: string, revision: string, author: string) => Promise<IncidentView>): EffectPolicy {
   const newSurface = "lamp.incidents.draft.new-private";
   const editSurface = "lamp.incidents.draft.edit-private";
   const selection = async (componentIds: string[], ctx: ToolContext) => {
@@ -32,7 +32,7 @@ export function incidentDraftPolicy(run: Run, allow: (person: ToolContext["perso
       allow(ctx.person);
       const input = readInput(draftInput, args);
       if (input.id) {
-        const edit = await draftEditEvidence(input, ctx, await existing(input.id, input.revision!));
+        const edit = await draftEditEvidence(input, ctx, await existing(input.id, input.revision!, ctx.person.id));
         return { surfaceId: editSurface, surface: "business-tool", operation: "ordinary", complete: true,
           effects: [{ kind: "internal" }], evidence: { incident: input.id, revision: input.revision,
             retention: edit.digest, public: false, scheduled: false, channels: [] } };
@@ -47,7 +47,7 @@ export function incidentDraftPolicy(run: Run, allow: (person: ToolContext["perso
       const input = readInput(draftInput, args);
       const principal = lampPrincipalGuard(ctx, fence);
       if (input.id) {
-        const edit = await draftEditEvidence(input, ctx, await existing(input.id, input.revision!));
+        const edit = await draftEditEvidence(input, ctx, await existing(input.id, input.revision!, ctx.person.id));
         if (fence.plan.surfaceId !== editSurface || fence.plan.evidence.incident !== input.id ||
           fence.plan.evidence.revision !== input.revision || fence.plan.evidence.retention !== edit.digest) {
           throw new ToolRefusal("approval_evidence_changed");

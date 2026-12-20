@@ -12,6 +12,7 @@ import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
 import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
+import { delegatedIncident } from './helpers/incident-delegation.mjs';
 import { pairedReach } from './helpers/paired-reach.mjs';
 import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
@@ -205,13 +206,14 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   await pairedReach(t, pairBusiness, addSubscriber);
 });
 
-test('AGENT-008 — a long Business bearer is admitted after the adoption and ended by the next policy revision and by Pause', async t => {
+test('AGENT-008 — current policy governs a long Business bearer and page-only incident communication', async t => {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
   const client = await pairBusiness(j);
   client.seq = 1;
   client.revision = 1;
   await dayBearerPhase(client);
+  await delegatedIncident(t, pairBusiness);
   const phase = client.points.filter(point => point.id.startsWith('BASE-AGENT-004.3.day.'));
   assert.deepEqual(phase.filter(point => !point.ok), [], 'every long-bearer point holds');
   for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {

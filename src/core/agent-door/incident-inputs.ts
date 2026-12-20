@@ -29,8 +29,8 @@ export const draftInput = z.strictObject({
 export const publicationInput = z.strictObject({
   id: ulidSchema,
   revision,
-  channels: z.array(z.enum(["email", "webhook"])).max(2).optional()
-    .describe("Optional ordinary subscriber channels. Native incident and component subscriptions still apply."),
+  channels: z.union([z.literal("page_only"), z.array(z.enum(["email", "webhook"])).max(2)]).optional()
+    .describe("Use page_only to refuse publication if any delivery would be queued. With an array or omitted channels, native subscriptions still apply."),
 });
 
 export function schema(input: z.ZodType): JsonSchemaObject {

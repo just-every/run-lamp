@@ -4,7 +4,7 @@ import type { ComponentsService } from "../features/components/service";
 import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
 import { requireOperatorAction, standard } from "./catalogue-schema";
-import { allowIncidentOperation } from "./incident-drafts";
+import { drafts, type OperatorRole } from "../features/operators/permissions";
 import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
 import { incidentProgress, publishedHistory } from "./incident-history.repository";
 import { readInput, revision, schema } from "./incident-inputs";
@@ -69,21 +69,25 @@ const progress = incident.omit({ title: true, components: true }).extend({
 export function incidentInspectTool(components: ComponentsService): ToolDefinition {
   return withReadEffect({
     name: "lamp.incidents.inspect", title: "Follow an incident from alert to resolution",
-    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Requires a drafting role.",
+    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision.",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-002", "AGENT-008"], untrusted: true,
     inputSchema: schema(inspect), outputSchema: z.toJSONSchema(progress),
     target(args) {
       return { kind: "incident", id: readInput(inspect, args).id };
     },
     classify(_args, ctx) {
-      allowIncidentOperation(ctx.person);
+      requireOperatorAction(ctx, "GET", "incidents");
       return [standard];
     },
     async run(args, ctx) {
-      allowIncidentOperation(ctx.person);
+      requireOperatorAction(ctx, "GET", "incidents");
       const { id, limit, cursor } = readInput(inspect, args);
       if (cursor && cursor.incident_id !== id) throw new ToolRefusal("invalid_arguments");
       const current = await incidentProgress(ctx.db, id, ctx.person.id);
+      if (!drafts(ctx.person.role as OperatorRole)) {
+        if (!current || current.state === "intake") throw new ToolRefusal("native_permission_required");
+        current.revision = null;
+      }
       if (!current) throw new ToolRefusal("incident_not_found");
       if (current.state === "intake") return { result: { ...current, updates: [], next_cursor: null } };
       const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, { incidentId: id });

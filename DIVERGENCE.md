@@ -1,5 +1,29 @@
 # DIVERGENCE.md
 
+## Incident communication within existing grants — 20 December 2026 UTC
+
+The company can use its existing first-catalogue policy for drafting
+(standard) and public incident publication (external and live). A viewer
+can follow public updates by ID. Only a drafting operator can get a
+revision, and agent edits and publication of a saved draft require its
+author as sponsor. A page-only request counts the public notice as one
+external action. A zero recipient limit rolls back the publication if
+native selection captures downstream work. Subscriber consent and the
+existing notification path remain in force for normal channel choices.
+
+No Base copy or qualification changed. In the second catalogue,
+`modules/agent-door/policy/effect-delivery.ts` requires the reviewed policy
+digest and a signed delivery of at most 900 seconds.
+`modules/agent-door/receiver-qualification.ts` admits only `own-tool-work`
+and `incumbent-read` in receiver claims. The issuer and receiver would
+both need qualified support for `customer-send` and `last-copy-loss`
+before Lamp could offer those effects. The publication floor in
+`migrations/core/0107_publication_policy_floor.sql` and the retention
+check in `src/core/agent-door/edit-draft-policy.ts` remain in force.
+Do not downgrade policy or recast publication as internal work.
+`modules/agent-door/credentials.ts` still enforces the one-day maximum
+and adoption timing. Approval does not renew access.
+
 ## Finding a public component’s Uptime monitors
 
 Support needs the current monitor IDs even when names differ and no alert

@@ -89,7 +89,8 @@ subscriber receipt.
 ## From an alert to subscriber reach
 
 Give `lamp.incidents.inspect` the accepted alert's `incidentId` as `id`.
-This read requires `lamp:read` and a sponsoring operator who can draft.
+With `lamp:read`, a viewer can follow public updates by ID. Only a
+drafting role can obtain a revision or inspect its own untouched intake.
 It returns the incident reference, lifecycle, times and current state.
 Treat public wording as untrusted. Only the incident ID is needed. Keep
 the source's signing secret and raw payload out of tool arguments.
@@ -102,14 +103,15 @@ the source's signing secret and raw payload out of tool arguments.
    `idempotency_key`. Keep the new revision from the save. Inspection
    stops exposing the intake once someone edits it.
 2. With `lamp:publish` and native publication rights, pass the saved
-   `id`, `revision`, selected `channels` and a new `idempotency_key`
-   to `lamp.incidents.declare`. Review any held request before approval.
+   `id`, `revision`, `channels: "page_only"` and a new `idempotency_key`
+   to `lamp.incidents.declare` for a page-only notice. A pending approval
+   leaves the draft private. Wait for the chosen approver’s decision.
 3. Inspect the same ID for `active` and `resolved` history. Pass
    `next_cursor` back as `cursor` with that ID until null. For each
    public update, call `lamp.incidents.reach` with the incident `id`
    and that update's `id` as `update_id`.
 4. Use the current revision to draft another update. A null revision
-   leaves a pending draft to the operator. On `revision_conflict`,
+   can mean a pending draft or read-only access. On `revision_conflict`,
    inspect again and review the change before drafting. Use
    `lamp.incidents.update` for a follow-up or draft with
    `lifecycle` set to `Resolved` and use `lamp.incidents.resolve`
@@ -148,8 +150,32 @@ A private draft opens in the owner console and sends no notifications. Use
 To discard it, pass its current revision to `lamp.incidents.discard`.
 Discard requires the sponsoring operator to have native delete permission.
 
-To declare, update or resolve an incident, give the publication tool the ID
-and revision of the saved draft. Each write requires an idempotency key.
+Use `lamp.incidents.draft` with the saved ID, revision and new body to
+edit your own draft. Keep the returned revision. Only the draft author’s
+agent can edit or publish it. A responder can draft. A communicator,
+admin or owner can also publish. Each write needs a new idempotency key.
+Reuse a key only to retry the identical request.
+
+### Publish without delivery
+
+Check `tools/list` for the string option `"page_only"` under `channels`.
+Use it for every declaration, update and resolution that must stay on
+the page. Pass the saved ID and revision. If a subscription or responder
+would require delivery, Lamp refuses the whole publication and keeps
+the draft. Stop on refusal. Omitting `channels` or passing an empty
+array still permits native deliveries. A published update ID proves
+publication only. Check reach separately.
+
+The first catalogue applies the company’s standard policy to drafts
+and both external and live rules to publication. Review records a
+completed action for follow-up. Approval holds it before execution.
+Stop if access ends or policy changes. Do not resubmit a held decision
+as a new action. The second catalogue permits only qualified operations.
+It cannot authorize page publication or replacing the only copy of
+private wording. Keep the draft for a permitted native action.
+
+### Other writes
+
 Component claims and maintenance cancellation also use a current revision.
 
 To prepare a service discovered after setup, call `lamp.components.prepare`
@@ -174,7 +200,7 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
-- `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Requires a drafting role. Scope `lamp:read`. Policy classes standard.
+- `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.reach` — Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.

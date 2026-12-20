@@ -18,10 +18,10 @@ const publications = [
 export function incidentTools(runtime: ReturnType<typeof createApp>, execution: Pick<ExecutionContext, "waitUntil">): ToolDefinition[] {
   const incidents = runtime.services.incidents;
   return [incidentDraftTool(runtime), ...privateIncidentTools(incidents), ...publications.map(({ action, title, description }): ToolDefinition => {
-    async function load(args: Record<string, unknown>) {
+    async function load(args: Record<string, unknown>, author: string) {
       const input = readInput(publicationInput, args);
       const incident = await incidents.get(input.id);
-      if (!incident) throw new ToolRefusal("incident_not_found");
+      if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
       const draft = incident.draft;
       if (!draft) throw new ToolRefusal("incident_draft_required");
       if (incidentRevision(incident) !== input.revision) throw new ToolRefusal("revision_conflict");
@@ -55,18 +55,20 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
       },
       async target(args, ctx) {
         allowIncidentOperation(ctx.person, true);
-        return { kind: "incident", id: (await load(args)).incident.id };
+        return { kind: "incident", id: (await load(args, ctx.person.id)).incident.id };
       },
       async classify(args, ctx, completed) {
         allowIncidentOperation(ctx.person, true);
         if (completed) return [...completed];
-        const current = await load(args);
+        const current = await load(args, ctx.person.id);
         const { incident, draft, input } = current;
         const componentIds = new Set([
           ...incident.components.flatMap(component => component.componentId ? [component.componentId] : []),
           ...draft.componentChanges.map(component => component.componentId),
         ]);
-        const recipientLimit = await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []);
+        // Native selection still runs in the publication batch. Zero makes
+        // an incident follow, component delivery or responder post abort it.
+        const recipientLimit = input.channels === "page_only" ? 0 : await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []);
         plans.set(args, { ...current, recipientLimit });
         return [
           { class: "external", facts: { measure: 1 + recipientLimit, counterparty: "public" } },
@@ -91,7 +93,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         ));
         return {
           target: { id: incident.id, name: incident.title },
-          recipients: ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
+          recipients: input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
           items: [draft.lifecycle, draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
             draft.nextUpdateAt ?? "", draft.correctsUpdateId ?? "", ...claims.sort((left, right) =>
               (left.componentId ?? "").localeCompare(right.componentId ?? "") || left.attachmentId.localeCompare(right.attachmentId)
@@ -106,7 +108,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         const { input, incident, draft, recipientLimit } = plan;
         try {
           const committed = await incidents.publishForApp(incident.id, ctx.person.id, {
-            channels: [...new Set(input.channels ?? [])],
+            channels: input.channels === "page_only" ? [] : [...new Set(input.channels ?? [])],
             expectedVersion: input.revision,
             pagePaths: ["public"],
             agentPublication: {
@@ -125,7 +127,10 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           }));
           return { result: { id: incident.id, update_id: committed.update.id, revision: `-:${incident.updates.length + 1}` } };
         } catch (error) {
-          if (error instanceof AgentPublicationDeliveryError) throw new ToolRefusal(error.code);
+          if (error instanceof AgentPublicationDeliveryError) {
+            throw new ToolRefusal(input.channels === "page_only" && error.code === "publication_audience_changed"
+              ? "publication_delivery_unsupported" : error.code);
+          }
           if (error instanceof IncidentPublicationAuthorityError) throw new ToolRefusal("native_permission_required");
           if (error instanceof IncidentReviewRequiredError) throw new ToolRefusal("incident_review_required");
           if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");

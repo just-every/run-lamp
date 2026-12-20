@@ -264,10 +264,10 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
         AND (SELECT count(*) FROM incident_updates WHERE incident_id = ?) = ?
         AND EXISTS (SELECT 1 FROM incidents WHERE id = ? AND deleted_at IS NULL)
         ${agentDraft ? `AND ${activeDrafter}
-          AND NOT EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id=? AND scheduled_publish_at IS NOT NULL)` : ""}
+          AND NOT EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id=? AND (scheduled_publish_at IS NOT NULL OR author_operator_id IS NOT ?))` : ""}
         ${guard ? `AND (${guard.sql})` : ""}
         ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=NULL${guard ? "" : ",component_changes_json=excluded.component_changes_json"} RETURNING id`)
-        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId] : []),...(guard?.values ?? []));
+        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId,input.authorOperatorId] : []),...(guard?.values ?? []));
       const [result] = await binding.batch([
         mutation,
         binding.prepare(`UPDATE incident_agent_draft_preparations SET active=0 WHERE incident_id=? AND changes()=1`).bind(input.incidentId),

@@ -18,9 +18,9 @@ export function incidentRevision(incident: IncidentView) {
 
 export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDefinition {
   const { components, incidents } = runtime.services;
-  const existing = async (id: string, revision: string) => {
+  const existing = async (id: string, revision: string, author: string) => {
     const incident = await incidents.get(id);
-    if (!incident) throw new ToolRefusal("incident_not_found");
+    if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
     if (incidentRevision(incident) !== revision) throw new ToolRefusal("revision_conflict");
     if (incident.draft?.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
     return incident;
@@ -29,7 +29,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
   async function run(args: Record<string, unknown>, ctx: ToolContext, commit?: DraftCommit) {
     allowIncidentOperation(ctx.person);
     const input = readInput(draftInput, args);
-    const incident = input.id ? await existing(input.id, input.revision!) : null;
+    const incident = input.id ? await existing(input.id, input.revision!, ctx.person.id) : null;
     const wording = commit && "edit" in commit ? commit.wording : draftWording(input, incident);
     try {
       if (incident) {
@@ -74,7 +74,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     async target(args, ctx) {
       allowIncidentOperation(ctx.person);
       const { id, revision } = readInput(draftInput, args);
-      return id ? { kind: "incident", id: (await existing(id, revision!)).id } : null;
+      return id ? { kind: "incident", id: (await existing(id, revision!, ctx.person.id)).id } : null;
     },
     classify(_args, ctx) {
       allowIncidentOperation(ctx.person);
@@ -83,7 +83,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     async summary(args, ctx) {
       allowIncidentOperation(ctx.person);
       const input = readInput(draftInput, args);
-      const incident = input.id ? await existing(input.id, input.revision!) : null;
+      const incident = input.id ? await existing(input.id, input.revision!, ctx.person.id) : null;
       return {
         target: { ...(incident ? { id: incident.id } : {}), name: incident?.title ?? input.title! },
         items: [input.body],
