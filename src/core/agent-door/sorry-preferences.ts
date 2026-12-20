@@ -52,10 +52,9 @@ async function privateResult<T>(load: () => Promise<T>) {
   catch { throw new ToolRefusal("preference_batch_unavailable"); }
 }
 
-export function sorryPreferenceTools(bindings: AppBindings, installation: string, request?: Pick<Request, "json">): ToolDefinition[] {
+export function sorryPreferenceTools(bindings: AppBindings, installation: string): ToolDefinition[] {
   const db = bindings.DB;
   const door = createImportDoorRepository(db);
-  let original: Promise<{ params: { arguments: unknown } }> | undefined;
   const batches = preferenceRepository(db, installation);
   const clauses = ["MOVE-013", "AGENT-008"];
   const sensitive = (measure: number) => ({ class: "sensitive" as const, facts: { kind: "inactive email preferences", measure } });
@@ -67,10 +66,7 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     inputSchema: schema(noInput), outputSchema: { type: "object", ...z.toJSONSchema(preflightResult) },
     async classify(args, ctx) {
       manager(ctx);
-      // Base projects declared fields before classification. Check the bounded
-      // original on MCP calls and the saved empty arguments on approval.
-      if (request) original ??= request.json();
-      parseInput(noInput, original ? (await original).params.arguments : args);
+      parseInput(noInput, args);
       // Decisions and events describe one check, independent of its outcome.
       return [{ class: "sensitive", facts: { kind: "public Sorry import check", measure: 1 } }];
     },

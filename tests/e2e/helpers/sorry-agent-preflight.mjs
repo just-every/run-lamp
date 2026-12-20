@@ -130,6 +130,22 @@ async function verifyGrants(j, client, auth) {
   for (const other of ['stage', 'reconcile']) {
     refused(await client.tool('lamp.subscribers.' + other + '_sorry_inactive', {}, auth), 403);
   }
+  // The Business issuer binds the seed and installation to its adopted revision.
+  const { catalogue, seq, revision, document } = client.adoptedPolicy;
+  const bound = { token: await accessToken(client, { scope, seed: 'lamp', client_id: 'rer-business',
+    policy: { catalogue, seq, revision, installation_id: client.signer.installationId, document_sha256: hash(canonical(document)) } }) };
+  matches(await client.tool(name, undefined, bound), ready);
+  refused(await client.tool(name, {}, { token: await accessToken(client, { scope, consent: '' }) }), 401);
+  for (const args of [undefined, {}, null, { pageId: 'unexpected-input' }]) {
+    const response = await j.raw('/mcp', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + bound.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const body = await response.json(), result = body.result;
+    const answer = { body, result, status: response.status, headers: response.headers, decision: result?._meta?.['com.runeditrun/decision'] };
+    if (args === null || args?.pageId) refused(answer, 'invalid_arguments');
+    else matches(answer, ready);
+  }
   for (const version of ['2026-07-28', '2025-06-18']) {
     refused(await client.tool(name, { pageId: 'unexpected-input', files: [] }, { ...auth, version }), 'invalid_arguments');
   }

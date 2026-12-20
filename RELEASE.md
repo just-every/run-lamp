@@ -1,13 +1,11 @@
-# Lamp 1.11.103
+# Lamp 1.11.104
 
-In Settings → Move in, select Sorry and choose Check public import before collecting subscriber files. Owners and admins can see whether Lamp still has the public evidence required for subscriber-only review. The check cannot establish consent or compare management records.
-
-Compare saved page and component responses locally with scripts/sorry-compare.mjs. Both responses need an explicit matching page ID. The comparison and subscriber-only review now recognize public child links and uptime summaries that management omits. Review still checks ownership and edits. Staging keeps preferences inactive. Move in still applies the whole source.
+A Business agent can now check the retained public Sorry import before anyone collects subscriber files. Call `lamp.subscribers.preflight_sorry_inactive` with no arguments. It reports the same status and reason or counts as the native owner or admin check. Management parity stays unknown. This check establishes no consent and grants no access to subscriber lists.
 
 ### Updating an existing installation
 
-Keep the existing stores, bindings, migration history, grants and policies. No new migrations or dependencies are required from v1.11.102. Keep rer 0.2.251. See docs/moving-in.md for the offline comparison and the separate review and staging steps.
+Keep the stores, bindings, migration history and rer 0.2.251. There are no new migrations or dependencies. On the first policy catalogue, explicitly request only `lamp:sorry-preflight` for a current owner or admin sponsor. Sensitive policy and Stop apply. Existing grants remain unchanged. The second catalogue has no new surface. Review, inactive staging, reconciliation and Apply remain separate. See docs/agents.md.
 
 ### Putting back
 
-Pause writes and scheduled work. Restore signed v1.11.102 on the same stores. Keep import evidence, existing batches and erasures. Use native batch undo on the original installation to reverse unchanged staged preferences. Leave the public import in place.
+Retire preflight grants, revoke their consents and confirm revocation on the installation. Pause writes and scheduled work. Restore signed v1.11.103 on the same stores with policies, revocations, audit and import evidence intact. No schema reversal is required. Use native batch undo only for separately staged preferences. Leave the public import in place.
