@@ -9988,7 +9988,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "7a78cdbe23aeaf046273f221bd0af0e75217ea7eef4b9699c94bfbc4afb0fde6",
+      "sha256": "01b39ef60d42b8b521871177bbd101bcb791b2bf0d7e51c6afb7a71ee2872cf5",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {

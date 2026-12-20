@@ -79,7 +79,7 @@ async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscrib
   await response.body?.cancel();
 }
 
-test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, and waits for approval to declare', async t => {
+test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains publication approval and checks subscriber reach', async t => {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
   await checkAgentArtifacts(j.db, operatorAgentArtifacts);
@@ -187,9 +187,7 @@ test('AGENT-008 — a Business agent discovers scoped tools, drafts privately, a
   const readPublishedDraft = await client.tool('lamp.incidents.read', { id }, { token: draftToken });
   assert.equal(errorCode(readPublishedDraft), 'incident_not_found');
   assert.equal(readPublishedDraft.result.structuredContent, undefined);
-});
 
-test('NOTIFY-015 AGENT-008 — read per-update reach across declaration, unsubscribe and resolution', async t => {
   await pairedReach(t, pairBusiness, addSubscriber);
 });
 
