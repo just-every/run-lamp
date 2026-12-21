@@ -40,16 +40,26 @@ export function createMoveInClient(source: string, call: <T>(action: string, bod
     /** Uploads the export and plans it. A source imported before is planned as
      * its catch-up; one imported and undone plans afresh. */
     async plan<T>(upload: Record<string, unknown>): Promise<T> {
-      const bytes = new TextEncoder().encode(JSON.stringify(upload));
-      const bundleSha256 = await sha256(bytes), totalChunks = Math.ceil(bytes.length / CHUNK_BYTES);
-      let uploadId: string | undefined;
-      for (let index = 0; index < totalChunks; index++) {
-        const chunk = bytes.subarray(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES);
-        uploadId = (await call<{ uploadId: string }>("uploads", { ...(uploadId ? { uploadId } : {}), name: `${source}-move-in.json`, bundleSha256, totalBytes: bytes.length, totalChunks, index, chunkSha256: await sha256(chunk), base64: base64(chunk) })).uploadId;
-      }
-      return planned<T>(uploadId!);
+      const uploadId = await uploadMoveIn(source, upload, body => call("uploads", body));
+      return planned<T>(uploadId);
     },
     apply: (planId: string, reviewedFingerprint: string) => until("apply", { planId, reviewedFingerprint }, ["queued", "applying"]),
     undo: (planId: string) => until("undo", { planId }, ["undoing"]),
   };
+}
+
+// A private uploader can stop at custody, without the client's plan or apply.
+export async function uploadMoveIn(source: string, upload: Record<string, unknown>,
+  send: (body: Record<string, unknown>) => Promise<{ uploadId: string }>) {
+  const bytes = new TextEncoder().encode(JSON.stringify(upload));
+  const bundleSha256 = await sha256(bytes), totalChunks = Math.ceil(bytes.length / CHUNK_BYTES);
+  let uploadId: string | undefined;
+  for (let index = 0; index < totalChunks; index++) {
+    const chunk = bytes.subarray(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES);
+    uploadId = (await send({
+      ...(uploadId ? { uploadId } : {}), name: `${source}-move-in.json`, bundleSha256,
+      totalBytes: bytes.length, totalChunks, index, chunkSha256: await sha256(chunk), base64: base64(chunk),
+    })).uploadId;
+  }
+  return uploadId!;
 }

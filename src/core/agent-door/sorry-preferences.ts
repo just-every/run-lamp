@@ -5,15 +5,33 @@ import type { AppBindings } from "../app/types";
 import { createImportDoorRepository } from "../features/statuspage-import/door.repository";
 import { sorryPreflight } from "../features/statuspage-import/sorry/preflight.repository";
 import { reasons } from "../features/statuspage-import/sorry/preflight-reasons";
-import { batchInput, stageInput, receiptSchema, reportSchema } from "../features/statuspage-import/sorry/preference-batch";
+import { sorryLimits } from "../features/statuspage-import/sorry/schema";
+import { batchInput, originalSchema, stageInput, receiptSchema, reportSchema } from "../features/statuspage-import/sorry/preference-batch";
 import { preferenceRepository } from "../features/statuspage-import/sorry/preference.repository";
 import { parseInput, requireOperatorAction } from "./catalogue-schema";
 import { readInput, schema } from "./incident-inputs";
 
 export const preflightName = "lamp.subscribers.preflight_sorry_inactive";
 export const preflightScope = "lamp:sorry-preflight";
+export const reviewName = "lamp.subscribers.review_sorry_inactive";
+export const reviewScope = "lamp:sorry-review";
+export const stageName = "lamp.subscribers.stage_sorry_inactive";
+export const reconcileName = "lamp.subscribers.reconcile_sorry_inactive";
 export const stageScope = "lamp:sorry-stage";
 export const reconcileScope = "lamp:sorry-reconcile";
+
+const limit = z.int().min(1).max(sorryLimits.maxRecords).optional();
+export const reconcileRequest = batchInput.extend({ max_records: limit });
+export const stageRequest = stageInput.extend({ max_records: limit, max_staged: limit });
+export const reviewInput = z.strictObject({ upload_id: z.uuid() });
+const counts = originalSchema.pick({
+  source: true, inactive: true, suppressed: true, unresolved: true, duplicate: true,
+  unsupported: true, all: true, selected: true, reasons: true,
+});
+const reviewOutput = stageInput.extend({ original: counts });
+function aggregate(review: z.infer<typeof stageInput> & { original: z.infer<typeof originalSchema> }) {
+  return reviewOutput.parse({ ...review, original: counts.strip().parse(review.original) });
+}
 
 const noInput = z.strictObject({});
 const reason = z.enum(Object.keys(reasons) as (keyof typeof reasons)[]);
@@ -26,7 +44,8 @@ const preflightResult = z.union([
 
 function manager(ctx: ToolContext) {
   requireOperatorAction(ctx, "POST", "statuspage-import");
-  if (ctx.door !== "mcp" || !ctx.consent) throw new ToolRefusal("native_permission_required");
+  if (ctx.door !== "mcp" || !ctx.consent || !ctx.clientId) throw new ToolRefusal("native_permission_required");
+  return { consent: ctx.consent, client: ctx.clientId };
 }
 
 // Recheck the decision at the native transaction boundary, after reading custody.
@@ -59,6 +78,13 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
   const clauses = ["MOVE-013", "AGENT-008"];
   const sensitive = (measure: number) => ({ class: "sensitive" as const, facts: { kind: "inactive email preferences", measure } });
   const target = (id: string) => ({ kind: "sorry-preferences", id });
+  const optedIn = { sql: "(SELECT enabled FROM ik_door_settings ORDER BY rowid LIMIT 1)=1" };
+  async function savedReview(args: Record<string, unknown>, ctx: ToolContext) {
+    const { consent, client } = manager(ctx);
+    const { upload_id } = readInput(reviewInput, args);
+    const saved = await batches.pendingReview(ctx.operationId, upload_id, ctx.person.id, consent, client);
+    return saved && aggregate(saved);
+  }
   return [{
     name: preflightName, title: "Check the public Sorry import",
     description: "Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required.",
@@ -79,63 +105,103 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
       return { result };
     },
   }, {
-    name: "lamp.subscribers.stage_sorry_inactive", title: "Stage inactive Sorry preferences",
-    description: "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the native subscriber review. Retry with the original idempotency_key.",
-    scope: stageScope, readOnly: false, classes: ["standard", "sensitive"], clauses,
-    inputSchema: schema(stageInput), outputSchema: z.toJSONSchema(receiptSchema),
-    target(args) { return target(readInput(stageInput, args).batch_id); },
+    name: reviewName, title: "Review inactive Sorry preferences",
+    description: "Review one private Sorry upload for inactive staging. Supply only upload_id and a fresh UUID idempotency_key. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship.",
+    scope: reviewScope, readOnly: false, classes: ["standard", "sensitive"], clauses,
+    inputSchema: schema(reviewInput), outputSchema: z.toJSONSchema(reviewOutput),
     async classify(args, ctx, completed) {
       manager(ctx);
-      const input = readInput(stageInput, args);
-      const info = await privateResult(() => batches.describe(input.batch_id));
-      if (info.reviewed_fingerprint !== input.reviewed_fingerprint || info.committed !== !!completed) throw new ToolRefusal("preference_batch_unavailable");
-      return completed ? [...completed] : [{ class: "standard", facts: { measure: info.staged } }, sensitive(info.source)];
+      readInput(reviewInput, args);
+      if (!await door.allowed(optedIn)) throw new ToolRefusal("native_permission_required");
+      if (completed && !await privateResult(() => savedReview(args, ctx))) throw new ToolRefusal("preference_batch_unavailable");
+      // Reserve the full reader bound without opening a file before policy.
+      return [{ class: "standard", facts: { measure: 1 } }, sensitive(sorryLimits.maxRecords)];
     },
-    async summary(args, ctx) {
+    summary(args) {
+      return { target: { id: readInput(reviewInput, args).upload_id },
+        items: ["Review one private upload for inactive preferences. No staging, publication or delivery."] };
+    },
+    async run(args, ctx) {
+      const { upload_id } = readInput(reviewInput, args);
+      const guard = authority(ctx, installation);
+      const enabled = { ...guard, sql: `(${guard.sql}) AND ${optedIn.sql}` };
+      if (!await door.allowed(enabled)) throw new ToolRefusal("native_permission_required");
+      try {
+        const result = await batches.review(await door.key(bindings), upload_id, enabled, { id: ctx.operationId, client: manager(ctx).client });
+        return { result: aggregate(result) };
+      } catch {
+        const result = await privateResult(() => savedReview(args, ctx));
+        if (!result || !await door.allowed(enabled)) throw new ToolRefusal("preference_batch_unavailable");
+        return { result };
+      }
+    },
+    committedResult(args, ctx) {
+      return privateResult(() => savedReview(args, ctx));
+    },
+  }, {
+    name: stageName, title: "Stage inactive Sorry preferences",
+    description: "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the subscriber-only review. Retry with the original idempotency_key.",
+    scope: stageScope, readOnly: false, classes: ["standard", "sensitive"], clauses,
+    inputSchema: schema(stageRequest), outputSchema: z.toJSONSchema(receiptSchema),
+    target(args) { return target(readInput(stageRequest, args).batch_id); },
+    async classify(args, ctx, completed) {
       manager(ctx);
-      const input = readInput(stageInput, args);
-      const info = await privateResult(() => batches.describe(input.batch_id));
+      const input = readInput(stageRequest, args);
+      if (completed) {
+        if (!await privateResult(() => batches.committed(input, ctx.operationId))) throw new ToolRefusal("preference_batch_unavailable");
+        return [...completed];
+      }
+      // A reservation is caller-supplied or the reader ceiling. Never look up
+      // the batch to decide whether to hold the request or what to display.
+      const records = input.max_records ?? sorryLimits.maxRecords;
+      return [{ class: "standard", facts: { measure: input.max_staged ?? records } }, sensitive(records)];
+    },
+    summary(args) {
+      const input = readInput(stageRequest, args);
       return {
-        target: { id: info.batch_id }, items: [
-          `Keep ${info.staged} of ${info.source} preferences inactive. No publication or delivery.`,
-          `Reviewed selection ${info.reviewed_fingerprint}`,
+        target: { id: input.batch_id }, items: [
+          "Stage reviewed preferences as inactive. No publication or delivery.",
+          `Reviewed selection ${input.reviewed_fingerprint}`,
         ]
       };
     },
     async run(args, ctx) {
-      const input = readInput(stageInput, args);
+      const input = readInput(stageRequest, args);
       const guard = authority(ctx, installation);
+      const records = input.max_records ?? sorryLimits.maxRecords;
+      const limits = { client: manager(ctx).client, records, staged: input.max_staged ?? records, context: ctx };
       try {
-        return { result: await batches.stage(input, ctx.operationId, guard) };
+        return { result: await batches.stage(input, ctx.operationId, guard, limits) };
       } catch {
         // A lost database acknowledgement can follow a committed batch.
         // Preserve the door's recoverable claim if even this probe fails.
-        const result = await batches.committed(input, ctx.operationId);
+        const result = await privateResult(() => batches.committed(input, ctx.operationId));
         if (result) return { result };
         throw new ToolRefusal("preference_batch_unavailable");
       }
     },
     async committedResult(args, ctx) {
       manager(ctx);
-      return privateResult(() => batches.committed(readInput(stageInput, args), ctx.operationId));
+      return privateResult(() => batches.committed(readInput(stageRequest, args), ctx.operationId));
     },
   }, {
-    name: "lamp.subscribers.reconcile_sorry_inactive", title: "Check an inactive Sorry batch",
+    name: reconcileName, title: "Check an inactive Sorry batch",
     description: "Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required.",
     scope: reconcileScope, readOnly: true, classes: ["sensitive"], clauses,
-    inputSchema: schema(batchInput), outputSchema: z.toJSONSchema(reportSchema),
-    target(args) { return target(readInput(batchInput, args).batch_id); },
-    async classify(args, ctx) {
+    inputSchema: schema(reconcileRequest), outputSchema: z.toJSONSchema(reportSchema),
+    target(args) { return target(readInput(reconcileRequest, args).batch_id); },
+    classify(args, ctx) {
       manager(ctx);
-      const { batch_id } = readInput(batchInput, args);
-      const info = await privateResult(() => batches.describe(batch_id));
-      if (!info.committed) throw new ToolRefusal("preference_batch_unavailable");
-      return [sensitive(info.source)];
+      const { max_records } = readInput(reconcileRequest, args);
+      // Never reveal batch existence or size through a held read.
+      return [sensitive(max_records ?? sorryLimits.maxRecords)];
     },
     async run(args, ctx) {
-      const { batch_id } = readInput(batchInput, args);
+      const { batch_id, max_records } = readInput(reconcileRequest, args);
       const guard = authority(ctx, installation);
-      return { result: await privateResult(async () => reportSchema.parse(await batches.read(batch_id, guard))) };
+      return { result: await privateResult(async () => reportSchema.parse(await batches.read(batch_id, guard, {
+        client: manager(ctx).client, records: max_records ?? sorryLimits.maxRecords, context: ctx,
+      }))) };
     },
   }];
 }

@@ -1,5 +1,15 @@
 # DIVERGENCE.md
 
+## Delegated subscriber-only Sorry review — 2026-12-20 23:38:45 UTC
+
+For MOVE-013 and AGENT-008, the manager needs to review an authorized
+saved export without sharing an operator session or exposing the files to
+an agent. Keep private transfer under the existing owner-authorized Business
+upload grants. Require separate consent to review one known upload. Only the
+review references and aggregate counts may cross that boundary. A held check
+must disclose neither the existence of the input or batch nor its size.
+Staging, reconciliation and native reversal retain their separate authority.
+
 ## Delegated public Sorry check — 2026-12-20 22:25:21 UTC
 
 For MOVE-013 and AGENT-008, a manager needs to know whether Lamp can

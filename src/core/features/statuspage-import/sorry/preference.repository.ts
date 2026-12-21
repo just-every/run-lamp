@@ -12,6 +12,9 @@ import { readDoorExport } from "../door-plan";
 import { inactiveSubscriberId, stableId, type Row } from "../rows";
 import { currentMapping, digest, planBody, requireEvidence, reviewedMapping, unchanged } from "./preference-mapping.repository";
 import { originalSchema, memberHash, preferences, type StageInput } from "./preference-batch";
+import { checkReservation, type Reservation } from "./preference-policy.repository";
+import { privateUploadName } from "./private-upload";
+import { sorryLimits } from "./schema";
 import { createUlid } from "../../../shared/ids";
 
 interface Batch {
@@ -26,9 +29,15 @@ const keyGuard = (key: string) => assertion(sql("(SELECT installation_id FROM ik
 const batchGuard = (row: Batch) => exactRows("sorry_preference_batches", Object.keys(row), [row]);
 const insert = (table: string, rows: Row[]) => rows.length ? insertJsonRows(table, Object.keys(rows[0]), rows) : [];
 
-async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql) {
+async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, client?: string) {
   const { door_key: key, upload_id: upload } = review;
   const guards = [keyGuard(key)];
+  if (client !== undefined) {
+    const custody = sql(`EXISTS(SELECT 1 FROM ik_door_uploads WHERE installation_id=? AND namespace='sorry'
+      AND id=? AND name=? AND total_bytes<=?)`, key, upload, privateUploadName(client), 2 * sorryLimits.maxBytes);
+    requireEvidence(await createImportDoorRepository(db).allowed(custody));
+    guards.push(assertion(custody));
+  }
   const bytes = await createImportDoorRepository(db).uploadBytes(key, "sorry", upload);
   requireEvidence(bytes);
   const bundle = sha256(bytes);
@@ -47,8 +56,8 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql) 
     WHERE installation=? AND door_key=? AND upload_id=? AND operation_id IS NOT NULL)`,
     review.installation, key, upload)));
 
-  // Only the native reviewer can withdraw an unsafe upload. The agent can
-  // neither choose an upload nor modify custody, including on refusal.
+  // Only review can withdraw an unsafe or erased upload. Staging and
+  // replay checks never change custody.
   async function withdraw() {
     if (reviewAuthority) await transact(db as never, reviewAuthority, [...guards,
     sql("DELETE FROM ik_door_chunks WHERE upload_id=?", upload),
@@ -105,28 +114,50 @@ export function preferenceRepository(db: D1Database, installation: string) {
     requireEvidence(row.fingerprint === input.reviewed_fingerprint);
     return row;
   }
+  async function withinLimits(row: Batch, limits: Reservation) {
+    // Native batches predate the delegated door. A delegated batch is the
+    // review operation itself, whose original client owns the handoff.
+    const audit = await db.prepare("SELECT json_extract(row,'$.client_id') AS client FROM agent_door_audit WHERE id=?")
+      .bind(row.id).first<{ client: string | null }>();
+    requireEvidence(!audit || audit.client === limits.client);
+    const original = retained(row);
+    await checkReservation(db, limits, original);
+    return audit?.client;
+  }
   return {
-    async review(key: string, upload: string, authority: D1Sql) {
+    async review(key: string, upload: string, authority: D1Sql, delegation?: { id: string; client: string }) {
       requireEvidence(installation);
       const { guards, batch, work } = await prepare(db, {
-        id: crypto.randomUUID(), installation, door_key: key, upload_id: upload,
+        id: delegation?.id ?? crypto.randomUUID(), installation, door_key: key, upload_id: upload,
         reviewed_at: new Date().toISOString()
-      }, authority);
+      }, authority, delegation?.client);
       await transact(db as never, authority, [...guards, ...insert("sorry_preference_batches", [batch])]);
       return { batch_id: batch.id, reviewed_fingerprint: batch.fingerprint, original: work.summary };
     },
-    async describe(id: string) {
-      const row = await batch(id);
-      return { ...receipt(row), source: retained(row).source, committed: !!row.operation_id };
+    // The door creates an operation UUID before approval. Use it as the
+    // review's primary key so a lost acknowledgement cannot mint a new review
+    // or renew the staging window. A consumed or withdrawn input stays closed.
+    async pendingReview(id: string, upload: string, sponsor: string, consent: string, client: string) {
+      const row = await db.prepare(`SELECT b.* FROM sorry_preference_batches b JOIN agent_door_audit a ON a.id=b.id
+        WHERE b.id=? AND b.installation=? AND b.upload_id=? AND b.operation_id IS NULL
+          AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.consent')=? AND json_extract(a.row,'$.client_id')=?
+          AND b.door_key=(SELECT installation_id FROM ik_door_settings ORDER BY rowid LIMIT 1)
+          AND unixepoch()-unixepoch(b.reviewed_at) BETWEEN 0 AND 1800`)
+        .bind(id, installation, upload, sponsor, consent, client).first<Batch>();
+      if (!row) return null;
+      const { batch, work } = await prepare(db, row, undefined, client);
+      requireEvidence(batch.fingerprint === row.fingerprint && batch.original_json === row.original_json);
+      return { batch_id: row.id, reviewed_fingerprint: row.fingerprint, original: work.summary };
     },
     async committed(input: StageInput, operation: string) {
       const row = await reviewed(input);
       return row.operation_id === operation ? receipt(row) : null;
     },
-    async stage(input: StageInput, operation: string, authority: D1Sql) {
+    async stage(input: StageInput, operation: string, authority: D1Sql, limits: Reservation & { staged: number }) {
       const row = await reviewed(input);
       requireEvidence(!row.operation_id);
-      const { batch, work, guards } = await prepare(db, row);
+      const client = await withinLimits(row, limits);
+      const { batch, work, guards } = await prepare(db, row, undefined, client ?? undefined);
       requireEvidence(Object.entries(batch).every(([key, value]) => row[key as keyof Batch] === value));
       const ids = [...work.hashes.keys()];
       const members = [...work.hashes].map(([subscriber_id, value_hash]) => ({ subscriber_id, batch_id: row.id, value_hash }));
@@ -145,9 +176,10 @@ export function preferenceRepository(db: D1Database, installation: string) {
       ]);
       return receipt(row);
     },
-    async read(id: string, authority: D1Sql) {
+    async read(id: string, authority: D1Sql, limits: Reservation) {
       const row = await batch(id);
       requireEvidence(row.operation_id);
+      await withinLimits(row, limits);
       const bytes = await createImportDoorRepository(db).uploadBytes(row.door_key, "sorry", row.upload_id);
       const held = bytes && sha256(bytes) === row.bundle_hash && await planBody(db, row.head_id, row.head_hash);
       let verified = false;

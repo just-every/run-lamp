@@ -1,9 +1,9 @@
 import { createHash, randomInt } from 'node:crypto';
 import { setupPageSettingsStatement } from '../../scripts/ops-config.mjs';
 
-async function nativeRequest({ request, origin, cookie }, path, body, status) {
+async function nativeRequest({ request, origin, cookie }, path, body, status, method = 'POST') {
   const response = await request(new URL(path, origin).href, {
-    method: 'POST',
+    method,
     headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -43,7 +43,7 @@ export default async function prepare(context) {
   };
   const startsAt = context.now + 86_400_000;
   const values = {
-    preferences: await preferenceReview(context, db),
+    ...await preferenceReview(context, db),
     component: await component(`Checkout ${context.phase}`),
     standingComponent: await component(`Payments ${context.phase}`),
     internalComponent: await component(`Internal queue ${context.phase}`, true),
@@ -70,7 +70,9 @@ async function preferenceReview(context, db) {
   const upload = async value => {
     const bytes = Buffer.from(JSON.stringify(value));
     const hash = createHash('sha256').update(bytes).digest('hex');
-    const { uploadId } = await send('uploads', { name: 'sorry-move-in.json', bundleSha256: hash,
+    const { uploadId } = await send('uploads', { name: value.subscriberMode === 'inactive'
+      ? 'sorry-inactive-' + createHash('sha256').update('rer-agent-conformance').digest('hex') + '.json'
+      : 'sorry-move-in.json', bundleSha256: hash,
       totalBytes: bytes.length, totalChunks: 1, index: 0, chunkSha256: hash, base64: bytes.toString('base64') });
     return { uploadId };
   };
@@ -96,5 +98,7 @@ async function preferenceReview(context, db) {
     file('subscribers', { response: [{ id, email: 'fixture-' + id + '@example.invalid', notify_by_email: true, component_ids: [51] }], count: 1 }),
   ] });
   const { batch_id, reviewed_fingerprint } = await send('preferences-review', input);
-  return { batch_id, reviewed_fingerprint };
+  const settings = await nativeRequest(context, '/api/app/import-door/settings', { enabled: true }, 200, 'PUT');
+  if (!settings.enabled) throw new Error('Synthetic Business imports opt-in failed.');
+  return { preferences: { batch_id, reviewed_fingerprint }, preferenceUpload: input };
 }

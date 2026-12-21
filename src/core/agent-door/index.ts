@@ -15,7 +15,7 @@ import { lampEffectAuthority } from './effect-authority.ts';
 import { lampAgentPeople } from './people.ts';
 import { boundedPolicyRequest } from './policy-request.ts';
 import { lampReceiverQualification } from './receiver-qualification.ts';
-import { sorryPreferenceTools, preflightScope, stageScope, reconcileScope } from './sorry-preferences';
+import { sorryPreferenceTools, preflightScope, reviewScope, stageScope, reconcileScope } from './sorry-preferences';
 import { preflightRequest, maxBodyBytes } from './preflight-request';
 import { uptimeJoinTools } from './uptime-join.ts';
 
@@ -57,7 +57,7 @@ export async function lampAgentResponse(
       const role = OPERATOR_ROLES.find(candidate => candidate === person.role);
       if (!role) return [];
       const requested = source === 'business' && managesTeam(role)
-        ? scopes.filter(scope => scope === preflightScope || scope === stageScope || scope === reconcileScope) : [];
+        ? scopes.filter(scope => scope === preflightScope || scope === reviewScope || scope === stageScope || scope === reconcileScope) : [];
       return [...requested, 'lamp:read', ...(drafts(role) ? ['lamp:draft'] : []), ...(publishes(role) ? ['lamp:publish'] : [])];
     },
   });

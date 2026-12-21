@@ -671,6 +671,68 @@ the inputs could not be verified. Without the original capture, a comparison
 cannot establish parity with the installed import. A fresh public capture can
 differ from it.
 
+#### Private Business upload and delegated review
+
+Use the same installation and private stores as the completed public import.
+Keep the existing bindings, migrations through `ext/0007_sorry_preferences.sql`,
+and first-catalogue policy. There is no new migration, signer or default grant.
+The owner must permit **Allow Business imports** in **Settings → Export and
+restore**. This setting also controls the general import door. If the owner
+does not want that door enabled, use the native procedure below.
+
+1. Confirm unrestricted public history and permission to use the saved
+   authenticated export. Keep the original files in a private directory
+   outside the checkout. Do not put files, addresses, channel data, grants
+   or request bodies in prompts, shell arguments, traces or logs.
+2. From a trusted private file client, send **only** the upload requests
+   to `POST /api/rer/import/uploads` on Lamp's operator origin. Use a fresh
+   [Business import grant](../modules/import-kit/src/door/README.md#grants)
+   for each chunk, with action `uploads`, namespace `sorry`, the current
+   owner's email, and quotas sufficient for the complete bundle. Never
+   request a plan, catch-up, archive or Apply grant for this procedure.
+   An MCP bearer cannot authorize a chunk. A grant cannot authorize MCP.
+3. In the private client, import `uploadSorryPreferences` from
+   `scripts/sorry-preferences.mjs` using the pinned Node with
+   `--experimental-strip-types`. Call
+   `await uploadSorryPreferences({ directory, pageId, publicAccessAcknowledged, clientId }, post)`.
+   Pass the explicit page ID string, the owner's actual acknowledgement
+   and the intended MCP client's signed `client_id` (for Business seed
+   tokens, `rer-business`). Preserve the generated chunk name. Ordinary
+   Move in uploads cannot be reviewed through this tool.
+   The directory and its regular files must be owner-only, as produced by
+   the capture tool. Supply only the saved responses listed below. The
+   helper validates them locally and uploads a fixed inactive envelope.
+   It accepts up to 200 files, 8 MiB of responses, 5,000 records and a
+   16 MiB envelope. It writes no file and returns only `{ upload_id }`.
+4. The client's `post(path, chunk)` must return the HTTP Response for that
+   JSON chunk over HTTPS with redirects disabled and the fresh grant in
+   the Authorization header. Use the pinned Lamp origin. The trusted
+   Business integration must supply this transport and issue the grants.
+   Stop on loss of authorization. Lamp accepts these grants but cannot
+   issue them. The current Business seed-token endpoint issues MCP access
+   only. Business has no upload-grant endpoint today. Do not reuse status
+   grants, obtain signing keys or put an operator cookie in an agent.
+
+   Without an authorized grant issuer, an owner can run this same helper
+   privately with a native transport. In that transport post each chunk to
+   `/api/operator/import/uploads` using the owner's own session, same-origin
+   checks and `X-Import-Source: sorry`. Return the original response to
+   the helper. Business imports must still be enabled for delegated review.
+   Alternatively keep the entire review native as described below.
+5. Give the agent only the final upload UUID. Follow the
+   [scoped review instructions](agents.md#preserve-sorry-preferences).
+   Inspect the counts and exclusion reasons before deciding whether to
+   stage. A review creates a private batch record. Unsafe originals and
+   reuploads of erased rows are withdrawn as in native review. No public
+   import, subscriber write or delivery follows from review alone.
+
+For removal, revoke the review consent and stop issuing upload grants.
+Turn off Business imports if no other import needs it. This also prevents
+new delegated reviews. Revoke stage and reconciliation separately. Reverse
+staged preferences with native undo below. To roll back this update, pause
+writes and scheduled work and restore the prior Worker on the same stores.
+Keep custody, policy, revocations and audit intact.
+
 #### Review and stage separately
 
 The following review rechecks the installed import and actual management

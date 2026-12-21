@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { pairBusiness } from './helpers/pair-business.mjs';
 import { agentPreflight } from './helpers/sorry-agent-preflight.mjs';
+import { agentReview } from './helpers/sorry-agent-review.mjs';
 import { test } from 'node:test';
 import { accessToken, autonomousPolicy } from '../../modules/agent-door/conformance/crypto.mjs';
 import { APPROVAL, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
@@ -26,7 +27,7 @@ const catalogue = [
   'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
-  'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
+  'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
 
 async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
@@ -177,6 +178,7 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
   }
   await checkPreflightRoles(j);
   await agentPreflight();
+  await agentReview();
   await approvedPreferences(t);
   await changedPreferences(t, pairBusiness);
   await sorryPreferences(t, pairBusiness);

@@ -34,10 +34,19 @@ returned \`requestState\`. Both approval and resume read current evidence.
 A refusal says nothing about the import. Revocation, a lost role or Stop
 can end access. The second catalogue does not offer this check.
 
-A [native subscriber-only review](moving-in.md#subscriber-only-sorry-batches)
-is still required before staging. Keep subscriber identities and files
-out of agent calls and approvals.
+Use the [private Business upload](moving-in.md#private-business-upload-and-delegated-review)
+or ask a manager for a [native review](moving-in.md#review-and-stage-separately).
+Keep files and subscriber details out of MCP, approvals, history and logs.
 
+* With \`lamp:sorry-review\`, call \`lamp.subscribers.review_sorry_inactive\`
+  with the completed \`upload_id\` and a fresh UUID \`idempotency_key\`.
+  Keep Business imports enabled through review. Standard and sensitive
+  policy apply. If held, a person must approve. Retry unchanged with the
+  same agent, sponsor and consent. Check \`original\` for source, inactive,
+  all-component, selected, suppressed, duplicate, unsupported and unresolved
+  counts and reasons. Keep \`batch_id\` and \`reviewed_fingerprint\` together.
+  Staging requires separate authorization within 30 minutes of review.
+  Retry never renews this window. If evidence changes, stop and review again.
 * With \`lamp:sorry-stage\`, call \`lamp.subscribers.stage_sorry_inactive\`
   with \`batch_id\`, \`reviewed_fingerprint\` and a fresh \`idempotency_key\`.
   Standard and sensitive policy apply. Save those arguments before calling.
@@ -45,15 +54,38 @@ out of agent calls and approvals.
   within the 30-day replay window. The receipt confirms the original staged
   count even after reversal. It does not repeat the writes.
 * With \`lamp:sorry-reconcile\`, call \`lamp.subscribers.reconcile_sorry_inactive\`
-  with only \`batch_id\`. Sensitive policy applies. Compare \`original\` selections
+  with \`batch_id\`. Sensitive policy applies. Compare \`original\` selections
   and reasons with \`evidence\`, \`mapping\`, verified \`inactive\` and \`reversible\`
   counts. A changed mapping or missing source bodies prevent verification.
   Ask a manager to use native undo on the original installation if needed.
 
-Each scope requires its own opt-in. A known batch grants no installation
-check. Existing Lamp and import grants give no access to these operations.
-The agent cannot upload, apply public history, activate a subscription or
-send a message through them.
+Each step requires separate consent and a current owner or admin sponsor.
+Use the designated MCP client throughout a delegated batch. Existing
+Lamp and import grants give no review access. Stop and revocation end
+agent access. The upload door has independent authorization. Stop its
+issuer and disable Business imports to close it.
+
+### Policy limits on existing installations
+
+Policy now sees reservations even for a missing batch. Previously a held
+decision could reveal the actual size. Review reserves one standard item
+and 5,000 sensitive records. Stage reserves 5,000 of each by default.
+Reconciliation reserves 5,000 sensitive records by default. Check both
+per-call and remaining daily limits. A smaller allowance can now cause
+a hold or refusal on an unchanged call, even for a small batch.
+
+Keep existing scopes and policy. For a standing limit of 100 records,
+configure the client to pass \`max_records: 100\` with stage or reconciliation.
+Stage can also specify \`max_staged\` for a smaller standard allowance
+(defaults to the record limit). Use fixed ceilings from 1 to 5,000, never
+derive them from private counts. Lamp refuses an oversized batch without
+partial staging or reporting. Keep the same limits on retries and on
+approval resume. Allow for the full reservation on each successful call.
+If policy does not cover delegated review, use native review. Finish or
+cancel outstanding approvals before updating because their facts can change.
+
+None of these tools uploads files, applies public history,
+activates a subscription or sends a message.
 
 ## Maintain one Uptime source
 

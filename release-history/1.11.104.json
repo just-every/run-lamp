@@ -1,0 +1,19 @@
+{
+  "version": "1.11.104",
+  "previousVersion": "1.11.103",
+  "date": "2026-12-20",
+  "publicReleaseNotes": "A Business agent can now check the retained public Sorry import before anyone collects subscriber files. Call `lamp.subscribers.preflight_sorry_inactive` with no arguments. It reports the same status and reason or counts as the native owner or admin check. Management parity stays unknown. This check establishes no consent and grants no access to subscriber lists.\n\n### Updating an existing installation\n\nKeep the stores, bindings, migration history and rer 0.2.251. There are no new migrations or dependencies. On the first policy catalogue, explicitly request only `lamp:sorry-preflight` for a current owner or admin sponsor. Sensitive policy and Stop apply. Existing grants remain unchanged. The second catalogue has no new surface. Review, inactive staging, reconciliation and Apply remain separate. See docs/agents.md.\n\n### Putting back\n\nRetire preflight grants, revoke their consents and confirm revocation on the installation. Pause writes and scheduled work. Restore signed v1.11.103 on the same stores with policies, revocations, audit and import evidence intact. No schema reversal is required. Use native batch undo only for separately staged preferences. Leave the public import in place.",
+  "contractChanges": {
+    "MOVE-013": {
+      "change": "changed",
+      "summary": "A Business agent with separate preflight consent and a current native owner or admin sponsor can run the retained public import check under sensitive policy without reading subscribers or changing import state.",
+      "was": "Only the native owner or admin session offered the retained public Sorry import check.",
+      "now": "A Business agent with separate preflight consent and a current native owner or admin sponsor can run the retained public import check under sensitive policy without reading subscribers or changing import state."
+    }
+  },
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Keep the stores, bindings, migration history and rer 0.2.251. There are no new migrations or dependencies. On the first policy catalogue, explicitly request only `lamp:sorry-preflight` for a current owner or admin sponsor. Sensitive policy and Stop apply. Existing grants remain unchanged. The second catalogue has no new surface. Review, inactive staging, reconciliation and Apply remain separate. See docs/agents.md.\n\n### Putting back\n\nRetire preflight grants, revoke their consents and confirm revocation on the installation. Pause writes and scheduled work. Restore signed v1.11.103 on the same stores with policies, revocations, audit and import evidence intact. No schema reversal is required. Use native batch undo only for separately staged preferences. Leave the public import in place."
+}

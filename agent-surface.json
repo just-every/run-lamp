@@ -321,6 +321,20 @@
       "description": "Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required."
     },
     {
+      "name": "lamp.subscribers.review_sorry_inactive",
+      "scope": "lamp:sorry-review",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "MOVE-013",
+        "AGENT-008"
+      ],
+      "description": "Review one private Sorry upload for inactive staging. Supply only upload_id and a fresh UUID idempotency_key. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship."
+    },
+    {
       "name": "lamp.subscribers.stage_sorry_inactive",
       "scope": "lamp:sorry-stage",
       "readOnly": false,
@@ -332,7 +346,7 @@
         "MOVE-013",
         "AGENT-008"
       ],
-      "description": "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the native subscriber review. Retry with the original idempotency_key."
+      "description": "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the subscriber-only review. Retry with the original idempotency_key."
     }
   ],
   "notTools": [
@@ -908,16 +922,12 @@
       ]
     },
     {
-      "id": "sorry-stage",
-      "tool": "lamp.subscribers.stage_sorry_inactive",
+      "id": "sorry-review",
+      "tool": "lamp.subscribers.review_sorry_inactive",
       "args": {
-        "batch_id": {
-          "$fixture": "preferences",
-          "pointer": "/batch_id"
-        },
-        "reviewed_fingerprint": {
-          "$fixture": "preferences",
-          "pointer": "/reviewed_fingerprint"
+        "upload_id": {
+          "$fixture": "preferenceUpload",
+          "pointer": "/uploadId"
         }
       },
       "expect": [
@@ -931,14 +941,43 @@
           "class": "sensitive",
           "facts": {
             "kind": "inactive email preferences",
-            "measure": 1
+            "measure": 5000
+          }
+        }
+      ]
+    },
+    {
+      "id": "sorry-stage",
+      "tool": "lamp.subscribers.stage_sorry_inactive",
+      "args": {
+        "batch_id": {
+          "$from": "sorry-review",
+          "pointer": "/batch_id"
+        },
+        "reviewed_fingerprint": {
+          "$from": "sorry-review",
+          "pointer": "/reviewed_fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 5000
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "inactive email preferences",
+            "measure": 5000
           }
         }
       ],
       "target": {
         "kind": "sorry-preferences",
         "id": {
-          "$fixture": "preferences",
+          "$from": "sorry-review",
           "pointer": "/batch_id"
         }
       }
@@ -957,14 +996,14 @@
           "class": "sensitive",
           "facts": {
             "kind": "inactive email preferences",
-            "measure": 1
+            "measure": 5000
           }
         }
       ],
       "target": {
         "kind": "sorry-preferences",
         "id": {
-          "$fixture": "preferences",
+          "$from": "sorry-review",
           "pointer": "/batch_id"
         }
       }

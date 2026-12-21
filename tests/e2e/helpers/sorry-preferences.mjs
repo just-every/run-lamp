@@ -13,7 +13,7 @@ const directory = 'tests/fixtures/sorry/public';
 const file = (name, value) => ({ name, text: JSON.stringify(value) });
 const list = (key, values) => ({ [key]: values, meta: { count: values.length, total_count: values.length } });
 
-function sources() {
+export function sources() {
   const input = capture([...rows, ...Array.from({ length: 24 }, (_, i) => email(100 + i, 'extra-' + i))]);
   const components = JSON.parse(input.files[1].text).response;
   // Only public rows carry child navigation and an uptime display.

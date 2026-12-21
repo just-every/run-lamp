@@ -1,11 +1,17 @@
+import { z } from "zod";
 import { headerName } from "../../../modules/agent-door/wire";
-import { preflightName } from "./sorry-preferences";
+import { preflightName, reviewInput, reviewName, stageName, stageRequest, reconcileName, reconcileRequest } from "./sorry-preferences";
 
 export const maxBodyBytes = 1024 * 1024;
 
 // Base requires an object and drops undeclared properties before classification.
-// Normalize only this no-input call. Leave transport errors and authorization
-// to Base, which starts reading the stream only after authentication.
+// Refuse extra fields and non-opaque review keys before audit. Base still
+// handles transport errors and authenticates before reading the stream.
+const calls = new Map<string, z.ZodType>([
+  [reviewName, reviewInput.extend({ idempotency_key: z.uuid() })],
+  [stageName, stageRequest.extend({ idempotency_key: z.string().min(1).max(200) })],
+  [reconcileName, reconcileRequest],
+]);
 function normalize(bytes: Uint8Array) {
   let rpc;
   try {
@@ -15,13 +21,17 @@ function normalize(bytes: Uint8Array) {
   }
   const params = rpc?.params;
   if (rpc?.method !== "tools/call") return bytes;
-  if (params?.name !== preflightName && !Array.isArray(params?.name)) return bytes;
+  if (params?.name !== preflightName && !calls.has(params?.name) && !Array.isArray(params?.name)) return bytes;
   const args = params.arguments;
+  const schema = calls.get(params.name);
   // The legacy transport coerces array names to strings during dispatch.
   if (Array.isArray(params.name)) params.name = null;
-  else if (args === undefined) params.arguments = {};
+  else if (schema) {
+    if (!schema.safeParse(args).success) params.arguments = null;
+  } else if (args === undefined) params.arguments = {};
   else if (args && typeof args === "object" && !Array.isArray(args) && Object.keys(args).length) params.arguments = null;
-  else return bytes;
+  // Never copy caller-supplied free text into the private intake audit.
+  if (params._meta && typeof params._meta === "object") delete params._meta.traceparent;
   try {
     return new TextEncoder().encode(JSON.stringify(rpc));
   } catch {
@@ -35,7 +45,7 @@ export function preflightRequest(request: Request) {
   const name = headerName(request.headers.get("mcp-name"));
   const source = request.body;
   if (!source || request.method !== "POST" || (method && method !== "tools/call") ||
-      (name && name !== preflightName) || Number(request.headers.get("content-length")) > maxBodyBytes) return request;
+      (name && name !== preflightName && !calls.has(name)) || Number(request.headers.get("content-length")) > maxBodyBytes) return request;
 
   // No tee or unconsumed clone. Forward overflow to the door's own 413 path.
   const body = new ReadableStream<Uint8Array>({
