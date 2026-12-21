@@ -69,7 +69,7 @@
         "INTAKE-006",
         "COMP-005"
       ],
-      "description": "Read current explicit Uptime mappings for one public component by ID, even before an alert. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery."
+      "description": "Read current explicit Uptime mappings by component ID, including internal components and healthy components shown only when degraded. Requires native read access to components and alert sources. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery."
     },
     {
       "name": "lamp.components.list",

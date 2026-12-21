@@ -5,7 +5,6 @@ import { createSubscriberReportingRepository } from "../features/subscriber-repo
 import { SUBSCRIBER_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids";
 import { componentTools } from "./components.ts";
-import { currentPublicComponentState } from "./history-window.repository";
 import { incidentHistoryTool, incidentInspectTool } from "./incident-history.ts";
 import { incidentReachTool } from "./incident-reach.ts";
 import { readInput, schema } from "./incident-inputs";
@@ -22,7 +21,7 @@ function requireMonitorRead(ctx: ToolContext) {
 
 const uptimeMonitors = withReadEffect({
   name: "lamp.alerts.uptime_monitors", title: "Find a component’s Uptime monitors",
-  description: "Read current explicit Uptime mappings for one public component by ID, even before an alert. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery.",
+  description: "Read current explicit Uptime mappings by component ID, including internal components and healthy components shown only when degraded. Requires native read access to components and alert sources. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery.",
   scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-006", "COMP-005"], untrusted: true,
   inputSchema: schema(lookup),
   outputSchema: z.toJSONSchema(lookup.extend({
@@ -39,9 +38,10 @@ const uptimeMonitors = withReadEffect({
   async run(args, ctx) {
     requireMonitorRead(ctx);
     const { component_id } = readInput(lookup, args);
-    if (await currentPublicComponentState(ctx.db, component_id) === null) throw new ToolRefusal("component_not_found");
+    const mappings = await configuredUptimeMonitors(ctx.db, component_id);
+    if (mappings === null) throw new ToolRefusal("component_not_found");
     return { result: {
-      component_id, mappings: await configuredUptimeMonitors(ctx.db, component_id),
+      component_id, mappings,
       evidence_limit: "Current Lamp configuration only. Mappings can be stale. No proof of historical routing, an observation, impact or delivery.",
     } };
   },

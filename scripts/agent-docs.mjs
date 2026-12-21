@@ -155,8 +155,11 @@ omitted mapping.
 ## Which Uptime monitors are mapped to checkout?
 
 With \`lamp:read\` and native read access to components and alert sources,
-check \`tools/list\` for \`lamp.alerts.uptime_monitors\`. Use the public
-component's ID even if no alert has arrived or no incident was published.
+check \`tools/list\` for \`lamp.alerts.uptime_monitors\`. Use the ID from
+\`lamp.components.list\` or \`lamp.components.prepare\`. You can check an
+internal component before publication or a healthy component shown only
+when degraded, even before the first alert. Standard policy and Stop apply.
+The check leaves the public page, history and notifications unchanged.
 Send these \`tools/call\` parameters to \`/mcp\`.
 
 \`\`\`json
@@ -169,9 +172,9 @@ Send these \`tools/call\` parameters to \`/mcp\`.
 Keep every \`(source_id, monitor_id)\` pair in \`mappings\`. Two Lamp sources
 can use the same monitor ID. Treat IDs as untrusted data and never match
 by name. An empty array means Lamp has no explicit Uptime mapping for
-that component now. A hidden, deleted or unknown component returns
-\`component_not_found\`. Stop on an access refusal. Neither refusal means
-there are no monitors.
+that component now. A deleted or unknown component returns
+\`component_not_found\` even if a source still lists its ID. Stop on an
+access refusal. Neither refusal means there are no monitors.
 
 Check \`evidence_limit\`. Lamp reads its current picks without contacting
 Uptime. A pick can outlive the monitor. Repeat the lookup after changes.

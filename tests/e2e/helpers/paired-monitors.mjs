@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { eventually } from './status-journey.mjs';
 import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
 import { importedRecordInventory, undoNotificationInventory } from '../../helpers/import-notifications.mjs';
 
@@ -31,7 +32,7 @@ export async function beforeFirstAlert(j, client, read, checkout, firstSourceId)
       { monitorId: other.name, componentId: checkout.id },
       { monitorId: checkout.name, componentId: other.id },
       { monitorId: 'checkout-monitor', componentId: checkout.id },
-      { monitorId: 'standby-probe', componentId: conditional.id },
+      { monitorId: 'probe-57', componentId: conditional.id },
       { monitorId: 'retired-probe', componentId: removed.id },
     ],
   }, 201);
@@ -73,24 +74,54 @@ export async function beforeFirstAlert(j, client, read, checkout, firstSourceId)
   ]);
   assert.deepEqual(await lookup(other.id), [{ source_id: source.id, monitor_id: checkout.name }]);
   assert.deepEqual(await lookup(quiet.id), []);
+  assert.deepEqual(await lookup(conditional.id), [{ source_id: source.id, monitor_id: 'probe-57' }]);
   for (const [component_id, code] of [
-    [conditional.id, 'component_not_found'], [removed.id, 'component_not_found'],
+    ['00000000000000000000000000', 'component_not_found'], [removed.id, 'component_not_found'],
     [undefined, 'invalid_arguments'], [checkout.name, 'invalid_arguments'],
   ]) {
     const answer = await client.tool(monitorTool, { component_id }, read);
     assert.equal(errorCode(answer), code);
     assert.equal(answer.result?.structuredContent, undefined);
-    assert.doesNotMatch(JSON.stringify(answer.body), /standby|retired|checkout-monitor|probe-42/i);
+    assert.doesNotMatch(JSON.stringify(answer.body), /standby|retired|checkout-monitor|probe-42|probe-57/i);
+    assert.ok(!JSON.stringify(answer.body).includes(source.id));
   }
   assert.deepEqual(await inventory(j), before, 'lookups leave intake, publication and notification work unchanged');
   const { groupId, name, description, note } = other;
   const visibility = internal => j.json('/api/app/components/' + other.id, 'PUT', { groupId, name, description, note, internal });
+  const checkResources = async (component, expected) => {
+    for (const resource of ['feed.atom', 'feed.rss', 'badge.svg', 'uptime.svg']) {
+      const response = await j.publicResponse(`/components/${component.id.toLowerCase()}/${resource}`);
+      assert.equal(response.status, expected, resource);
+      await response.body?.cancel();
+    }
+  };
+  await j.visible('/', other.name);
+  await checkResources(other, 200);
   await visibility(true);
-  const hidden = await client.tool(monitorTool, { component_id: other.id }, read);
-  assert.equal(errorCode(hidden), 'component_not_found');
-  assert.equal(hidden.result?.structuredContent, undefined);
-  assert.ok(!JSON.stringify(hidden.body).includes(source.id));
-  await visibility(false);
+  await eventually(() => j.publicText('/api/public/v1/components'),
+    body => body.includes(quiet.id) && !body.includes(other.id), 'updated public component snapshot');
+  const hiddenBefore = await inventory(j);
+  assert.deepEqual(await lookup(other.id), [{ source_id: source.id, monitor_id: checkout.name }]);
+  for (const component of [other, conditional]) {
+    await checkResources(component, 404);
+    for (const kind of ['incidents', 'maintenance']) {
+      const history = await client.tool(`lamp.${kind}.list`, { window: { ...window, component_id: component.id } }, read);
+      const result = history.result.structuredContent;
+      assert.deepEqual([result[kind], result.next_cursor, result.coverage.current_component_state], [[], null, null]);
+      assert.match(result.coverage.history_limit, /Public history unavailable/);
+    }
+  }
+  assert.deepEqual(await inventory(j), hiddenBefore, 'private reads leave publication and notification work unchanged');
+  for (const path of ['/', '/history', '/api/public/status', '/api/public/v1/components', '/feed.atom', '/widget.js']) {
+    const body = await j.publicText(path);
+    for (const value of [other.name, other.id, conditional.name, conditional.id, source.id, 'probe-57']) {
+      assert.ok(!body.includes(value), `private data excluded from ${path}`);
+    }
+  }
+  assert.equal(JSON.parse(await j.publicText('/api/public/status')).overall, 'Operational');
   assert.deepEqual(await j.json('/api/app/intake/sources/' + source.id, 'DELETE'), { erased: true });
   assert.deepEqual(await lookup(other.id), [], 'removing the source removes its mappings');
+  assert.deepEqual(await lookup(conditional.id), []);
+  assert.deepEqual(await lookup(checkout.id), [{ source_id: firstSourceId, monitor_id: 'checkout-monitor' }]);
+  await visibility(false);
 }

@@ -2,14 +2,22 @@
 // payloads or monitor names to answer a question about configured IDs.
 const uptime = "COALESCE(vendor_preset,responder_preset,uptime_preset,grouped_preset,preset)='uptime'";
 
+type Mapping = { source_id: string; monitor_id: string };
+
 export async function configuredUptimeMonitors(db: D1Database, componentId: string) {
-  const rows = await db.prepare(`SELECT s.id AS source_id, json_extract(m.value, '$.monitorId') AS monitor_id
-    FROM alert_sources s, json_each(s.monitor_mappings_json) m
-    WHERE ${uptime}
-      AND m.type='object' AND json_extract(m.value, '$.componentId')=?
-      AND json_type(m.value, '$.monitorId')='text' AND length(monitor_id) BETWEEN 1 AND 200
-    ORDER BY source_id, monitor_id`).bind(componentId).all<{ source_id: string; monitor_id: string }>();
-  return rows.results;
+  // Read the destination and its picks together. An unmapped component has
+  // one null row, while a deleted destination has none, even with stale picks.
+  const rows = await db.prepare(`WITH picks AS (
+      SELECT s.id AS source_id, json_extract(m.value, '$.monitorId') AS monitor_id
+      FROM alert_sources s, json_each(s.monitor_mappings_json) m
+      WHERE ${uptime}
+        AND m.type='object' AND json_extract(m.value, '$.componentId')=?1
+        AND json_type(m.value, '$.monitorId')='text' AND length(monitor_id) BETWEEN 1 AND 200
+    )
+    SELECT source_id, monitor_id FROM components LEFT JOIN picks ON true
+    WHERE components.id=?1 ORDER BY source_id, monitor_id`)
+    .bind(componentId).all<Mapping | { source_id: null; monitor_id: null }>();
+  return rows.results.length ? rows.results.filter(row => row.source_id !== null) : null;
 }
 
 export interface MappingSource {
