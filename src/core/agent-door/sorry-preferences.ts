@@ -23,7 +23,7 @@ export const reconcileScope = "lamp:sorry-reconcile";
 const limit = z.int().min(1).max(sorryLimits.maxRecords).optional();
 export const reconcileRequest = batchInput.extend({ max_records: limit });
 export const stageRequest = stageInput.extend({ max_records: limit, max_staged: limit });
-export const reviewInput = z.strictObject({ upload_id: z.uuid() });
+export const reviewInput = z.strictObject({ upload_id: z.uuid(), max_records: limit });
 const counts = originalSchema.pick({
   source: true, inactive: true, suppressed: true, unresolved: true, duplicate: true,
   unsupported: true, all: true, selected: true, reasons: true,
@@ -79,10 +79,13 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
   const sensitive = (measure: number) => ({ class: "sensitive" as const, facts: { kind: "inactive email preferences", measure } });
   const target = (id: string) => ({ kind: "sorry-preferences", id });
   const optedIn = { sql: "(SELECT enabled FROM ik_door_settings ORDER BY rowid LIMIT 1)=1" };
+  function reviewRequest(args: Record<string, unknown>, ctx: ToolContext) {
+    const { upload_id, max_records } = readInput(reviewInput, args);
+    return { upload_id, limits: { ...manager(ctx), context: ctx, records: max_records ?? sorryLimits.maxRecords } };
+  }
   async function savedReview(args: Record<string, unknown>, ctx: ToolContext) {
-    const { consent, client } = manager(ctx);
-    const { upload_id } = readInput(reviewInput, args);
-    const saved = await batches.pendingReview(ctx.operationId, upload_id, ctx.person.id, consent, client);
+    const { upload_id, limits } = reviewRequest(args, ctx);
+    const saved = await batches.pendingReview(upload_id, limits);
     return saved && aggregate(saved);
   }
   return [{
@@ -106,28 +109,33 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     },
   }, {
     name: reviewName, title: "Review inactive Sorry preferences",
-    description: "Review one private Sorry upload for inactive staging. Supply only upload_id and a fresh UUID idempotency_key. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship.",
+    description: "Review one private Sorry upload for inactive staging. Supply upload_id and a fresh UUID idempotency_key. Optional max_records reserves 1 to 5000 source subscribers (default 5000). Larger batches are refused in full. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship.",
     scope: reviewScope, readOnly: false, classes: ["standard", "sensitive"], clauses,
     inputSchema: schema(reviewInput), outputSchema: z.toJSONSchema(reviewOutput),
     async classify(args, ctx, completed) {
-      manager(ctx);
-      readInput(reviewInput, args);
+      const { limits } = reviewRequest(args, ctx);
       if (!await door.allowed(optedIn)) throw new ToolRefusal("native_permission_required");
+      // The first catalogue's request digest covers arguments and client, but
+      // a pending approval must also stay with the original consent.
+      if (!await batches.sameReviewConsent(ctx.agent.id, ctx.idempotencyKey, limits.consent)) {
+        throw new ToolRefusal("preference_batch_unavailable");
+      }
       if (completed && !await privateResult(() => savedReview(args, ctx))) throw new ToolRefusal("preference_batch_unavailable");
-      // Reserve the full reader bound without opening a file before policy.
-      return [{ class: "standard", facts: { measure: 1 } }, sensitive(sorryLimits.maxRecords)];
+      return [{ class: "standard", facts: { measure: 1 } }, sensitive(limits.records)];
     },
     summary(args) {
-      return { target: { id: readInput(reviewInput, args).upload_id },
-        items: ["Review one private upload for inactive preferences. No staging, publication or delivery."] };
+      const { upload_id, max_records } = readInput(reviewInput, args);
+      const items = ["Review one private upload for inactive preferences. No staging, publication or delivery."];
+      if (max_records !== undefined) items.push(`Reserve up to ${max_records} source subscriber records. Refuse the entire batch above this limit.`);
+      return { target: { id: upload_id }, items };
     },
     async run(args, ctx) {
-      const { upload_id } = readInput(reviewInput, args);
+      const { upload_id, limits } = reviewRequest(args, ctx);
       const guard = authority(ctx, installation);
       const enabled = { ...guard, sql: `(${guard.sql}) AND ${optedIn.sql}` };
       if (!await door.allowed(enabled)) throw new ToolRefusal("native_permission_required");
       try {
-        const result = await batches.review(await door.key(bindings), upload_id, enabled, { id: ctx.operationId, client: manager(ctx).client });
+        const result = await batches.review(await door.key(bindings), upload_id, enabled, limits);
         return { result: aggregate(result) };
       } catch {
         const result = await privateResult(() => savedReview(args, ctx));

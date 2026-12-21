@@ -721,6 +721,10 @@ does not want that door enabled, use the native procedure below.
    Alternatively keep the entire review native as described below.
 5. Give the agent only the final upload UUID. Follow the
    [scoped review instructions](agents.md#preserve-sorry-preferences).
+   If the review tool advertises `max_records`, the client can reserve a
+   fixed ceiling of 1 to 5,000 source subscribers within its authorized
+   budget. Omitting it reserves 5,000. Keep this setting independent of the
+   files. A hold reveals no count. An oversized review saves no batch.
    Inspect the counts and exclusion reasons before deciding whether to
    stage. A review creates a private batch record. Unsafe originals and
    reuploads of erased rows are withdrawn as in native review. No public
@@ -729,7 +733,9 @@ does not want that door enabled, use the native procedure below.
 For removal, revoke the review consent and stop issuing upload grants.
 Turn off Business imports if no other import needs it. This also prevents
 new delegated reviews. Revoke stage and reconciliation separately. Reverse
-staged preferences with native undo below. To roll back this update, pause
+staged preferences with native undo below. Before rolling back, finish or
+cancel pending approvals and stop sending `max_records` on review to older
+Workers. Check that the default reservation fits before resuming. Pause
 writes and scheduled work and restore the prior Worker on the same stores.
 Keep custody, policy, revocations and audit intact.
 

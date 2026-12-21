@@ -33,11 +33,13 @@ Keep files and subscriber details out of MCP, approvals, history and logs.
 
 * With `lamp:sorry-review`, call `lamp.subscribers.review_sorry_inactive`
   with the completed `upload_id` and a fresh UUID `idempotency_key`.
+  Optionally set `max_records` to a fixed whole number from 1 to 5,000.
   Keep Business imports enabled through review. Standard and sensitive
   policy apply. If held, a person must approve. Retry unchanged with the
-  same agent, sponsor and consent. Check `original` for source, inactive,
-  all-component, selected, suppressed, duplicate, unsupported and unresolved
-  counts and reasons. Keep `batch_id` and `reviewed_fingerprint` together.
+  same agent, sponsor, client, consent and ceiling. Check `original` for
+  source, inactive, all-component, selected, suppressed, duplicate,
+  unsupported and unresolved counts and reasons.
+  Keep `batch_id` and `reviewed_fingerprint` together.
   Staging requires separate authorization within 30 minutes of review.
   Retry never renews this window. If evidence changes, stop and review again.
 * With `lamp:sorry-stage`, call `lamp.subscribers.stage_sorry_inactive`
@@ -60,22 +62,30 @@ issuer and disable Business imports to close it.
 
 ### Policy limits on existing installations
 
-Policy now sees reservations even for a missing batch. Previously a held
-decision could reveal the actual size. Review reserves one standard item
-and 5,000 sensitive records. Stage reserves 5,000 of each by default.
-Reconciliation reserves 5,000 sensitive records by default. Check both
-per-call and remaining daily limits. A smaller allowance can now cause
-a hold or refusal on an unchanged call, even for a small batch.
+Review reserves one standard item. Review, stage and reconciliation each
+reserve 5,000 sensitive records by default. The standard reservation for
+stage matches its `max_records` ceiling unless you set `max_staged`.
+Check both the per-call limit and remaining daily allowance before each
+step. A hold or refusal reveals no actual count, even for missing input.
 
-Keep existing scopes and policy. For a standing limit of 100 records,
-configure the client to pass `max_records: 100` with stage or reconciliation.
-Stage can also specify `max_staged` for a smaller standard allowance
-(defaults to the record limit). Use fixed ceilings from 1 to 5,000, never
-derive them from private counts. Lamp refuses an oversized batch without
-partial staging or reporting. Keep the same limits on retries and on
-approval resume. Allow for the full reservation on each successful call.
-If policy does not cover delegated review, use native review. Finish or
-cancel outstanding approvals before updating because their facts can change.
+On an existing installation, check that the review tool in `tools/list`
+offers `max_records`. Keep the same grants and policy. For example, with
+100 sensitive records available today, a client configured to reserve 40
+can pass `max_records: 40` for review. A successful review uses all 40
+even if fewer rows qualify, leaving 60 for later calls. Stage and
+reconciliation need their own budget. Retry still requires current policy
+to admit the reservation. Recovering the same review spends nothing extra.
+
+Choose a fixed ceiling from 1 to 5,000 for each step independently of
+private counts. Every source subscriber counts, including duplicates and
+exclusions. A larger reservation cannot bypass a stricter small-batch rule.
+If the upload exceeds the ceiling, Lamp refuses the whole review without
+changing the upload or spending the reservation. There is no partial
+review, staging or report. A refusal tells you neither the size nor whether
+the upload exists. Do not probe with different limits. If the policy
+revision changes, seek fresh authorization for a new review. If policy
+does not cover delegated review, ask a manager to review privately.
+Finish or cancel outstanding approvals before updating.
 
 None of these tools uploads files, applies public history,
 activates a subscription or sends a message.
@@ -333,5 +343,5 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.subscribers.counts` — Read aggregate counts by channel and subscription state. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.preflight_sorry_inactive` — Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required. Scope `lamp:sorry-preflight`. Policy classes sensitive.
 - `lamp.subscribers.reconcile_sorry_inactive` — Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required. Scope `lamp:sorry-reconcile`. Policy classes sensitive.
-- `lamp.subscribers.review_sorry_inactive` — Review one private Sorry upload for inactive staging. Supply only upload_id and a fresh UUID idempotency_key. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship. Scope `lamp:sorry-review`. Policy classes standard, sensitive.
+- `lamp.subscribers.review_sorry_inactive` — Review one private Sorry upload for inactive staging. Supply upload_id and a fresh UUID idempotency_key. Optional max_records reserves 1 to 5000 source subscribers (default 5000). Larger batches are refused in full. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship. Scope `lamp:sorry-review`. Policy classes standard, sensitive.
 - `lamp.subscribers.stage_sorry_inactive` — Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the subscriber-only review. Retry with the original idempotency_key. Scope `lamp:sorry-stage`. Policy classes standard, sensitive.

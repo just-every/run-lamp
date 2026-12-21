@@ -280,6 +280,8 @@ async function secondCatalogue() {
     const receipt = await j.json('/api/rer/agent-policy', 'POST', { policy });
     assert.equal(receipt.door.effects.catalogue, catalogue);
     assert.ok(!receipt.door.effects.surfaces.includes(name));
+    const review = 'lamp.subscribers.review_sorry_inactive';
+    assert.ok(!receipt.door.effects.surfaces.includes(review));
     await client.reopen();
     const current = { token: await accessToken(client, { scope, seed: 'lamp',
       policy: { catalogue, installation_id: installationId, seq: 2, revision: 2, document_sha256 } }) };
@@ -287,6 +289,11 @@ async function secondCatalogue() {
       assert.deepEqual((await client.mcp('tools/list', {}, grant)).result.tools, []);
       refused(await client.tool(name, {}, grant), 'effect_principal_unavailable');
     }
+    const reviewGrant = { token: await accessToken(client, { scope: 'lamp:sorry-review', seed: 'lamp',
+      policy: { catalogue, installation_id: installationId, seq: 2, revision: 2, document_sha256 } }) };
+    assert.deepEqual((await client.mcp('tools/list', {}, reviewGrant)).result.tools, []);
+    refused(await client.tool(review, { upload_id: randomUUID(), idempotency_key: randomUUID(), max_records: 100 },
+      reviewGrant), 'effect_principal_unavailable');
     await silent();
   } finally { await close(); }
 }

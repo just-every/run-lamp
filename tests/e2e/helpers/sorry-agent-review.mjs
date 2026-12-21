@@ -120,10 +120,20 @@ async function refusals(j, client, input, auth, ref) {
     j.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,'Manager','admin','active',?)").bind(admin, email, Date.now()),
     j.db.prepare("INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,0,'active',?,'admin')").bind(email, admin, sub),
   ]);
-  const manager = { token: await accessToken({ ...client, person: { sub, email }, agentId: randomUUID(), consent: randomUUID() }, { scope }) };
-  const adminArgs = { ...ref, idempotency_key: randomUUID() };
+  const agentId = randomUUID();
+  const manager = { token: await accessToken({ ...client, person: { sub, email }, agentId, consent: randomUUID() }, { scope }) };
+  const daily = autonomousPolicy();
+  daily.rules.push({ id: 'private', class: 'sensitive', do: 'blocked' },
+    { id: 'manager', class: 'sensitive', seed: 'lamp', agent: agentId, max_per_day: 100, do: 'autonomous' });
+  await client.adopt(daily);
+  assert.equal(errorCode(await request(ref.upload_id, manager)), 'policy_blocked');
+  const adminArgs = { ...ref, max_records: 100, idempotency_key: randomUUID() };
   const approved = await client.tool(name, adminArgs, manager);
+  assert.equal(approved.result.isError, false, errorCode(approved));
   assert.equal(approved.result.structuredContent.original.inactive, 27);
+  assert.deepEqual(approved.decision.classes.map(c => c.facts.measure), [1, 100]);
+  const spent = await client.tool(name, { ...adminArgs, max_records: 1, idempotency_key: randomUUID() }, manager);
+  assert.equal(errorCode(spent), 'policy_blocked');
   const hold = autonomousPolicy();
   hold.rules.push({ id: 'review', class: 'sensitive', do: 'approval', approver: ['role:owner'], wait: 'PT1H' });
   await client.adopt(hold);
@@ -141,7 +151,7 @@ async function refusals(j, client, input, auth, ref) {
 }
 
 async function recovery(j, client, auth, ref) {
-  const args = { ...ref, idempotency_key: randomUUID() };
+  const args = { ...ref, max_records: 40, idempotency_key: randomUUID() };
   const call = () => client.tool(name, args, auth);
   await j.db.prepare(`CREATE TRIGGER lose_review BEFORE UPDATE OF outcome ON agent_door_calls
     WHEN NEW.state='done' BEGIN SELECT RAISE(IGNORE); END`).run();
@@ -165,6 +175,122 @@ async function recovery(j, client, auth, ref) {
   assert.equal(errorCode(expired), 'preference_batch_unavailable');
 }
 
+async function reviewBudget(j, client, auth, ref, count) {
+  const args = max_records => ({ ...ref, max_records, idempotency_key: randomUUID() });
+  const call = (body, options = auth) => client.tool(name, body, options);
+  const usage = async () => (await j.db.prepare(`SELECT json_extract(value,'$.facts.measure') AS records
+    FROM agent_door_usage, json_each(classes) WHERE json_extract(value,'$.class')='sensitive'
+    ORDER BY agent_door_usage.rowid`).all()).results.map(row => row.records);
+  const custody = () => j.db.prepare(`SELECT bundle_sha256, total_chunks, total_bytes,
+    (SELECT count(*) FROM ik_door_chunks WHERE upload_id=?) AS chunks FROM ik_door_uploads WHERE id=?`)
+    .bind(ref.upload_id, ref.upload_id).first();
+  const before = await custody();
+  const policy = autonomousPolicy();
+  policy.rules.push({ id: 'private', class: 'sensitive', do: 'blocked' },
+    { id: 'daily', class: 'sensitive', seed: 'lamp', max_per_day: 100, do: 'autonomous' },
+    { id: 'one', class: 'standard', max: 1, do: 'autonomous' },
+    { id: 'more', class: 'standard', do: 'blocked' });
+  await client.adopt(policy);
+  for (const limit of [undefined, 5000, 101]) {
+    const denied = await call(args(limit));
+    assert.equal(errorCode(denied), 'policy_blocked');
+    assert.deepEqual(denied.decision.classes.map(c => c.facts.measure), [1, limit ?? 5000]);
+    withheld(denied.body);
+  }
+  // All 40 source rows count, including the 13 that cannot be staged.
+  for (const limit of [1, 39]) {
+    const excess = await call(args(limit));
+    assert.equal(errorCode(excess), 'preference_batch_unavailable');
+    withheld(excess.body);
+  }
+  const strict = autonomousPolicy();
+  strict.rules.push({ id: 'small', class: 'sensitive', max: 40, do: 'blocked' });
+  await client.adopt(strict);
+  for (const limit of [undefined, 100]) {
+    const restricted = await call(args(limit));
+    assert.equal(errorCode(restricted), 'preference_batch_unavailable');
+    withheld(restricted.body);
+  }
+  assert.equal(await count(), 0);
+  assert.deepEqual(await usage(), []);
+  assert.deepEqual(await custody(), before);
+
+  const hold = structuredClone(policy);
+  Object.assign(hold.rules.find(r => r.id === 'daily'), { do: 'approval', approver: ['sponsor'], wait: 'PT1H' });
+  await client.adopt(hold);
+  const exact = args(40);
+  const held = await call(exact);
+  const missing = await call({ ...args(40), upload_id: randomUUID() });
+  const excess = await call(args(39));
+  const competing = await call(args(61));
+  assert.equal(competing.result.resultType, 'input_required');
+  withheld(competing.body);
+  for (const pending of [held, missing, excess]) {
+    assert.equal(pending.result.resultType, 'input_required');
+    withheld(pending.body);
+    const view = await client.personJson('/agents/api/approvals/' + pending.result._meta[APPROVAL].id);
+    withheld(view);
+    const limit = pending === excess ? 39 : 40;
+    assert.deepEqual(view.approval.classes.map(c => c.facts.measure), [1, limit]);
+    assert.ok(view.approval.summary.items.some(item => item.includes(String(limit))));
+  }
+  assert.deepEqual(held.decision.classes, missing.decision.classes);
+  const changed = async () => {
+    for (const patch of [{ max_records: 41 }, { max_records: undefined }, { upload_id: randomUUID() }]) {
+      const answer = await call({ ...exact, ...patch });
+      assert.equal(errorCode(answer), 'idempotency_conflict');
+      withheld(answer.body);
+    }
+    const other = await call(exact, { token: await accessToken(client, { scope, consent: randomUUID() }) });
+    assert.equal(errorCode(other), 'preference_batch_unavailable');
+    withheld(other.body);
+  };
+  await changed();
+  const refused = await client.decideApproval(excess);
+  assert.equal(refused.body.approval.state, 'refused');
+  withheld(refused.body);
+  assert.deepEqual(await usage(), []);
+  assert.equal(await count(), 0);
+  assert.deepEqual(await custody(), before);
+
+  // Lose the approval acknowledgement after the native review commits.
+  await j.db.prepare(`CREATE TRIGGER lose_approval BEFORE UPDATE OF result ON agent_door_approvals
+    WHEN NEW.state='executed' BEGIN SELECT RAISE(IGNORE); END`).run();
+  assert.equal((await client.decideApproval(held)).body.approval.state, 'pending');
+  await j.db.prepare('DROP TRIGGER lose_approval').run();
+  assert.equal(await count(), 1);
+  assert.deepEqual(await usage(), [40]);
+  await client.reopen();
+  await changed();
+  const recovered = await call(exact);
+  assert.equal(recovered.result.isError, false, errorCode(recovered));
+  const result = recovered.result.structuredContent;
+  assert.equal(result.original.source, 40);
+  assert.equal(result.original.inactive, 27);
+  assert.equal(result.batch_id, held.decision.id);
+  assert.deepEqual((await call(exact)).result.structuredContent, result);
+  assert.equal((await client.decideApproval(held)).body.approval.state, 'executed');
+  await changed();
+  assert.equal(await count(), 1);
+  assert.deepEqual(await usage(), [40]);
+  assert.equal(errorCode(await call(args(61))), 'policy_blocked');
+  const overBudget = await client.decideApproval(competing);
+  assert.equal(overBudget.body.approval.state, 'refused');
+  const { code, ...display } = overBudget.body.approval;
+  assert.equal(code, 'approval_evidence_changed');
+  withheld({ ...overBudget.body, approval: display });
+  assert.equal(await count(), 1);
+  assert.deepEqual(await usage(), [40]);
+  await client.adopt(policy);
+  assert.equal(errorCode(await call(exact)), 'preference_batch_unavailable');
+  const remaining = await call(args(60));
+  assert.deepEqual(remaining.result.structuredContent.original, result.original);
+  assert.equal(errorCode(await call(args(1))), 'policy_blocked');
+  assert.deepEqual(await usage(), [40, 60]);
+  assert.equal(await count(), 2);
+  assert.deepEqual(await custody(), before);
+}
+
 export async function agentReview() {
   const { j, move, send, silent, close } = await preferenceFixture();
   try {
@@ -186,7 +312,7 @@ export async function agentReview() {
     assert.deepEqual(tools.map(t => t.name), [name]);
     assert.equal(tools[0].annotations.readOnlyHint, false);
     assert.equal(tools[0].description, client.surface.tools.find(t => t.name === name).description);
-    assert.deepEqual(Object.keys(tools[0].inputSchema.properties).sort(), ['idempotency_key', 'upload_id']);
+    assert.deepEqual(Object.keys(tools[0].inputSchema.properties).sort(), ['idempotency_key', 'max_records', 'upload_id']);
     const ref = await transfer(j, client, input, auth.token);
     const args = { ...ref, idempotency_key: randomUUID() };
     const call = (options = auth, body = args) => client.tool(name, body, options);
@@ -196,8 +322,10 @@ export async function agentReview() {
     assert.equal((await call(prior)).status, 403);
     assert.equal((await call({ token: await accessToken(client, { scope, consent: '' }) })).status, 401);
     for (const other of [stage, reconcile]) assert.equal((await client.tool(other, {}, auth)).status, 403);
+    const invalid = [0, -1, 5001, 1.5, '40', 'unexpected-input', null, true, {}, []].map(max_records => ({ max_records }));
     for (const version of ['2026-07-28', '2025-06-18']) {
-      for (const bad of [{ files: [] }, { subscriberMode: 'live' }, { idempotency_key: 'unexpected-input' }, { upload_id: 'unexpected-input' }]) {
+      for (const bad of [...invalid, { max_staged: 1 }, { files: [] }, { subscriberMode: 'live' },
+        { idempotency_key: 'unexpected-input' }, { upload_id: 'unexpected-input' }]) {
         const answer = await call({ ...auth, version }, { ...args, ...bad });
         assert.ok(answer.result.isError);
         withheld(answer.body);
@@ -215,6 +343,7 @@ export async function agentReview() {
     blocked.rules.push({ id: 'refuse', class: 'sensitive', do: 'blocked' });
     await client.adopt(blocked);
     assert.equal(errorCode(await call()), 'policy_blocked');
+    await reviewBudget(j, client, auth, ref, count);
     await client.adopt(heldPolicy());
     const held = await call();
     const unknown = await call(auth, { upload_id: randomUUID(), idempotency_key: randomUUID() });
@@ -225,7 +354,7 @@ export async function agentReview() {
       withheld(view);
     }
     assert.deepEqual(held.decision.classes, unknown.decision.classes);
-    assert.equal(await count(), 0);
+    assert.equal(await count(), 2);
     await client.reopen();
     assert.equal((await client.decideApproval(held)).body.approval.state, 'executed');
     const accepted = await call();
@@ -239,7 +368,7 @@ export async function agentReview() {
       [40, 27, 5, 5, 2, 1]);
     assert.equal(original.selections, undefined);
     assert.deepEqual((await call()).result.structuredContent, result);
-    assert.equal(await count(), 1);
+    assert.equal(await count(), 3);
     assert.equal((await selected(j)).length, 2);
     assert.deepEqual(await baseline(), before);
     await silent();
@@ -260,9 +389,9 @@ export async function agentReview() {
     assert.equal((await call()).status, 401);
     await client.adopt(autonomousPolicy());
     await recovery(j, client, auth, ref);
-    assert.equal(await count(), 2);
+    assert.equal(await count(), 4);
     await refusals(j, client, input, auth, ref);
-    assert.equal(await count(), 3, 'only the active admin review was added');
+    assert.equal(await count(), 5, 'only the active admin review was added');
     const write = { token: await accessToken(client, { scope: 'lamp:sorry-stage' }) };
     const read = { token: await accessToken(client, { scope: 'lamp:sorry-reconcile' }) };
     const second = { upload_id: await submit(j, client, input), idempotency_key: randomUUID() };
@@ -323,6 +452,10 @@ export async function agentReview() {
     assert.equal(errorCode(await call(auth, second)), 'preference_batch_unavailable');
     assert.equal(errorCode(await client.tool(stage, { ...unused, idempotency_key: randomUUID() }, write)), 'preference_batch_unavailable');
     const erased = await submit(j, client, input);
+    const small = await call(auth, { upload_id: erased, max_records: 39, idempotency_key: randomUUID() });
+    assert.equal(errorCode(small), 'preference_batch_unavailable');
+    withheld(small.body);
+    assert.ok(await j.db.prepare('SELECT 1 FROM ik_door_chunks WHERE upload_id=?').bind(erased).first());
     assert.equal(errorCode(await call(auth, { upload_id: erased, idempotency_key: randomUUID() })), 'preference_batch_unavailable');
     assert.equal(await j.db.prepare('SELECT 1 FROM ik_door_chunks WHERE upload_id=?').bind(erased).first(), null);
     const undo = await send('preferences-undo', review);

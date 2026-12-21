@@ -332,7 +332,7 @@
         "MOVE-013",
         "AGENT-008"
       ],
-      "description": "Review one private Sorry upload for inactive staging. Supply only upload_id and a fresh UUID idempotency_key. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship."
+      "description": "Review one private Sorry upload for inactive staging. Supply upload_id and a fresh UUID idempotency_key. Optional max_records reserves 1 to 5000 source subscribers (default 5000). Larger batches are refused in full. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship."
     },
     {
       "name": "lamp.subscribers.stage_sorry_inactive",
