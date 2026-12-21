@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4fb09c6fa7a906164121ccbc08f470f7b4da1c62d9f6d13f5264a67c810996ed",
+      "sha256": "1b30a46fa7b99132508e6bd9c262583bb88c2af5151e5c4c789255a069e8225b",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "01fe0592d3eda86030a8e52247291065293c15f3e1fac1ecb17f38d4e9ad103f",
+      "sha256": "4c34eb0cd34c149efc54df7a77bf3f995cdc728e389144e2c5a952bff8f53bc8",
       "executable": false
     },
     "docs/agents.md": {
@@ -3320,7 +3320,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "822683f01ec432daa4780a4c373ee267aaf20d09b52ad8ef0bb2b1d5750dc88d",
+      "sha256": "67ceb463146226c0d23af86ceaca7e618e938c0f66e1dd04d42f63d06fdeb48c",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3461,6 +3461,14 @@
     },
     "release-history/1.11.106.json": {
       "sha256": "b5d5160a9cff014ea053f878fc37db86b31a8f9320a5fd4c7d7d021dd6c3dc3d",
+      "executable": false
+    },
+    "release-history/1.11.107.CONTRACT.md": {
+      "sha256": "87e1c4e31b908a6066ad9f38d72fabf38f0385125ece0b8d8c199e613baa5d1f",
+      "executable": false
+    },
+    "release-history/1.11.107.json": {
+      "sha256": "df75215ea580891c35504b4738ae03b4b0f8a62c9a5203a991db4270ddb173ac",
       "executable": false
     },
     "release-history/1.11.11.CONTRACT.md": {
@@ -4312,11 +4320,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "df75215ea580891c35504b4738ae03b4b0f8a62c9a5203a991db4270ddb173ac",
+      "sha256": "8e94104b7e0ee4e96a3b69db31e275938599070275f0a87e63c41c565a3ea510",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "bd8ac9bce6c08e8ec305cc5b60ec9384656a6bb13204baf3ab5c7dc34420d1bc",
+      "sha256": "e1897908bcb1ce37f34ca477ef5d3964d124f2c1a2cc2732e8f15ccaf2e3e2c9",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5548,7 +5556,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "866c3bb13e55317269afb48586639626af3fe801c123f4eac252e58f890e5f25",
+      "sha256": "ec1b6a214e2101807b818e9d1564ad615e741ba11ea656e0eee44cc9ac84f03a",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -8805,6 +8813,10 @@
     },
     "src/core/features/traffic-alerts/surfaces.ts": {
       "sha256": "fde5b95a67e691d3097736441d339775871583a0a2044e27adb8a3d726b8b1c2",
+      "executable": false
+    },
+    "src/core/features/traffic-alerts/visitor.ts": {
+      "sha256": "4aa799f6f718ff5b48f10a7c1865c1c60ea33450bb585f4ebcf87743a99ba0d9",
       "executable": false
     },
     "src/core/features/website/existing-page.ts": {
