@@ -196,16 +196,26 @@ export async function trafficAlertsFlow(t) {
         cursor = page.truncated ? page.cursor : undefined;
       } while (cursor);
       await noDatabase.clock(target + 10 * MINUTE);
+      // A tool-health GET that names itself exactly is answered but not counted; a near match is a visit.
+      for (const agent of ['Run Edit Run tool health', 'Run Edit Run tool health/1.0']) {
+        const response = await noDatabase.runtime.dispatchFetch(`${noDatabase.publicOrigin}/`, { headers: { 'User-Agent': agent } });
+        assert.equal(response.status, 200, `${agent} is answered`);
+        await response.text();
+      }
       for (const path of ['/', '/feed.atom', '/widget.js']) {
         const response = await noDatabase.runtime.dispatchFetch(`${noDatabase.publicOrigin}${path}`);
         assert.equal(response.status, 200, `${path} serves with no database binding`);
         await response.text();
       }
-      await eventually(async () => {
+      const pageCount = async () => {
         const values = await noDatabase.env.SNAPSHOTS.list({ prefix: keyAt('page', target + 10 * MINUTE) });
         const stored = (await Promise.all(values.objects.map(async value => (await noDatabase.env.SNAPSHOTS.get(value.key)).json()))).flat();
         return stored.filter(row => row.minute === Math.floor((target + 10 * MINUTE) / MINUTE)).reduce((sum, row) => sum + row.count, 0);
-      }, count => count === 1, 'aggregate recording also works with no database binding');
+      };
+      await eventually(pageCount, count => count === 2, 'aggregate recording also works with no database binding');
+      // Paced counter writes land within 1.1 s of each other; a counted health check would show up by now.
+      await new Promise(resolve => setTimeout(resolve, 2_500));
+      assert.equal(await pageCount(), 2, 'the exact tool-health GET adds no count; the near match and the visit do');
     } finally { await noDatabase.close(); }
 
     await configure(3);

@@ -4,6 +4,7 @@ import { SORRY_MOVED_KEY } from "./import-aliases";
 import type { Context, Hono } from "hono";
 
 import { createTrafficStorage } from "../traffic-alerts/storage";
+import { countsAsVisit } from "../traffic-alerts/visitor";
 import type { TrafficSurface } from "../traffic-alerts/surfaces";
 import type { AppEnv } from "../../app/types";
 import { installedSignIn } from "./installed-signin";
@@ -182,7 +183,7 @@ export function snapshotArtifactRoute(
     // query, cookie, address or user agent. Counting cannot delay public bytes.
     const key = artifact(context);
     const surface: TrafficSurface = key === 'page.html' ? 'page' : key.startsWith('history/') || key === 'history.html' || key.startsWith('aliases/') ? 'history' : key.startsWith('incidents/') ? 'incident' : key.startsWith('maintenance/') || key === 'maintenance.ics' ? 'maintenance' : key.startsWith('feed.') || key.startsWith('history.') ? 'feed' : key === 'widget.js' || key === 'embed/script.js' ? 'widget' : key === 'status.json' ? 'status' : key.startsWith('assets/') ? 'asset' : key.startsWith('badge.') ? 'badge' : key.startsWith('components/') ? 'component' : 'public-api';
-    context.executionCtx.waitUntil(createTrafficStorage(context.env.SNAPSHOTS).increment(surface, Date.now()));
+    if (countsAsVisit(context.req.raw)) context.executionCtx.waitUntil(createTrafficStorage(context.env.SNAPSHOTS).increment(surface, Date.now()));
     const cache = await caches.open("lamp-public-snapshot-fallback").catch(() => null);
     const cacheUrl = new URL(context.req.url);
     cacheUrl.search = ""; // Public artifacts do not vary by query parameters.

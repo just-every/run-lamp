@@ -6,6 +6,7 @@ import { createSnapshotReader, runningReleaseIdentity } from "./reader";
 import { publicSnapshotObject } from "./publication-request-path";
 import { applyPublicHeaders, cacheResponse, noteWithdrawals, snapshotArtifactRoute } from "./routes";
 import { createTrafficStorage } from "../traffic-alerts/storage";
+import { countsAsVisit } from "../traffic-alerts/visitor";
 import { PRELAUNCH_ROBOTS_TAG } from "../prelaunch/policy";
 import { preparePublicSubscribeDocument, wantsNativeSubscribeForm } from "../subscribers/public-subscribe-markup";
 
@@ -40,7 +41,7 @@ export async function answerPublicArtifact(request: Request, bindings: AppBindin
     const published = await createSnapshotReader(createSnapshotBlobStore(bindings))
       .openPreparedHome(bucket, url, bindings.LAMP_APP_HOST, runningReleaseIdentity(bindings)).catch(() => null);
     if (published && !published.stale) {
-      execution.waitUntil(createTrafficStorage(bucket).increment("page", Date.now()));
+      if (countsAsVisit(request)) execution.waitUntil(createTrafficStorage(bucket).increment("page", Date.now()));
       const headers = new Headers({
         "Content-Type": published.contentType,
         "X-Lamp-Snapshot-Generated-At": published.generatedAt,

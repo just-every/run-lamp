@@ -2480,6 +2480,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 5. Repeated scheduled ticks and consecutive burst minutes create no extra alert or provider request.
 6. The same fresh burst during an unresolved incident sends no alert.
 7. Traffic alerts create no customer-facing incident or other public content.
+8. A plain GET whose user agent is exactly `Run Edit Run tool health` is a tool-health check, not a visit: it gets the same answer as any other read and increments no counter. A HEAD, any other or merely similar user agent, and every other request still count.
 
 #### HIST-009 — Traffic alert configuration
 

@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "87a2df9d9a6e1d1d353b218cb5a5437ee1cd8c15a976d888a0e3a4aa624ae664",
+      "sha256": "218fb7f2710e47fac328b34c063ccdd72a9878f89cd00c5ee1cb93455b3f356c",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "87e1c4e31b908a6066ad9f38d72fabf38f0385125ece0b8d8c199e613baa5d1f",
+      "sha256": "ec5ca44456f12227710a5eb551b46f90b546790d7289a14ff12fe1b6e01662d0",
       "executable": false
     },
     "DEMO.md": {
@@ -7680,7 +7680,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/home.ts": {
-      "sha256": "8a7fd518e5f9bec51092e1072beb90db97a2f5c2994d9e5737b8232e63cd66b6",
+      "sha256": "e2fba45408bfd247e5fe5fd255b888d3c78d9c2abc232832f9690005533a237f",
       "executable": false
     },
     "src/core/features/public-snapshot/icons.ts": {
@@ -7708,7 +7708,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/logo.ts": {
-      "sha256": "c91206f1eceb589dca8d9ffa967f15bb1cdb102c6418656876be433b2ae58b30",
+      "sha256": "060369c598c57a0203e398914632e3d1847095ce65f61ae5e22ce98ac08b2dbd",
       "executable": false
     },
     "src/core/features/public-snapshot/maintenance-calendar.ts": {
@@ -7816,7 +7816,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/routes.ts": {
-      "sha256": "f8797195f276a4280654752ba71e9440e6e456ba8638743610ef9d9140dd26f0",
+      "sha256": "f23cba44d9208edeca4dca2677b2f941b92a8d89f64a1723fdd0a768afcd1818",
       "executable": false
     },
     "src/core/features/public-snapshot/scoped-service.ts": {
@@ -10892,7 +10892,7 @@
       "executable": false
     },
     "tests/e2e/helpers/traffic-alerts-flow.mjs": {
-      "sha256": "8b1c8fdc5ff3afaf6f4036e6a2da9a3363f61a642bf28f59ca0bd1de8718914f",
+      "sha256": "89970210d9767225cdd30affe080590ea8bcc26eb92b2c22e1e0ca3e0d2f8ecf",
       "executable": false
     },
     "tests/e2e/helpers/traffic-alerts-runtime.mjs": {

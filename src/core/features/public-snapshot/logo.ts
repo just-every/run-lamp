@@ -3,6 +3,7 @@ import { createSnapshotBlobStore } from "../../platform/blobs/r2";
 import { PRELAUNCH_ROBOTS_TAG } from "../prelaunch/policy";
 import { wantsNativeSubscribeForm } from "../subscribers/public-subscribe-markup";
 import { publicAssetTrafficObject } from "./publication-request-path";
+import { countsAsVisit } from "../traffic-alerts/visitor";
 import { createSnapshotReader, PUBLIC_SNAPSHOT_RENDERER_VERSION } from "./reader";
 import { applyPublicHeaders, cacheResponse } from "./routes";
 
@@ -29,7 +30,7 @@ export async function answerPublishedLogo(request: Request, bindings: AppBinding
   if (!object) return null;
 
   // The paced R2 traffic counter can run longer than the image response.
-  execution.waitUntil(bindings.SNAPSHOT_CACHE.getByName(publicAssetTrafficObject).countPublicAssetRead(Date.now()));
+  if (countsAsVisit(request)) execution.waitUntil(bindings.SNAPSHOT_CACHE.getByName(publicAssetTrafficObject).countPublicAssetRead(Date.now()));
   const headers = new Headers({
     "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
     "Content-Disposition": "attachment",
