@@ -91,6 +91,12 @@ front; it returns `address_base`, and the Uptime address is `address_base`, a
 slash and that key. Lamp keeps only the key's hash. Uptime's
 `uptime.destinations.connect_lamp` then adds the address there.
 
+To [check one component’s Uptime routes](agents.md#which-uptime-monitors-are-mapped-to-checkout)
+before publication or degradation, use `lamp.alerts.uptime_monitors` with
+the component ID. This requires `lamp:read` and native read access to both
+components and alert sources. Keep each source ID with its monitor ID.
+The lookup shows current configuration only and leaves public status unchanged.
+
 Any operator who can read alert sources can delegate `lamp:read` to
 inventory one source privately with `lamp.alerts.list_uptime_mappings`.
 Give the agent the exact source ID. A publish-only client needs explicit

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { accessToken, autonomousPolicy } from '../../../modules/agent-door/conformance/crypto.mjs';
 import { APPROVAL, errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../../helpers/import-notifications.mjs';
+import { monitorTool } from './paired-monitors.mjs';
 import { openStatusJourney } from './status-journey.mjs';
 
 const list = 'lamp.alerts.list_uptime_mappings';
@@ -177,6 +178,21 @@ export async function inventoryMappings(t, pairBusiness) {
   const requests = outbound;
   const notifications = await undoNotificationInventory(j);
   const read = { token: await accessToken(reader, { scope: 'lamp:read' }) };
+  const lookup = access => client.tool(monitorTool, { component_id: componentId }, access);
+  const deniedLookup = async (access, expected) => {
+    const answer = await lookup(access);
+    if (typeof expected === 'number') assert.equal(answer.status, expected);
+    else assert.equal(errorCode(answer), expected);
+    assert.equal(answer.result?.structuredContent, undefined);
+    const wire = JSON.stringify(answer.body);
+    assert.ok(!wire.includes(source_id) && !wire.includes(other.id) && !/private-|other-only/i.test(wire));
+  };
+  const viewerMappings = content(await lookup(read)).mappings;
+  assert.deepEqual(viewerMappings, [
+    ...['private-first', 'private-last', 'private-second'].map(monitor_id => ({ source_id, monitor_id })),
+    { source_id: other.id, monitor_id: 'other-only' },
+  ]);
+  await deniedLookup({ token: await accessToken(client, { scope: 'lamp:publish' }) }, 'insufficient_scope');
   const call = args => client.tool(list, args, read);
   const first = await call({ source_id, limit: 2 });
   assert.equal(first.result?.isError, false, 'Viewer GET returned all three picks, MCP returned ' + errorCode(first));
@@ -242,6 +258,7 @@ export async function inventoryMappings(t, pairBusiness) {
     ...autonomousPolicy().rules, { class: 'standard', id: 'inventory', ...rule },
   ] });
   await policy({ do: 'blocked' });
+  await deniedLookup(read, 'policy_blocked');
   const blocked = await call({ source_id, cursor });
   assert.equal(errorCode(blocked), 'policy_blocked');
   assert.equal(blocked.result.structuredContent, undefined);
@@ -256,14 +273,20 @@ export async function inventoryMappings(t, pairBusiness) {
   assert.equal(errorCode(await client.tool(list, { source_id: other.id, cursor }, resume)), 'invalid_arguments');
 
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
+  await deniedLookup(ownerRead, 401);
   assert.equal((await client.tool(list, { source_id, cursor }, resume)).status, 401);
   assert.deepEqual(content(await call({ source_id, cursor })), content(second));
   await j.json(operatorPath + '/revoke-access', 'POST', {}, 204);
   assert.equal((await client.mcp('tools/list', {}, read)).status, 401);
+  await deniedLookup(read, 401);
   const lost = await call({ source_id, cursor });
   assert.equal(lost.status, 401);
   assert.ok(!JSON.stringify(lost.body).includes('private-last'));
   assert.deepEqual(await native(), before);
+  const activeRead = { token: await accessToken(client, { scope: 'lamp:read', consent: randomUUID() }) };
+  assert.deepEqual(content(await lookup(activeRead)).mappings, viewerMappings);
+  await client.stop();
+  await deniedLookup(activeRead, 401);
   const status = await j.publicText('/api/public/status');
   assert.ok(!status.includes(source_id) && !status.includes('private-first') && !status.includes(signingSecret));
   assert.equal(outbound, requests);

@@ -1,5 +1,14 @@
 # DIVERGENCE.md
 
+## Check Uptime routing before publication — 2026-12-21 08:02:58 UTC
+
+An operator preparing a service needs to check its explicit Uptime routes
+before making it public or waiting for a failure. Extend the public component
+lookup recorded below to every existing component ID under AGENT-008.
+Keep both native read permissions and company policy. A source can retain
+a deleted ID for cleanup, but that ID cannot answer a component lookup.
+COMP-005 and the public history rules still apply to every public view.
+
 ## Bounded private Sorry review — 2026-12-21 03:37:25 UTC
 
 For MOVE-013 and AGENT-008, a manager with a small daily allowance needs

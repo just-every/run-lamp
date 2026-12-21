@@ -1,15 +1,13 @@
-# Lamp 1.11.106
+# Lamp 1.11.107
 
-A manager can now set `max_records` when reviewing one saved private Sorry upload for inactive staging. Choose a fixed ceiling from 1 to 5,000 before opening the file. Every source subscriber counts, including duplicates and exclusions. If the upload exceeds the ceiling, Lamp leaves it intact without saving a batch or charging the review.
+An operator can now check a component’s Uptime routes while it is internal or healthy and shown only when degraded. With `lamp:read`, take an existing ID from `lamp.components.list` and pass it as `component_id` to `lamp.alerts.uptime_monitors`. The sponsor must have native read access to both components and alert sources. Company policy and Stop apply.
 
-Even when the review fills the daily allowance, repeating the exact request can return the original fingerprint after approval or a lost response. Lamp checks current authority, policy and evidence again. Collection neither spends again nor extends the 30-minute staging window.
+Keep each `source_id` with its `monitor_id`. An empty list means there is no explicit mapping for that component now. An unknown or deleted ID returns `component_not_found`, even if a source still lists it. The check leaves the public page, history and notifications unchanged. Mappings can be stale and cannot establish past routing, an observation, impact or delivery.
 
 ### Updating an existing installation
 
-Keep the same stores, bindings, migration history, grants, policy and rer 0.2.251. No migration or dependency change is needed. Finish or reject pending approvals before switching versions. Business imports must be enabled. A Business MCP token cannot upload files. See docs/moving-in.md for private upload custody.
-
-Check that the first catalogue offers `max_records` for review. Use a current owner or admin sponsor and separate review, stage and reconciliation consents. Omitting the ceiling reserves 5,000 sensitive records. Leave enough allowance to stage within the review window. See docs/agents.md for a worked budget.
+Keep rer 0.2.251, the frozen dependencies, bindings, stores, migration ledgers and existing grants. No new migration or scope is needed. Confirm the tool in the operator host’s signed Business catalogue with `tools/list`. See docs/agents.md for the request and evidence limits.
 
 ### Putting back
 
-Pause new requests and scheduled work. Finish or reject all pending approvals on the originating Worker, including reviews with an explicit 5,000 ceiling. Reconcile executing claims privately before switching. Pause writes and restore signed v1.11.105 on the same installation and stores. Preserve evidence, usage, claims, audit, revocations and erasures. Omit `max_records` only on new review calls and check the default fits. Use native batch undo separately to reverse unchanged staged preferences.
+Pause requests and scheduled work. Finish or reject pending approvals and reconcile executing claims on the current Worker. Pause writes and restore signed v1.11.106 on the same installation and stores. Retain mappings, history, private evidence, audit, usage, policy and revocations. The older lookup returns `component_not_found` for hidden components. Leave their visibility unchanged.

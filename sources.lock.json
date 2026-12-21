@@ -476,11 +476,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7f8652badd6f94575d93ee601ac16be25bfc782204538bc74484ff91260ce467",
+      "sha256": "87a2df9d9a6e1d1d353b218cb5a5437ee1cd8c15a976d888a0e3a4aa624ae664",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "5ec587f0501219b0eeb62e8e5c3281e642756b1c6ea6c86d4587256c147ce560",
+      "sha256": "447e6afcdd5cf9a56a966d69d4c553515ba2b23c6c81e030da761f6027030216",
       "executable": false
     },
     "AGENTS.md": {
@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "66511dd865d8a2bfb85d174f433c027566fb0e9963b993186180cb3efdcb70a3",
+      "sha256": "4fb09c6fa7a906164121ccbc08f470f7b4da1c62d9f6d13f5264a67c810996ed",
       "executable": false
     },
     "CLAUDE.md": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a762060d9847764dbbf50f808fe01926995d75d9eb0875e4232df5f12d83a8e6",
+      "sha256": "87e1c4e31b908a6066ad9f38d72fabf38f0385125ece0b8d8c199e613baa5d1f",
       "executable": false
     },
     "DEMO.md": {
@@ -548,15 +548,15 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "e03db80617bb42d15ad099888d996a851ce03ed70b5144d5eefb25e3348fdf22",
+      "sha256": "21a97e94466236a9f87558f0e4b9acca9eeffe2a9643eb175cb448f37c036d65",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "8d86d16f9e69a9a20c9b19fc9b5f3d0721380ec3ca292b9694f5c93181bdecbe",
+      "sha256": "01fe0592d3eda86030a8e52247291065293c15f3e1fac1ecb17f38d4e9ad103f",
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "95e5cc73aece6ba4cb2159362abf2ca933270bb984becbdaeadc302831953f66",
+      "sha256": "4317076d9997cf67eb99506f47a461d1dcc4977944e2971468955d6759c34328",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -564,7 +564,7 @@
       "executable": false
     },
     "docs/alerts-from-monitoring-tools.md": {
-      "sha256": "6858af83d38ad1f513b464cc5cc1519fabff0d366008d5584c982fb70ccc9978",
+      "sha256": "2d35f78301798cfbea28f996aa25fef09b436d13d41d8513be92d4dcdf3d715f",
       "executable": false
     },
     "docs/backups-and-recovery.md": {
@@ -3320,7 +3320,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9a95b5a179aef748d1297bb20f8feb64feff75b4fc94c621aa99af270e9cbd75",
+      "sha256": "822683f01ec432daa4780a4c373ee267aaf20d09b52ad8ef0bb2b1d5750dc88d",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3453,6 +3453,14 @@
     },
     "release-history/1.11.105.json": {
       "sha256": "33d3df30dcbdf6d5038abf9a278d09d89b30c785b6befdd5f86161d87045b084",
+      "executable": false
+    },
+    "release-history/1.11.106.CONTRACT.md": {
+      "sha256": "a762060d9847764dbbf50f808fe01926995d75d9eb0875e4232df5f12d83a8e6",
+      "executable": false
+    },
+    "release-history/1.11.106.json": {
+      "sha256": "b5d5160a9cff014ea053f878fc37db86b31a8f9320a5fd4c7d7d021dd6c3dc3d",
       "executable": false
     },
     "release-history/1.11.11.CONTRACT.md": {
@@ -4304,11 +4312,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b5d5160a9cff014ea053f878fc37db86b31a8f9320a5fd4c7d7d021dd6c3dc3d",
+      "sha256": "df75215ea580891c35504b4738ae03b4b0f8a62c9a5203a991db4270ddb173ac",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "67f4bf5193dd4db29be7346fce8ebe5a8a28071661a57e1632d4ef8a4a4e7556",
+      "sha256": "bd8ac9bce6c08e8ec305cc5b60ec9384656a6bb13204baf3ab5c7dc34420d1bc",
       "executable": false
     },
     "rer-packaging.json": {
@@ -4368,7 +4376,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "58a52c02c5263bcd34147d8c17a5a70bf39f4b8543a72acea9d48c7e92e15b87",
+      "sha256": "9e97c7693f642d5ac7a0b5febd89d68d326448eca054eada5dd87132b5bebae0",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
@@ -5540,7 +5548,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "92b8c903476c91c4a6875265113fdc9eee363330b290a908d1f200f589f589e5",
+      "sha256": "866c3bb13e55317269afb48586639626af3fe801c123f4eac252e58f890e5f25",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -5708,7 +5716,7 @@
       "executable": false
     },
     "src/core/agent-door/catalogue.ts": {
-      "sha256": "9a2dc59f5323737ba2084c7537628b08f5bc6266420f520fe6e3590e45f20c9d",
+      "sha256": "df8334e8a008589015601064644fbc12f7c74fe3ed496b56812b1fc0aa8cef42",
       "executable": false
     },
     "src/core/agent-door/components.ts": {
@@ -5816,7 +5824,7 @@
       "executable": false
     },
     "src/core/agent-door/uptime-monitors.repository.ts": {
-      "sha256": "7910fa0bfad04ce56363f97713bc43d181b37289c15718ef32b97077b0a67e32",
+      "sha256": "280a1cabc742d9faaa9224642d4a92930b9865b5015bca4bd25603b599846d7f",
       "executable": false
     },
     "src/core/api/extensions.ts": {
@@ -10196,7 +10204,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "823ff06ecff59cd74c62fb889b2b55a5547aad77e2928d0e0c516f4ab20643f7",
+      "sha256": "33a59e2bf2d7fc70ddc55252bb8f310d691c5b1f30150ea2f8d922732317596d",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
@@ -10600,7 +10608,7 @@
       "executable": false
     },
     "tests/e2e/helpers/paired-monitors.mjs": {
-      "sha256": "12752a47227b3e256ec6ba641aef5746f4bd93e345757e321c4fd747d146f9e5",
+      "sha256": "dfef83f6459d4e18e1bd3c777a5b4b58168ac7a42c42823e3c679a625ebcd9bf",
       "executable": false
     },
     "tests/e2e/helpers/paired-reach.mjs": {
@@ -10920,7 +10928,7 @@
       "executable": false
     },
     "tests/e2e/helpers/uptime-mappings.mjs": {
-      "sha256": "1cf544b2e22b59f885ba863427f4589ac2f614386452e9810191a40baf6d878d",
+      "sha256": "cfe793167c896b45b4151a6ee3a6f7ca64853e3c3d911cd075a2eabc770feae4",
       "executable": false
     },
     "tests/e2e/helpers/uptime-pairing-flow.mjs": {

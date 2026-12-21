@@ -243,12 +243,15 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   assert.deepEqual(joined.result.structuredContent.monitor_mappings, join.monitor_mappings);
   assert.deepEqual((await list(foreignManager, foreignAccess)).map(row => row.name), ['Harbor Web']);
   const monitorArgs = { component_id: component.id };
-  for (const [client, grant] of [[manager, readOnly], [foreignManager, foreignAccess]]) {
-    const answer = await client.tool(monitorTool, monitorArgs, grant);
-    assert.equal(errorCode(answer), 'component_not_found');
-    assert.equal(answer.result?.structuredContent, undefined);
-    assert.ok(!JSON.stringify(answer.body).includes('orchard-checkout'));
-  }
+  const privateLookup = await manager.tool(monitorTool, monitorArgs, readOnly);
+  assert.equal(privateLookup.result?.isError, false, errorCode(privateLookup));
+  assert.deepEqual(privateLookup.result.structuredContent.mappings, [
+    { source_id: joined.result.structuredContent.source_id, monitor_id: 'orchard-checkout' },
+  ]);
+  const foreign = await foreignManager.tool(monitorTool, monitorArgs, foreignAccess);
+  assert.equal(errorCode(foreign), 'component_not_found');
+  assert.equal(foreign.result?.structuredContent, undefined);
+  assert.ok(!JSON.stringify(foreign.body).includes('orchard-checkout'));
   const privateRows = (await list(manager, access)).filter(row => row.name === name);
   assert.deepEqual(privateRows.map(row => [row.id, row.internal]), [[component.id, true]]);
 
@@ -265,9 +268,8 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   assert.deepEqual(await publicNames(j), ['Orchard Web', name]);
   assert.deepEqual(await publicNames(other), ['Harbor Web']);
   const mapped = await manager.tool(monitorTool, monitorArgs, readOnly);
-  assert.deepEqual(mapped.result.structuredContent.mappings, [
-    { source_id: joined.result.structuredContent.source_id, monitor_id: 'orchard-checkout' },
-  ]);
+  assert.deepEqual(mapped.result.structuredContent, privateLookup.result.structuredContent,
+    'publishing changes public visibility without changing the mapping');
   await comparePublishedHistory(j, manager, foreignManager, foreignAccess, [monitorTool, monitorArgs]);
   for (const company of [j, other]) {
     assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
