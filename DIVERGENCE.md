@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## Bounded private Sorry review — 2026-12-21 03:37:25 UTC
+
+For MOVE-013 and AGENT-008, a manager with a small daily allowance needs
+to review one saved upload without widening Business policy. Let the caller
+reserve a fixed number of source subscribers before opening the upload.
+Keep the existing default and count every row, including exclusions.
+An oversized upload must remain intact without a partial review or charge.
+A larger reservation must never bypass a stricter rule for a small batch.
+An authorized manager must be able to collect the original receipt even
+when the completed review used the last of the daily allowance. Count
+each verified execution once. Preserve every other charge and recheck
+authority, policy and the original private evidence on retry.
+
 ## Delegated subscriber-only Sorry review — 2026-12-20 23:38:45 UTC
 
 For MOVE-013 and AGENT-008, the manager needs to review an authorized

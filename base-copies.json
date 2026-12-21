@@ -631,11 +631,21 @@
         "modules/agent-door/wire.ts"
       ],
       "adapted": {
-        "modules/agent-door/operator-people.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
+        "modules/agent-door/operator-people.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/audit.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/pipeline.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
       },
       "acknowledged": {
         "modules/agent-door/operator-people.ts": {
           "sha256": "03a42eaa24d160649351e412d28230ad1f008a86cb29cd83b0314bcac99b1001",
+          "mode": "100644"
+        },
+        "modules/agent-door/audit.ts": {
+          "sha256": "5627229ff3ec85555163d67a23cd4da777aff321cb16bb26848b72ef1cbd1a0b",
+          "mode": "100644"
+        },
+        "modules/agent-door/pipeline.ts": {
+          "sha256": "69e49722c35b548c43e33fec368d52edbae7d9198a8dff4c3d1b8d624c32222d",
           "mode": "100644"
         }
       }

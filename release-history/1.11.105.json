@@ -1,0 +1,19 @@
+{
+  "version": "1.11.105",
+  "previousVersion": "1.11.104",
+  "date": "2026-12-21",
+  "publicReleaseNotes": "A manager can now review a private saved Sorry upload without an operator session. The new `lamp:sorry-review` scope returns aggregate counts and the references for separately authorized inactive staging. The public import stays in place. No subscription is activated and nothing is sent.\n\n### Updating an existing installation\n\nKeep the original installation, private stores, bindings, migration history and rer 0.2.251. There are no new migrations or dependencies. Business imports must be enabled. Use the private helper with an authorized single-use upload grant issuer or have the owner upload privately. Current Business seed tokens cannot upload. See docs/moving-in.md.\n\nUse a current owner or admin sponsor and explicit first-catalogue scopes. Existing scopes grant no review access. Review reserves 5,000 sensitive records. Stage and reconciliation now reserve 5,000 by default to keep batch size private on hold or refusal. For smaller standing limits, configure max_records and, for stage, max_staged as described in docs/agents.md. Check daily allowances and finish pending approvals before upgrading.\n\n### Putting back\n\nStop private uploads, revoke review consents and verify withdrawal. Pause writes and scheduled work. Restore signed v1.11.104 on the same stores with evidence, earlier grants, revocations, policy, audit and erasures intact. Drop the new limit arguments on older clients. Native batch undo separately reverses unchanged staged rows.",
+  "contractChanges": {
+    "MOVE-013": {
+      "change": "changed",
+      "summary": "A separately authorized Business manager can review a client-bound private upload for inactive staging. Policy decisions use reservations to avoid revealing batch existence and counts.",
+      "was": "Subscriber-only review required a native session.",
+      "now": "A separately authorized Business manager can review a client-bound private upload for inactive staging. Policy decisions use reservations to avoid revealing batch existence and counts."
+    }
+  },
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Keep the original installation, private stores, bindings, migration history and rer 0.2.251. There are no new migrations or dependencies. Business imports must be enabled. Use the private helper with an authorized single-use upload grant issuer or have the owner upload privately. Current Business seed tokens cannot upload. See docs/moving-in.md.\n\nUse a current owner or admin sponsor and explicit first-catalogue scopes. Existing scopes grant no review access. Review reserves 5,000 sensitive records. Stage and reconciliation now reserve 5,000 by default to keep batch size private on hold or refusal. For smaller standing limits, configure max_records and, for stage, max_staged as described in docs/agents.md. Check daily allowances and finish pending approvals before upgrading.\n\n### Putting back\n\nStop private uploads, revoke review consents and verify withdrawal. Pause writes and scheduled work. Restore signed v1.11.104 on the same stores with evidence, earlier grants, revocations, policy, audit and erasures intact. Drop the new limit arguments on older clients. Native batch undo separately reverses unchanged staged rows."
+}

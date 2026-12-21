@@ -154,7 +154,10 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (completed || previous && usesEffects(state)) {
       const saved = await rt.options.db.prepare('SELECT row,evidence FROM agent_door_audit WHERE id=?').bind(previous!.decision_id).first<{ row: string; evidence:string | null }>()
       if (!saved) throw new Error('audit_missing')
-      if (completed) original = JSON.parse(saved.row)
+      if (completed) {
+        original = JSON.parse(saved.row)
+        if (original?.id !== previous!.decision_id) throw new Error('audit_mismatch')
+      }
       if (saved.evidence) previousEvidence = JSON.parse(saved.evidence)
     }
     if (recoverable && original) {
@@ -234,7 +237,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     const document = decisionDocument(state,principal)
     if (!document) throw new ToolRefusal('policy_unset')
-    const sums = await usage(rt, document, principal)
+    const sums = await usage(rt, document, principal, original && cached ? { request: row, original, result: cached } : undefined)
     let decision = decidePolicy(rt,{ document, revision: state.revision, call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
     const meta: DecisionMeta = { id: row.id, disposition: decision.result, revision: state.revision,
       classes: decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }

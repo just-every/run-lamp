@@ -4,7 +4,7 @@ import { canonical } from './policy/document.ts'
 import { decide, scopeMatches, type PolicyCall } from './policy/decide.ts'
 import type { Rule, PolicyDocument } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
-import type { ApprovalDisplaySummary, ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
+import type { ApprovalDisplaySummary, CallResult, ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
 import { preparedBy } from './people.ts'
 
 export interface AuditRow {
@@ -76,9 +76,55 @@ export async function recoverAudit(rt: Runtime, id: string, result: import('./ty
   outcomeRow(row, result)
   await audit(rt, row, record.evidence ? JSON.parse(record.evidence) : undefined)
 }
-export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal) {
+
+interface MutationReplay { request: AuditRow; original: AuditRow; result: CallResult }
+
+/** The pipeline has matched the claim and obtained a completed mutation result.
+ * The reservation alone never proves completion. An approval charges its
+ * execution, not the hold, and a continuation charges just its own item. */
+async function receiptCharge(rt: Runtime, principal: Principal, { request, original, result }: MutationReplay) {
+  const decision = result.decision
+  if (result.outcome !== 'done' || !request.idempotency_key || original.tombstone ||
+      decision?.id !== original.id || decision.revision !== original.revision || original.revision !== request.revision ||
+      original.tool !== request.tool || original.door !== request.door || original.idempotency_key !== request.idempotency_key ||
+      original.agent.id !== principal.agent.id || original.agent.specialist !== request.agent.specialist ||
+      original.sponsor.id !== principal.person.id || original.client_id !== request.client_id || original.consent !== request.consent ||
+      !original.scopes?.every(scope => principal.scopes.includes(scope))) return null
+
+  const approval = original.approval?.id
+  if (approval) {
+    if (decision.disposition !== 'approval' || !result.execution_id || result.approval?.id !== approval || result.receipt?.approval_id !== approval ||
+        result.receipt.decision_id !== original.id) return null
+  } else if (result.execution_id || result.approval || decision.disposition === 'approval') return null
+
+  const id = result.execution_id ?? original.id
+  const charge = await rt.options.db.prepare(`SELECT a.row,u.classes FROM agent_door_usage u
+    JOIN agent_door_audit a ON a.id=u.decision_id AND a.evidence IS NOT NULL
+    WHERE u.decision_id=? AND u.seed=? AND u.agent=? AND u.specialist IS ?`)
+    .bind(id, policySeed(rt), principal.agent.id, principal.agent.specialist ?? null).first<{ row: string; classes: string }>()
+  if (!charge) return null
+  const execution: AuditRow = JSON.parse(charge.row)
+  const facts = canonical(original.classes)
+  if (execution.tombstone || execution.id !== id || execution.operation_id !== original.operation_id ||
+      execution.decision_id !== (approval ? original.id : null) || execution.approval?.id !== approval ||
+      execution.revision !== original.revision || execution.tool !== original.tool ||
+      execution.idempotency_key !== original.idempotency_key || execution.agent.id !== original.agent.id ||
+      execution.sponsor.id !== original.sponsor.id || execution.client_id !== original.client_id || execution.consent !== original.consent ||
+      canonical(execution.classes) !== facts || canonical(JSON.parse(charge.classes)) !== facts ||
+      canonical(decision.classes.map(({ class: cls, facts }) => ({ class: cls, facts }))) !== facts) return null
+  return id
+}
+
+export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
-  const rows = (await rt.options.db.prepare('SELECT seed,specialist,agent,classes FROM agent_door_usage WHERE at>=? AND at<?').bind(day, day + 86400000).all<{ seed: string; specialist: string | null; agent: string; classes: string }>()).results
+  // decide adds the full effect facts to these sums. Count a matching charge
+  // once, preserving every other reservation and the ledger itself.
+  const charged = replay && document.rules.some(rule => rule.max_per_day !== undefined)
+    ? await receiptCharge(rt, principal, replay) : null
+  const rows = (await rt.options.db.prepare(`SELECT seed,specialist,agent,classes FROM agent_door_usage
+    WHERE at>=? AND at<? AND (? IS NULL OR decision_id IS NOT ?)`)
+    .bind(day, day + 86400000, charged, charged)
+    .all<{ seed: string; specialist: string | null; agent: string; classes: string }>()).results
   const sums: Record<string, number> = {}, seed = policySeed(rt)
   for (const row of rows) if (row.seed === rt.options.seed) row.seed = seed
   for (const rule of receiverRules(rt, document, seed).rules) for (const cls of [...new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])]) {
@@ -87,8 +133,6 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
     sums[key] = rows.reduce((sum, row) => sum + (JSON.parse(row.classes) as ClassAndFacts[]).filter(item => item.class === cls && scopeMatches(rule, row, item.facts)
       && (typeof rule.max_per_day !== 'object' || item.facts.currency === rule.max_per_day.currency)).reduce((total, item) => total + item.facts.measure, 0), 0)
   }
-  // Principal is explicitly part of the decision context; the scope test above uses each counted call.
-  void principal
   return sums
 }
 export const usageToday = (sums: Record<string, number>) => (rule: Rule, cls: ClassId) => sums[`${rule.id}:${cls}`] ?? 0

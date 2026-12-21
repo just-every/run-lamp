@@ -29,7 +29,7 @@ const keyGuard = (key: string) => assertion(sql("(SELECT installation_id FROM ik
 const batchGuard = (row: Batch) => exactRows("sorry_preference_batches", Object.keys(row), [row]);
 const insert = (table: string, rows: Row[]) => rows.length ? insertJsonRows(table, Object.keys(rows[0]), rows) : [];
 
-async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, client?: string) {
+async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, client?: string, reservation?: Reservation) {
   const { door_key: key, upload_id: upload } = review;
   const guards = [keyGuard(key)];
   if (client !== undefined) {
@@ -75,6 +75,13 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
   const { input, read } = source;
   const page = read.data.inactiveSorryPage;
   requireEvidence(input.source === "sorry" && input.subscriberMode === "inactive" && page && input.pageId === page);
+  if (reservation) {
+    // Count even excluded and duplicate rows before mapping or withdrawing
+    // an erased re-upload. Exceeding the reservation never changes custody.
+    const records = read.accounting?.filter(item => item.kind === "subscriber").length;
+    requireEvidence(records);
+    await checkReservation(db, reservation, { source: records, review: true });
+  }
   const ids = read.records.filter(r => r.kind === "subscriber").flatMap(r => [
     inactiveSubscriberId(page, r.sourceId), stableId("subscriber:" + r.sourceId, "1970-01-01T00:00:00.000Z", "sorry"),
   ]);
@@ -125,28 +132,36 @@ export function preferenceRepository(db: D1Database, installation: string) {
     return audit?.client;
   }
   return {
-    async review(key: string, upload: string, authority: D1Sql, delegation?: { id: string; client: string }) {
+    async review(key: string, upload: string, authority: D1Sql, delegation?: Reservation) {
       requireEvidence(installation);
       const { guards, batch, work } = await prepare(db, {
-        id: delegation?.id ?? crypto.randomUUID(), installation, door_key: key, upload_id: upload,
+        id: delegation?.context.operationId ?? crypto.randomUUID(), installation, door_key: key, upload_id: upload,
         reviewed_at: new Date().toISOString()
-      }, authority, delegation?.client);
+      }, authority, delegation?.client, delegation);
       await transact(db as never, authority, [...guards, ...insert("sorry_preference_batches", [batch])]);
       return { batch_id: batch.id, reviewed_fingerprint: batch.fingerprint, original: work.summary };
+    },
+    async sameReviewConsent(agent: string, key: string | null, consent: string) {
+      return !await db.prepare(`SELECT 1 FROM agent_door_calls c LEFT JOIN agent_door_audit a ON a.id=c.decision_id
+        WHERE c.agent=? AND c.key=? AND json_extract(a.row,'$.consent') IS NOT ?`).bind(agent, key, consent).first();
     },
     // The door creates an operation UUID before approval. Use it as the
     // review's primary key so a lost acknowledgement cannot mint a new review
     // or renew the staging window. A consumed or withdrawn input stays closed.
-    async pendingReview(id: string, upload: string, sponsor: string, consent: string, client: string) {
+    async pendingReview(upload: string, limits: Reservation & { consent: string }) {
+      const { context, consent, client, records } = limits;
       const row = await db.prepare(`SELECT b.* FROM sorry_preference_batches b JOIN agent_door_audit a ON a.id=b.id
         WHERE b.id=? AND b.installation=? AND b.upload_id=? AND b.operation_id IS NULL
           AND json_extract(a.row,'$.sponsor.id')=? AND json_extract(a.row,'$.consent')=? AND json_extract(a.row,'$.client_id')=?
+          AND json_extract(a.row,'$.revision')=(SELECT json_extract(envelope,'$.revision') FROM agent_door_state WHERE id=1)
+          AND EXISTS(SELECT 1 FROM json_each(a.row,'$.classes')
+            WHERE json_extract(value,'$.class')='sensitive' AND json_extract(value,'$.facts.measure')=?)
           AND b.door_key=(SELECT installation_id FROM ik_door_settings ORDER BY rowid LIMIT 1)
           AND unixepoch()-unixepoch(b.reviewed_at) BETWEEN 0 AND 1800`)
-        .bind(id, installation, upload, sponsor, consent, client).first<Batch>();
+        .bind(context.operationId, installation, upload, context.person.id, consent, client, records).first<Batch>();
       if (!row) return null;
       const { batch, work } = await prepare(db, row, undefined, client);
-      requireEvidence(batch.fingerprint === row.fingerprint && batch.original_json === row.original_json);
+      requireEvidence(work.summary.source <= records && batch.fingerprint === row.fingerprint && batch.original_json === row.original_json);
       return { batch_id: row.id, reviewed_fingerprint: row.fingerprint, original: work.summary };
     },
     async committed(input: StageInput, operation: string) {
