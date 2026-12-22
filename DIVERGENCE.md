@@ -1,5 +1,20 @@
 # DIVERGENCE.md
 
+## A failing check becomes one honest notice — 2026-12-22 01:00:00 UTC
+
+A synthetic working week beside a monitor showed two ways the page went wrong.
+Ten minutes before a promised update, the AGENT-002 preparation took the
+incident's draft, so the agent that published the notice could neither update
+nor close it. And a notice closed as Working while the same monitor, or a
+second one with the same cause, was still failing under its own alert draft.
+Under AGENT-008, Lamp's untouched preparation no longer counts as someone's
+work. Under AGENT-004, unpublished alert drafts on the incident's components
+join the recovery check, for people and agents alike. A person can still close
+early with a reason, and an approved alert rule keeps its own recovery. An
+alert intake names the notices already open on its components. Slow-response
+events still open no draft, because an approved rule could claim an outage
+from one; the refusal now says so.
+
 ## From a new page to its first notice — 2026-12-22 00:35:00 UTC
 
 An agent setting up a page could not find the draft its own alert opened. It

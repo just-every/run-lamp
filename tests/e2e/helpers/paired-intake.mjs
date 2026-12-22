@@ -26,11 +26,11 @@ export async function pairedIntake(j, component, pairBusiness) {
   const visible = await monitors();
   assert.deepEqual(visible.result.structuredContent.mappings, [{ source_id: source.id, monitor_id: monitorId }]);
   assert.ok(!JSON.stringify(visible.body).includes(signingSecret));
-  const alert = async (recovered, tamper = false) => {
+  const alert = async (recovered, tamper = false, incidentKey = 'private-correlation') => {
     const timestamp = new Date().toISOString();
     const state = recovered ? 'recovered' : 'firing';
     const body = JSON.stringify({
-      schemaVersion: 2, id: randomUUID(), monitorId, incidentKey: 'private-correlation', title: 'Checkout outage',
+      schemaVersion: 2, id: randomUUID(), monitorId, incidentKey, title: 'Checkout outage',
       kind: recovered ? 'recovery' : 'trigger', state, eventType: `uptime.incident.${state}`,
       observedAt: Date.now(), probes: [], explanation: 'private-evidence@example.test',
     });
@@ -104,5 +104,5 @@ export async function pairedIntake(j, component, pairBusiness) {
   assert.equal(revoked.status, 401);
   assert.equal(revoked.result?.structuredContent, undefined);
   assert.ok(!JSON.stringify(revoked.body).includes(monitorId));
-  return { client, id, read, inspect, intake, waiting, recover: async () => assert.equal(await alert(true), id) };
+  return { client, id, read, inspect, intake, waiting, alert, recover: async () => assert.equal(await alert(true), id) };
 }

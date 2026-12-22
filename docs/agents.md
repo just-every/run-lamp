@@ -17,8 +17,8 @@ null `group_id` and `group_name`. The catalogue includes internal components.
 2. Join the monitor with `lamp.alerts.connect_uptime` and pick its component.
 3. When an alert arrives, call `lamp.incidents.drafts`. The alert has already
    opened a private draft. Edit and publish that one. A second incident for the
-   same outage has no link to the monitor, so Lamp cannot check recovery
-   before it closes.
+   same outage reaches the monitor only through the components it names. If it
+   names none, Lamp cannot check recovery before it closes.
 4. Publish, update and resolve as described in
    [alert to subscriber reach](#from-an-alert-to-subscriber-reach), then read
    `lamp.incidents.reach` for each `update_id`.
@@ -249,9 +249,12 @@ Call `lamp.incidents.drafts` with `{}` to find the draft an alert opened.
 It lists the drafts your operator can edit now, with the `id`, `revision`,
 components and `opened_by_alert`. It also returns the revision of a draft you
 saved and lost. An empty list can mean that another operator connected the
-source: that operator owns its drafts.
+source: that operator owns its drafts. Lamp's own reminder draft is not
+listed until someone edits it.
 
 Give `lamp.incidents.inspect` that `id` to follow the incident.
+Lamp also returns that ID to the monitoring tool when it accepts an alert.
+Uptime keeps it with the incident's delivery to Lamp.
 With `lamp:read`, a viewer can follow public updates by ID. Only a
 drafting role can obtain a revision or inspect its own untouched intake.
 It returns the incident reference, lifecycle, times and current state.
@@ -275,7 +278,9 @@ the source's signing secret and raw payload out of tool arguments.
    public update, call `lamp.incidents.reach` with the incident `id`
    and that update's `id` as `update_id`.
 4. Use the current revision to draft another update. A null revision
-   can mean a pending draft or read-only access. On `revision_conflict`,
+   can mean a pending draft or read-only access. Ten minutes before a
+   promised update Lamp saves its own private reminder draft. It does not
+   change the revision, and your next draft replaces it. On `revision_conflict`,
    inspect again and review the change before drafting. Use
    `lamp.incidents.update` for a follow-up or draft with
    `lifecycle` set to `Resolved` and use `lamp.incidents.resolve`
@@ -357,14 +362,41 @@ publication lists the `components` the incident now claims, with a
 
 ### Close an incident
 
-Every linked monitor must have been recovered for five minutes before
-`lamp.incidents.resolve` can close the incident. Until then it returns
+Every monitor behind the incident must have been recovered for five minutes
+before `lamp.incidents.resolve` can close it. That includes a monitor whose
+alert opened a separate draft on a component the incident names, such as one
+that failed again or a second one with the same cause. Until then it returns
 `incident_recovery_required` with `reason`, `hold_minutes` and
 `can_close_at`. That time is null while something still reports a
 problem. With `lamp:read` and native access to alert sources, `waiting`
 lists each source, its Uptime monitor ID where there is one, and its state.
 Keep the draft and try again at `can_close_at` with a new idempotency key.
 Only a person can close an incident early.
+
+### One problem, one notice
+
+Each new failure opens its own private draft. Before you declare it, read
+`open_public_incidents` from `lamp.incidents.inspect`. It lists the public
+notices already open on the draft's components. If one covers the same
+problem, update that notice. If one cause stops several components, name them
+all in `components` on one notice. Leave the other drafts alone: each closes
+when its monitor recovers.
+
+Before you publish, check that the check is right. If it is wrong, correct it
+in the monitoring tool. Its next recovery closes the draft, and nothing was
+public. If the notice is already public, publish a correction with the
+component `Operational`, then resolve after the corrected check recovers.
+Pausing or removing a check sends no recovery, so the incident would wait for
+a person.
+
+Uptime's slow-response events open no draft. Start one yourself with the component
+`Degraded performance`. Lamp holds no evidence that it is fast again, so
+check the monitoring tool before you resolve.
+
+The figures of the two tools differ by design. A monitor counts from the
+failure it confirmed. Lamp's 90-day figure counts from the published state to
+the update that ends it, and its all-time record counts from when the alert
+opened the incident until it is resolved.
 
 ### Publish without delivery
 

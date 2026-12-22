@@ -1,3 +1,5 @@
+import { recoveryIncidentsSql } from "../features/incidents/recovery-repository";
+
 // Match intake's effective preset. Never load source credentials, receipt
 // payloads or monitor names to answer a question about configured IDs.
 const uptime = "COALESCE(vendor_preset,responder_preset,uptime_preset,grouped_preset,preset)='uptime'";
@@ -20,12 +22,12 @@ export async function configuredUptimeMonitors(db: D1Database, componentId: stri
   return rows.results.length ? rows.results.filter(row => row.source_id !== null) : null;
 }
 
-/** The Uptime monitors behind one incident's alerts, by the alert key that intake stored. */
+/** The Uptime monitors whose alerts hold one incident open, by the alert key that intake stored. */
 export async function incidentUptimeMonitors(db: D1Database, incidentId: string) {
   const { results } = await db.prepare(`SELECT DISTINCT s.id AS source_id, s.name AS source, r.deduplication_key AS key,
       json_extract(r.deduplication_key, '$[0]') AS monitor_id
     FROM alert_receipts r JOIN alert_sources s ON s.id=r.source_id
-    WHERE r.incident_id=? AND ${uptime} AND r.state<>'invalid' AND json_valid(r.deduplication_key)`)
+    WHERE r.incident_id IN (${recoveryIncidentsSql}) AND ${uptime} AND r.state<>'invalid' AND json_valid(r.deduplication_key)`)
     .bind(incidentId).all<Mapping & { source: string; key: string }>();
   return results;
 }

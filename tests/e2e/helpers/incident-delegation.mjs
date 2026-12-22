@@ -84,6 +84,28 @@ async function publishedStates({ j, client, call, run, component_id, next_update
   assert.equal(j.messages.length, sent);
 }
 
+// Ten minutes before a promised update Lamp saves its own reminder draft. The agent that
+// published the notice must still be able to update and close it.
+async function afterLampPreparesReminder({ j, call, run, component_id, next_update_at }) {
+  const opened = await run('incidents.draft', write({ title: 'Payments fail', body: 'Payments fail', affected_audience: 'Shoppers',
+    next_update_at, components: [{ id: component_id, state: 'Major outage' }] }));
+  const { id, revision } = await run('incidents.declare', page(opened));
+  await j.tick(Date.parse(next_update_at) - 10 * 60000);
+  const { draft: prepared } = await j.read(id);
+  assert.ok(prepared.agentPreparation);
+  const seen = await run('incidents.inspect', { id });
+  assert.equal(seen.revision, revision, 'the public revision still opens the next update');
+  assert.ok(!JSON.stringify(seen).includes(prepared.details));
+  assert.ok(!(await run('incidents.drafts', {})).drafts.some(row => row.id === id), "Lamp's reminder is not the agent's own draft");
+  assert.equal(errorCode(await call('incidents.update', page({ id, revision }))), 'incident_draft_required', 'unseen wording is not published');
+  const update = await run('incidents.update', page(await run('incidents.draft', write({ id, revision, body: 'Payments work',
+    lifecycle: 'Monitoring', next_update_at, components: [{ id: component_id, state: 'Operational' }] }))));
+  assert.equal((await run('incidents.inspect', { id })).updates.at(-1).details, '', 'Lamp wording stays private');
+  // Wording a person saved over the preparation is theirs, and still protected.
+  await j.save(id, { customerImpact: 'Reviewed by a person' });
+  assert.equal(errorCode(await call('incidents.draft', write({ id, revision: update.revision, body: 'Closed' }))), 'revision_conflict');
+}
+
 export async function delegatedIncident(t, pairBusiness) {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
@@ -208,6 +230,7 @@ export async function delegatedIncident(t, pairBusiness) {
   await j.visible('/incidents/' + final.reference, 'Checkout recovered');
   await assertNoNewNotificationWork(j, before, 'page-only incident');
   await publishedStates({ j, client, call, run, component_id, next_update_at, approval: heldPolicy });
+  await afterLampPreparesReminder({ j, call, run, component_id, next_update_at });
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
   assert.equal((await call('incidents.draft', write(edit))).status, 401);
   await run('incidents.inspect', { id }, second);

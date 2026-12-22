@@ -2,6 +2,7 @@ import { ToolRefusal, type ToolContext } from "../../../modules/agent-door/index
 import { blankDraft, draftFromIncident, normalizeResolvedDraft } from "../features/incidents/draft";
 import { retainedDraftEdit } from "../features/incidents/draft-retention.repository";
 import type { IncidentView } from "../features/incidents/service";
+import type { EditableIncident } from "./incident-drafts";
 import { evidenceDigest, withGuard } from "./draft-evidence";
 import type { draftInput } from "./incident-inputs";
 
@@ -30,13 +31,13 @@ export function draftWording(input: DraftInput, incident: IncidentView | null) {
   });
 }
 
-export async function draftEditEvidence(input: DraftInput, ctx: ToolContext, incident: IncidentView) {
+export async function draftEditEvidence(input: DraftInput, ctx: ToolContext, incident: EditableIncident) {
   const wording = draftWording(input, incident);
   // A saved state is kept nowhere else, so the second catalogue may add one but not replace it.
   if (incident.draft?.componentChanges.some(change => input.components?.some(next => next.id === change.componentId && next.state !== change.state))) {
     throw new ToolRefusal("incident_draft_last_copy_requires_operator");
   }
-  const retained = await retainedDraftEdit(ctx.db, incident.id, incident.draft?.id ?? "-", ctx.person.id, wording);
+  const retained = await retainedDraftEdit(ctx.db, incident.id, incident.storedDraftId, ctx.person.id, wording);
   if (!retained) throw new ToolRefusal("incident_draft_last_copy_requires_operator");
   const digest = await evidenceDigest(JSON.stringify([retained.snapshot, wording, input.title === undefined ? null : [incident.title, input.title]]));
   // The title changes only if it is still the one this plan saw.

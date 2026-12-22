@@ -2,7 +2,7 @@ import { lampPrincipalGuard } from "./effect-authority";
 import { ToolRefusal, type ToolContext } from "../../../modules/agent-door/index.ts";
 import type { EffectGuard, EffectPolicy } from "../../../modules/agent-door/effect-types.ts";
 import type { IncidentRepository } from "../features/incidents/repository";
-import type { IncidentView } from "../features/incidents/service";
+import type { EditableIncident } from "./incident-drafts";
 import { draftEditEvidence, type draftWording } from "./edit-draft-policy";
 import { peekReference } from "../shared/references/repository";
 import { draftInput, newComponents, readInput } from "./incident-inputs";
@@ -16,7 +16,7 @@ export type DraftCommit = { create: NonNullable<Parameters<IncidentRepository["c
 type Run = (args: Record<string, unknown>, ctx: ToolContext, commit: DraftCommit) => Promise<{ result: unknown }>;
 
 export function incidentDraftPolicy(run: Run, allow: (person: ToolContext["person"]) => void,
-  existing: (id: string, revision: string, author: string) => Promise<IncidentView>): EffectPolicy {
+  existing: (id: string, revision: string, author: string) => Promise<EditableIncident>): EffectPolicy {
   const newSurface = "lamp.incidents.draft.new-private";
   const editSurface = "lamp.incidents.draft.edit-private";
   const selection = async (componentIds: string[], ctx: ToolContext) => {

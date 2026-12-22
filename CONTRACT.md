@@ -3028,6 +3028,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 4. A later firing alert or still-firing grouped member prevents a passing recovery result.
 5. Immediate, historical and scheduled resolutions use the same check; a scheduled failure retains the draft when due, and an override authorizes only its current immediate publication.
 6. Missing vendor, traffic, support or continuously sampled monitor evidence reads not tracked rather than passing; DEP-001, HIST-010, INTEG-001 and COMP-008 join this same check as their evidence becomes available.
+7. An alert draft that was never published and shares a component with the incident counts as linked while it is open or if it closed after the incident opened. An incident an approved alert rule published keeps that rule's recovery.
 
 #### AGENT-005 — A post-incident report drafted from the record
 
@@ -3083,8 +3084,10 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 8. A resolution refused under AGENT-004 tells the agent the length of the hold, when the incident can close, and what is still waiting where the grant can read alert sources. The early override stays with a person.
 9. An agent can replace the title of its operator's never-published incident, including one an alert opened, as part of a saved draft. The title appears in the approval summary, and the audit log keeps the earlier one. A published title is refused.
 10. Discarding a draft that an alert opened is refused with the reason. It closes when its alert recovers.
-11. With `lamp:read`, an agent whose operator can draft can list that operator's unscheduled drafts, including one an alert opened, with the incident ID, revision and claimed components. The list leaves out titles, wording, alert payloads and other operators' drafts.
+11. With `lamp:read`, an agent whose operator can draft can list that operator's unscheduled drafts, including one an alert opened, with the incident ID, revision and claimed components. The list leaves out titles, wording, alert payloads, other operators' drafts and Lamp's own untouched AGENT-002 preparation.
 12. With `lamp:publish`, an owner's or admin's agent can rename or describe a component and show or hide it, at the revision it read. A change customers can see is external and live, and the approval summary shows it. An edit to a component that stays hidden is standard. No edit notifies subscribers.
+13. Lamp's own AGENT-002 preparation, while nobody has edited, reviewed or scheduled it, never locks an agent out of a public incident. The public revision stays valid, the agent's next draft replaces the preparation, and publishing without that draft is refused. A draft a person saved keeps its protection.
+14. Inspecting an untouched alert intake names the open public incidents already on its components, so that one problem gets one notice.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

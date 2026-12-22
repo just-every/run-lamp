@@ -15,8 +15,8 @@ export async function recoveryRefusal(ctx: ToolContext, incidentId: string, reco
   const closeAt = failing ? null : pending.map(item => end(item.recoveredAt)!).sort().at(-1) ?? null;
   const details = {
     reason: failing
-      ? `Something linked to this incident still reports a problem. Once every linked monitor has recovered, Lamp waits ${recovery.holdMinutes} minutes before the incident can close.`
-      : `Every linked monitor has recovered. Lamp waits ${recovery.holdMinutes} minutes after the last recovery before the incident can close. Try again at can_close_at. A new failure restarts the wait.`,
+      ? `An alert on this incident, or on a component it names, still reports a problem. Once every such monitor has recovered, Lamp waits ${recovery.holdMinutes} minutes before the incident can close. If the check itself is wrong, correct it in the monitoring tool so that it passes and reports a recovery. Pausing or removing it reports none.`
+      : `Every monitor on this incident and the components it names has recovered. Lamp waits ${recovery.holdMinutes} minutes after the last recovery before the incident can close. Try again at can_close_at. A new failure restarts the wait.`,
     hold_minutes: recovery.holdMinutes, checked_at: recovery.checkedAt, can_close_at: closeAt,
   };
   const role = ctx.person.role as OperatorRole;

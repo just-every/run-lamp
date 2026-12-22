@@ -3,6 +3,7 @@ import type { ComponentsService } from "../features/components/service";
 import { isPublicComponentShown } from "../features/public-snapshot/component-visibility";
 import { publicUpdate } from "../features/public-snapshot/public-update";
 import { projectIncidentUpdateWording } from "../features/statuspage-import/imported-update.repository";
+import { untouchedPreparationSql } from "../features/incidents/repository";
 import { publicIncidentSubscriptionSql } from "../features/subscribers/incident-visibility";
 import { createDatabase } from "../platform/db/client";
 import type { ComponentState, IncidentLifecycle } from "../shared/domain";
@@ -124,6 +125,17 @@ export async function publicIncident(binding: D1Database, id: string) {
   return Boolean(await binding.prepare(`SELECT 1 FROM incidents i WHERE i.id=? AND (${publicIncidentSubscriptionSql("i")})`).bind(id).first());
 }
 
+/** Open public notices that already name a component of this private incident. */
+export async function openPublicIncidents(binding: D1Database, id: string) {
+  const { results } = await binding.prepare(`SELECT DISTINCT i.id, i.reference FROM incident_components mine
+    JOIN incident_components a ON a.component_id=mine.component_id AND a.published_at IS NOT NULL
+    JOIN components c ON c.id=a.component_id AND c.internal=0
+    JOIN incidents i ON i.id=a.incident_id
+    WHERE mine.incident_id=? AND i.id<>mine.incident_id AND i.lifecycle<>'Resolved' AND (${publicIncidentSubscriptionSql("i")})
+    ORDER BY i.id LIMIT 20`).bind(id).all<{ id: string; reference: string }>();
+  return results;
+}
+
 // The intake service saves an empty first notice for the source creator.
 // Never return a private draft ID as the revision of a public incident.
 export async function incidentProgress(binding: D1Database, id: string, operator: string) {
@@ -133,7 +145,7 @@ export async function incidentProgress(binding: D1Database, id: string, operator
       CASE WHEN published=0 THEN 'intake'
         WHEN i.lifecycle='Resolved' THEN 'resolved' ELSE 'active' END AS state,
       CASE WHEN published=0 THEN d.id||':0'
-        WHEN d.id IS NULL THEN '-:'||published END AS revision
+        WHEN d.id IS NULL OR ${untouchedPreparationSql("d")} THEN '-:'||published END AS revision
     FROM incidents i CROSS JOIN totals LEFT JOIN incident_drafts d ON d.incident_id=i.id
     WHERE i.id=? AND ((${publicIncidentSubscriptionSql("i")}) OR (
       published=0 AND i.deleted_at IS NULL AND i.public_hidden=0 AND i.lifecycle='Investigating'
@@ -150,6 +162,7 @@ export async function incidentProgress(binding: D1Database, id: string, operator
 }
 
 /** Every saved draft this operator's agent can edit or publish now, newest first, including one an alert opened.
+ * Lamp's untouched reminder draft is nobody's work, so it is left out.
  * Titles and wording stay out: an alert's title is private evidence, and lamp.incidents.read returns the operator's own. */
 export async function waitingDrafts(binding: D1Database, operator: string, limit: number) {
   const { results } = await binding.prepare(`
@@ -160,6 +173,7 @@ export async function waitingDrafts(binding: D1Database, operator: string, limit
         (${publicIncidentSubscriptionSql("i")}) AS is_public
       FROM incident_drafts d JOIN incidents i ON i.id=d.incident_id
       WHERE d.author_operator_id=? AND d.scheduled_publish_at IS NULL AND i.deleted_at IS NULL
+        AND NOT ${untouchedPreparationSql("d")}
     )
     SELECT *, count(*) OVER () AS total, (
       SELECT json_group_array(json_object('id',c.component_id,'name',c.component_name,'state',c.state))

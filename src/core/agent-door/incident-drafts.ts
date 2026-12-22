@@ -12,14 +12,26 @@ export function allowIncidentOperation(person: ToolContext["person"], publish = 
   if (!person.active || !allowed(person.role as OperatorRole)) throw new ToolRefusal("native_permission_required");
 }
 
+/** Lamp prepares a private reminder draft ten minutes before a promised update. Until a person
+ * touches it, it is nobody's work: it neither takes the public revision nor can be published here. */
+export function untouchedPreparation(draft: IncidentView["draft"]) {
+  return Boolean(draft?.agentPreparation && draft.updatedAt === draft.createdAt && !draft.scheduledPublishAt);
+}
+
+/** An incident to edit. Lamp's untouched preparation is left out of the wording but still fenced by its ID. */
+export type EditableIncident = IncidentView & { storedDraftId: string };
+
 export function incidentRevision(incident: IncidentView) {
   return `${incident.draft?.id ?? "-"}:${incident.updates.length}`;
 }
 
 export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDefinition {
   const { components, incidents } = runtime.services;
-  const existing = async (id: string, revision: string, author: string) => {
-    const incident = await incidents.get(id);
+  const existing = async (id: string, revision: string, author: string): Promise<EditableIncident> => {
+    const stored = await incidents.get(id);
+    const incident = stored && {
+      ...stored, storedDraftId: stored.draft?.id ?? "-", draft: untouchedPreparation(stored.draft) ? null : stored.draft,
+    };
     if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
     if (incidentRevision(incident) !== revision) throw new ToolRefusal("revision_conflict");
     if (incident.draft?.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
@@ -47,7 +59,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     try {
       if (incident) {
         if (commit && !("edit" in commit)) throw new ToolRefusal("approval_evidence_changed");
-        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, commit?.edit ?? true, input.title);
+        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, `${incident.storedDraftId}:${incident.updates.length}`, undefined, commit?.edit ?? true, input.title);
         if (!draft) throw new ToolRefusal("incident_not_found");
         return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
       }

@@ -6,7 +6,7 @@ import { ulidSchema } from "../shared/ids";
 import { requireOperatorAction, standard } from "./catalogue-schema";
 import { drafts, type OperatorRole } from "../features/operators/permissions";
 import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
-import { incidentProgress, publishedHistory } from "./incident-history.repository";
+import { incidentProgress, openPublicIncidents, publishedHistory } from "./incident-history.repository";
 import { readInput, revision, schema } from "./incident-inputs";
 import { withReadEffect } from "./read-effect";
 
@@ -64,12 +64,14 @@ const progress = incident.omit({ title: true, components: true }).extend({
   state: z.enum(["intake", "active", "resolved"]),
   revision: revision.nullable(),
   next_cursor: cursor.nullable(),
+  /** Set for an alert intake: open public notices that already name one of its components. */
+  open_public_incidents: z.array(z.strictObject({ id: ulidSchema, reference: z.string() })).optional(),
 });
 
 export function incidentInspectTool(components: ComponentsService): ToolDefinition {
   return withReadEffect({
     name: "lamp.incidents.inspect", title: "Follow an incident from alert to resolution",
-    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision.",
+    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. For an intake, open_public_incidents lists any notices already open on its components. If one covers the same problem, update it instead of declaring a second notice. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision.",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-002", "AGENT-008"], untrusted: true,
     inputSchema: schema(inspect), outputSchema: z.toJSONSchema(progress),
     target(args) {
@@ -89,7 +91,10 @@ export function incidentInspectTool(components: ComponentsService): ToolDefiniti
         current.revision = null;
       }
       if (!current) throw new ToolRefusal("incident_not_found");
-      if (current.state === "intake") return { result: { ...current, updates: [], next_cursor: null } };
+      if (current.state === "intake") {
+        const open = await openPublicIncidents(ctx.db, id);
+        return { result: { ...current, updates: [], next_cursor: null, ...(open.length && { open_public_incidents: open }) } };
+      }
       const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, { incidentId: id });
       return { result: { ...current, updates: page.incidents[0]?.updates ?? [], next_cursor: page.next_cursor } };
     },

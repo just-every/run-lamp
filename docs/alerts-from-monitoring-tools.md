@@ -83,7 +83,13 @@ Publish an update that sets the component to Operational, or resolve it.
 Uptime's **Send test** reaches Lamp and is listed, but only alerts open drafts.
 Accepted evidence stays in the private incident brief, including supplied
 vantages, error category and confirmed failure time. Older envelopes without
-that optional context say it was not supplied.
+that optional context say it was not supplied. Slow-response events are
+refused with that reason: only outages open drafts.
+
+A published incident stays open while any monitor on a component it names
+still fails, even when that failure opened a separate draft. The person who
+closes it sooner gives a reason. An incident that an alert rule published
+keeps the recovery its owner approved.
 
 The company's agent can do both steps without anyone signing in, on the
 Business grant of an owner or admin. `lamp.alerts.connect_uptime` makes the

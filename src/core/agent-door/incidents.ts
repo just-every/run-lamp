@@ -4,7 +4,7 @@ import { RecoveryCheckError } from "../features/brief/recovery-check";
 import { agentPublicationRecipientLimit, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
 import { DraftConflictError } from "../features/incidents/repository";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
-import { allowIncidentOperation, incidentDraftTool, incidentRevision } from "./incident-drafts";
+import { allowIncidentOperation, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
 import { claimReceipt, incidentClaims } from "./incident-claims";
 import { recoveryRefusal } from "./recovery-hold";
 import { publicationInput, publicationResult, readInput, schema } from "./incident-inputs";
@@ -23,6 +23,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
     async function load(args: Record<string, unknown>, author: string) {
       const input = readInput(publicationInput, args);
       const incident = await incidents.get(input.id);
+      if (incident && untouchedPreparation(incident.draft)) throw new ToolRefusal("incident_draft_required");
       if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
       const draft = incident.draft;
       if (!draft) throw new ToolRefusal("incident_draft_required");

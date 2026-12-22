@@ -13,8 +13,12 @@ const envelope = z.object({ schemaVersion: z.literal(2), id: z.string().min(1), 
 // Uptime's Send test and alert drills carry no monitor: they show the address works, and open no draft.
 const test = z.object({ schemaVersion: z.literal(2), kind: z.literal("test") }).passthrough();
 
+// Slowness is not an outage, and an approved alert rule may claim one, so it never becomes an alert here.
+const slow = z.object({ schemaVersion: z.literal(2), kind: z.enum(["slow", "slow_recovery", "slow_reminder"]) }).passthrough();
+
 export function readUptime(payload: unknown): PresetReading {
   if (test.safeParse(payload).success) return { refused: "An Uptime test. Only Uptime's alerts open drafts." };
+  if (slow.safeParse(payload).success) return { refused: "Uptime reported slow responses. Only its outages open drafts." };
   const parsed = envelope.safeParse(payload);
   if (!parsed.success) return { refused: "Not Uptime's default signed JSON incident envelope (schema 2)." };
   const event = parsed.data;

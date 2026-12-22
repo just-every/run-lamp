@@ -25,7 +25,7 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   t.after(() => j.close());
   const component = await j.component('Checkout');
   for (const email of addresses) await addSubscriber(j, component, email);
-  const { client, id, read, inspect, intake, waiting, recover } = await pairedIntake(j, component, pairBusiness);
+  const { client, id, read, inspect, intake, waiting, alert, recover } = await pairedIntake(j, component, pairBusiness);
   const bindings = { MAIL_PROVIDER: 'postmark', POSTMARK_WEBHOOK_SECRET: postmarkSecret };
   await client.reopen(bindings);
   const tool = 'lamp.incidents.reach';
@@ -108,11 +108,20 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
     assert.equal(failing.code, 'incident_recovery_required');
     assert.equal(failing.can_close_at, null);
     assert.deepEqual(failing.waiting.map(row => [row.monitor_id, row.state]), [['private-checkout-monitor', 'firing']]);
+    // The same monitor fails again. Its new draft points to the open notice, which stays open for it.
+    const again = await alert(false, false, 'private-second');
+    const repeat = await client.tool('lamp.incidents.inspect', { id: again }, read);
+    assert.deepEqual(repeat.result.structuredContent.open_public_incidents, [{ id, reference: intake.reference }]);
     await recover();
+    const relapsed = await attempt();
+    assert.equal(relapsed.can_close_at, null);
+    assert.deepEqual(relapsed.waiting.map(row => [row.monitor_id, row.state]).sort(),
+      [['private-checkout-monitor', 'firing'], ['private-checkout-monitor', 'holding']]);
+    assert.equal(await alert(true, false, 'private-second'), again);
     const holding = await attempt();
     assert.equal(holding.hold_minutes, 5);
-    assert.deepEqual(holding.waiting.map(row => row.state), ['holding']);
-    assert.equal(Date.parse(holding.can_close_at) - Date.parse(holding.waiting[0].recovered_at), 300000);
+    assert.deepEqual(holding.waiting.map(row => row.state), ['holding', 'holding']);
+    assert.equal(Date.parse(holding.can_close_at) - Math.max(...holding.waiting.map(row => Date.parse(row.recovered_at))), 300000);
     assert.doesNotMatch(JSON.stringify(holding), /private-correlation|@example/);
     const blind = await attempt({ token: await accessToken(client, { scope: 'lamp:publish' }) });
     assert.equal(blind.can_close_at, holding.can_close_at);
