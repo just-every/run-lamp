@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "90a383139a4252e5bb6e6ea0fffe0bc37ed242758dcba8f281b57fc5e563c63a",
+      "sha256": "01898991d940fdcec024a130b950b24cd20b75631955f50c97fba9066ffc443f",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "51ad0b8f62876d07cca410c22cea9b6c5cef6c3f461db642d2e2788e86d7acf8",
+      "sha256": "60e07bb296d74c17a1ffe1989562257ea1f1a8276ebe942799a4cd35cf18b230",
       "executable": false
     },
     "DEMO.md": {
@@ -720,7 +720,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "5572b9d7c1b0500cfc1bc37efe01798a93b326dd45cc4864490f65782cf65ec3",
+      "sha256": "adb7c40d28ab1ff86233aa0442ac6508a17029e40be0d65144179bb33e43cb9c",
       "executable": false
     },
     "edition.json": {
@@ -10988,7 +10988,7 @@
       "executable": false
     },
     "tests/e2e/helpers/traffic-alerts-flow.mjs": {
-      "sha256": "9e9f8ec6670e9615995faa5d275fe4fe07b273530cb264df5a9622eccc2e78c5",
+      "sha256": "4f24392ebb6746fd3b76a2ec666c2600e83af5798a46adcadc49aa4b5adbe2c1",
       "executable": false
     },
     "tests/e2e/helpers/traffic-alerts-runtime.mjs": {

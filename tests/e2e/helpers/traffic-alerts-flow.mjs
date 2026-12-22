@@ -70,7 +70,9 @@ export async function trafficAlertsFlow(t) {
     const readAt = async (at, count, path = '/', surface = 'page') => {
       await fixture.clock(at);
       const before = await minuteCount(surface, at);
-      await Promise.all(Array.from({ length: count }, async (_, request) => {
+      // At most 100 connections at once: a few hundred overflow a small listen backlog and are reset.
+      for (let sent = 0; sent < count; sent += 100) await Promise.all(Array.from({ length: Math.min(100, count - sent) }, async (_, index) => {
+        const request = sent + index;
         const response = await runtime.dispatchFetch(`${publicOrigin}${path}?visitor=synthetic-private-query-${request}`, { headers: {
           'User-Agent': `synthetic-private-agent-${request}`, Cookie: `private_visitor=synthetic-private-cookie-${request}`,
           'CF-Connecting-IP': `192.0.2.${request + 1}`, 'X-Forwarded-For': `198.51.100.${request + 1}`,
