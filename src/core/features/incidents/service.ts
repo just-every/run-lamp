@@ -77,6 +77,7 @@ export interface IncidentsService extends IncidentTemplateService {
   listPage(query: IncidentPageQuery): Promise<{ incidents: IncidentView[]; total: number; activeTotal: number; resolvedTotal: number; limit: number; nextCursor: string | null }>;
   get(incidentId: string): Promise<IncidentView | null>;
   findPrivateDraft: IncidentRepository["findPrivateDraft"];
+  knownStart: IncidentRepository["knownStart"];
   recoveryCheck(incidentId: string): Promise<RecoveryCheck | null>;
   saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: Parameters<IncidentRepository["upsertDraft"]>[2], title?: string): Promise<StoredIncidentDraft | null>;
   preview(incidentId: string, input: IncidentDraftInput): Promise<RenderedIncidentUpdate | null>;
@@ -219,7 +220,16 @@ export function createIncidentsService(
       repository.hasRetroactiveUpdate(incidentId),
     ]);
     const peakImpact = mostSevereState([historicalImpact ?? "Operational", ...components.map((component) => component.state)]);
-    const claimEventCounts = isRetroactive && !selection.publicHidden ? await repository.claimEventCounts(components.flatMap(component => component.componentId ? [component.componentId] : [])) : undefined;
+    // Customers read a known start, or else the first publication. Nothing published can precede it.
+    const start = selection.firstPublication ? await repository.knownStart(incidentId) : incident.openedAt;
+    const openedAt = start && Date.parse(start) < Date.parse(publishedAt) ? start : selection.firstPublication || isRetroactive ? publishedAt : incident.openedAt;
+    // The first claims hold from that same start, so every uptime figure counts the time before the notice.
+    // Without provenance that far back (UPTIME-004 corrects it), they hold from publication.
+    const startsEarlier = selection.firstPublication && !selection.publicHidden && openedAt !== publishedAt;
+    const claimedEarlier = new Set(startsEarlier ? (await Promise.all(components.map(async ({ componentId, state, publishedAt: claimed }) =>
+      componentId && !claimed && draft.lifecycle !== "Resolved" && state !== "Operational" && await componentsService.canReconstructHistoricalState(componentId, openedAt) ? [componentId] : []))).flat() : []);
+    const rewritesHistory = !selection.publicHidden && (isRetroactive || claimedEarlier.size > 0);
+    const claimEventCounts = rewritesHistory ? await repository.claimEventCounts(components.flatMap(component => component.componentId ? [component.componentId] : [])) : undefined;
     const componentSnapshot: PublishedIncidentComponentChange[] = await Promise.all(components.map(async component => {
       const current = baselineComponents.find(row => row.id === component.id);
       const metadata = component.componentId ? await componentsService.get(component.componentId) : null;
@@ -244,14 +254,14 @@ export function createIncidentsService(
       causeType: "incident",
       causeId: incidentId,
       state: componentSnapshot.find(change => change.componentId === component.componentId)!.newState === "Operational" ? null : componentSnapshot.find(change => change.componentId === component.componentId)!.newState,
-      changedAt: publishedAt,
+      changedAt: claimedEarlier.has(component.componentId) ? openedAt : publishedAt,
       createdAt: timestamp,
       updatedAt: timestamp,
     }] : []);
-    const historyEntries: ComponentStateHistoryInput[] = isRetroactive && !selection.publicHidden
-      ? (await Promise.all(claimEvents.map((claimEvent) => componentsService.prepareHistoricalStateTransitions({ componentId: claimEvent.componentId, cause: { type: "incident", id: incidentId, operatorId }, claimEvent })))).flat()
+    const historyEntries: ComponentStateHistoryInput[] = rewritesHistory
+      ? (await Promise.all(claimEvents.filter(event => isRetroactive || claimedEarlier.has(event.componentId)).map((claimEvent) => componentsService.prepareHistoricalStateTransitions({ componentId: claimEvent.componentId, cause: { type: "incident", id: incidentId, operatorId }, claimEvent })))).flat()
       : [];
-    const record: IncidentPublishRecord = { id: draft.id, incidentId, ...selection, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateAt: draft.lifecycle === "Resolved" ? null : draft.nextUpdateAt, publishedAt, isRetroactive, authorOperatorId: operatorId, correctsUpdateId: draft.correctsUpdateId, peakImpact, createdAt: timestamp, updatedAt: timestamp, components, baselineComponents, stagedChanges, componentChanges, componentSnapshot, claimEventCounts, claimEvents, historyEntries, recovery, automation: input.automation, agentPublication: input.agentPublication };
+    const record: IncidentPublishRecord = { id: draft.id, incidentId, ...selection, openedAt, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateAt: draft.lifecycle === "Resolved" ? null : draft.nextUpdateAt, publishedAt, isRetroactive, authorOperatorId: operatorId, correctsUpdateId: draft.correctsUpdateId, peakImpact, createdAt: timestamp, updatedAt: timestamp, components, baselineComponents, stagedChanges, componentChanges, componentSnapshot, claimEventCounts, claimEvents, historyEntries, recovery, automation: input.automation, agentPublication: input.agentPublication };
     const channels = isRetroactive || hasRetroactiveUpdate ? [] : input.channels;
     const recipientStatements = selection.publicHidden ? [] : await publicationStatements.forIncidentUpdate({ updateId: record.id, incidentId, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), channels, queuedAt: publishedAt });
     // The object store can outlive a restored or reset D1 generation counter.
@@ -355,6 +365,7 @@ export function createIncidentsService(
       }) };
     },
     findPrivateDraft: repository.findPrivateDraft,
+    knownStart: repository.knownStart,
     async get(incidentId) {
       const incident = await repository.findIncident(incidentId);
       return incident ? toIncidentView(repository, incident, updateDuePolicy.leadMinutes()) : null;

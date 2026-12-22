@@ -10,7 +10,8 @@ organize those services on the public page.
    description and state note, then choose a group or leave it ungrouped.
 2. Check **Hidden from the public page** when a component should stay off the
    public page, Atom feed, widget, overall status and uptime figures. Its row
-   then reads **Internal only**.
+   then reads **Internal only**. An incident that affects only hidden
+   components is hidden too.
 3. Set the displayed order in **Edit all → Public page order**. Use **Position
    within group** to order the members of a group.
 4. Choose a component's row to open its panel on **Details**, where you edit or

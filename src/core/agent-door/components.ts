@@ -12,7 +12,7 @@ const state = z.enum(COMPONENT_STATES);
 const prepareInput = componentCreateSchema.pick({ name: true }).extend({
   description: componentCreateSchema.shape.description.optional(),
 });
-const preparedComponent = z.strictObject({ id: ulidSchema, name: z.string(), internal: z.literal(true) });
+const preparedComponent = z.strictObject({ id: ulidSchema, name: z.string(), internal: z.literal(true), revision: z.string(), note: z.string() });
 const edit = z.strictObject({
   id: ulidSchema, revision: z.string().min(1).max(512),
   name: componentCreateSchema.shape.name.optional().describe("The name customers read on the status page."),
@@ -22,6 +22,8 @@ const edit = z.strictObject({
   "Provide a name, a description or internal.");
 const change = z.strictObject({ id: ulidSchema, state: state.nullable(), revision: z.string().min(1).max(512) });
 const component = z.strictObject({ id: z.string(), name: z.string(), internal: z.boolean(), state, standing_claim: state.nullable(), revision: z.string() });
+
+const hiddenNote = "This component is hidden. Customers cannot see it, or an incident that affects only hidden components. To show it, call lamp.components.edit with this id and revision, and internal false.";
 
 const group = z.strictObject({ id: z.string(), name: z.string(), display_order: z.number() });
 const listedComponent = component.extend({
@@ -90,7 +92,9 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         const created = await components.create({
           name, description: description ?? "", groupId: null, internal: true, displayOrder, note: "",
         }, ctx.person.id);
-        return { result: { id: created.id, name: created.name, internal: created.internal } };
+        const revision = (await components.standingClaimRevisions(created.id)).get(created.id);
+        if (revision === undefined) throw new ToolRefusal("not_found");
+        return { result: { id: created.id, name: created.name, internal: created.internal, revision, note: hiddenNote } };
       },
     },
     {

@@ -367,6 +367,15 @@ resolved, even after its components are back. When the service is back, publish 
 publication lists the \`components\` the incident now claims, with a
 \`note\` when a state needs attention.
 
+### Say when it began
+
+Customers read a start time and a duration, and downtime counts from that
+start. An incident an alert opened starts when the alert arrived. For one
+you write, pass \`opened_at\` to \`lamp.incidents.draft\` when you create it
+if you know when the problem began. Without it, the incident starts at its
+first publication, however long the draft waited. The approver sees a known
+start. To add one to a draft you already saved, discard it and create it again.
+
 ### Close an incident
 
 Every monitor behind the incident must have been recovered for five minutes
@@ -415,6 +424,14 @@ the draft. Stop on refusal. Omitting \`channels\` or passing an empty
 array still permits native deliveries. A published update ID proves
 publication only. Check reach separately.
 
+With \`page_only\`, no subscriber, channel or responder is told. Lamp can
+still mail its own operators: the incident's communication owner (normally
+the person you act for) about ten minutes before a promised next update and
+again once it is missed, every active operator ten minutes after that, and
+the owner from a week after a serious incident resolves while its report is owed. Publishing the next
+update or resolving stops the first three. To see how many subscribers
+exist before you choose other channels, call \`lamp.subscribers.counts\`.
+
 The first catalogue applies the company’s standard policy to drafts
 and both external and live rules to publication. Review records a
 completed action for follow-up. Approval holds it before execution.
@@ -431,7 +448,7 @@ To prepare a service discovered after setup, call \`lamp.components.prepare\`
 with its \`name\`, optional \`description\`, and an \`idempotency_key\`. Reuse
 the same key with the same inputs if the call needs retrying. Pass the
 returned \`id\` as the \`component_id\` when connecting Uptime or mapping
-its monitors.
+its monitors. The component starts hidden, and the answer's \`note\` says so.
 
 ### Name and show components
 
@@ -444,6 +461,24 @@ notices keep the name they were published with. An edit that customers can see
 follows the company's external and live rules. An edit to a component that
 stays hidden follows the standard rule. A person can make the same change in
 Components.
+
+Customers see neither a hidden component nor an incident that affects only
+hidden components. Show a component before you declare an incident on it. A
+notice published while every component is hidden returns a \`note\` that
+customers cannot see it. It appears if one of them is shown later.
+
+### Take trial work off the page
+
+1. Resolve the incident, so that nothing stays open and reminders stop.
+2. Call \`lamp.components.edit\` with \`internal: true\` for each trial
+   component. Its row, its uptime and every incident that affects only
+   hidden components leave the page, history and feeds.
+3. Read the public page signed out to check.
+
+Hiding keeps the records, and showing the component brings them back. An
+incident that also affects a visible component stays public. Only a person
+can delete it, with a reason, from the incident in Lamp. An owner or admin
+deletes a component in **Components**. Mail already sent cannot be recalled.
 
 Signed Business policy can hold a customer-visible action. Follow the returned
 approval link and sign in to review the exact request. Lamp also applies its

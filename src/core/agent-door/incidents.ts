@@ -5,14 +5,14 @@ import { agentPublicationRecipientLimit, AgentPublicationDeliveryError } from ".
 import { DraftConflictError } from "../features/incidents/repository";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
 import { allowIncidentOperation, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
-import { claimReceipt, incidentClaims } from "./incident-claims";
+import { claimReceipt, incidentClaims, hiddenIncidentNote } from "./incident-claims";
 import { recoveryRefusal } from "./recovery-hold";
 import { publicationInput, publicationResult, readInput, schema } from "./incident-inputs";
 
 import { privateIncidentTools } from "./private-incident";
 
 const publications = [
-  { action: "declare", title: "Declare an incident", description: "Publish a saved first incident notice, with its component states, on the public status page." },
+  { action: "declare", title: "Declare an incident", description: "Publish a saved first incident notice, with its component states, on the public status page. The answer says so if every component is hidden and customers cannot see it." },
   { action: "update", title: "Publish an incident update", description: "Publish the saved non-resolution draft and its component states for a public incident. A published state lasts until an update changes it or the incident is resolved, even after a linked monitor recovers." },
   { action: "resolve", title: "Resolve an incident", description: "Publish the saved resolution draft after Lamp's recovery check passes. Every linked monitor must have been recovered for five minutes. Until then the refusal gives can_close_at." },
 ] as const;
@@ -41,7 +41,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
 
     // Base reclassifies approved calls under current native authority. The same
     // arguments object then carries that request's snapshot into execution.
-    const plans = new WeakMap<Record<string, unknown>, Awaited<ReturnType<typeof load>> & { recipientLimit: number }>();
+    const plans = new WeakMap<Record<string, unknown>, Awaited<ReturnType<typeof load>> & { recipientLimit: number; start: string | null; hidden: boolean }>();
     return {
       name: `lamp.incidents.${action}`,
       title,
@@ -68,7 +68,13 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         // Native selection still runs in the publication batch. Zero makes
         // an incident follow, component delivery or responder post abort it.
         const recipientLimit = input.channels === "page_only" ? 0 : await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []);
-        plans.set(args, { ...current, recipientLimit });
+        const [start, visibility] = await Promise.all([
+          incident.updates.length ? null : incidents.knownStart(incident.id),
+          Promise.all([...componentIds].map(async id => (await runtime.services.components.get(id))?.internal ?? false)),
+        ]);
+        // A deleted component keeps its name on the page, so only a known hidden one counts.
+        const hidden = visibility.length > 0 && visibility.every(Boolean) && incident.components.every(component => component.componentId);
+        plans.set(args, { ...current, recipientLimit, start, hidden });
         return [
           { class: "external", facts: { measure: 1 + recipientLimit, counterparty: "public" } },
           { class: "live", facts: { measure: 1, service: "status-page" } },
@@ -78,12 +84,12 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         allowIncidentOperation(ctx.person, true);
         const plan = plans.get(args);
         if (!plan) throw new ToolRefusal("approval_evidence_changed");
-        const { input, incident, draft } = plan;
+        const { input, incident, draft, start, hidden } = plan;
         const claims = incidentClaims(incident, draft);
         return {
           target: { id: incident.id, name: incident.title },
-          recipients: input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
-          items: [draft.lifecycle, draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
+          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
+          items: [draft.lifecycle, start ? `Began ${start}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
             draft.nextUpdateAt ?? "", draft.correctsUpdateId ?? "",
             ...claims.map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
           ].filter(Boolean),
@@ -93,7 +99,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         allowIncidentOperation(ctx.person, true);
         const plan = plans.get(args);
         if (!plan) throw new ToolRefusal("approval_evidence_changed");
-        const { input, incident, draft, recipientLimit } = plan;
+        const { input, incident, draft, recipientLimit, hidden } = plan;
         try {
           const committed = await incidents.publishForApp(incident.id, ctx.person.id, {
             channels: input.channels === "page_only" ? [] : [...new Set(input.channels ?? [])],
@@ -114,7 +120,8 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
             console.error("Lamp could not finish incident publication. Scheduled work will retry.");
           }));
           return { result: { id: incident.id, update_id: committed.update.id, revision: `-:${incident.updates.length + 1}`,
-            ...claimReceipt(ctx, incident, draft.lifecycle, incidentClaims(incident, draft)) } };
+            ...claimReceipt(ctx, incident, draft.lifecycle, incidentClaims(incident, draft)),
+            ...(hidden ? { note: hiddenIncidentNote } : {}) } };
         } catch (error) {
           if (error instanceof AgentPublicationDeliveryError) {
             throw new ToolRefusal(input.channels === "page_only" && error.code === "publication_audience_changed"

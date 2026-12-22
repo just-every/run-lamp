@@ -445,6 +445,8 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. An incident has exactly one state: Investigating, Identified, Monitoring or Resolved.
 2. A new incident starts in Investigating.
 3. Only publishing an update changes the incident to the lifecycle that update selects.
+4. An incident starts when its problem is known to have begun: the start its author gave, or the alert or provider report that opened it. Without one it starts at its first publication, not when its draft was saved. It never starts after its earliest published update.
+5. Page, history, permalink, feeds, public API, reports and agent reads use that one start.
 
 #### INCIDENT-002 — Impact
 
@@ -1701,7 +1703,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 **Acceptance.**
 1. All staged states, attachments, releases, update and recipients commit together under UPDATE-008.
-2. Each public state change writes exactly one history entry from old to new at publication, attributed to incident and operator.
+2. Each public state change writes exactly one history entry from old to new at publication, attributed to incident and operator. When INCIDENT-001 gives the first publication an earlier known start, its claims also enter history at that start, so UPTIME-001 and UPTIME-012 count the same downtime.
 3. No aggregate state change means no history entry.
 4. A Partially unavailable second claimant makes Major outage → Degraded performance write one Major outage → Partially unavailable entry; a Major outage second claimant makes it write none and retain Major outage.
 5. Page, history, permalinks, feeds, widget, badges, public status and Statuspage-compatible APIs switch straight between snapshot generations without intermediate Operational state.
@@ -3088,6 +3090,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 12. With `lamp:publish`, an owner's or admin's agent can rename or describe a component and show or hide it, at the revision it read. A change customers can see is external and live, and the approval summary shows it. An edit to a component that stays hidden is standard. No edit notifies subscribers.
 13. Lamp's own AGENT-002 preparation, while nobody has edited, reviewed or scheduled it, never locks an agent out of a public incident. The public revision stays valid, the agent's next draft replaces the preparation, and publishing without that draft is refused. A draft a person saved keeps its protection.
 14. Inspecting an untouched alert intake names the open public incidents already on its components, so that one problem gets one notice.
+15. Preparing a component says that it is hidden and how to show it. Publishing an incident whose components are all hidden says that customers cannot see it.
+16. An agent creating an incident can give the time its problem began. A future time is refused, and the approver sees a known start.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

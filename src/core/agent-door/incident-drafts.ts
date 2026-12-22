@@ -42,6 +42,9 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     if (incident && input.title !== undefined && incident.updates.length) {
       throw new ToolRefusal("incident_title_published", undefined, { reason: "This title is already public. Only an incident that has never been published can be renamed here." });
     }
+    if (input.opened_at && Date.parse(input.opened_at) > Date.now()) {
+      throw new ToolRefusal("invalid_arguments", undefined, { reason: "opened_at is in the future. Give the time the problem began, or leave it out." });
+    }
     const chosen = incident ? input.components ?? [] : newComponents(input);
     return Promise.all(chosen.map(async ({ id, state }) => {
       const component = await components.get(id);
@@ -68,6 +71,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
       const { componentChanges: _claims, ...update } = wording;
       const created = await incidents.create({
         title: input.title!,
+        openedAt: input.opened_at,
         pagePaths: [],
         components: chosen.map(({ id, state }) => ({ componentId: id, state, relationship: "Primary" })),
         update,
@@ -82,7 +86,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
   return {
     name: "lamp.incidents.draft",
     title: "Save a private incident draft",
-    description: "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Set components to say how bad each one is, or that it is back. States are published with the notice and last until another update changes them or the incident is resolved. A title replaces the public title of an incident that was never published, including one an alert opened. Publishing an active notice requires an affected audience and a next update time.",
+    description: "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Set components to say how bad each one is, or that it is back. States are published with the notice and last until another update changes them or the incident is resolved. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published, including one an alert opened. Publishing an active notice requires an affected audience and a next update time.",
     scope: "lamp:draft",
     readOnly: false,
     classes: ["standard"],
@@ -91,7 +95,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
       ...schema(draftInput),
       oneOf: [
         { required: ["title"], anyOf: [{ required: ["component_ids"] }, { required: ["components"] }], not: { anyOf: [{ required: ["id"] }, { required: ["revision"] }] } },
-        { required: ["id", "revision"], not: { required: ["component_ids"] } },
+        { required: ["id", "revision"], not: { anyOf: [{ required: ["component_ids"] }, { required: ["opened_at"] }] } },
       ],
     },
     outputSchema: incidentResult,
@@ -113,6 +117,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
         target: { ...(incident ? { id: incident.id } : {}), name: incident?.title ?? input.title! },
         items: [
           ...(incident && input.title !== undefined ? [`New public title: ${input.title}`] : []), input.body,
+          ...(input.opened_at ? [`Began ${input.opened_at}`] : []),
           ...(input.components ? chosen.map(({ id, name, state }) => `${name} (${id}) ${state}`) : []),
         ],
       };

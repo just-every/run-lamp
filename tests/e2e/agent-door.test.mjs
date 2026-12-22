@@ -18,6 +18,7 @@ import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs
 import { inventoryMappings, maintainMappings } from './helpers/uptime-mappings.mjs';
 import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
 import { delegatedIncident } from './helpers/incident-delegation.mjs';
+import { firstPublication } from './helpers/first-publication.mjs';
 import { pairedReach } from './helpers/paired-reach.mjs';
 import { comparePublishedHistory } from './helpers/paired-history.mjs';
 import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
@@ -174,6 +175,7 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
   client.revision = 1;
   await dayBearerPhase(client);
   await delegatedIncident(t, pairBusiness);
+  await firstPublication(t, pairBusiness);
   const phase = client.points.filter(point => point.id.startsWith('BASE-AGENT-004.3.day.'));
   assert.deepEqual(phase.filter(point => !point.ok), [], 'every long-bearer point holds');
   for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {

@@ -89,12 +89,9 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
   statements.push(binding.prepare(`UPDATE incidents SET
     lifecycle = (SELECT lifecycle FROM incident_updates WHERE incident_id = ? ORDER BY published_at DESC,created_at DESC,id DESC LIMIT 1),
     resolved_at = (SELECT CASE WHEN lifecycle = 'Resolved' THEN published_at ELSE NULL END FROM incident_updates WHERE incident_id = ? ORDER BY published_at DESC,created_at DESC,id DESC LIMIT 1),
-    peak_impact = (SELECT value FROM json_each(?) WHERE value = incidents.peak_impact OR value = ? ORDER BY key LIMIT 1), updated_at = ? WHERE id = ?`)
-    .bind(input.incidentId,input.incidentId,JSON.stringify(COMPONENT_STATE_SEVERITY),input.peakImpact,input.updatedAt,input.incidentId));
-  if (input.isRetroactive) {
-    for (const entry of input.historyEntries) statements.push(binding.prepare(`INSERT INTO component_state_history (id,component_id,previous_state,new_state,cause_type,cause_id,operator_id,changed_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-      .bind(entry.id,entry.componentId,entry.previousState,entry.newState,entry.cause.type,entry.cause.id,entry.cause.operatorId,entry.changedAt,entry.createdAt,entry.updatedAt));
-  } else if (!input.publicHidden) {
+    peak_impact = (SELECT value FROM json_each(?) WHERE value = incidents.peak_impact OR value = ? ORDER BY key LIMIT 1), opened_at = ?, updated_at = ? WHERE id = ?`)
+    .bind(input.incidentId,input.incidentId,JSON.stringify(COMPONENT_STATE_SEVERITY),input.peakImpact,input.openedAt,input.updatedAt,input.incidentId));
+  if (!input.isRetroactive && !input.publicHidden) {
     for (const component of input.components) if (component.componentId) {
       const historyId = createUlid();
       notificationHistoryIds.push(historyId);
@@ -104,6 +101,9 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
       }));
     }
   }
+  // Earlier history follows the transition above, which compares with the state readers saw until now.
+  for (const entry of input.historyEntries) statements.push(binding.prepare(`INSERT INTO component_state_history (id,component_id,previous_state,new_state,cause_type,cause_id,operator_id,changed_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    .bind(entry.id,entry.componentId,entry.previousState,entry.newState,entry.cause.type,entry.cause.id,entry.cause.operatorId,entry.changedAt,entry.createdAt,entry.updatedAt));
   if (input.recovery?.overrideReason) statements.push(
     binding.prepare(`INSERT INTO incident_internal_notes (id,incident_id,body,author_operator_id,created_at,updated_at) VALUES (?,?,?,?,?,?)`)
       .bind(createUlid(),input.incidentId,`Recovery check overridden: ${input.recovery.overrideReason}`,input.authorOperatorId,input.createdAt,input.updatedAt),

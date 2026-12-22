@@ -143,7 +143,7 @@
         "UPDATE-005",
         "AGENT-008"
       ],
-      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. A title replaces the public title of an incident that was never published."
+      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published."
     },
     {
       "name": "lamp.incidents.drafts",
@@ -235,7 +235,7 @@
         "UPDATE-008",
         "AGENT-008"
       ],
-      "description": "Publish the saved first update and its component states to the public status page."
+      "description": "Publish the saved first update and its component states to the public status page. The answer says so if every component is hidden and customers cannot see it."
     },
     {
       "name": "lamp.incidents.update",
@@ -869,6 +869,29 @@
       "expect": [
         {
           "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "component-show",
+      "tool": "lamp.components.edit",
+      "args": {
+        "id": {
+          "$from": "component-prepare",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "component-prepare",
+          "pointer": "/revision"
+        },
+        "internal": false
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
         }
       ]
     },

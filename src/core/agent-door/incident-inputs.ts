@@ -25,10 +25,12 @@ export const draftInput = z.strictObject({
   components: z.array(z.strictObject({ id: ulidSchema, state: z.enum(INCIDENT_CLAIM_STATES) })).min(1).max(100)
     .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, "A component may appear only once.").optional()
     .describe("The state to publish for each affected component. Use Operational for one that is back. On an existing incident, components left out keep their state."),
+  opened_at: z.iso.datetime().optional()
+    .describe("When the problem began, if you know it. New incidents only, and never in the future. Customers read it as the start, and downtime counts from it. Without it, they read the first publication as the start."),
   id: ulidSchema.optional().describe("Set to prepare another draft for an existing incident."),
   revision: revision.optional(),
 }).refine(args => args.id !== undefined
-  ? args.revision !== undefined && args.component_ids === undefined
+  ? args.revision !== undefined && args.component_ids === undefined && args.opened_at === undefined
   : args.title !== undefined && args.revision === undefined
     && newComponents(args).length > 0 && newComponents(args).length <= 100,
 "Provide a title and components for a new incident, or an incident ID and revision for an existing one.");
@@ -46,7 +48,7 @@ export const publicationInput = z.strictObject({
   id: ulidSchema,
   revision,
   channels: z.union([z.literal("page_only"), z.array(z.enum(["email", "webhook"])).max(2)]).optional()
-    .describe("Use page_only to refuse publication if any delivery would be queued. With an array or omitted channels, native subscriptions still apply."),
+    .describe("Use page_only to reach no subscriber or responder: publication is refused if any delivery would be queued. Lamp can still mail its own operators when a promised next update is due or late, or a report is owed. With an array or omitted channels, native subscriptions still apply."),
 });
 
 export function schema(input: z.ZodType): JsonSchemaObject {

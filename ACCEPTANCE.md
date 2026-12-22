@@ -418,6 +418,8 @@ Core · published · **partial**
 1. An incident has exactly one state: Investigating, Identified, Monitoring or Resolved.
 2. A new incident starts in Investigating.
 3. Only publishing an update changes the incident to the lifecycle that update selects.
+4. An incident starts when its problem is known to have begun: the start its author gave, or the alert or provider report that opened it. Without one it starts at its first publication, not when its draft was saved. It never starts after its earliest published update.
+5. Page, history, permalink, feeds, public API, reports and agent reads use that one start.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): a new incident is Investigating (54); publishing Resolved and Investigating updates sets those lifecycles (145-148, 168-171); a saved, reviewed and scheduled Resolved draft leaves the incident Investigating until its scheduled publication, then Resolved (194-205); `tests/e2e/public-contract.test.mjs` (owner maintains a complete catalogue and customers read, refresh, embed and retain its public story, line 213) reads Identified after publication; `tests/e2e/helpers/pagerduty-flow.mjs` (pagerDutyFlow, line 247), loaded at line 439 of `tests/e2e/channels-and-presets.test.mjs`, reads Monitoring after published Monitoring updates.
 **Gap.** No journey tries to save an update with two lifecycles or with a lifecycle outside Investigating, Identified, Monitoring and Resolved and checks that it is refused with the incident and draft unchanged, so exactly one state is unasserted.
@@ -2179,7 +2181,7 @@ Core · target · **partial** · From UPDATE-012
 
 **Acceptance.**
 1. All staged states, attachments, releases, update and recipients commit together under UPDATE-008.
-2. Each public state change writes exactly one history entry from old to new at publication, attributed to incident and operator.
+2. Each public state change writes exactly one history entry from old to new at publication, attributed to incident and operator. When INCIDENT-001 gives the first publication an earlier known start, its claims also enter history at that start, so UPTIME-001 and UPTIME-012 count the same downtime.
 3. No aggregate state change means no history entry.
 4. A Partially unavailable second claimant makes Major outage → Degraded performance write one Major outage → Partially unavailable entry; a Major outage second claimant makes it write none and retain Major outage.
 5. Page, history, permalinks, feeds, widget, badges, public status and Statuspage-compatible APIs switch straight between snapshot generations without intermediate Operational state.
@@ -3723,6 +3725,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-001, BASE-AGENT-002, BAS
 12. With `lamp:publish`, an owner's or admin's agent can rename or describe a component and show or hide it, at the revision it read. A change customers can see is external and live, and the approval summary shows it. An edit to a component that stays hidden is standard. No edit notifies subscribers.
 13. Lamp's own AGENT-002 preparation, while nobody has edited, reviewed or scheduled it, never locks an agent out of a public incident. The public revision stays valid, the agent's next draft replaces the preparation, and publishing without that draft is refused. A draft a person saved keeps its protection.
 14. Inspecting an untouched alert intake names the open public incidents already on its components, so that one problem gets one notice.
+15. Preparing a component says that it is hidden and how to show it. Publishing an incident whose components are all hidden says that customers cannot see it.
+16. An agent creating an incident can give the time its problem began. A future time is refused, and the approver sees a known start.
 
 **Evidence.** `tests/e2e/agent-door.test.mjs` exercises the hosted Worker with signed Business policy, a scoped catalogue, a silent draft visible in the owner console, scoped reads and discard of private drafts, and a held declaration with recorder-only delivery after approval. Its subscriber-only journeys exercise separate explicit scopes, approval, refusal and aggregate reread across restart. `tests/e2e/helpers/sorry-agent-preflight.mjs` exercises scoped discovery, role changes, withholding, delayed approval, revocation, Stop and second-catalogue exclusion. `tests/e2e/helpers/sorry-agent-review.mjs` exercises single-use signed uploads, delegated review, daily reservations, exact and excessive batches, approval recovery, erasure and native reversal. `tests/e2e/helpers/paired-monitors.mjs` and `tests/e2e/helpers/uptime-mappings.mjs` exercise private component lookups, colliding monitor IDs, stale mappings, current authority and unchanged public snapshots and notification work.
 **Gap.** Paired component grouping and paged public incident updates are exercised with two synthetic installations. Brief reads, evidence attachment and hosted company acceptance remain open.

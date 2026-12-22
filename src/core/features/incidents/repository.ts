@@ -5,6 +5,7 @@ import { activePublishingOperatorSql, createOperatorRolesRepository } from '../o
 import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import { publishes } from '../operators/permissions';
 import { createCommunicationOwnerRepository } from "./communication-owner.repository";
+import { knownIncidentStart } from "./incident-start.repository";
 import { createUlid } from "../../shared/ids";
 import { createIncidentTemplateRepository } from "./template-repository";
 import type { IncidentTemplateRecord, IncidentTemplateComponentRecord } from "./template-repository";
@@ -62,6 +63,8 @@ export interface IncidentPublishRecord {
   id: string;
   incidentId: string;
   firstPublication: boolean;
+  /** What customers read as the start, once this update is published. */
+  openedAt: string;
   publicHidden: boolean;
   pagePaths: string[];
   lifecycle: string;
@@ -116,6 +119,7 @@ export interface IncidentRepository {
   findIncident(incidentId: string): Promise<StoredIncident | null>;
   isPublic(incidentId: string): Promise<boolean>;
   hasPublished(incidentId: string): Promise<boolean>;
+  knownStart(incidentId: string): Promise<string | null>;
   validatePagePaths(pagePaths: string[]): Promise<void>;
   listPagePaths(incidentId: string): Promise<string[]>;
   privateClaimStateAt(incidentId: string, componentId: string, publishedAt: string): Promise<ComponentState | null>;
@@ -190,6 +194,7 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
     async hasPublished(incidentId) {
       return Boolean(await binding.prepare("SELECT 1 FROM incident_updates WHERE incident_id = ? LIMIT 1").bind(incidentId).first());
     },
+    knownStart: (incidentId) => knownIncidentStart(binding, incidentId),
     async listPagePaths(incidentId) {
       const { results } = await binding.prepare("SELECT page_path AS path FROM incident_status_pages WHERE incident_id = ? ORDER BY page_path").bind(incidentId).all<{ path: string }>();
       return results.map(row => row.path);

@@ -1,5 +1,20 @@
 # DIVERGENCE.md
 
+## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
+
+A public incident was dated from the moment its private draft was saved, so
+customers read a longer outage than anyone had evidence for. An incident now
+starts when its problem is known to have begun (INCIDENT-001), or else at its
+first publication. The 90-day uptime figure used publication while the all-time
+record used the draft time. Both now count from that one start (UPDATE-014).
+Incidents published before this change keep their recorded start.
+
+An agent could publish an incident on a hidden component and was not told that
+it stayed invisible. Under AGENT-008, preparing a component and publishing on
+hidden ones both say so and name `lamp.components.edit`, which shows a
+component under the company's own policy. Deleting a public incident or a
+component stays with a person.
+
 ## A failing check becomes one honest notice — 2026-12-22 01:00:00 UTC
 
 A synthetic working week beside a monitor showed two ways the page went wrong.

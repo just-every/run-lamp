@@ -26,6 +26,10 @@ incident **Mark draft reviewed** and **Publish as a correction…**. The note
 beside Publish says who it notifies. Editing a saved template is in
 **Settings › Templates**.
 
+An incident starts at the opening time you give, or when the alert that opened
+it arrived. Without either, it starts at its first publication, however long the
+draft waited. The page, history and uptime figures count from that start.
+
 Review the preview before publishing; **Page** and **Email** show both
 renderings. An unpublished draft stays private. A future scheduled update also
 stays private until its scheduled publication time. Each published update sets
