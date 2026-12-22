@@ -275,7 +275,8 @@ export function createIncidentsService(
     if (!update) return null;
     if (!selection.publicHidden) {
       await runtime.events?.incidentUpdatePublished({ incidentId, updateId: update.id, lifecycle: update.lifecycle, publishedAt: update.publishedAt });
-      if (update.lifecycle === "Resolved") await runtime.events?.incidentResolved({ incidentId, updateId: update.id, resolvedAt: update.publishedAt });
+      if (update.lifecycle === "Resolved") await runtime.events?.incidentResolved({ incidentId, updateId: update.id,
+        resolvedAt: (update.correctsUpdateId && incident.lifecycle === "Resolved" && incident.resolvedAt) || update.publishedAt });
     }
     return { update, reference: incident.reference,
       targets: pages.map(({ path, generation }) => ({
