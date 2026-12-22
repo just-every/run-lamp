@@ -5,14 +5,16 @@ import { agentPublicationRecipientLimit, AgentPublicationDeliveryError } from ".
 import { DraftConflictError } from "../features/incidents/repository";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
 import { allowIncidentOperation, incidentDraftTool, incidentRevision } from "./incident-drafts";
-import { incidentResult, publicationInput, readInput, schema } from "./incident-inputs";
+import { claimReceipt, incidentClaims } from "./incident-claims";
+import { recoveryRefusal } from "./recovery-hold";
+import { publicationInput, publicationResult, readInput, schema } from "./incident-inputs";
 
 import { privateIncidentTools } from "./private-incident";
 
 const publications = [
-  { action: "declare", title: "Declare an incident", description: "Publish a saved first incident notice on the public status page." },
-  { action: "update", title: "Publish an incident update", description: "Publish the saved non-resolution draft for a public incident." },
-  { action: "resolve", title: "Resolve an incident", description: "Publish the saved resolution draft after Lamp's recovery check passes." },
+  { action: "declare", title: "Declare an incident", description: "Publish a saved first incident notice, with its component states, on the public status page." },
+  { action: "update", title: "Publish an incident update", description: "Publish the saved non-resolution draft and its component states for a public incident. A published state lasts until an update changes it or the incident is resolved, even after a linked monitor recovers." },
+  { action: "resolve", title: "Resolve an incident", description: "Publish the saved resolution draft after Lamp's recovery check passes. Every linked monitor must have been recovered for five minutes. Until then the refusal gives can_close_at." },
 ] as const;
 
 export function incidentTools(runtime: ReturnType<typeof createApp>, execution: Pick<ExecutionContext, "waitUntil">): ToolDefinition[] {
@@ -48,11 +50,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
       classes: ["external", "live"],
       clauses: ["INCIDENT-001", "UPDATE-007", "UPDATE-008", "AGENT-008", ...(action === "resolve" ? ["AGENT-004"] : [])],
       inputSchema: schema(publicationInput),
-      outputSchema: {
-        ...incidentResult,
-        properties: { ...incidentResult.properties, update_id: incidentResult.properties.id },
-        required: [...incidentResult.required, "update_id"],
-      },
+      outputSchema: publicationResult,
       async target(args, ctx) {
         allowIncidentOperation(ctx.person, true);
         return { kind: "incident", id: (await load(args, ctx.person.id)).incident.id };
@@ -80,24 +78,13 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         const plan = plans.get(args);
         if (!plan) throw new ToolRefusal("approval_evidence_changed");
         const { input, incident, draft } = plan;
-        const staged = new Map(draft.componentChanges.map(component => [component.componentId, component]));
-        const components = new Set(incident.components.map(component => component.componentId));
-        const claims = incident.components.map(component => ({
-          componentId: component.componentId,
-          attachmentId: component.id,
-          componentName: component.componentName,
-          state: staged.get(component.componentId ?? "")?.state ?? component.state,
-        }));
-        claims.push(...draft.componentChanges.filter(component => !components.has(component.componentId)).map(
-          component => ({ ...component, attachmentId: "-" }),
-        ));
+        const claims = incidentClaims(incident, draft);
         return {
           target: { id: incident.id, name: incident.title },
           recipients: input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
           items: [draft.lifecycle, draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
-            draft.nextUpdateAt ?? "", draft.correctsUpdateId ?? "", ...claims.sort((left, right) =>
-              (left.componentId ?? "").localeCompare(right.componentId ?? "") || left.attachmentId.localeCompare(right.attachmentId)
-            ).map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${action === "resolve" ? "Operational" : component.state}`),
+            draft.nextUpdateAt ?? "", draft.correctsUpdateId ?? "",
+            ...claims.map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
           ].filter(Boolean),
         };
       },
@@ -125,7 +112,8 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           execution.waitUntil(incidents.finishPublication(committed.update, true, true).catch(() => {
             console.error("Lamp could not finish incident publication. Scheduled work will retry.");
           }));
-          return { result: { id: incident.id, update_id: committed.update.id, revision: `-:${incident.updates.length + 1}` } };
+          return { result: { id: incident.id, update_id: committed.update.id, revision: `-:${incident.updates.length + 1}`,
+            ...claimReceipt(ctx, incident, draft.lifecycle, incidentClaims(incident, draft)) } };
         } catch (error) {
           if (error instanceof AgentPublicationDeliveryError) {
             throw new ToolRefusal(input.channels === "page_only" && error.code === "publication_audience_changed"
@@ -134,7 +122,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           if (error instanceof IncidentPublicationAuthorityError) throw new ToolRefusal("native_permission_required");
           if (error instanceof IncidentReviewRequiredError) throw new ToolRefusal("incident_review_required");
           if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
-          if (error instanceof RecoveryCheckError) throw new ToolRefusal("incident_recovery_required");
+          if (error instanceof RecoveryCheckError) throw await recoveryRefusal(ctx, incident.id, error.recovery);
           if (error instanceof InvalidIncidentUpdateError) throw new ToolRefusal("incident_draft_incomplete");
           throw error;
         }

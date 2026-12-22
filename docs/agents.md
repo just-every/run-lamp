@@ -240,7 +240,8 @@ the source's signing secret and raw payload out of tool arguments.
    and private wording. Use the returned `id` and `revision` with
    `lamp.incidents.draft` under `lamp:draft`. Supply `body`,
    `affected_audience`, a future ISO `next_update_at` and an
-   `idempotency_key`. Keep the new revision from the save. Inspection
+   `idempotency_key`. The alert may have set the component to Down; send
+   `components` to change that. Keep the new revision from the save. Inspection
    stops exposing the intake once someone edits it.
 2. With `lamp:publish` and native publication rights, pass the saved
    `id`, `revision`, `channels: "page_only"` and a new `idempotency_key`
@@ -289,12 +290,58 @@ A private draft opens in the owner console and sends no notifications. Use
 `lamp.incidents.read` for your own unpublished, unscheduled private draft.
 To discard it, pass its current revision to `lamp.incidents.discard`.
 Discard requires the sponsoring operator to have native delete permission.
+A draft that an alert opened returns `incident_opened_by_alert` with a
+`reason`. It is not public and closes by itself when its alert recovers.
+A person can delete it in Lamp.
 
 Use `lamp.incidents.draft` with the saved ID, revision and new body to
 edit your own draft. Keep the returned revision. Only the draft author’s
 agent can edit or publish it. A responder can draft. A communicator,
 admin or owner can also publish. Each write needs a new idempotency key.
 Reuse a key only to retry the identical request.
+
+To rename an incident that was never published, send a new `title` with
+the ID, revision and body. Use this when an alert opened the draft and its
+title is not fit for customers. The approver sees the new title, and the
+audit log keeps the earlier one. A published title is refused with
+`incident_title_published`.
+
+### Say how bad each component is
+
+Pass `components` to `lamp.incidents.draft` as a list of `id` and
+`state`. It works for a new incident and for a later update:
+
+| State | The page says |
+|---|---|
+| `Operational` | Working |
+| `Degraded performance` | Slow |
+| `Partially unavailable` | Partly down |
+| `Major outage` | Down |
+
+States are saved with the draft and published with the notice. An approval
+covers exactly the states it shows. On an existing incident, components you
+leave out keep their state. On a new incident, `component_ids` without a
+state are `Operational`, so the page says Working beside the notice.
+
+A published state stays on the page until a published update changes it or
+the incident is resolved. A monitor recovering is evidence only: it does not
+change the state, and downtime keeps counting in the 90-day uptime figure.
+The all-time record counts an incident at its worst state until it is
+resolved, even after its components are back. When the service is back, publish a Monitoring update with the component set to
+`Operational`, then resolve. With `lamp:read`, the answer to each
+publication lists the `components` the incident now claims, with a
+`note` when a state needs attention.
+
+### Close an incident
+
+Every linked monitor must have been recovered for five minutes before
+`lamp.incidents.resolve` can close the incident. Until then it returns
+`incident_recovery_required` with `reason`, `hold_minutes` and
+`can_close_at`. That time is null while something still reports a
+problem. With `lamp:read` and native access to alert sources, `waiting`
+lists each source, its Uptime monitor ID where there is one, and its state.
+Keep the draft and try again at `can_close_at` with a new idempotency key.
+Only a person can close an incident early.
 
 ### Publish without delivery
 
@@ -341,15 +388,15 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.components.list` — Read component groups, order, visibility, states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
 - `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
-- `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Scope `lamp:draft`. Policy classes standard.
+- `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. A title replaces the public title of an incident that was never published. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.reach` — Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.
-- `lamp.incidents.discard` — Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. Scope `lamp:draft`. Policy classes destructive.
-- `lamp.incidents.declare` — Publish the saved first update to the public status page. Scope `lamp:publish`. Policy classes external, live.
-- `lamp.incidents.update` — Publish the saved non-resolution update to an existing public incident. Scope `lamp:publish`. Policy classes external, live.
-- `lamp.incidents.resolve` — Publish the saved resolution after Lamp checks recovery. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.incidents.discard` — Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. A draft that an alert opened is refused with the reason. Scope `lamp:draft`. Policy classes destructive.
+- `lamp.incidents.declare` — Publish the saved first update and its component states to the public status page. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.incidents.update` — Publish the saved non-resolution update and its component states to an existing public incident. A state lasts until an update changes it or the incident is resolved. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.incidents.resolve` — Publish the saved resolution after Lamp checks recovery. Linked monitors must have been recovered for five minutes. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.list` — Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.schedule` — Publish a maintenance window with customer wording and its optional automatic transitions. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.cancel` — Cancel a window at its current revision and issue the native cancellation notice. Scope `lamp:publish`. Policy classes external, live.

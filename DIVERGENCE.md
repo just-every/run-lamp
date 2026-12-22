@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## Agents say what is true about each component — 2026-12-21 23:50:00 UTC
+
+During an outage replay an agent published "working again" while the page
+still said Down, and a slow-search notice appeared under Working. A person
+could choose component states and an agent could not. Under AGENT-008, let
+an agent stage the same UPDATE-012 claims through the same approval. The
+intended rule stays: a recovery alert is evidence only (INTAKE-004), so an
+incident's claim, and the 90-day uptime figure derived from it, lasts until an
+update changes it or the incident is resolved. The all-time record (UPTIME-012)
+counts the incident until it is resolved. The agent's answer now says both.
+Explain the recovery hold and refused discards, and let an agent rename an
+incident that was never published. Closing early remains a person's decision.
+
 ## Check Uptime routing before publication — 2026-12-21 08:02:58 UTC
 
 An operator preparing a service needs to check its explicit Uptime routes

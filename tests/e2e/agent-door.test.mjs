@@ -134,9 +134,12 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   assert.equal(approved.body.approval?.state, 'executed');
   await j.visible('/', title);
   const replayed = await client.tool('lamp.incidents.declare', declaration);
-  assert.deepEqual(replayed.result.structuredContent, {
+  const { note, ...receipt } = replayed.result.structuredContent;
+  assert.deepEqual(receipt, {
     id, update_id: (await j.read(id)).updates[0].id, revision: '-:1',
+    components: [{ id: component.id, name: component.name, state: 'Operational' }],
   });
+  assert.ok(note, 'a notice that leaves its component Working says so');
   await j.tick(Date.now());
   await eventually(() => j.messages.filter(mail => mail.text.includes(title)), messages => messages.length === 1, 'one local-recorder delivery after approval');
   await j.tick(Date.now());

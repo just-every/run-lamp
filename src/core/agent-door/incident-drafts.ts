@@ -5,7 +5,7 @@ import { DraftConflictError } from "../features/incidents/repository";
 import type { IncidentView } from "../features/incidents/service";
 import { drafts, publishes, type OperatorRole } from "../features/operators/permissions";
 import { incidentDraftPolicy, type DraftCommit } from "./new-draft-policy";
-import { draftInput, incidentResult, readInput, schema } from "./incident-inputs";
+import { draftInput, incidentResult, newComponents, readInput, schema } from "./incident-inputs";
 
 export function allowIncidentOperation(person: ToolContext["person"], publish = false) {
   const allowed = publish ? publishes : drafts;
@@ -25,28 +25,40 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     if (incident.draft?.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
     return incident;
   };
+  /** Check what the caller chose against the live catalogue and the incident before anything is saved. */
+  const choices = async (input: ReturnType<typeof draftInput.parse>, incident: IncidentView | null) => {
+    if (incident && input.title !== undefined && incident.updates.length) {
+      throw new ToolRefusal("incident_title_published", undefined, { reason: "This title is already public. Only an incident that has never been published can be renamed here." });
+    }
+    const chosen = incident ? input.components ?? [] : newComponents(input);
+    return Promise.all(chosen.map(async ({ id, state }) => {
+      const component = await components.get(id);
+      if (!component) throw new ToolRefusal("component_not_found");
+      return { id, name: component.name, state };
+    }));
+  };
 
   async function run(args: Record<string, unknown>, ctx: ToolContext, commit?: DraftCommit) {
     allowIncidentOperation(ctx.person);
     const input = readInput(draftInput, args);
     const incident = input.id ? await existing(input.id, input.revision!, ctx.person.id) : null;
     const wording = commit && "edit" in commit ? commit.wording : draftWording(input, incident);
+    const chosen = await choices(input, incident);
     try {
       if (incident) {
         if (commit && !("edit" in commit)) throw new ToolRefusal("approval_evidence_changed");
-        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, commit?.edit ?? true);
+        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, input.revision!, undefined, commit?.edit ?? true, input.title);
         if (!draft) throw new ToolRefusal("incident_not_found");
         return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
       }
       if (commit && !("create" in commit)) throw new ToolRefusal("approval_evidence_changed");
-      const componentIds = input.component_ids!;
-      const selected = await Promise.all(componentIds.map(id => components.get(id)));
-      if (selected.some(component => !component)) throw new ToolRefusal("component_not_found");
+      // The states are the new incident's own claims, not changes staged against earlier ones.
+      const { componentChanges: _claims, ...update } = wording;
       const created = await incidents.create({
         title: input.title!,
         pagePaths: [],
-        components: componentIds.map(componentId => ({ componentId, state: "Operational", relationship: "Primary" })),
-        update: wording,
+        components: chosen.map(({ id, state }) => ({ componentId: id, state, relationship: "Primary" })),
+        update,
       }, ctx.person.id, true, commit?.create);
       return { result: { id: created.id, revision: incidentRevision(created) } };
     } catch (error) {
@@ -58,7 +70,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
   return {
     name: "lamp.incidents.draft",
     title: "Save a private incident draft",
-    description: "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Publishing an active notice requires an affected audience and a next update time.",
+    description: "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Set components to say how bad each one is, or that it is back. States are published with the notice and last until another update changes them or the incident is resolved. A title replaces the public title of an incident that was never published, including one an alert opened. Publishing an active notice requires an affected audience and a next update time.",
     scope: "lamp:draft",
     readOnly: false,
     classes: ["standard"],
@@ -66,8 +78,8 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     inputSchema: {
       ...schema(draftInput),
       oneOf: [
-        { required: ["title", "component_ids"], not: { anyOf: [{ required: ["id"] }, { required: ["revision"] }] } },
-        { required: ["id", "revision"], not: { anyOf: [{ required: ["title"] }, { required: ["component_ids"] }] } },
+        { required: ["title"], anyOf: [{ required: ["component_ids"] }, { required: ["components"] }], not: { anyOf: [{ required: ["id"] }, { required: ["revision"] }] } },
+        { required: ["id", "revision"], not: { required: ["component_ids"] } },
       ],
     },
     outputSchema: incidentResult,
@@ -84,9 +96,13 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
       allowIncidentOperation(ctx.person);
       const input = readInput(draftInput, args);
       const incident = input.id ? await existing(input.id, input.revision!, ctx.person.id) : null;
+      const chosen = await choices(input, incident);
       return {
         target: { ...(incident ? { id: incident.id } : {}), name: incident?.title ?? input.title! },
-        items: [input.body],
+        items: [
+          ...(incident && input.title !== undefined ? [`New public title: ${input.title}`] : []), input.body,
+          ...(input.components ? chosen.map(({ id, name, state }) => `${name} (${id}) ${state}`) : []),
+        ],
       };
     },
     effectPolicy: incidentDraftPolicy(run, allowIncidentOperation, existing),

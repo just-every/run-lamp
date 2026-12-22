@@ -120,6 +120,10 @@ export async function publishedHistory(binding: D1Database, catalogue: Component
   };
 }
 
+export async function publicIncident(binding: D1Database, id: string) {
+  return Boolean(await binding.prepare(`SELECT 1 FROM incidents i WHERE i.id=? AND (${publicIncidentSubscriptionSql("i")})`).bind(id).first());
+}
+
 // The intake service saves an empty first notice for the source creator.
 // Never return a private draft ID as the revision of a public incident.
 export async function incidentProgress(binding: D1Database, id: string, operator: string) {

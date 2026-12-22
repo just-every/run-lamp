@@ -5,7 +5,7 @@ import type { IncidentRepository } from "../features/incidents/repository";
 import type { IncidentView } from "../features/incidents/service";
 import { draftEditEvidence, type draftWording } from "./edit-draft-policy";
 import { peekReference } from "../shared/references/repository";
-import { draftInput, readInput } from "./incident-inputs";
+import { draftInput, newComponents, readInput } from "./incident-inputs";
 import { evidenceDigest, withGuard } from "./draft-evidence";
 
 const componentsSql = `SELECT json_group_array(json(item)) AS selected FROM (
@@ -37,7 +37,7 @@ export function incidentDraftPolicy(run: Run, allow: (person: ToolContext["perso
           effects: [{ kind: "internal" }], evidence: { incident: input.id, revision: input.revision,
             retention: edit.digest, public: false, scheduled: false, channels: [] } };
       }
-      const current = await selection(input.component_ids!, ctx);
+      const current = await selection(newComponents(input).map(row => row.id), ctx);
       return { surfaceId: newSurface, surface: "business-tool", operation: "ordinary", complete: true,
         effects: [{kind:"internal"}], evidence: { reference: current.reference, components: current.digest,
           public: false, scheduled: false, channels: [] } };
@@ -54,7 +54,7 @@ export function incidentDraftPolicy(run: Run, allow: (person: ToolContext["perso
         }
         return run(args, ctx, { edit: withGuard(principal, edit.guard), wording: edit.wording });
       }
-      const current = await selection(input.component_ids!, ctx);
+      const current = await selection(newComponents(input).map(row => row.id), ctx);
       if (fence.plan.surfaceId !== newSurface || fence.plan.evidence.components !== current.digest ||
         fence.plan.evidence.reference !== current.reference) {
         throw new ToolRefusal("approval_evidence_changed");

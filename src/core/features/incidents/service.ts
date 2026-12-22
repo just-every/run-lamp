@@ -78,7 +78,7 @@ export interface IncidentsService extends IncidentTemplateService {
   get(incidentId: string): Promise<IncidentView | null>;
   findPrivateDraft: IncidentRepository["findPrivateDraft"];
   recoveryCheck(incidentId: string): Promise<RecoveryCheck | null>;
-  saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: Parameters<IncidentRepository["upsertDraft"]>[2]): Promise<StoredIncidentDraft | null>;
+  saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: Parameters<IncidentRepository["upsertDraft"]>[2], title?: string): Promise<StoredIncidentDraft | null>;
   preview(incidentId: string, input: IncidentDraftInput): Promise<RenderedIncidentUpdate | null>;
   /** The first update of an incident that is not created yet, as it would publish. */
   previewNew(input: { title: string; components: Array<{ componentId: string; state: IncidentClaimState }>; update: IncidentFirstUpdateInput }): Promise<RenderedIncidentUpdate>;
@@ -359,12 +359,14 @@ export function createIncidentsService(
       const incident = await repository.findIncident(incidentId);
       return incident ? toIncidentView(repository, incident, updateDuePolicy.leadMinutes()) : null;
     },
-    async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId, agentDraft) {
+    async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId, agentDraft, title) {
       const [incident, currentDraft, currentComponents] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
       if (!incident) return null;
-      // A fenced agent wording edit retains the stored component choices verbatim.
-      const componentChanges = typeof agentDraft === "object" ? currentDraft?.componentChanges ?? []
-        : await stageComponentChoices(input.componentChanges ?? currentDraft?.componentChanges ?? [], currentDraft?.componentChanges ?? [], currentComponents, componentsService);
+      const stored = currentDraft?.componentChanges ?? [];
+      // A fenced agent edit that chooses no new state retains the stored component choices verbatim.
+      const componentChanges = typeof agentDraft === "object" && (input.componentChanges ?? []).every(choice =>
+        stored.some(change => change.componentId === choice.componentId && change.state === choice.state)) ? stored
+        : await stageComponentChoices(input.componentChanges ?? stored, stored, currentComponents, componentsService);
       const timestamp = nowIso();
       const draft: StoredIncidentDraft = {
         id: requestedId ?? createUlid(),
@@ -376,7 +378,7 @@ export function createIncidentsService(
         createdAt: timestamp,
         updatedAt: timestamp,
       };
-      await repository.upsertDraft(draft, expectedVersion, agentDraft);
+      await repository.upsertDraft(draft, expectedVersion, agentDraft, title);
       return draft;
     },
     async preview(incidentId, input) {

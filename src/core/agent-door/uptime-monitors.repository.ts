@@ -20,6 +20,25 @@ export async function configuredUptimeMonitors(db: D1Database, componentId: stri
   return rows.results.length ? rows.results.filter(row => row.source_id !== null) : null;
 }
 
+/** The Uptime monitors behind one incident's alerts, by the alert key that intake stored. */
+export async function incidentUptimeMonitors(db: D1Database, incidentId: string) {
+  const { results } = await db.prepare(`SELECT DISTINCT s.id AS source_id, s.name AS source, r.deduplication_key AS key,
+      json_extract(r.deduplication_key, '$[0]') AS monitor_id
+    FROM alert_receipts r JOIN alert_sources s ON s.id=r.source_id
+    WHERE r.incident_id=? AND ${uptime} AND r.state<>'invalid' AND json_valid(r.deduplication_key)`)
+    .bind(incidentId).all<Mapping & { source: string; key: string }>();
+  return results;
+}
+
+/** A never-published incident that an alert opened for this operator, whether or not its wording was edited. */
+export function alertDraft(db: D1Database, incidentId: string, operator: string) {
+  return db.prepare(`SELECT i.lifecycle FROM incidents i JOIN incident_drafts d ON d.incident_id=i.id
+    WHERE i.id=? AND i.deleted_at IS NULL AND i.created_by_operator_id=? AND d.author_operator_id=?
+      AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id=i.id)
+      AND EXISTS (SELECT 1 FROM alert_receipts WHERE incident_id=i.id)`)
+    .bind(incidentId, operator, operator).first<{ lifecycle: string }>();
+}
+
 export interface MappingSource {
   id: string;
   name: string;

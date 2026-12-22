@@ -11,6 +11,7 @@ const actionLabels: Record<string, string> = {
   "components-changed": "Changed incident components",
   "impact-changed": "Changed incident impact",
   corrected: "Published a correction",
+  retitled: "Changed an unpublished incident title",
   reworded: "Edited published wording",
   deleted: "Removed an item",
   erased: "Erased personal data",

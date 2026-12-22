@@ -5,6 +5,8 @@ import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../mod
 import type { IncidentsService } from "../features/incidents/service.ts";
 import { INCIDENT_LIFECYCLES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
+import { publicIncident } from "./incident-history.repository";
+import { alertDraft } from "./uptime-monitors.repository";
 import { draftEvidence, withGuard } from "./draft-evidence";
 import { standard } from "./catalogue-schema.ts";
 import { allowIncidentOperation } from "./incident-drafts.ts";
@@ -27,11 +29,23 @@ export function privateIncidentTools(incidents: IncidentsService): ToolDefinitio
     if (!draft) throw new ToolRefusal("incident_not_found");
     return draft;
   };
+  /** Say why an incident that lamp.incidents.inspect shows this caller is not a private draft. */
+  const undiscardable = async (id: string, ctx: ToolContext): Promise<never> => {
+    if (!ctx.scopes.includes("lamp:read")) throw new ToolRefusal("incident_not_found");
+    const alert = await alertDraft(ctx.db, id, ctx.person.id);
+    if (alert) throw new ToolRefusal("incident_opened_by_alert", undefined, { reason: alert.lifecycle === "Resolved"
+      ? "An alert opened this draft and it closed when the alert recovered. It was never public and needs nothing more."
+      : "An alert opened this draft, so it stays with that alert. It is not public, and it closes by itself when the alert recovers. A person can delete it in Lamp." });
+    if (await publicIncident(ctx.db, id)) throw new ToolRefusal("incident_not_found", undefined, {
+      reason: "This incident is already public, so there is no private incident to discard. To close it, draft an update with lifecycle Resolved and use lamp.incidents.resolve.",
+    });
+    throw new ToolRefusal("incident_not_found");
+  };
   const draftRevision = (draft: { id: string }) => `${draft.id}:0`;
   const discard = async (args: Record<string, unknown>, ctx: ToolContext) => {
     allowIncidentOperation(ctx.person, true);
     const input = readInput(discardDraft, args);
-    const saved = await load(input.id, ctx);
+    const saved = await incidents.findPrivateDraft(input.id, ctx.person.id) ?? await undiscardable(input.id, ctx);
     if (draftRevision(saved) !== input.revision) throw new ToolRefusal("revision_conflict");
     return saved;
   };
@@ -77,7 +91,7 @@ export function privateIncidentTools(incidents: IncidentsService): ToolDefinitio
   }, {
     name: "lamp.incidents.discard",
     title: "Discard a private incident draft",
-    description: "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone.",
+    description: "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. A draft that an alert opened cannot be discarded here. It closes by itself when the alert recovers.",
     scope: "lamp:draft",
     readOnly: false,
     classes: ["destructive"],

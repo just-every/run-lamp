@@ -247,7 +247,8 @@ the source's signing secret and raw payload out of tool arguments.
    and private wording. Use the returned \`id\` and \`revision\` with
    \`lamp.incidents.draft\` under \`lamp:draft\`. Supply \`body\`,
    \`affected_audience\`, a future ISO \`next_update_at\` and an
-   \`idempotency_key\`. Keep the new revision from the save. Inspection
+   \`idempotency_key\`. The alert may have set the component to Down; send
+   \`components\` to change that. Keep the new revision from the save. Inspection
    stops exposing the intake once someone edits it.
 2. With \`lamp:publish\` and native publication rights, pass the saved
    \`id\`, \`revision\`, \`channels: "page_only"\` and a new \`idempotency_key\`
@@ -296,12 +297,58 @@ A private draft opens in the owner console and sends no notifications. Use
 \`lamp.incidents.read\` for your own unpublished, unscheduled private draft.
 To discard it, pass its current revision to \`lamp.incidents.discard\`.
 Discard requires the sponsoring operator to have native delete permission.
+A draft that an alert opened returns \`incident_opened_by_alert\` with a
+\`reason\`. It is not public and closes by itself when its alert recovers.
+A person can delete it in Lamp.
 
 Use \`lamp.incidents.draft\` with the saved ID, revision and new body to
 edit your own draft. Keep the returned revision. Only the draft author’s
 agent can edit or publish it. A responder can draft. A communicator,
 admin or owner can also publish. Each write needs a new idempotency key.
 Reuse a key only to retry the identical request.
+
+To rename an incident that was never published, send a new \`title\` with
+the ID, revision and body. Use this when an alert opened the draft and its
+title is not fit for customers. The approver sees the new title, and the
+audit log keeps the earlier one. A published title is refused with
+\`incident_title_published\`.
+
+### Say how bad each component is
+
+Pass \`components\` to \`lamp.incidents.draft\` as a list of \`id\` and
+\`state\`. It works for a new incident and for a later update:
+
+| State | The page says |
+|---|---|
+| \`Operational\` | Working |
+| \`Degraded performance\` | Slow |
+| \`Partially unavailable\` | Partly down |
+| \`Major outage\` | Down |
+
+States are saved with the draft and published with the notice. An approval
+covers exactly the states it shows. On an existing incident, components you
+leave out keep their state. On a new incident, \`component_ids\` without a
+state are \`Operational\`, so the page says Working beside the notice.
+
+A published state stays on the page until a published update changes it or
+the incident is resolved. A monitor recovering is evidence only: it does not
+change the state, and downtime keeps counting in the 90-day uptime figure.
+The all-time record counts an incident at its worst state until it is
+resolved, even after its components are back. When the service is back, publish a Monitoring update with the component set to
+\`Operational\`, then resolve. With \`lamp:read\`, the answer to each
+publication lists the \`components\` the incident now claims, with a
+\`note\` when a state needs attention.
+
+### Close an incident
+
+Every linked monitor must have been recovered for five minutes before
+\`lamp.incidents.resolve\` can close the incident. Until then it returns
+\`incident_recovery_required\` with \`reason\`, \`hold_minutes\` and
+\`can_close_at\`. That time is null while something still reports a
+problem. With \`lamp:read\` and native access to alert sources, \`waiting\`
+lists each source, its Uptime monitor ID where there is one, and its state.
+Keep the draft and try again at \`can_close_at\` with a new idempotency key.
+Only a person can close an incident early.
 
 ### Publish without delivery
 

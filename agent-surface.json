@@ -127,7 +127,7 @@
         "UPDATE-005",
         "AGENT-008"
       ],
-      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident."
+      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. A title replaces the public title of an incident that was never published."
     },
     {
       "name": "lamp.incidents.inspect",
@@ -190,7 +190,7 @@
         "INCIDENT-012",
         "AGENT-008"
       ],
-      "description": "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone."
+      "description": "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. A draft that an alert opened is refused with the reason."
     },
     {
       "name": "lamp.incidents.declare",
@@ -206,7 +206,7 @@
         "UPDATE-008",
         "AGENT-008"
       ],
-      "description": "Publish the saved first update to the public status page."
+      "description": "Publish the saved first update and its component states to the public status page."
     },
     {
       "name": "lamp.incidents.update",
@@ -222,7 +222,7 @@
         "UPDATE-008",
         "AGENT-008"
       ],
-      "description": "Publish the saved non-resolution update to an existing public incident."
+      "description": "Publish the saved non-resolution update and its component states to an existing public incident. A state lasts until an update changes it or the incident is resolved."
     },
     {
       "name": "lamp.incidents.resolve",
@@ -239,7 +239,7 @@
         "AGENT-008",
         "AGENT-004"
       ],
-      "description": "Publish the saved resolution after Lamp checks recovery."
+      "description": "Publish the saved resolution after Lamp checks recovery. Linked monitors must have been recovered for five minutes."
     },
     {
       "name": "lamp.maintenance.list",

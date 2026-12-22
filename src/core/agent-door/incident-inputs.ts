@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ToolRefusal, type JsonSchemaObject } from "../../../modules/agent-door/index.ts";
-import { INCIDENT_LIFECYCLES } from "../shared/domain";
+import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain";
+import { INCIDENT_CLAIM_STATES, type IncidentClaimState } from "../shared/incident-component-changes";
 import { ulidSchema } from "../shared/ids";
 
 export const revision = z.string().regex(/^(?:[0-9A-HJKMNP-TV-Z]{26}|-):\d+$/).max(42)
@@ -16,15 +17,30 @@ const wording = {
 
 export const draftInput = z.strictObject({
   ...wording,
-  title: z.string().trim().min(1).max(250).optional(),
+  title: z.string().trim().min(1).max(250).optional()
+    .describe("The public title. With an ID, it replaces the title of an incident that has never been published."),
   component_ids: z.array(ulidSchema).min(1).max(100)
-    .refine(ids => new Set(ids).size === ids.length, "A component may appear only once.").optional(),
+    .refine(ids => new Set(ids).size === ids.length, "A component may appear only once.").optional()
+    .describe("Components of a new incident. Any without an entry in components is saved as Operational."),
+  components: z.array(z.strictObject({ id: ulidSchema, state: z.enum(INCIDENT_CLAIM_STATES) })).min(1).max(100)
+    .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, "A component may appear only once.").optional()
+    .describe("The state to publish for each affected component. Use Operational for one that is back. On an existing incident, components left out keep their state."),
   id: ulidSchema.optional().describe("Set to prepare another draft for an existing incident."),
   revision: revision.optional(),
 }).refine(args => args.id !== undefined
-  ? args.revision !== undefined && args.title === undefined && args.component_ids === undefined
-  : args.title !== undefined && args.component_ids !== undefined && args.revision === undefined,
+  ? args.revision !== undefined && args.component_ids === undefined
+  : args.title !== undefined && args.revision === undefined
+    && newComponents(args).length > 0 && newComponents(args).length <= 100,
 "Provide a title and components for a new incident, or an incident ID and revision for an existing one.");
+
+/** The first claims of a new incident. A component named without a state starts Operational. */
+export function newComponents(args: { component_ids?: string[]; components?: Array<{ id: string; state: IncidentClaimState }> }) {
+  const chosen = args.components ?? [];
+  return [
+    ...(args.component_ids ?? []).filter(id => !chosen.some(row => row.id === id)).map(id => ({ id, state: "Operational" as const })),
+    ...chosen,
+  ];
+}
 
 export const publicationInput = z.strictObject({
   id: ulidSchema,
@@ -48,4 +64,17 @@ export const incidentResult = {
   additionalProperties: false,
   properties: { id: z.toJSONSchema(ulidSchema), revision: { type: "string" } },
   required: ["id", "revision"],
+};
+
+export const publicationResult = {
+  ...incidentResult,
+  properties: {
+    ...incidentResult.properties,
+    update_id: incidentResult.properties.id,
+    components: z.toJSONSchema(z.array(z.strictObject({
+      id: ulidSchema.nullable(), name: z.string(), state: z.enum(COMPONENT_STATES),
+    }))),
+    note: { type: "string" },
+  },
+  required: [...incidentResult.required, "update_id"],
 };

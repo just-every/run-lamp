@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { accessToken } from '../../../modules/agent-door/conformance/crypto.mjs';
+import { accessToken, autonomousPolicy } from '../../../modules/agent-door/conformance/crypto.mjs';
 import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
 import { pairedIntake } from './paired-intake.mjs';
 import { postmarkSecret } from './mail-provider-fixtures.mjs';
 import { eventually, openStatusJourney } from './status-journey.mjs';
+
+const refusal = answer => JSON.parse(answer.result.content[0].text);
 
 export async function pairedReach(t, pairBusiness, addSubscriber) {
   const addresses = ['delivered', 'failed', 'uncertain', 'pending', 'retry'].map(name => `synthetic-lamp-${name}@example.test`);
@@ -27,7 +29,7 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   const bindings = { MAIL_PROVIDER: 'postmark', POSTMARK_WEBHOOK_SECRET: postmarkSecret };
   await client.reopen(bindings);
   const tool = 'lamp.incidents.reach';
-  const publish = async (action, input) => {
+  const publish = async (action, input, wait) => {
     const scoped = { token: await accessToken(client, { scope: 'lamp:read lamp:draft' }) };
     const save = () => client.tool('lamp.incidents.draft', { id, ...input, affected_audience: 'Visitors', idempotency_key: randomUUID() }, scoped);
     const draft = await save();
@@ -35,9 +37,11 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
     assert.equal(draft.result.structuredContent.id, id);
     assert.notEqual(draft.result.structuredContent.revision, input.revision);
     assert.equal(errorCode(await save()), 'revision_conflict', 'a new write with the old revision cannot overwrite the draft');
+    if (input.title) assert.equal((await j.read(id)).title, input.title);
     const args = { ...draft.result.structuredContent, channels: ['email'], idempotency_key: randomUUID() };
     const name = `lamp.incidents.${action}`;
     assert.equal(errorCode(await client.tool(name, args, scoped)), 'insufficient_scope');
+    await wait?.(name, args);
     const held = await client.tool(name, args);
     assert.equal(held.result?.resultType, 'input_required', errorCode(held));
     assert.equal(held.decision.disposition, 'approval');
@@ -57,8 +61,15 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
     assert.equal(replay.result?.isError, false, errorCode(replay));
     return replay.result.structuredContent;
   };
-  const declaration = await publish('declare', { revision: intake.revision,
+  // An alert opened this draft, so it is explained rather than discarded.
+  const discarded = await client.tool('lamp.incidents.discard', { id, revision: intake.revision, idempotency_key: randomUUID() });
+  assert.equal(errorCode(discarded), 'incident_opened_by_alert');
+  assert.ok(refusal(discarded).reason);
+  const declaration = await publish('declare', { revision: intake.revision, title: 'Checkout is unavailable',
     body: 'Checkout is unavailable.', next_update_at: new Date(Date.now() + 3600000).toISOString() });
+  assert.deepEqual(declaration.components.map(row => row.state), ['Major outage']);
+  await j.visible('/', 'Checkout is unavailable');
+  assert.ok(!(await j.publicText('/')).includes('Checkout outage'), 'the alert title stays private');
   const active = await inspect();
   assert.equal(active.state, 'active');
   assert.equal(active.revision, declaration.revision);
@@ -88,11 +99,29 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   const stopped = await j.raw(unsubscribe, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: j.publicOrigin }, body: 'List-Unsubscribe=One-Click' });
   assert.equal(stopped.status, 200);
   await stopped.body?.cancel();
-  await recover();
-  // Keep the signed policy and calls on the same clock as the native five-minute recovery check.
-  client.now = Date.now() + 301000;
-  assert.equal((await j.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: client.now }) })).status, 204);
-  const resolution = await publish('resolve', { revision: active.revision, body: 'Checkout is working.', lifecycle: 'Resolved' });
+  const early = async (name, args) => {
+    const held = client.adoptedPolicy.document;
+    await client.adopt(autonomousPolicy(), { seq: 2, revision: 2 });
+    const attempt = async access => refusal(await client.tool(name, { ...args, idempotency_key: randomUUID() }, access));
+    const failing = await attempt();
+    assert.equal(failing.code, 'incident_recovery_required');
+    assert.equal(failing.can_close_at, null);
+    assert.deepEqual(failing.waiting.map(row => [row.monitor_id, row.state]), [['private-checkout-monitor', 'firing']]);
+    await recover();
+    const holding = await attempt();
+    assert.equal(holding.hold_minutes, 5);
+    assert.deepEqual(holding.waiting.map(row => row.state), ['holding']);
+    assert.equal(Date.parse(holding.can_close_at) - Date.parse(holding.waiting[0].recovered_at), 300000);
+    assert.doesNotMatch(JSON.stringify(holding), /private-correlation|@example/);
+    const blind = await attempt({ token: await accessToken(client, { scope: 'lamp:publish' }) });
+    assert.equal(blind.can_close_at, holding.can_close_at);
+    assert.equal(blind.waiting, undefined, 'monitor details need lamp:read');
+    await client.adopt(held, { seq: 3, revision: 3 });
+    // Keep the signed policy and calls on the same clock as the native five-minute recovery check.
+    client.now = Date.now() + 301000;
+    assert.equal((await j.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: client.now }) })).status, 204);
+  };
+  const resolution = await publish('resolve', { revision: active.revision, body: 'Checkout is working.', lifecycle: 'Resolved' }, early);
   const closed = await inspect({ limit: 1 });
   assert.equal(closed.state, 'resolved');
   assert.equal(closed.lifecycle, 'Resolved');

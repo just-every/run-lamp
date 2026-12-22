@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { accessToken, autonomousPolicy, seconds, signJws } from '../../../modules/agent-door/conformance/crypto.mjs';
-import { errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
+import { APPROVAL, errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../../helpers/import-notifications.mjs';
-import { openStatusJourney } from './status-journey.mjs';
+import { eventually, openStatusJourney } from './status-journey.mjs';
 
 const write = args => ({ ...args, idempotency_key: randomUUID() });
 const page = draft => write({ ...draft, channels: 'page_only' });
@@ -20,6 +20,68 @@ async function follow(db, id) {
       .bind(reader, id, now),
   ]);
   return () => db.prepare('UPDATE incident_subscriptions SET ended_at=? WHERE subscriber_id=?').bind(new Date().toISOString(), reader).run();
+}
+
+// A visitor's page follows the states an approver saw: slow, back, then closed.
+async function publishedStates({ j, client, call, run, component_id, next_update_at, approval }) {
+  const { id: search_id } = await j.component('Search');
+  const sent = j.messages.length;
+  const shows = async (checkout, search) => {
+    const expected = { [component_id]: checkout, [search_id]: search };
+    await eventually(async () => {
+      const { data } = JSON.parse(await j.publicText('/api/public/v1/components'));
+      return Object.fromEntries(data.map(row => [row.id, row.state]));
+    }, states => Object.entries(expected).every(([id, state]) => states[id] === state), 'published states reach the page');
+  };
+  const first = { title: 'Checkout is slow', body: 'Payments take longer', affected_audience: 'Shoppers', next_update_at };
+  const slow = { id: component_id, state: 'Degraded performance' };
+  for (const [change, code] of [
+    [{ components: [{ ...slow, id: '01ARZ3NDEKTSV4RRFFQ69G5FAV' }] }, 'component_not_found'],
+    [{ components: [{ ...slow, state: 'Under maintenance' }] }, 'invalid_arguments'],
+    [{ components: [slow], lifecycle: 'Resolved' }, 'invalid_arguments'],
+    [{}, 'invalid_arguments'],
+  ]) assert.equal(errorCode(await call('incidents.draft', write({ ...first, ...change }))), code);
+  const { id, revision } = await run('incidents.draft', write({ ...first, components: [slow] }));
+  await client.adopt(approval);
+  // An approval covers the states it showed. A different saved state must not publish.
+  const claim = state => j.db.prepare('UPDATE incident_components SET state=? WHERE incident_id=?').bind(state, id).run();
+  const stale = await call('incidents.declare', page({ id, revision }));
+  const { summary } = (await client.personJson('/agents/api/approvals/' + stale.result._meta[APPROVAL].id)).approval;
+  assert.ok(summary.items.some(item => item.includes(component_id) && item.endsWith(slow.state)), 'the approver sees the state');
+  await claim('Major outage');
+  assert.equal((await client.decideApproval(stale)).body.approval?.state, 'refused');
+  assert.equal((await j.read(id)).updates.length, 0);
+  await claim(slow.state);
+  const declaration = page({ id, revision });
+  assert.equal((await client.decideApproval(await call('incidents.declare', declaration))).body.approval?.state, 'executed');
+  const declared = await run('incidents.declare', declaration);
+  assert.deepEqual(declared.components.map(row => [row.id, row.state]), [[component_id, slow.state]]);
+  assert.ok(declared.note, 'the agent learns that the state lasts');
+  await shows(slow.state, 'Operational');
+
+  await client.adopt(autonomousPolicy());
+  const published = { id, revision: declared.revision, next_update_at };
+  assert.equal(errorCode(await call('incidents.draft', write({ ...published, body: 'Renamed', title: 'Renamed in public' }))), 'incident_title_published');
+  // Leaving the states out keeps them. A later draft keeps the ones already staged.
+  let draft = await run('incidents.draft', write({ ...published, body: 'Still slow', lifecycle: 'Identified' }));
+  let update = await run('incidents.update', page(draft));
+  assert.deepEqual(update.components.map(row => row.state), [slow.state]);
+  await shows(slow.state, 'Operational');
+  draft = await run('incidents.draft', write({ ...published, revision: update.revision, body: 'Search is affected',
+    lifecycle: 'Monitoring', components: [{ id: search_id, state: 'Partially unavailable' }] }));
+  draft = await run('incidents.draft', write({ ...published, revision: draft.revision, body: 'Checkout is back', components: [{ id: component_id, state: 'Operational' }] }));
+  update = await run('incidents.update', page(draft));
+  await shows('Operational', 'Partially unavailable');
+  draft = await run('incidents.draft', write({ ...published, revision: update.revision, body: 'Search is back', lifecycle: 'Monitoring', components: [{ id: search_id, state: 'Operational' }] }));
+  update = await run('incidents.update', page(draft));
+  await shows('Operational', 'Operational');
+  assert.ok(update.note, 'the agent learns that the all-time record still counts the open incident');
+  draft = await run('incidents.draft', write({ id, revision: update.revision, body: 'All working', lifecycle: 'Resolved' }));
+  const blind = { token: await accessToken(client, { scope: 'lamp:publish' }) };
+  const resolved = await run('incidents.resolve', page(draft), blind);
+  assert.deepEqual(Object.keys(resolved).sort(), ['id', 'revision', 'update_id'], 'component names and states need lamp:read');
+  await shows('Operational', 'Operational');
+  assert.equal(j.messages.length, sent);
 }
 
 export async function delegatedIncident(t, pairBusiness) {
@@ -145,6 +207,7 @@ export async function delegatedIncident(t, pairBusiness) {
   assert.deepEqual(final.updates.map(u => u.body), [edit.body, 'Checkout is improving', 'Checkout recovered']);
   await j.visible('/incidents/' + final.reference, 'Checkout recovered');
   await assertNoNewNotificationWork(j, before, 'page-only incident');
+  await publishedStates({ j, client, call, run, component_id, next_update_at, approval: heldPolicy });
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
   assert.equal((await call('incidents.draft', write(edit))).status, 401);
   await run('incidents.inspect', { id }, second);

@@ -132,7 +132,7 @@ export interface IncidentRepository {
   addInternalNote(input: typeof incidentInternalNotes.$inferInsert): Promise<void>;
   create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[], agentDraft?: boolean, preparation?: {reference:string;guard:EffectGuard;componentSnapshot:string}): Promise<string>;
   nextReference(): Promise<string>;
-  upsertDraft(input: typeof incidentDrafts.$inferInsert, expectedVersion: string, agentDraft?: boolean | EffectGuard): Promise<void>;
+  upsertDraft(input: typeof incidentDrafts.$inferInsert, expectedVersion: string, agentDraft?: boolean | EffectGuard, title?: string): Promise<void>;
   scheduleDraft(incidentId: string, scheduledPublishAt: string | null, channels: Array<UpdateChannel>, updatedAt: string, expectedVersion: string, replacementDraftId: string, pagePaths: string[]): Promise<boolean>;
   reviewDraft(incidentId: string, reviewerOperatorId: string, reviewedAt: string, expectedVersion: string): Promise<boolean>;
   setDraftCorrection(incidentId: string, correctsUpdateId: string, updatedAt: string, expectedVersion: string): Promise<boolean>;
@@ -153,6 +153,21 @@ export class DraftConflictError extends Error {
 
 const activeDrafter = `EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN operator_roles r ON r.operator_id = o.id
   WHERE o.id = ? AND o.status = 'active' AND (o.role IN ('owner', 'admin') OR (o.role = 'member' AND r.role IN ('communicator', 'responder'))))`;
+
+/** Rename a never-published incident with the draft write that reviewed it. The new draft's
+ * ID exists only if that write was accepted, and the audit entry keeps the earlier title. */
+function retitleDraftStatements(binding: D1Database, draft: typeof incidentDrafts.$inferInsert, title: string) {
+  const saved = `id=? AND title<>? AND deleted_at IS NULL
+    AND EXISTS (SELECT 1 FROM incident_drafts WHERE id=? AND incident_id=incidents.id)
+    AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id=incidents.id)`;
+  const values = [draft.incidentId, title, draft.id];
+  return [
+    binding.prepare(`INSERT INTO audit_entries (id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at)
+      SELECT ?,'incident',id,'retitled',?,json_object('previousTitle',title,'title',?),?,? FROM incidents WHERE ${saved}`)
+      .bind(createUlid(), draft.authorOperatorId, title, draft.updatedAt, draft.updatedAt, ...values),
+    binding.prepare(`UPDATE incidents SET title=?,updated_at=? WHERE ${saved}`).bind(title, draft.updatedAt, ...values),
+  ];
+}
 
 export function createIncidentRepository(binding: D1Database): IncidentRepository {
   const database = createDatabase(binding);
@@ -255,7 +270,7 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
       return reference;
     },
     nextReference: () => peekReference(binding, "INC"),
-    async upsertDraft(input, expectedVersion, agentDraft) {
+    async upsertDraft(input, expectedVersion, agentDraft, title) {
       const [draftId, count] = expectedVersion.split(":");
       const guard = typeof agentDraft === "object" ? agentDraft : undefined;
       const mutation = binding.prepare(`INSERT INTO incident_drafts (id,incident_id,lifecycle,affected_audience,customer_impact,what_still_works,details,next_update_at,author_operator_id,created_at,updated_at,component_changes_json)
@@ -266,11 +281,12 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
         ${agentDraft ? `AND ${activeDrafter}
           AND NOT EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id=? AND (scheduled_publish_at IS NOT NULL OR author_operator_id IS NOT ?))` : ""}
         ${guard ? `AND (${guard.sql})` : ""}
-        ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=NULL${guard ? "" : ",component_changes_json=excluded.component_changes_json"} RETURNING id`)
+        ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=NULL,component_changes_json=excluded.component_changes_json RETURNING id`)
         .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId,input.authorOperatorId] : []),...(guard?.values ?? []));
       const [result] = await binding.batch([
         mutation,
         binding.prepare(`UPDATE incident_agent_draft_preparations SET active=0 WHERE incident_id=? AND changes()=1`).bind(input.incidentId),
+        ...(title === undefined ? [] : retitleDraftStatements(binding, input, title)),
       ]);
       if (!result.results.length) throw new DraftConflictError();
     },
