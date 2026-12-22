@@ -1,36 +1,47 @@
-# Lamp 1.11.111
+# Lamp 1.11.112
 
-An agent can now carry a week of incidents and maintenance on its own: say when a problem really began, replace the update Lamp prepared, correct a wrong notice, extend and finish maintenance, and answer how long a component was down.
+An agent can now move a company from Statuspage without its subscribers going silent, tell the page's owner who heard about each maintenance notice and whether the audience grows, and learn why it may not replace a waiting draft.
 
-- **Give an incident its true start.** `lamp.incidents.draft` accepts `opened_at` on a new incident. Customers read that start, and downtime counts from it. The approver sees it, and a future time is refused. Without it, an incident starts when the alert that opened it arrived, or else at its first publication. It no longer starts when a private draft was saved.
-- **Correct a notice so it points at what it corrects.** `lamp.incidents.draft` accepts `corrects_update_id`. The page marks the new update as a correction of the old one, and the approver sees the words being corrected.
-- **Extend and complete maintenance.** `lamp.maintenance.extend` moves the end of maintenance in progress and tells the customers already notified about it. `lamp.maintenance.complete` finishes it once the work has ended. Moving maintenance that has not started stays with a person, and so does any change that would send a paid text message.
-- **Answer the uptime question.** `lamp.components.uptime` returns one component's uptime and downtime for up to 31 days, its 90-day figure, and each stretch it was not shown as Operational, with the cause.
-- **Know what showing or hiding a component does.** Preparing a component says that it is hidden and how to show it. The approval to show one names the state customers will see, its note, and that incidents already published on it appear too. The approval to hide one says that incidents affecting only hidden components leave the page. Publishing an incident that nobody can see says so.
+- **Subscribers keep hearing after a move.** The import itself still sends nothing. After it, the next live update of an open incident reaches the carried subscribers on the channels you name. The first change, extension or cancellation of planned work reaches the subscribers to its components. Before, both reached nobody except the people who followed that one incident. Unconfirmed, unsubscribed and deactivated subscribers receive nothing.
+- **The move takes fewer steps.** `scripts/move-in-statuspage.mjs` lists every record that stays behind, with the reason. When one address has several Statuspage records, Lamp settles them from their own states and dates, and never subscribes someone who left. The pairs it cannot settle are named together in one refusal. A dry run that was interrupted continues with the same command.
+- **Old addresses keep working.** The old address of every public imported record redirects to it. Before, only the most recent records did.
+- **Say who heard about maintenance.** `lamp.maintenance.reach` returns, for each notice of a window and each channel, how many it was meant for, accepted, delivered, bounced, failed and still waiting.
+- **Say whether the audience grows.** `lamp.subscribers.changes` returns the totals at the start and end of a period, with joins, confirmations and departures by cause.
+- **Know why a draft is in the way.** `lamp.incidents.inspect` returns `pending_draft` when a saved draft holds a public incident: whose it is, any schedule, whether the agent may replace it, and why not.
+
+What Lamp did not record is unknown in both new tools, never zero.
 
 ### What changes for people already using it
 
-- **Reviewed reminder drafts stay with people.** A reminder draft that Lamp prepared, and that a person reviewed but did not save, is no longer offered to agents, and no tool can publish or replace it. A person can save it, which makes it that person's draft, or publish it.
-- **A corrected incident keeps its real end.** A correction published after an incident was resolved, by an agent or a person, no longer moves the time it was resolved. The page, the public API and the `incident.resolved.v1` event all give the real end.
-- **Both uptime figures now count from the same start.** They still count partial problems differently. The 90-day figure counts each published state for as long as it was shown. The all-time record counts the whole incident at its worst state until it is resolved. If a component has no recorded history that goes back to the start, the 90-day figure counts from publication. Incidents published before this version keep the start they have.
-- **Badly formed header or footer HTML no longer makes saving fail.** Some malformed characters in the custom header or footer made Lamp answer "Operation unavailable". They are now saved, and show as replacement characters. This updates parse5 to 8.1.1, which fixes a published security advisory.
+- **An agent is now refused where text messages would be sent.** `lamp.maintenance.cancel` on an imported window answers `paid_channel_requires_operator` when text subscribers chose its components. It used to be accepted, and nobody was told. `lamp.maintenance.extend` answers the same. Texts cost money, so a person makes that change in Lamp, and everyone hears about it.
+- **Agents hear about two refusals before anyone is asked to approve.** `lamp.incidents.update` and `lamp.incidents.resolve` answer `paid_notification_requires_operator` if someone follows the incident by text, and all three publishing tools answer `incident_draft_incomplete` if the draft does not say who is affected and how.
+- **Pages that already moved in are included, from any source.** The next live update of an incident they imported, and the first change to a window they imported, now reach their active subscribers.
+
+### What still needs a person
+
+- Before the import: enable the text message countries your subscribers use. Afterwards: verify the sending domain, move the hostname's DNS, and point the monitoring tool at Lamp.
+- Publishing an update, or changing maintenance, that would send a paid text message. Moving maintenance that has not started.
+- A draft that is scheduled, that another operator saved, or that Lamp prepared and a person reviewed.
+- Telling Slack subscribers about the move. Statuspage does not export them.
+
+The move command needs a connected Business that has turned on this installation's import door. Otherwise the owner gives the same files to Move in. Someone who subscribes to the page and also follows an open incident has two subscriptions, as in Lamp itself, and receives one message for each.
 
 ### Updating an existing installation
 
-Existing grants keep working, and no tool needs a new one. There is no migration, backfill or new scope. Keep rer 0.2.251, bindings, stores and migration ledgers. Install this release's own lockfile: parse5 moves to 8.1.1 and entities to 9.0.0.
+Existing grants keep working. There is no migration, backfill or new scope. Keep rer 0.2.251, bindings, stores, migration ledgers and the lockfile.
 
-- `lamp.components.uptime` needs `lamp:read`, from an operator who can read availability reports.
-- `lamp.maintenance.extend` and `lamp.maintenance.complete` need `lamp:publish`. They follow the company's external and live rules, so they may wait for approval.
-- `opened_at` and `corrects_update_id` are inputs to `lamp.incidents.draft`, which needs `lamp:draft`.
+- `lamp.maintenance.reach` and `lamp.subscribers.changes` need `lamp:read`.
+- If this page moved in from another service and has an open imported incident or a planned imported window, its next update or change now reaches the carried subscribers. Check that the old service no longer sends its own messages first.
 
-Have connected agents list the tools again. See docs/agents.md for each step.
+Have connected agents list the tools again. See docs/agents.md for each step, and docs/moving-in.md for the order to switch over from Statuspage.
 
 ### Putting back
 
-Pause new requests, and finish or reject pending approvals. Restore signed v1.11.110 on the same installation and stores. Only the code changes, and no stored data changes shape. The three new tools go away, and `lamp.incidents.draft` ignores `opened_at` and `corrects_update_id` without saying so.
+Pause new requests, and finish or reject pending approvals. Restore signed v1.11.111 on the same installation and stores. Only the code changes, and no stored data changes shape. The two new tools and `pending_draft` go away.
 
-- **An incident with an earlier start keeps it.** The page, history, API and uptime figures keep the time already counted. A draft saved with a start and first published on v1.11.110 also keeps that start, but its 90-day figure counts only from publication.
-- **A corrected notice stays linked to the notice it corrects, and its incident keeps its real end.** A further correction published on v1.11.110 moves the end to the time of that correction, as before. An agent cannot link one there. A person can.
-- **Extended maintenance keeps its new end.** With automatic completion on, Lamp completes it at that end and tells customers. Otherwise a person extends or completes it.
+A page that moved in with this version keeps its incidents, windows, subscribers and their choices. The same files still read as already imported. These things change back:
 
-A reminder draft that a person reviewed but did not save can be offered to agents again. Malformed characters in the custom header or footer can make saving fail again, and v1.11.110 brings back parse5 8.0.1.
+- **An imported open incident goes quiet again.** Its next update reaches only the people who follow that incident, even if this version already reached everyone. Tell the others another way, or stay on this version until it is resolved.
+- **An imported window depends on whether this version sent a notice about it.** If it did, later changes still reach the people it told. If it did not, a change or cancellation tells nobody, and the agent is not refused when text subscribers chose its components.
+- **Old addresses of imported records beyond the most recent ones answer 404 again.** The addresses of recent and open records keep working.
+- **A new export in which one address has several different records is refused again** until the rows are reconciled by hand.
