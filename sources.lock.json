@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1b30a46fa7b99132508e6bd9c262583bb88c2af5151e5c4c789255a069e8225b",
+      "sha256": "1b14ac1d469847f131753963be09918c2939e063568e4afc8b5993b6a9b52fb3",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "4c34eb0cd34c149efc54df7a77bf3f995cdc728e389144e2c5a952bff8f53bc8",
+      "sha256": "fc7255b8548d7e42bdc996641dcc95d0d0f0252e94ce8189792d3b65f998e0f7",
       "executable": false
     },
     "docs/agents.md": {
@@ -564,7 +564,7 @@
       "executable": false
     },
     "docs/alerts-from-monitoring-tools.md": {
-      "sha256": "2d35f78301798cfbea28f996aa25fef09b436d13d41d8513be92d4dcdf3d715f",
+      "sha256": "08c385be24c68599da8e60a1d3b30d75fe1af7224f023e2925da4fcee08a8ca1",
       "executable": false
     },
     "docs/backups-and-recovery.md": {
@@ -656,7 +656,7 @@
       "executable": false
     },
     "docs/incidents-and-updates.md": {
-      "sha256": "f30327eb90f659939852b4d5676eb67054ef0e3b3ef147c9358d4dc806958604",
+      "sha256": "caf75a8316879b407c09aae364709a9294398abe62f5b38751a3df8baeebb4a5",
       "executable": false
     },
     "docs/install.md": {
@@ -3320,7 +3320,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "67ceb463146226c0d23af86ceaca7e618e938c0f66e1dd04d42f63d06fdeb48c",
+      "sha256": "178e2ef665301cf94aaedd6fbc019b0deb2de1dec0430bfec54ce2e36a2293ff",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3469,6 +3469,14 @@
     },
     "release-history/1.11.107.json": {
       "sha256": "df75215ea580891c35504b4738ae03b4b0f8a62c9a5203a991db4270ddb173ac",
+      "executable": false
+    },
+    "release-history/1.11.108.CONTRACT.md": {
+      "sha256": "ec5ca44456f12227710a5eb551b46f90b546790d7289a14ff12fe1b6e01662d0",
+      "executable": false
+    },
+    "release-history/1.11.108.json": {
+      "sha256": "8e94104b7e0ee4e96a3b69db31e275938599070275f0a87e63c41c565a3ea510",
       "executable": false
     },
     "release-history/1.11.11.CONTRACT.md": {
@@ -4320,11 +4328,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8e94104b7e0ee4e96a3b69db31e275938599070275f0a87e63c41c565a3ea510",
+      "sha256": "9c798e067818b53f523f8eef5e6d4ca9473c3f4861670e38ea04baa98bcb30ff",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "e1897908bcb1ce37f34ca477ef5d3964d124f2c1a2cc2732e8f15ccaf2e3e2c9",
+      "sha256": "a00c1899fa30aca8094797a469a815e68f983e6633174f6dc974dad5078b416d",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5556,7 +5564,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "ec1b6a214e2101807b818e9d1564ad615e741ba11ea656e0eee44cc9ac84f03a",
+      "sha256": "da9444dcc022954a28efb73a04d52b512a1d9b68f17eca2a59bcd36cc798ff31",
       "executable": false
     },
     "src/base/actor.ts": {

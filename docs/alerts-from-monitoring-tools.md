@@ -78,6 +78,8 @@ refused as not picked yet, and the monitor appears in the Uptime form by name.
 Pick the component it feeds; from then on its confirmed failures open private
 drafts on that component and its recoveries close drafts that were never
 published. Leave a monitor on **Not on your page** to keep its alerts out.
+If you publish one of those drafts, a recovery leaves its states as they are.
+Publish an update that sets the component to Operational, or resolve it.
 Uptime's **Send test** reaches Lamp and is listed, but only alerts open drafts.
 Accepted evidence stays in the private incident brief, including supplied
 vantages, error category and confirmed failure time. Older envelopes without

@@ -76,6 +76,10 @@ attachment and its subscribers. Resolved releases every
 claim. Customers receive one notification per selected channel, containing the
 wording and the component changes.
 
+The company's agent can set the same states with `components` in
+`lamp.incidents.draft`. The approval shows them before anything is published.
+See [Say how bad each component is](agents.md#say-how-bad-each-component-is).
+
 ## Wording and links
 
 Settings lets the owner list terms to flag and choose a preferred field length.
