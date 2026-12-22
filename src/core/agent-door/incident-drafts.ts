@@ -43,7 +43,8 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
       ...stored, storedDraftId: stored.draft?.id ?? "-", draft: untouchedPreparation(stored.draft) ? null : stored.draft,
     };
     if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
-    if (incidentRevision(incident) !== revision) throw new ToolRefusal("revision_conflict");
+    // A person has reviewed or scheduled Lamp's words, so only a person takes them further.
+    if (incident.draft?.agentPreparation || incidentRevision(incident) !== revision) throw new ToolRefusal("revision_conflict");
     if (incident.draft?.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
     return incident;
   };

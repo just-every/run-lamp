@@ -27,7 +27,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
       if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
       const draft = incident.draft;
       if (!draft) throw new ToolRefusal("incident_draft_required");
-      if (incidentRevision(incident) !== input.revision) throw new ToolRefusal("revision_conflict");
+      if (draft.agentPreparation || incidentRevision(incident) !== input.revision) throw new ToolRefusal("revision_conflict");
       if (draft.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
       const first = incident.updates.length === 0;
       if ((action === "declare") !== first || (action === "resolve") !== (draft.lifecycle === "Resolved")) {

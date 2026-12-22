@@ -98,6 +98,14 @@ async function afterLampPreparesReminder({ j, call, run, component_id, next_upda
   assert.ok(!JSON.stringify(seen).includes(prepared.details));
   assert.ok(!(await run('incidents.drafts', {})).drafts.some(row => row.id === id), "Lamp's reminder is not the agent's own draft");
   assert.equal(errorCode(await call('incidents.update', page({ id, revision }))), 'incident_draft_required', 'unseen wording is not published');
+  // A colleague's review does not turn Lamp's words into the operator's.
+  const reviewed = at => j.db.prepare('UPDATE incident_drafts SET reviewed_by_operator_id=author_operator_id,reviewed_at=?1,updated_at=COALESCE(?1,created_at) WHERE id=?2').bind(at, prepared.id).run();
+  await reviewed(new Date(Date.parse(prepared.createdAt) + 1000).toISOString());
+  assert.ok(!(await run('incidents.drafts', {})).drafts.some(row => row.id === id));
+  const theirs = { id, revision: `${prepared.id}:1` };
+  assert.equal(errorCode(await call('incidents.update', page(theirs))), 'revision_conflict', "no tool publishes Lamp's words");
+  assert.equal(errorCode(await call('incidents.draft', write({ ...theirs, body: 'Replaced' }))), 'revision_conflict');
+  await reviewed(null);
   const update = await run('incidents.update', page(await run('incidents.draft', write({ id, revision, body: 'Payments work',
     lifecycle: 'Monitoring', next_update_at, components: [{ id: component_id, state: 'Operational' }] }))));
   assert.equal((await run('incidents.inspect', { id })).updates.at(-1).details, '', 'Lamp wording stays private');

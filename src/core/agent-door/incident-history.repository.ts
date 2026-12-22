@@ -3,7 +3,7 @@ import type { ComponentsService } from "../features/components/service";
 import { isPublicComponentShown } from "../features/public-snapshot/component-visibility";
 import { publicUpdate } from "../features/public-snapshot/public-update";
 import { projectIncidentUpdateWording } from "../features/statuspage-import/imported-update.repository";
-import { untouchedPreparationSql } from "../features/incidents/repository";
+import { untouchedPreparationSql, preparationSql } from "../features/incidents/repository";
 import { publicIncidentSubscriptionSql } from "../features/subscribers/incident-visibility";
 import { createDatabase } from "../platform/db/client";
 import type { ComponentState, IncidentLifecycle } from "../shared/domain";
@@ -162,7 +162,7 @@ export async function incidentProgress(binding: D1Database, id: string, operator
 }
 
 /** Every saved draft this operator's agent can edit or publish now, newest first, including one an alert opened.
- * Lamp's untouched reminder draft is nobody's work, so it is left out.
+ * Lamp's reminder draft is left out while it holds Lamp's words, which no tool publishes.
  * Titles and wording stay out: an alert's title is private evidence, and lamp.incidents.read returns the operator's own. */
 export async function waitingDrafts(binding: D1Database, operator: string, limit: number) {
   const { results } = await binding.prepare(`
@@ -173,7 +173,7 @@ export async function waitingDrafts(binding: D1Database, operator: string, limit
         (${publicIncidentSubscriptionSql("i")}) AS is_public
       FROM incident_drafts d JOIN incidents i ON i.id=d.incident_id
       WHERE d.author_operator_id=? AND d.scheduled_publish_at IS NULL AND i.deleted_at IS NULL
-        AND NOT ${untouchedPreparationSql("d")}
+        AND NOT ${preparationSql("d")}
     )
     SELECT *, count(*) OVER () AS total, (
       SELECT json_group_array(json_object('id',c.component_id,'name',c.component_name,'state',c.state))

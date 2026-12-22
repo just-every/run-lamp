@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "fe1daae56f5ab68aa4799f9e4ebf0a2570dc1db769144bb6230fa35309df3d0d",
+      "sha256": "e497582be4b619b82faa7b4abddfdc3e1451534fdda7dfe83281602edcd9f5eb",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d9abbf76c8d1c60d8466ffc7fd9a8539020c0c5712bf82c24d9f699960280208",
+      "sha256": "b0add1cd991170ec73f6ed85b81588d6c8a5b7f26b4b9533e3dd59ca40cb38dc",
       "executable": false
     },
     "DEMO.md": {
@@ -5776,11 +5776,11 @@
       "executable": false
     },
     "src/core/agent-door/incident-drafts.ts": {
-      "sha256": "6ba9ac10a68b9b3f66cfecc3be06197749b1876d125adf0ef8bcaa28a831635c",
+      "sha256": "95208b976d487bea37813c1fbce839a2251cd35cbb756ccef44532f02279bf72",
       "executable": false
     },
     "src/core/agent-door/incident-history.repository.ts": {
-      "sha256": "e4dc7be9d04ef2666cd138fe40b15bc19c4d9e910eb1403e4ddf6352aa8eac25",
+      "sha256": "dad9a78745b3166c691bbe3de2fabdf9a2b06880f93bb343375d3f055a24ace2",
       "executable": false
     },
     "src/core/agent-door/incident-history.ts": {
@@ -5796,7 +5796,7 @@
       "executable": false
     },
     "src/core/agent-door/incidents.ts": {
-      "sha256": "343c23c572a07a3e24f1bc918f50497e450fac6609aeca9b931c86da11dbe682",
+      "sha256": "0331360e4d6a417f7db5465df5ea2525fb1b36124f59b34fb6f75217bbaab018",
       "executable": false
     },
     "src/core/agent-door/index.ts": {
@@ -6744,7 +6744,7 @@
       "executable": false
     },
     "src/core/features/incidents/repository.ts": {
-      "sha256": "8a26da2e2eb65b7b83baf727873b55402132a6964417f1c0ede3383066f0a449",
+      "sha256": "36dbfbaa4d85bf50273ab689c3dbcd7deb131d7a0997e785ee80f3821ef4c02b",
       "executable": false
     },
     "src/core/features/incidents/routes.ts": {
@@ -10484,7 +10484,7 @@
       "executable": false
     },
     "tests/e2e/helpers/incident-delegation.mjs": {
-      "sha256": "22760e9aafbed91bed3a6ca7c3eac4af93854381e67c167afa8eaa5a5e675442",
+      "sha256": "5aae18761ca7954ceb6930889df4c27975ec16bec2bc5f12e85a8a77b18e68e8",
       "executable": false
     },
     "tests/e2e/helpers/incident-follow-browser-flow.mjs": {
