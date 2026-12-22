@@ -4,7 +4,7 @@ import { createUlid, nowIso } from "../../shared/ids";
 import type { ComponentGroupInput, ComponentHistoryCorrectionInput, ComponentInput, ComponentUpdateInput, ComponentGroupUpdateInput } from "../../shared/schemas";
 
 import type { HistoryCursor, CorrectionCursor, ComponentClaimEventInput, ComponentHistoryCorrection, ComponentHistoryEntry, ComponentRepository, ComponentStateHistoryInput, StateClaimCause, StoredComponent, StoredComponentGroup } from "./repository";
-import type { StandingClaimPolicy } from "./repository";
+import type { AgentComponentEdit, StandingClaimPolicy } from "./repository";
 import { defaultComponentEvents, type ComponentEvents } from "./events";
 
 export type ComponentView = StoredComponent & {
@@ -31,8 +31,8 @@ export interface ComponentsService {
   history(componentId: string, page?: { limit: number; history: HistoryCursor | null; corrections: CorrectionCursor | null }): Promise<ComponentHistoryView | null>;
   get(componentId: string): Promise<ComponentView | null>;
   create(input: ComponentInput, operatorId: string | null): Promise<ComponentView>;
-  /** With a revision, the edit applies only while the component is unchanged since that read. */
-  update(componentId: string, input: ComponentUpdateInput, revision?: string): Promise<ComponentView | null>;
+  /** An agent's edit applies only while the component is unchanged since its read and its operator may still make it. */
+  update(componentId: string, input: ComponentUpdateInput, agentEdit?: AgentComponentEdit): Promise<ComponentView | null>;
   remove(componentId: string, operatorId: string): Promise<boolean>;
   createGroup(input: ComponentGroupInput): Promise<{ id: string; name: string; displayOrder: number }>;
   updateGroup(groupId: string, input: ComponentGroupUpdateInput): Promise<boolean>;
@@ -145,8 +145,8 @@ export function createComponentsService(
       if (!component) throw new Error("Created component could not be read.");
       return toView(repository, { ...component, groupName: null });
     },
-    async update(componentId, input, revision) {
-      const updated = await repository.updateComponent(componentId, { ...input, updatedAt: nowIso() }, revision);
+    async update(componentId, input, agentEdit) {
+      const updated = await repository.updateComponent(componentId, { ...input, updatedAt: nowIso() }, agentEdit);
       if (!updated) return null;
       await onPublicDataChanged();
       const component = await repository.findComponent(componentId);

@@ -55,7 +55,12 @@ export async function firstPublication(t, pairBusiness) {
   assert.match(declared.note, /cannot see this incident/);
   await j.tick(Date.now());
   assert.ok(!(await j.publicText('/')).includes('Queue is slow'));
-  const queueShown = await run('components.edit', write({ id: queue.id, revision: queue.revision, internal: false }));
+  // Once a company governs publication elsewhere, only an edit nobody can see goes through here.
+  await j.db.prepare('INSERT INTO lamp_publication_policy_floor VALUES (1)').run();
+  const kept = await run('components.edit', write({ id: queue.id, revision: queue.revision, description: 'Orders waiting to be packed' }));
+  assert.equal(errorCode(await call('components.edit', write({ id: queue.id, revision: kept.revision, internal: false }))), 'revision_conflict');
+  await j.db.prepare('DELETE FROM lamp_publication_policy_floor').run();
+  const queueShown = await run('components.edit', write({ id: queue.id, revision: kept.revision, internal: false }));
   await j.visible('/', 'Queue is slow');
   await run('components.edit', write({ id: queue.id, revision: queueShown.revision, internal: true }));
   await gone('Queue is slow');

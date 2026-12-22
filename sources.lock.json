@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "src/core/agent-door/components.ts": {
-      "sha256": "29ba0a571299eb68d10402b743abb670e33350192e3b0c33614bc45e15bb3a75",
+      "sha256": "86d67afbbf59b00ac27ec55a28b87bbe1d3c7c040ef107fd7dfb646de224c554",
       "executable": false
     },
     "src/core/agent-door/draft-evidence.ts": {
@@ -6428,7 +6428,7 @@
       "executable": false
     },
     "src/core/features/components/repository.ts": {
-      "sha256": "c7fc66c3eab374dd3030cc08fda25a40e21ae358c21a86dbc4785aa1a89d2b6b",
+      "sha256": "cb80c6074fd396fb023ac7fe6c5adf60e716885dbfd7d17e810412d54bac6d52",
       "executable": false
     },
     "src/core/features/components/routes.ts": {
@@ -6436,7 +6436,7 @@
       "executable": false
     },
     "src/core/features/components/service.ts": {
-      "sha256": "a02c68b7dab60a0a54e8ee29375dc58dc808f65b59e0984f70869fe1b1264457",
+      "sha256": "a306fcff7b9cf89fbb298532b44f049f56bd55fe9e465128dc31e10034568772",
       "executable": false
     },
     "src/core/features/components/state-history-repository.ts": {
@@ -10412,7 +10412,7 @@
       "executable": false
     },
     "tests/e2e/helpers/first-publication.mjs": {
-      "sha256": "605b1d35d502d25ed311c327d81741daba51c21f070323d81af55c97d1e2d135",
+      "sha256": "0e89d3ca1f7dde460ea86e8527f714cc1029fbd283917bf83368942ba9e40445",
       "executable": false
     },
     "tests/e2e/helpers/follow-ups-flow.mjs": {

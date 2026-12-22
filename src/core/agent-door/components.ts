@@ -143,7 +143,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         const updated = await components.update(id, {
           groupId: item.groupId, note: item.note, name: name ?? item.name,
           description: description ?? item.description, internal: internal ?? item.internal,
-        }, revision);
+        }, { revision, operatorId: ctx.person.id });
         if (!updated) throw new ToolRefusal("revision_conflict");
         const current = (await components.standingClaimRevisions(id)).get(id);
         if (current === undefined) throw new ToolRefusal("not_found");

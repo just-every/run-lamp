@@ -1,5 +1,6 @@
 import { importedComponentFacts } from "./imported-catalogue.repository";
 import type { StatuspageUptime } from "../statuspage-import/component-uptime";
+import { beforePublicationPolicy } from "../deliveries/agent-dispatch";
 import { componentNotificationStatements } from "../deliveries/component-notifications.repository";
 import { activePublishingOperatorSql } from "../operators/roles.repository";
 import { currentStateHistoryStatement } from "./state-history-repository";
@@ -38,6 +39,7 @@ export type HistoryCursor = [changedAt: string, createdAt: string, id: string];
 export type CorrectionCursor = [createdAt: string, id: string];
 export type ComponentReadPage<T> = { limit: number; before: T | null };
 export type StandingClaimPolicy = { revision: string; recipientLimit: number };
+export type AgentComponentEdit = { revision: string; operatorId: string };
 type StateTransition = { previousState: ComponentState; newState: ComponentState };
 
 export interface ComponentRepository {
@@ -68,7 +70,7 @@ export interface ComponentRepository {
   updateGroup(groupId: string, input: ComponentGroupUpdateInput & { updatedAt: string }): Promise<boolean>;
   deleteGroup(groupId: string, operatorId: string): Promise<boolean>;
   insertComponent(input: typeof components.$inferInsert, initialState: { event: ComponentClaimEventInput; history: ComponentStateHistoryInput }): Promise<void>;
-  updateComponent(componentId: string, input: ComponentUpdateInput & { updatedAt: string }, revision?: string): Promise<boolean>;
+  updateComponent(componentId: string, input: ComponentUpdateInput & { updatedAt: string }, agentEdit?: AgentComponentEdit): Promise<boolean>;
   deleteComponent(componentId: string, operatorId: string): Promise<boolean>;
 }
 
@@ -441,12 +443,15 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
           .bind(initialState.history.id, initialState.history.componentId, initialState.history.previousState, initialState.history.newState, initialState.history.cause.type, initialState.history.cause.id, initialState.history.cause.operatorId, initialState.history.changedAt, initialState.history.createdAt, initialState.history.updatedAt),
       ]);
     },
-    async updateComponent(componentId, input, revision) {
+    async updateComponent(componentId, input, agentEdit) {
       // Drizzle omits undefined fields: an edit without an explicit order leaves
       // display_order untouched in the UPDATE itself, even across concurrent moves.
       const result = await database.update(components).set({ ...input, pageOrder: input.groupId === null ? input.pageOrder : null }).where(and(
         eq(components.id, componentId),
-        revision === undefined ? undefined : sql`${components.id} IN (SELECT c.id FROM components c WHERE c.id = ${componentId} AND ${sql.raw(standingClaimRevision)} = ${revision})`,
+        // Customers see every edit but one that leaves a hidden component hidden, so the rest need the current publication policy.
+        agentEdit === undefined ? undefined : sql`${components.id} IN (SELECT c.id FROM components c WHERE c.id = ${componentId} AND ${sql.raw(standingClaimRevision)} = ${agentEdit.revision}
+          AND ((c.internal = 1 AND ${Number(input.internal)} = 1) OR ${sql.raw(beforePublicationPolicy)}))
+          AND EXISTS (SELECT 1 FROM oa_operators WHERE id = ${agentEdit.operatorId} AND status = 'active' AND role IN ('owner', 'admin'))`,
       )).returning({ id: components.id });
       return result.length > 0;
     },
