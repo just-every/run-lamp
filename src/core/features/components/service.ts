@@ -31,7 +31,8 @@ export interface ComponentsService {
   history(componentId: string, page?: { limit: number; history: HistoryCursor | null; corrections: CorrectionCursor | null }): Promise<ComponentHistoryView | null>;
   get(componentId: string): Promise<ComponentView | null>;
   create(input: ComponentInput, operatorId: string | null): Promise<ComponentView>;
-  update(componentId: string, input: ComponentUpdateInput): Promise<ComponentView | null>;
+  /** With a revision, the edit applies only while the component is unchanged since that read. */
+  update(componentId: string, input: ComponentUpdateInput, revision?: string): Promise<ComponentView | null>;
   remove(componentId: string, operatorId: string): Promise<boolean>;
   createGroup(input: ComponentGroupInput): Promise<{ id: string; name: string; displayOrder: number }>;
   updateGroup(groupId: string, input: ComponentGroupUpdateInput): Promise<boolean>;
@@ -144,8 +145,8 @@ export function createComponentsService(
       if (!component) throw new Error("Created component could not be read.");
       return toView(repository, { ...component, groupName: null });
     },
-    async update(componentId, input) {
-      const updated = await repository.updateComponent(componentId, { ...input, updatedAt: nowIso() });
+    async update(componentId, input, revision) {
+      const updated = await repository.updateComponent(componentId, { ...input, updatedAt: nowIso() }, revision);
       if (!updated) return null;
       await onPublicDataChanged();
       const component = await repository.findComponent(componentId);

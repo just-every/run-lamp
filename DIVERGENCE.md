@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## From a new page to its first notice — 2026-12-22 00:35:00 UTC
+
+An agent setting up a page could not find the draft its own alert opened. It
+published a second incident instead. That incident had no link to the monitor,
+so subscribers were told it was resolved while the monitor still reported a
+failure. Under AGENT-008, list an operator's own waiting drafts to their agent.
+The alert's title and payload stay private.
+
+Component names from set-up could be changed, and prepared components shown,
+only by a person. Let an owner's or admin's agent do both. The company's
+external and live rules decide whether a person approves first. This replaces
+the owner-only step in "Prepare a discovered service after installation".
+
 ## Agents say what is true about each component — 2026-12-21 23:50:00 UTC
 
 During an outage replay an agent published "working again" while the page
@@ -178,7 +191,8 @@ from a rejection so the communicator can avoid prompting a duplicate send.
 A company's paired manager can prepare a hidden component for a service it
 discovers after Lamp is installed. The returned component ID can be used in
 the company's Uptime monitor mapping. The component becomes visible on the
-status page when the owner saves it with **Hidden from the public page** cleared.
+status page when the owner saves it with **Hidden from the public page** cleared,
+or when an owner's or admin's agent shows it under the company's policy.
 
 ## Agent-completed first run — 2 December 2026
 

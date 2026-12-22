@@ -5,7 +5,7 @@ import { publicUpdate } from "../features/public-snapshot/public-update";
 import { projectIncidentUpdateWording } from "../features/statuspage-import/imported-update.repository";
 import { publicIncidentSubscriptionSql } from "../features/subscribers/incident-visibility";
 import { createDatabase } from "../platform/db/client";
-import type { IncidentLifecycle } from "../shared/domain";
+import type { ComponentState, IncidentLifecycle } from "../shared/domain";
 import { components, incidentComponents, incidents, incidentUpdates } from "../shared/schema";
 import type { HistoryWindow } from "./history-window";
 import { historyCoverage } from "./history-window.repository";
@@ -147,4 +147,35 @@ export async function incidentProgress(binding: D1Database, id: string, operator
       id: string; reference: string; lifecycle: IncidentLifecycle; opened_at: string; resolved_at: string | null;
       state: "intake" | "active" | "resolved"; revision: string | null;
     }>();
+}
+
+/** Every saved draft this operator's agent can edit or publish now, newest first, including one an alert opened.
+ * Titles and wording stay out: an alert's title is private evidence, and lamp.incidents.read returns the operator's own. */
+export async function waitingDrafts(binding: D1Database, operator: string, limit: number) {
+  const { results } = await binding.prepare(`
+    WITH mine AS (
+      SELECT i.id, i.reference, i.opened_at, i.lifecycle, d.id AS draft_id,
+        (SELECT count(*) FROM incident_updates u WHERE u.incident_id=i.id) AS published_updates,
+        EXISTS (SELECT 1 FROM alert_receipts r WHERE r.incident_id=i.id) AS opened_by_alert,
+        (${publicIncidentSubscriptionSql("i")}) AS is_public
+      FROM incident_drafts d JOIN incidents i ON i.id=d.incident_id
+      WHERE d.author_operator_id=? AND d.scheduled_publish_at IS NULL AND i.deleted_at IS NULL
+    )
+    SELECT *, count(*) OVER () AS total, (
+      SELECT json_group_array(json_object('id',c.component_id,'name',c.component_name,'state',c.state))
+      FROM incident_components c WHERE c.incident_id=mine.id
+    ) AS components
+    FROM mine WHERE (published_updates>0 AND is_public) OR (published_updates=0 AND lifecycle<>'Resolved')
+    ORDER BY opened_at DESC, id DESC LIMIT ?`).bind(operator, limit).all<{
+      id: string; reference: string; opened_at: string; draft_id: string; published_updates: number;
+      opened_by_alert: number; total: number; components: string;
+    }>();
+  return {
+    total: results[0]?.total ?? 0,
+    drafts: results.map(row => ({
+      id: row.id, reference: row.reference, revision: `${row.draft_id}:${row.published_updates}`, opened_at: row.opened_at,
+      opened_by_alert: row.opened_by_alert === 1, published_updates: row.published_updates,
+      components: JSON.parse(row.components) as Array<{ id: string | null; name: string; state: ComponentState }>,
+    })),
+  };
 }

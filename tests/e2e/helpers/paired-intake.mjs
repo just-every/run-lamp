@@ -63,6 +63,18 @@ export async function pairedIntake(j, component, pairBusiness) {
   assert.match(intake.revision, /^[0-9A-HJKMNP-TV-Z]{26}:0$/);
   assert.ok(Number.isFinite(Date.parse(intake.opened_at)));
   assert.ok(intake.reference);
+  // The agent finds the alert's draft in Lamp. It never sees the webhook's answer.
+  const drafts = async access => {
+    const answer = await client.tool('lamp.incidents.drafts', {}, access);
+    assert.doesNotMatch(JSON.stringify(answer.body), /Checkout outage|private-|@example/);
+    return answer;
+  };
+  const waiting = async (access = read) => (await drafts(access)).result.structuredContent;
+  assert.deepEqual(await waiting(), { total: 1, drafts: [{
+    id, reference: intake.reference, revision: intake.revision, opened_at: intake.opened_at, opened_by_alert: true, published_updates: 0,
+    components: [{ id: component.id, name: component.name, state: 'Major outage' }],
+  }] });
+  assert.equal(errorCode(await drafts(memberRead)), 'native_permission_required');
   const denied = async (name, access, expected, incidentId = id) => {
     const answer = await client.tool(name, { id: incidentId }, access);
     assert.equal(errorCode(answer), expected);
@@ -82,6 +94,9 @@ export async function pairedIntake(j, component, pairBusiness) {
   const own = await client.tool('lamp.incidents.read', { id: privateId }, memberRead);
   assert.equal(own.result.structuredContent.body, 'private-notice');
   await denied('lamp.incidents.read', read, 'incident_not_found', privateId);
+  assert.deepEqual((await waiting(memberRead)).drafts.map(row => [row.id, row.revision, row.opened_by_alert]),
+    [[privateId, authored.result.structuredContent.revision, false]], 'each operator sees only their own drafts');
+  assert.deepEqual((await waiting()).drafts.map(row => row.id), [id]);
   await denied(tool, read, 'incident_not_found', privateId);
   assert.deepEqual((await client.tool('lamp.incidents.list', {}, read)).result.structuredContent.incidents, []);
   await j.json(`/api/app/operators/${operator.id}/revoke-access`, 'POST', {}, 204);
@@ -89,5 +104,5 @@ export async function pairedIntake(j, component, pairBusiness) {
   assert.equal(revoked.status, 401);
   assert.equal(revoked.result?.structuredContent, undefined);
   assert.ok(!JSON.stringify(revoked.body).includes(monitorId));
-  return { client, id, read, inspect, intake, recover: async () => assert.equal(await alert(true), id) };
+  return { client, id, read, inspect, intake, waiting, recover: async () => assert.equal(await alert(true), id) };
 }

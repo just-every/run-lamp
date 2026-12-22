@@ -25,7 +25,7 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   t.after(() => j.close());
   const component = await j.component('Checkout');
   for (const email of addresses) await addSubscriber(j, component, email);
-  const { client, id, read, inspect, intake, recover } = await pairedIntake(j, component, pairBusiness);
+  const { client, id, read, inspect, intake, waiting, recover } = await pairedIntake(j, component, pairBusiness);
   const bindings = { MAIL_PROVIDER: 'postmark', POSTMARK_WEBHOOK_SECRET: postmarkSecret };
   await client.reopen(bindings);
   const tool = 'lamp.incidents.reach';
@@ -36,6 +36,7 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
     assert.equal(draft.result?.isError, false, errorCode(draft));
     assert.equal(draft.result.structuredContent.id, id);
     assert.notEqual(draft.result.structuredContent.revision, input.revision);
+    assert.deepEqual((await waiting()).drafts.map(row => [row.id, row.revision]), [[id, draft.result.structuredContent.revision]], 'a saved draft keeps its place');
     assert.equal(errorCode(await save()), 'revision_conflict', 'a new write with the old revision cannot overwrite the draft');
     if (input.title) assert.equal((await j.read(id)).title, input.title);
     const args = { ...draft.result.structuredContent, channels: ['email'], idempotency_key: randomUUID() };
@@ -122,6 +123,7 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
     assert.equal((await j.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: client.now }) })).status, 204);
   };
   const resolution = await publish('resolve', { revision: active.revision, body: 'Checkout is working.', lifecycle: 'Resolved' }, early);
+  assert.equal((await waiting()).total, 0, 'nothing is left to publish');
   const closed = await inspect({ limit: 1 });
   assert.equal(closed.state, 'resolved');
   assert.equal(closed.lifecycle, 'Resolved');

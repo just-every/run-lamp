@@ -3,12 +3,13 @@ import { lampPrincipalGuard } from "./effect-authority";
 import { z } from "zod";
 import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { IncidentsService } from "../features/incidents/service.ts";
-import { INCIDENT_LIFECYCLES } from "../shared/domain.ts";
+import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
-import { publicIncident } from "./incident-history.repository";
+import { publicIncident, waitingDrafts } from "./incident-history.repository";
+import { withReadEffect } from "./read-effect";
 import { alertDraft } from "./uptime-monitors.repository";
 import { draftEvidence, withGuard } from "./draft-evidence";
-import { standard } from "./catalogue-schema.ts";
+import { emptyInput, standard } from "./catalogue-schema.ts";
 import { allowIncidentOperation } from "./incident-drafts.ts";
 import { readInput, revision, schema } from "./incident-inputs.ts";
 
@@ -21,6 +22,37 @@ const readResult = z.strictObject({
   body: z.string(),
   lifecycle: z.enum(INCIDENT_LIFECYCLES),
   next_update_at: z.string().nullable(),
+});
+
+const draftLimit = 50;
+const waiting = z.strictObject({
+  total: z.number().int().nonnegative(),
+  drafts: z.array(z.strictObject({
+    id: ulidSchema, reference: z.string(), revision, opened_at: z.string(),
+    opened_by_alert: z.boolean(), published_updates: z.number().int().nonnegative(),
+    components: z.array(z.strictObject({ id: ulidSchema.nullable(), name: z.string(), state: z.enum(COMPONENT_STATES) })),
+  })),
+});
+
+const draftsTool = withReadEffect({
+  name: "lamp.incidents.drafts",
+  title: "List incident drafts waiting for you",
+  description: "Find the draft an alert opened, or a draft you saved, with the ID and revision that lamp.incidents.draft needs. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed.",
+  scope: "lamp:read",
+  readOnly: true,
+  classes: ["standard"],
+  clauses: ["INTAKE-002", "AGENT-008"],
+  untrusted: true,
+  inputSchema: emptyInput,
+  outputSchema: z.toJSONSchema(waiting),
+  classify(_args, ctx) {
+    allowIncidentOperation(ctx.person);
+    return [standard];
+  },
+  async run(_args, ctx) {
+    allowIncidentOperation(ctx.person);
+    return { result: await waitingDrafts(ctx.db, ctx.person.id, draftLimit) };
+  },
 });
 
 export function privateIncidentTools(incidents: IncidentsService): ToolDefinition[] {
@@ -59,7 +91,7 @@ export function privateIncidentTools(incidents: IncidentsService): ToolDefinitio
       body: draft.customerImpact, lifecycle: draft.lifecycle, next_update_at: draft.nextUpdateAt,
     } };
   };
-  return [{
+  return [draftsTool, {
     name: "lamp.incidents.read",
     title: "Read a private incident draft",
     description: "Read your own unpublished, unscheduled incident draft by ID.",

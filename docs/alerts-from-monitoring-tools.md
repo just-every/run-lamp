@@ -91,7 +91,8 @@ source with a key the agent made (32 random bytes, base64url) and, given the
 monitor IDs from `uptime.monitors.list`, picks each monitor's component up
 front; it returns `address_base`, and the Uptime address is `address_base`, a
 slash and that key. Lamp keeps only the key's hash. Uptime's
-`uptime.destinations.connect_lamp` then adds the address there.
+`uptime.destinations.connect_lamp` then adds the address there. When an alert
+arrives, the agent finds its private draft with `lamp.incidents.drafts`.
 
 To [check one component’s Uptime routes](agents.md#which-uptime-monitors-are-mapped-to-checkout)
 before publication or degradation, use `lamp.alerts.uptime_monitors` with

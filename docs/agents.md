@@ -9,6 +9,23 @@ With only `lamp:read`, call `lamp.components.list` with `{}` once. Match
 each component's `group_id` to `groups[].id`. Ungrouped components have
 null `group_id` and `group_name`. The catalogue includes internal components.
 
+## From a new page to its first notice
+
+1. Read `lamp.components.list`. Name each component the way customers do
+   with `lamp.components.edit`, and add a missing one with
+   `lamp.components.prepare`. See [component names](#name-and-show-components).
+2. Join the monitor with `lamp.alerts.connect_uptime` and pick its component.
+3. When an alert arrives, call `lamp.incidents.drafts`. The alert has already
+   opened a private draft. Edit and publish that one. A second incident for the
+   same outage has no link to the monitor, so Lamp cannot check recovery
+   before it closes.
+4. Publish, update and resolve as described in
+   [alert to subscriber reach](#from-an-alert-to-subscriber-reach), then read
+   `lamp.incidents.reach` for each `update_id`.
+
+Only confirmed visitors count in `lamp.subscribers.counts` as `active`.
+They subscribe on the public page themselves.
+
 ## Preserve Sorry preferences
 
 Before collecting private files, ask a current Lamp owner or admin to
@@ -228,7 +245,13 @@ subscriber receipt.
 
 ## From an alert to subscriber reach
 
-Give `lamp.incidents.inspect` the accepted alert's `incidentId` as `id`.
+Call `lamp.incidents.drafts` with `{}` to find the draft an alert opened.
+It lists the drafts your operator can edit now, with the `id`, `revision`,
+components and `opened_by_alert`. It also returns the revision of a draft you
+saved and lost. An empty list can mean that another operator connected the
+source: that operator owns its drafts.
+
+Give `lamp.incidents.inspect` that `id` to follow the incident.
 With `lamp:read`, a viewer can follow public updates by ID. Only a
 drafting role can obtain a revision or inspect its own untouched intake.
 It returns the incident reference, lifecycle, times and current state.
@@ -242,7 +265,7 @@ the source's signing secret and raw payload out of tool arguments.
    `affected_audience`, a future ISO `next_update_at` and an
    `idempotency_key`. The alert may have set the component to Down; send
    `components` to change that. Keep the new revision from the save. Inspection
-   stops exposing the intake once someone edits it.
+   stops exposing the intake once someone edits it. `lamp.incidents.drafts` still lists it.
 2. With `lamp:publish` and native publication rights, pass the saved
    `id`, `revision`, `channels: "page_only"` and a new `idempotency_key`
    to `lamp.incidents.declare` for a page-only notice. A pending approval
@@ -369,8 +392,19 @@ To prepare a service discovered after setup, call `lamp.components.prepare`
 with its `name`, optional `description`, and an `idempotency_key`. Reuse
 the same key with the same inputs if the call needs retrying. Pass the
 returned `id` as the `component_id` when connecting Uptime or mapping
-its monitors. When the owner wants to show the service, open it in
-Components, clear **Hidden from the public page**, and save.
+its monitors.
+
+### Name and show components
+
+With `lamp:publish` from an owner or admin, call `lamp.components.edit`
+with the `id` and `revision` from `lamp.components.list`. Send only what
+changes: `name`, `description` or `internal`. Set `internal` to `false`
+to show a prepared component on the public page. The ID stays the same, so
+monitors, history and subscribers are kept, and nobody is notified. Published
+notices keep the name they were published with. An edit that customers can see
+follows the company's external and live rules. An edit to a component that
+stays hidden follows the standard rule. A person can make the same change in
+Components.
 
 Signed Business policy can hold a customer-visible action. Follow the returned
 approval link and sign in to review the exact request. Lamp also applies its
@@ -380,15 +414,17 @@ publication through MCP refuses an action that would incur an SMS send.
 
 ## Tools
 
-- `lamp.alerts.connect_uptime` — Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Scope `lamp:publish`. Policy classes live.
+- `lamp.alerts.connect_uptime` — Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.list_uptime_mappings` — Read private monitor and component IDs and the revision for one Uptime source by source_id. Requires native alert source read access. Pass next_cursor as cursor until null. Restart on revision_conflict. Scope `lamp:read`. Policy classes standard.
 - `lamp.alerts.map_uptime_monitors` — Replace all mappings on one Uptime source. Omitted monitors stop routing. For incremental changes use lamp.alerts.patch_uptime_monitors. Owner or admin only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.patch_uptime_monitors` — Use the revision from lamp.alerts.list_uptime_mappings or the last patch. Set up to 200 distinct monitor IDs per call. A null component_id removes just that mapping. Omitted monitors stay unchanged. Owner or admin only. Scope `lamp:publish`. Policy classes live.
 - `lamp.alerts.uptime_monitors` — Read current explicit Uptime mappings by component ID, including internal components and healthy components shown only when degraded. Requires native read access to components and alert sources. Each source_id and monitor_id pair is separate. Configuration alone cannot establish past routing, observations, impact or delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.components.list` — Read component groups, order, visibility, states, standing claims and revisions. Scope `lamp:read`. Policy classes standard.
-- `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
+- `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Show it later with lamp.components.edit. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
+- `lamp.components.edit` — Rename or describe a component, or set internal to false to show it on the public page, at its current revision. Fields left out stay as they are and nobody is notified. Owner or admin only. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. A title replaces the public title of an incident that was never published. Scope `lamp:draft`. Policy classes standard.
+- `lamp.incidents.drafts` — Find the draft an alert opened, or a draft you saved, with the ID and revision to draft or publish it. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.reach` — Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Scope `lamp:read`. Policy classes standard.

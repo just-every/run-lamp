@@ -20,7 +20,7 @@
       "clauses": [
         "INTAKE-006"
       ],
-      "description": "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only."
+      "description": "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts."
     },
     {
       "name": "lamp.alerts.list_uptime_mappings",
@@ -97,7 +97,23 @@
         "COMP-005",
         "AGENT-008"
       ],
-      "description": "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying."
+      "description": "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Show it later with lamp.components.edit. Owner or admin sponsorship is required. Use the same idempotency key when retrying."
+    },
+    {
+      "name": "lamp.components.edit",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "COMP-002",
+        "COMP-005",
+        "AGENT-008"
+      ],
+      "description": "Rename or describe a component, or set internal to false to show it on the public page, at its current revision. Fields left out stay as they are and nobody is notified. Owner or admin only."
     },
     {
       "name": "lamp.components.set",
@@ -128,6 +144,19 @@
         "AGENT-008"
       ],
       "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. A title replaces the public title of an incident that was never published."
+    },
+    {
+      "name": "lamp.incidents.drafts",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "INTAKE-002",
+        "AGENT-008"
+      ],
+      "description": "Find the draft an alert opened, or a draft you saved, with the ID and revision to draft or publish it. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed."
     },
     {
       "name": "lamp.incidents.inspect",

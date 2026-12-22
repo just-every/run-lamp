@@ -50,7 +50,7 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
     ...uptimeMappingTools(live),
     {
       name: "lamp.alerts.connect_uptime", title: "Connect Uptime",
-      description: "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only.",
+      description: "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts.",
       scope: "lamp:publish", readOnly: false, classes: ["live"], clauses: ["INTAKE-006"],
       inputSchema: z.toJSONSchema(connect) as JsonSchemaObject, outputSchema: z.toJSONSchema(output),
       async classify(args, ctx) {

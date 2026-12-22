@@ -3083,6 +3083,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 8. A resolution refused under AGENT-004 tells the agent the length of the hold, when the incident can close, and what is still waiting where the grant can read alert sources. The early override stays with a person.
 9. An agent can replace the title of its operator's never-published incident, including one an alert opened, as part of a saved draft. The title appears in the approval summary, and the audit log keeps the earlier one. A published title is refused.
 10. Discarding a draft that an alert opened is refused with the reason. It closes when its alert recovers.
+11. With `lamp:read`, an agent whose operator can draft can list that operator's unscheduled drafts, including one an alert opened, with the incident ID, revision and claimed components. The list leaves out titles, wording, alert payloads and other operators' drafts.
+12. With `lamp:publish`, an owner's or admin's agent can rename or describe a component and show or hide it, at the revision it read. A change customers can see is external and live, and the approval summary shows it. An edit to a component that stays hidden is standard. No edit notifies subscribers.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

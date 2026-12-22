@@ -24,8 +24,8 @@ import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.list_uptime_mappings', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.patch_uptime_monitors', 'lamp.alerts.uptime_monitors',
-  'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
-  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
+  'lamp.components.edit', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
+  'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
@@ -68,7 +68,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
+    'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -273,6 +273,7 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   const mapped = await manager.tool(monitorTool, monitorArgs, readOnly);
   assert.deepEqual(mapped.result.structuredContent, privateLookup.result.structuredContent,
     'publishing changes public visibility without changing the mapping');
+  await customerNames(j, manager, access, list);
   await comparePublishedHistory(j, manager, foreignManager, foreignAccess, [monitorTool, monitorArgs]);
   for (const company of [j, other]) {
     assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
@@ -334,6 +335,34 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   t.diagnostic('502 mappings survived restart and replay. Early and late alerts routed privately. Review, approved removal, stale approval, revocation and Stop enforced.');
   await inventoryMappings(t, pairBusiness);
 });
+
+// A prepared service is named the way engineers do. The agent gives it a customer name and shows it.
+async function customerNames(j, manager, access, list) {
+  const shown = async () => JSON.parse(await j.publicText('/api/public/v1/components')).data.map(row => row.name);
+  const prepared = await manager.tool('lamp.components.prepare', { name: 'orders-svc', idempotency_key: randomUUID() }, access);
+  const { id } = prepared.result.structuredContent;
+  const edit = async change => ({ id, revision: (await list(manager, access)).find(row => row.id === id).revision, ...change, idempotency_key: randomUUID() });
+  const drafting = { token: await accessToken(manager, { scope: 'lamp:read lamp:draft' }) };
+  assert.equal(errorCode(await manager.tool('lamp.components.edit', await edit({ name: 'Orders' }), drafting)), 'insufficient_scope');
+  const hidden = await manager.tool('lamp.components.edit', await edit({ name: 'Orders' }), access);
+  assert.equal(hidden.result?.isError, false, errorCode(hidden));
+  assert.deepEqual(hidden.decision.classes.map(item => item.class), ['standard'], 'a hidden component stays private');
+  for (const [change, item, name] of [
+    [{ internal: false }, 'Show on the public page as Orders', 'Orders'],
+    [{ name: 'Order tracking' }, 'New name: Order tracking', 'Order tracking'],
+  ]) {
+    const args = await edit(change);
+    const held = await manager.tool('lamp.components.edit', args, access);
+    assert.equal(held.decision?.disposition, 'approval', errorCode(held));
+    const { summary } = (await manager.personJson('/agents/api/approvals/' + held.result._meta[APPROVAL].id)).approval;
+    assert.deepEqual(summary.items, [item]);
+    assert.ok(!(await shown()).includes(name), 'nothing changes in public before approval');
+    assert.equal((await manager.decideApproval(held)).body.approval?.state, 'executed');
+    assert.equal(errorCode(await manager.tool('lamp.components.edit', { ...args, name: 'Stale', idempotency_key: randomUUID() }, access)), 'revision_conflict');
+    await eventually(shown, names => names.includes(name), `${name} reaches the page`);
+  }
+  assert.ok(!(await shown()).includes('Orders'));
+}
 
 async function approvedPreferences(t) {
   const { j, silent, close } = await preferenceFixture();

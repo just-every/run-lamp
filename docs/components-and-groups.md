@@ -33,6 +33,10 @@ Choose **Show only when not Operational** for a service that customers need to
 see only while affected. Its claims still count toward overall status. Recovery
 hides its component row and uptime again without deleting either record.
 
+The company's agent can rename, describe, show or hide a component on the
+Business grant of an owner or admin. See
+[Name and show components](agents.md#name-and-show-components).
+
 ## Edit the catalog together
 
 Choose **Edit all** to edit component and group rows together; it is where

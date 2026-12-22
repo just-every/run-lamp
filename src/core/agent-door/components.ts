@@ -13,6 +13,13 @@ const prepareInput = componentCreateSchema.pick({ name: true }).extend({
   description: componentCreateSchema.shape.description.optional(),
 });
 const preparedComponent = z.strictObject({ id: ulidSchema, name: z.string(), internal: z.literal(true) });
+const edit = z.strictObject({
+  id: ulidSchema, revision: z.string().min(1).max(512),
+  name: componentCreateSchema.shape.name.optional().describe("The name customers read on the status page."),
+  description: componentCreateSchema.shape.description.optional(),
+  internal: z.boolean().optional().describe("false shows the component on the public page. true hides it."),
+}).refine(args => args.name !== undefined || args.description !== undefined || args.internal !== undefined,
+  "Provide a name, a description or internal.");
 const change = z.strictObject({ id: ulidSchema, state: state.nullable(), revision: z.string().min(1).max(512) });
 const component = z.strictObject({ id: z.string(), name: z.string(), internal: z.boolean(), state, standing_claim: state.nullable(), revision: z.string() });
 
@@ -27,8 +34,10 @@ function record(component: ComponentView, revision: string) {
 
 export function componentTools(components: ComponentsService): ToolDefinition[] {
   const plans = new WeakMap<Record<string, unknown>, { item: ComponentView; recipientLimit: number }>();
+  const edits = new WeakMap<Record<string, unknown>, ComponentView>();
   const lists = new WeakMap<Record<string, unknown>, { components: z.infer<typeof listedComponent>[]; groups: z.infer<typeof group>[] }>();
   const requirePrepare = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "components");
+  const requireEdit = (ctx: ToolContext) => requireOperatorAction(ctx, "PUT", "components/component");
   const requireChange = (ctx: ToolContext) => requireOperatorAction(ctx, "PUT", "components/component/standing-claim");
   const resolved = async (id: string) => {
     const item = await components.get(id);
@@ -62,7 +71,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
     }),
     {
       name: "lamp.components.prepare", title: "Prepare a hidden component",
-      description: "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Owner or admin sponsorship is required. Use the same idempotency key when retrying.",
+      description: "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Show it later with lamp.components.edit. Owner or admin sponsorship is required. Use the same idempotency key when retrying.",
       scope: "lamp:draft", readOnly: false, classes: ["standard"], clauses: ["COMP-005", "AGENT-008"],
       inputSchema: z.toJSONSchema(prepareInput) as JsonSchemaObject, outputSchema: z.toJSONSchema(preparedComponent), untrusted: true,
       classify(_args, ctx) {
@@ -82,6 +91,57 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
           name, description: description ?? "", groupId: null, internal: true, displayOrder, note: "",
         }, ctx.person.id);
         return { result: { id: created.id, name: created.name, internal: created.internal } };
+      },
+    },
+    {
+      name: "lamp.components.edit", title: "Rename, describe, show or hide a component",
+      description: "Change what customers read about one component, at the revision from lamp.components.list. Set internal to false to show a hidden component on the public page. Fields left out stay as they are. Its monitors, history and subscribers are kept, and nobody is notified. Owner or admin only.",
+      scope: "lamp:publish", readOnly: false, classes: ["standard", "external", "live"], clauses: ["COMP-002", "COMP-005", "AGENT-008"],
+      inputSchema: z.toJSONSchema(edit) as JsonSchemaObject, outputSchema: z.toJSONSchema(component), untrusted: true,
+      async target(args, ctx) {
+        requireEdit(ctx);
+        return { kind: "component", id: (await resolved(parseInput(edit, args).id)).id };
+      },
+      async classify(args, ctx, completed) {
+        requireEdit(ctx);
+        if (completed) return [...completed];
+        const { id, revision, internal } = parseInput(edit, args);
+        if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw new ToolRefusal("revision_conflict");
+        const item = await resolved(id);
+        edits.set(args, item);
+        return item.internal && internal !== false ? [standard] : customerVisibleClasses(0);
+      },
+      summary(args, ctx) {
+        requireEdit(ctx);
+        const { id, name, description, internal } = parseInput(edit, args);
+        const item = edits.get(args);
+        if (!item) throw new ToolRefusal("publication_plan_missing");
+        const shown = !(internal ?? item.internal);
+        return {
+          target: { id, name: item.name },
+          items: [
+            ...(name !== undefined && name !== item.name ? [`New name: ${name}`] : []),
+            ...(description !== undefined && description !== item.description ? [`New description: ${description || "none"}`] : []),
+            ...(shown === !item.internal ? [] : [shown
+              ? `Show on the public page as ${name ?? item.name}${description ?? item.description ? `: ${description ?? item.description}` : ""}`
+              : "Hide from the public page"]),
+          ],
+          recipients: shown || !item.internal ? ["Public status page"] : [],
+        };
+      },
+      async run(args, ctx) {
+        requireEdit(ctx);
+        const { id, revision, name, description, internal } = parseInput(edit, args);
+        const item = edits.get(args);
+        if (!item) throw new ToolRefusal("publication_plan_missing");
+        const updated = await components.update(id, {
+          groupId: item.groupId, note: item.note, name: name ?? item.name,
+          description: description ?? item.description, internal: internal ?? item.internal,
+        }, revision);
+        if (!updated) throw new ToolRefusal("revision_conflict");
+        const current = (await components.standingClaimRevisions(id)).get(id);
+        if (current === undefined) throw new ToolRefusal("not_found");
+        return { result: record(updated, current) };
       },
     },
     {
