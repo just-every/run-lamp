@@ -164,13 +164,14 @@ export async function incidentProgress(binding: D1Database, id: string, operator
 /** The saved draft that hides a public incident's revision. Lamp's untouched reminder draft hides nothing. */
 export async function pendingDraft(binding: D1Database, id: string, operator: string) {
   const draft = await binding.prepare(`SELECT d.id||':'||(SELECT count(*) FROM incident_updates WHERE incident_id=d.incident_id) AS revision,
-      d.author_operator_id=? AS mine, d.scheduled_publish_at
+      d.author_operator_id=? AS mine, d.scheduled_publish_at, ${preparationSql("d")} AS prepared
     FROM incident_drafts d WHERE d.incident_id=? AND NOT ${untouchedPreparationSql("d")}`).bind(operator, id)
-    .first<{ revision: string; mine: number; scheduled_publish_at: string | null }>();
+    .first<{ revision: string; mine: number; scheduled_publish_at: string | null; prepared: number }>();
   if (!draft) return null;
-  const mine = draft.mine === 1, agent_may_replace = mine && !draft.scheduled_publish_at;
+  const mine = draft.mine === 1, agent_may_replace = mine && !draft.scheduled_publish_at && !draft.prepared;
   const reason = !mine ? "Another operator saved this draft, so you cannot read, replace or publish over it. Ask them to publish or discard it in Lamp."
     : draft.scheduled_publish_at ? "This draft is scheduled to publish. A person must change or cancel the schedule in Lamp first."
+    : draft.prepared ? "Lamp prepared this reminder draft and a person has reviewed it. Only a person can save, publish or discard it in Lamp."
     : "Your operator's own draft. lamp.incidents.drafts returns its revision. Ask them before replacing wording you did not save. Policy can still refuse to replace the only copy.";
   return {
     // The operator's own editable draft is read through lamp.incidents.drafts.

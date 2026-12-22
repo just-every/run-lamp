@@ -49,9 +49,10 @@ import, work with the carried records as with any other:
    Name the \`channels\`. If someone follows that incident by SMS, Lamp
    answers \`paid_notification_requires_operator\` before anyone is asked to
    approve, and an operator publishes the update in Lamp.
-3. Cancelling a carried window tells the subscribers to its components,
-   since Statuspage announced it to them. With SMS subscribers among them
-   it needs an operator (\`paid_channel_requires_operator\`).
+3. Cancelling a carried window, or extending one that is running, tells the
+   subscribers to its components, since Statuspage announced it to them. With
+   SMS subscribers among them it needs an operator
+   (\`paid_channel_requires_operator\`).
 
 ## Preserve Sorry preferences
 

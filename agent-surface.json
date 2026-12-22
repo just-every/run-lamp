@@ -930,6 +930,21 @@
       ]
     },
     {
+      "id": "maintenance-reach",
+      "tool": "lamp.maintenance.reach",
+      "args": {
+        "id": {
+          "$from": "complete",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "uptime",
       "tool": "lamp.components.uptime",
       "args": {
@@ -958,6 +973,25 @@
       "id": "counts",
       "tool": "lamp.subscribers.counts",
       "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "audience-changes",
+      "tool": "lamp.subscribers.changes",
+      "args": {
+        "from": {
+          "$fixture": "reportDays",
+          "pointer": "/from"
+        },
+        "to": {
+          "$fixture": "reportDays",
+          "pointer": "/to"
+        }
+      },
       "expect": [
         {
           "class": "standard"

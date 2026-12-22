@@ -531,7 +531,7 @@ Core · published · **done**
 1. An operator opens incidents with historical update publication times.
 2. Public timeline and history show those original times.
 3. Component claims enter state history at those times and contribute to UPTIME-001.
-4. No update of the retroactive incident notifies subscribers, including later current-time updates.
+4. No update of the retroactive incident notifies subscribers, including later current-time updates. An imported incident was announced by the page it came from, so its later current-time updates notify as any other update does.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): an incident opened at a historical instant is published at its original instants (209-221); its permalink and month history show those instants in the configured zone (227-242); its claims enter component history at those instants and the month's availability report charges its downtime (223-226, 243-246); none of its three updates, including a later current-time correction, commits a delivery or reaches the mail provider while a confirmed email subscriber follows the component (70-74, 247-253).
 **Gap.** None.
@@ -766,6 +766,7 @@ Core · published · **partial**
 1. A changed window notifies every subscriber already notified about the maintenance.
 2. Cancellation publishes a cancellation notice to those same subscribers.
 3. Cancellation removes the upcoming listing within ten seconds and retains the cancelled maintenance in history.
+4. An imported window with no Lamp notice yet was announced by the page it came from. Its first change or cancellation notifies the subscribers who choose its components.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs`
 **Gap.** Asserted: reschedule notice; cancel notice; cancelled record retained. Unasserted in old cited evidence: all previous recipients notified; same previous recipients notified; upcoming removal within ten seconds; public history labelled cancelled.
@@ -1484,6 +1485,7 @@ Core · published · **partial**
 2. Past maintenance is completed; import creates no lifecycle maintenance notice and queues no incident or maintenance notification.
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
 4. Imported email subscribers arrive subscribed by default under MOVE-013. A reviewed inactive Sorry intake keeps them inactive. Neither choice sends mail.
+5. After the import, the next current-time update of an imported incident, and the first change or cancellation of an imported window, reach the active subscribers whose choices cover them. Unconfirmed, unsubscribed and deactivated subscribers receive nothing.
 
 **Evidence.** `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/statuspage-import.test.mjs`, `tests/e2e/sorry-import.test.mjs`
 **Gap.** Old cited evidence asserts Sorry incident update timestamps equal source times; Past Sorry maintenance is completed; Imported Better Stack maintenance has no native notice; Import queues no notification delivery. Unasserted: Complete imported component history derives from original update times; Concurrent repeated applies send no mail; Preview sends no mail; Every resume sends no mail; Cutover checks send no mail; Each imported email subscriber is pending.

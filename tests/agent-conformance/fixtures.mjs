@@ -64,6 +64,7 @@ export default async function prepare(context) {
     runningMaintenance: { id: maintenance.id, revision: JSON.stringify([maintenance.updatedAt, maintenance.startsAt, maintenance.endsAt, maintenance.state]),
       newEnd: new Date(context.now + 7_200_000).toISOString() },
     uptimeWindow: { component_id: running.id, from: new Date(context.now - 86_400_000).toISOString(), to: new Date(context.now).toISOString() },
+    reportDays: { from: new Date(context.now - 86_400_000).toISOString().slice(0, 10), to: new Date(context.now + 86_400_000).toISOString().slice(0, 10) },
     window: {
       startsAt: new Date(startsAt).toISOString(),
       endsAt: new Date(startsAt + 3_600_000).toISOString(),

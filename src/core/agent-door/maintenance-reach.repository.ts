@@ -53,12 +53,15 @@ const countsSql = `
 export async function maintenanceReach(db: D1Database, id: string) {
   const [windows, notices, counts] = await db.batch([
     db.prepare(`SELECT m.id, m.reference, m.state FROM maintenance m WHERE m.id=? AND ${publicMaintenance}`).bind(id),
-    // An extension is stored as a reschedule of work that had started and not ended.
+    // An extension is stored as a reschedule of work that had started and not ended. Work imported while it was
+    // running has no started notice of its own; Lamp writes one whenever it starts work itself.
     // A restored page keeps its notices without their recipients, so ask for proof that Lamp published each one here.
     db.prepare(`SELECT n.id, n.kind, n.published_at,
-        n.kind='rescheduled' AND 'started' IS (SELECT p.kind FROM maintenance_notices p
+        n.kind='rescheduled' AND 'started' IS COALESCE((SELECT p.kind FROM maintenance_notices p
           WHERE p.maintenance_id=n.maintenance_id AND p.kind<>'rescheduled' AND (p.created_at,p.id)<(n.created_at,n.id)
-          ORDER BY p.created_at DESC,p.id DESC LIMIT 1) AS extension,
+          ORDER BY p.created_at DESC,p.id DESC LIMIT 1),
+          (SELECT 'started' FROM maintenance m WHERE m.id=n.maintenance_id AND m.state IN ('In progress','Completed')
+            AND NOT EXISTS (SELECT 1 FROM maintenance_notices s WHERE s.maintenance_id=m.id AND s.kind='started'))) AS extension,
         EXISTS (SELECT 1 FROM audit_entries a WHERE a.entity_type='maintenance' AND a.entity_id=n.maintenance_id
           AND a.action='notice-published' AND a.created_at=n.created_at) AS recorded
       FROM maintenance_notices n WHERE n.maintenance_id=?1

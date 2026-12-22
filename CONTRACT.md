@@ -518,7 +518,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. An operator opens incidents with historical update publication times.
 2. Public timeline and history show those original times.
 3. Component claims enter state history at those times and contribute to UPTIME-001.
-4. No update of the retroactive incident notifies subscribers, including later current-time updates.
+4. No update of the retroactive incident notifies subscribers, including later current-time updates. An imported incident was announced by the page it came from, so its later current-time updates notify as any other update does.
 
 #### INCIDENT-010 — Update due
 
@@ -673,6 +673,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. A changed window notifies every subscriber already notified about the maintenance.
 2. Cancellation publishes a cancellation notice to those same subscribers.
 3. Cancellation removes the upcoming listing within ten seconds and retains the cancelled maintenance in history.
+4. An imported window with no Lamp notice yet was announced by the page it came from. Its first change or cancellation notifies the subscribers who choose its components.
 
 ### Subscribers
 
@@ -1146,6 +1147,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 2. Past maintenance is completed; import creates no lifecycle maintenance notice and queues no incident or maintenance notification.
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
 4. Imported email subscribers arrive subscribed by default under MOVE-013. A reviewed inactive Sorry intake keeps them inactive. Neither choice sends mail.
+5. After the import, the next current-time update of an imported incident, and the first change or cancellation of an imported window, reach the active subscribers whose choices cover them. Unconfirmed, unsubscribed and deactivated subscribers receive nothing.
 
 #### MOVE-013 — Subscribers arrive as they were
 
