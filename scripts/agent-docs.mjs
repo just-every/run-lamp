@@ -264,10 +264,12 @@ Call \`lamp.components.uptime\` with a \`window\` of one \`component_id\`,
   \`counted_minutes\` how much counts as downtime. \`method\` gives the weights.
   Under maintenance counts as none, so report that time separately.
 
-These figures follow what the page said, from publication to publication.
-They do not know when a problem really began or ended, or how many
-customers it reached. Say so when it matters: a slowdown for a few accounts
-counts like one for everyone. An Owner or Admin can correct the record in
+These figures follow the page's record. An incident counts from the start
+customers read: the time its author or an alert gave, or else its first
+publication. A state ends when a published update changes it, even if the
+problem ended sooner. A correction published after the end moves neither. The
+figures do not know how many customers a problem reached. Say so when it
+matters: a slowdown for a few accounts counts like one for everyone. An Owner or Admin can correct the record in
 Lamp. A correction shows as \`correction_reason\`.
 
 ## From an alert to subscriber reach
@@ -448,9 +450,10 @@ Uptime's slow-response events open no draft. Start one yourself with the compone
 check the monitoring tool before you resolve.
 
 The figures of the two tools differ by design. A monitor counts from the
-failure it confirmed. Lamp's 90-day figure counts from the published state to
-the update that ends it, and its all-time record counts from when the alert
-opened the incident until it is resolved.
+failure it confirmed. Both of Lamp's figures count from the incident's start,
+which for an alert is when it arrived. The 90-day figure counts each published
+state until the update that ends it. The all-time record counts the incident at
+its worst state until it is resolved.
 
 ### Publish without delivery
 
@@ -521,7 +524,8 @@ Components.
 Customers see neither a hidden component nor an incident that affects only
 hidden components. Show a component before you declare an incident on it. A
 notice published while every component is hidden returns a \`note\` that
-customers cannot see it. It appears if one of them is shown later.
+customers cannot see it. It appears if one of them is shown later, and the approver of
+that edit is told so.
 
 ### Take trial work off the page
 

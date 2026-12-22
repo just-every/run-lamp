@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f49bed3435c1f43f423fa0e760f2b30877cb2c7dfd63fa1957e6a41a74776881",
+      "sha256": "fe1daae56f5ab68aa4799f9e4ebf0a2570dc1db769144bb6230fa35309df3d0d",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "128790e9ea2f06674bb2f81bc585cb9d6b5fd6e49e005d2ec90d404b746f406b",
+      "sha256": "d9abbf76c8d1c60d8466ffc7fd9a8539020c0c5712bf82c24d9f699960280208",
       "executable": false
     },
     "DEMO.md": {
@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "9593d0f9cabf4ceefc29689856ec85099d53a8f33b7ed33800bbdc0fb63bfe49",
+      "sha256": "4e43108fb75049269377b1262a3b84f5b779132f8d85aaefa5491814a873c9d3",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -4400,7 +4400,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "73f154af18113b85fe2f19bad65c56273f8f76dd5a5e3d4b56b20ddf23913993",
+      "sha256": "01fabf9dd33f0dc6995678b5b15c43a004ce0d1e59b3f4c3013d37a36fd9e4d8",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
@@ -5744,11 +5744,11 @@
       "executable": false
     },
     "src/core/agent-door/component-uptime.ts": {
-      "sha256": "e3f5d60b0f4b549af461f17bf43f794e31848d7c710fb3c19260bac82b473dd3",
+      "sha256": "22a92c7319c591530ca3ce011418a536d7fcd5a787bda64aaf48ef88ea74caac",
       "executable": false
     },
     "src/core/agent-door/components.ts": {
-      "sha256": "4c829eb18663d826a7082c045ce5107bbf7761cb187ee9ed732bd6d9ef07363b",
+      "sha256": "29ba0a571299eb68d10402b743abb670e33350192e3b0c33614bc45e15bb3a75",
       "executable": false
     },
     "src/core/agent-door/draft-evidence.ts": {
@@ -6732,7 +6732,7 @@
       "executable": false
     },
     "src/core/features/incidents/recovery-repository.ts": {
-      "sha256": "caa9c6d996d0a56af8186da14d5844342ec9772b27a61ffa86957316bb97cf75",
+      "sha256": "3d0c3de1facbbb02e2b10e9db69953f88e19d8cae70b54fb5e6ff99348e97284",
       "executable": false
     },
     "src/core/features/incidents/reminders.ts": {
@@ -10248,7 +10248,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "3683d5dbd7d22c2692d07da1a6768410f3937932fcf84ea956df9958c51c3a30",
+      "sha256": "4877ef49fde7aaee7e181ddb3c63842d3cc8f35fcebae2a728729ceac0fc4b91",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
@@ -10836,7 +10836,7 @@
       "executable": false
     },
     "tests/e2e/helpers/status-week.mjs": {
-      "sha256": "b2187702f7b4877ccc306372089dbcd6c7fc9b871c967ebd06f52f3c1b3b48c3",
+      "sha256": "7127163323ab069c3b74c56a223f06d8c9547211725c7f28d914597a56e2084c",
       "executable": false
     },
     "tests/e2e/helpers/statuspage-company-invalid.mjs": {

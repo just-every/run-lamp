@@ -126,9 +126,11 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
           items: [
             ...(name !== undefined && name !== item.name ? [`New name: ${name}`] : []),
             ...(description !== undefined && description !== item.description ? [`New description: ${description || "none"}`] : []),
-            ...(shown === !item.internal ? [] : [shown
-              ? `Show on the public page as ${name ?? item.name}${description ?? item.description ? `: ${description ?? item.description}` : ""}`
-              : "Hide from the public page"]),
+            ...(shown === !item.internal ? [] : shown ? [
+              `Show on the public page as ${name ?? item.name}${description ?? item.description ? `: ${description ?? item.description}` : ""}`,
+              `Shown as ${item.publicState}, with any incident already published on it`,
+              ...(item.note ? [item.note] : []),
+            ] : ["Hide from the public page, with any incident that affects only hidden components"]),
           ],
           recipients: shown || !item.internal ? ["Public status page"] : [],
         };

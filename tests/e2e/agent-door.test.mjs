@@ -349,15 +349,15 @@ async function customerNames(j, manager, access, list) {
   const hidden = await manager.tool('lamp.components.edit', await edit({ name: 'Orders' }), access);
   assert.equal(hidden.result?.isError, false, errorCode(hidden));
   assert.deepEqual(hidden.decision.classes.map(item => item.class), ['standard'], 'a hidden component stays private');
-  for (const [change, item, name] of [
-    [{ internal: false }, 'Show on the public page as Orders', 'Orders'],
-    [{ name: 'Order tracking' }, 'New name: Order tracking', 'Order tracking'],
+  for (const [change, items, name] of [
+    [{ internal: false }, ['Show on the public page as Orders', 'Shown as Operational, with any incident already published on it'], 'Orders'],
+    [{ name: 'Order tracking' }, ['New name: Order tracking'], 'Order tracking'],
   ]) {
     const args = await edit(change);
     const held = await manager.tool('lamp.components.edit', args, access);
     assert.equal(held.decision?.disposition, 'approval', errorCode(held));
     const { summary } = (await manager.personJson('/agents/api/approvals/' + held.result._meta[APPROVAL].id)).approval;
-    assert.deepEqual(summary.items, [item]);
+    assert.deepEqual(summary.items, items);
     assert.ok(!(await shown()).includes(name), 'nothing changes in public before approval');
     assert.equal((await manager.decideApproval(held)).body.approval?.state, 'executed');
     assert.equal(errorCode(await manager.tool('lamp.components.edit', { ...args, name: 'Stale', idempotency_key: randomUUID() }, access)), 'revision_conflict');

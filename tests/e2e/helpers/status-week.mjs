@@ -274,7 +274,8 @@ async function story(j, trace, say) {
   draft = await must('incidents.draft', { id: incident, revision: live.revision, ...correction, corrects_update_id: wrong });
   live = await must('incidents.resolve', { ...draft, channels: ['email'] });
   if (!linked) stuck('History shows corrects_update_id, so the agent sent it. No tool offers it, and the answer did not say it was dropped.');
-  const { reference, updates } = await must('incidents.inspect', { id: incident });
+  const { reference, updates, opened_at, resolved_at } = await must('incidents.inspect', { id: incident });
+  assert.deepEqual([opened_at, resolved_at], [week.iso(...down.began), week.iso(...down.closed)], 'the correction moves neither end of the outage');
   const incidentPage = async () => (await j.publicText('/incidents/' + reference)).includes(`data-corrects-update-id="${wrong}"`);
   await see('page after the correction');
   say('customer', 'the wrong notice is marked as corrected', { on_page: await incidentPage(), in_history: updates.at(-1).corrects_update_id === wrong });
@@ -297,7 +298,7 @@ async function story(j, trace, say) {
   say('SUPPORT', 'Since 13:40 large accounts wait up to 40 seconds for invoice search. Everyone else is fine. No monitor saw it.');
   await until(slow.declared);
   draft = await must('incidents.draft', { title: slow.title, body: slow.first, affected_audience: slow.audience, what_still_works: slow.still,
-    next_update_at: week.iso(14, '15:05'), components: [{ id: component[slow.component], state: 'Degraded performance' }] });
+    ...(accepts('lamp.incidents.draft', 'opened_at') && { opened_at: week.iso(...slow.began) }), next_update_at: week.iso(14, '15:05'), components: [{ id: component[slow.component], state: 'Degraded performance' }] });
   const slowIncident = draft.id;
   live = await must('incidents.declare', { ...draft, channels: ['email'] });
   await until(slow.update);
@@ -339,6 +340,7 @@ async function story(j, trace, say) {
   const figures = {};
   if (tools.has('lamp.components.uptime')) for (const [name, component_id] of Object.entries(component)) figures[name] = await must('components.uptime', { window: window(component_id) });
   else stuck('No tool answers with an uptime figure, how long a state was shown or why. A person must open the availability report in Lamp and read it out.');
+  if (figures[slow.component]) assert.equal(figures[slow.component].states.at(-1).from, week.iso(...slow.began), 'the figure counts from the start customers read');
   const owner = {};
   for (const [name, id] of Object.entries(component)) owner[name] = await j.json(`/api/app/availability-report?component=${id}&month=2027-01&format=json`);
   assert.ok(!(await j.publicText('/history')).includes(alarm.monitor), 'the false alarm never reached a customer');

@@ -48,7 +48,7 @@ export function componentUptimeTool(reports: AvailabilityReportService): ToolDef
         states: read.states.slice(-STATE_LIMIT).map(({ countedMinutes, correctionReason, ...row }) => ({ ...row, counted_minutes: countedMinutes, correction_reason: correctionReason })),
         earlier_states_omitted: Math.max(0, read.states.length - STATE_LIMIT),
         method: read.method,
-        evidence_limit: "Based on what the page reported, from publication to publication. A problem that began earlier or ended sooner is not in these times. Every customer counts the same, so a problem for a few counts like one for all. A person can correct the record.",
+        evidence_limit: "Based on what the page reported. An incident counts from its recorded start: the time its author or an alert gave, or else its first publication. A state ends when a published update changes it, so a problem that ended sooner is not seen here. Every customer counts the same, so a problem for a few counts like one for all. A person can correct the record.",
       } };
     },
   });

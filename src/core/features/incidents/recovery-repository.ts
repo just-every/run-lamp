@@ -8,13 +8,14 @@ export interface RecoverySnapshot {
 /** The incidents whose alerts decide whether incident ?1 has recovered: itself, and every alert draft nobody
  * published about a component it names. A monitor that fails again, or a second monitor behind the same
  * cause, opens its own draft. Without it the page could say Working while that monitor still reports a failure.
+ * A notice nobody dated starts at its publication, so an alert that recovered while it waited as a draft still counts.
  * A notice an alert rule published keeps the recovery its owner approved for that rule. */
 export const recoveryIncidentsSql = `SELECT ?1 UNION
   SELECT draft.id FROM incidents notice
   JOIN incident_components named ON named.incident_id=notice.id
   JOIN incident_components same ON same.component_id=named.component_id
   JOIN incidents draft ON draft.id=same.incident_id
-  WHERE notice.id=?1 AND draft.deleted_at IS NULL AND (draft.resolved_at IS NULL OR draft.resolved_at>=notice.opened_at)
+  WHERE notice.id=?1 AND draft.deleted_at IS NULL AND (draft.resolved_at IS NULL OR draft.resolved_at>=min(notice.opened_at,notice.created_at))
     AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id=draft.id)
     AND NOT EXISTS (SELECT 1 FROM alert_rule_runs WHERE incident_id=notice.id)`;
 
