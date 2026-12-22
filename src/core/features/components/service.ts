@@ -42,7 +42,7 @@ export interface ComponentsService {
   canReconstructHistoricalState(componentId: string, instant: string): Promise<boolean>;
   incidentClaimStateAt(componentId: string, incidentId: string, instant: string): Promise<ComponentState | null>;
   announceCommittedTransitions(componentIds: string[], incidentId: string, changedAt: string, createdAt: string): Promise<void>;
-  prepareHistoricalStateTransitions(input: { componentId: string; cause: StateClaimCause; claimEvent: ComponentClaimEventInput }): Promise<ComponentStateHistoryInput[]>;
+  prepareHistoricalStateTransitions(input: { componentId: string; cause: StateClaimCause; claimEvent: ComponentClaimEventInput; /** When the same publication also ends the claim. */ endsAt?: string }): Promise<ComponentStateHistoryInput[]>;
   recomputePublicState(componentId: string, cause: StateClaimCause, changedAt?: string): Promise<ComponentState>;
 }
 
@@ -251,7 +251,7 @@ export function createComponentsService(
         }
       }
     },
-    async prepareHistoricalStateTransitions({ componentId, cause, claimEvent }) {
+    async prepareHistoricalStateTransitions({ componentId, cause, claimEvent, endsAt }) {
       const startsAt = claimEvent.changedAt;
       const timestamp = nowIso();
       const [baseline, eventTimes, existingHistory] = await Promise.all([
@@ -259,7 +259,7 @@ export function createComponentsService(
         repository.listClaimEventTimes(componentId, startsAt, timestamp),
         repository.listHistoryBetween(componentId, startsAt, timestamp),
       ]);
-      const times = [...new Set([...eventTimes, claimEvent.changedAt])].sort();
+      const times = [...new Set([...eventTimes, claimEvent.changedAt, ...(endsAt ? [endsAt] : [])])].sort();
       const existingBoundaries = new Set(existingHistory.map((entry) => entry.changedAt));
       const entries: ComponentStateHistoryInput[] = [];
       let previous = baseline ?? "Operational";
@@ -273,7 +273,7 @@ export function createComponentsService(
           : recordedTarget;
         const nextClaims = [
           ...claims.filter((entry) => entry.causeType !== claimEvent.causeType || entry.causeId !== claimEvent.causeId).flatMap((entry) => entry.state ? [entry.state] : []),
-          ...(selectedTarget.state ? [selectedTarget.state] : []),
+          ...(selectedTarget.state && !(endsAt && changedAt >= endsAt) ? [selectedTarget.state] : []),
         ];
         const next = mostSevereState(nextClaims);
         if (previous !== next || existingBoundaries.has(changedAt)) {

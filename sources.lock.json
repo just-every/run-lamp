@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e497582be4b619b82faa7b4abddfdc3e1451534fdda7dfe83281602edcd9f5eb",
+      "sha256": "37aebfe0c2dc5bb830704b5e222c3e4d9443ba134ae0f2ae8f3fef74f76c870c",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b0add1cd991170ec73f6ed85b81588d6c8a5b7f26b4b9533e3dd59ca40cb38dc",
+      "sha256": "436faaac2ceb2dac1c181fb8cdc0ca3eb64c06970c61fb2df1a67a249c347fd2",
       "executable": false
     },
     "DEMO.md": {
@@ -6436,7 +6436,7 @@
       "executable": false
     },
     "src/core/features/components/service.ts": {
-      "sha256": "a306fcff7b9cf89fbb298532b44f049f56bd55fe9e465128dc31e10034568772",
+      "sha256": "0cbebd75180ead0af42b265d360895893caaf7b5417007c9b4271d20111d501a",
       "executable": false
     },
     "src/core/features/components/state-history-repository.ts": {
@@ -6752,7 +6752,7 @@
       "executable": false
     },
     "src/core/features/incidents/service.ts": {
-      "sha256": "c1f05c685a7650997b95839cc6bd63fc4df93bf27f73ce1268f2434e525add3d",
+      "sha256": "1a2b1f9cf2265b383e88935baf918fd8957405365caceb7a8c81917c3f5b5263",
       "executable": false
     },
     "src/core/features/incidents/template-fields.ts": {
@@ -10412,7 +10412,7 @@
       "executable": false
     },
     "tests/e2e/helpers/first-publication.mjs": {
-      "sha256": "0e89d3ca1f7dde460ea86e8527f714cc1029fbd283917bf83368942ba9e40445",
+      "sha256": "54a6b5351e1c3ee301b3c9dbc959df80f4fb65df6d712e452bbc4de83c1c9cd6",
       "executable": false
     },
     "tests/e2e/helpers/follow-ups-flow.mjs": {

@@ -99,6 +99,17 @@ export async function firstPublication(t, pairBusiness) {
   assert.equal(known.opened_at, opened_at);
   assert.ok(known.updates[0].published_at > opened_at);
 
+  // A person's first notice says it is already over: both figures count the time it lasted, and only that.
+  const reports = await j.component('Trial Reports');
+  const over = await j.incident('Reports were down', [reports], { openedAt: new Date(Date.now() - 30 * 60_000).toISOString() });
+  await j.save(over.id, { lifecycle: 'Resolved', nextUpdateAt: null });
+  await j.publish(over.id);
+  const { openedAt, resolvedAt } = await j.read(over.id);
+  assert.equal(openedAt, over.openedAt);
+  const spent = await run('components.uptime', { window: { component_id: reports.id, from: new Date(Date.now() - 3600_000).toISOString(), to: new Date(Date.now() + 1000).toISOString() } });
+  assert.deepEqual(spent.states.map(row => [row.state, row.from, row.to, row.cause.id]), [['Major outage', openedAt, resolvedAt, over.id]]);
+  assert.equal((await run('components.list', {})).components.find(row => row.id === reports.id).state, 'Operational');
+
   // Hiding the component takes both incidents with it, and tells nobody.
   const published = await undoNotificationInventory(j);
   shown = (await run('components.list', {})).components.find(row => row.id === search.id);

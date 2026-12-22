@@ -227,7 +227,7 @@ export function createIncidentsService(
     // Without provenance that far back (UPTIME-004 corrects it), they hold from publication.
     const startsEarlier = selection.firstPublication && !selection.publicHidden && openedAt !== publishedAt;
     const claimedEarlier = new Set(startsEarlier ? (await Promise.all(components.map(async ({ componentId, state, publishedAt: claimed }) =>
-      componentId && !claimed && draft.lifecycle !== "Resolved" && state !== "Operational" && await componentsService.canReconstructHistoricalState(componentId, openedAt) ? [componentId] : []))).flat() : []);
+      componentId && !claimed && state !== "Operational" && await componentsService.canReconstructHistoricalState(componentId, openedAt) ? [componentId] : []))).flat() : []);
     const rewritesHistory = !selection.publicHidden && (isRetroactive || claimedEarlier.size > 0);
     const claimEventCounts = rewritesHistory ? await repository.claimEventCounts(components.flatMap(component => component.componentId ? [component.componentId] : [])) : undefined;
     const componentSnapshot: PublishedIncidentComponentChange[] = await Promise.all(components.map(async component => {
@@ -248,18 +248,17 @@ export function createIncidentsService(
       return { componentId: component.componentId, name: component.componentName, previousState, newState: draft.lifecycle === "Resolved" ? "Operational" : desired, ...(remainingState && remainingState !== "Operational" ? { remainingState } : {}), internal: metadata?.internal ?? true };
     }));
     const componentChanges = componentSnapshot.filter(change => change.previousState !== change.newState);
-    const claimEvents: ComponentClaimEventInput[] = selection.publicHidden ? [] : components.flatMap((component) => component.componentId ? [{
-      id: createUlid(),
-      componentId: component.componentId,
-      causeType: "incident",
-      causeId: incidentId,
-      state: componentSnapshot.find(change => change.componentId === component.componentId)!.newState === "Operational" ? null : componentSnapshot.find(change => change.componentId === component.componentId)!.newState,
-      changedAt: claimedEarlier.has(component.componentId) ? openedAt : publishedAt,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }] : []);
+    const claimEvents: ComponentClaimEventInput[] = selection.publicHidden ? [] : components.flatMap((component) => {
+      const { componentId } = component;
+      if (!componentId) return [];
+      const claim = (state: ComponentState | null, changedAt: string): ComponentClaimEventInput => ({ id: createUlid(), componentId, causeType: "incident", causeId: incidentId, state, changedAt, createdAt: timestamp, updatedAt: timestamp });
+      // A first notice of a problem that is already over claims the time it lasted.
+      if (draft.lifecycle === "Resolved" && claimedEarlier.has(componentId)) return [claim(component.state, openedAt), claim(null, publishedAt)];
+      const { newState } = componentSnapshot.find(change => change.componentId === componentId)!;
+      return [claim(newState === "Operational" ? null : newState, claimedEarlier.has(componentId) ? openedAt : publishedAt)];
+    });
     const historyEntries: ComponentStateHistoryInput[] = rewritesHistory
-      ? (await Promise.all(claimEvents.filter(event => isRetroactive || claimedEarlier.has(event.componentId)).map((claimEvent) => componentsService.prepareHistoricalStateTransitions({ componentId: claimEvent.componentId, cause: { type: "incident", id: incidentId, operatorId }, claimEvent })))).flat()
+      ? (await Promise.all(claimEvents.filter(event => claimedEarlier.has(event.componentId) ? event.changedAt === openedAt : isRetroactive).map((claimEvent) => componentsService.prepareHistoricalStateTransitions({ componentId: claimEvent.componentId, cause: { type: "incident", id: incidentId, operatorId }, claimEvent, endsAt: draft.lifecycle === "Resolved" && claimEvent.state ? publishedAt : undefined })))).flat()
       : [];
     const record: IncidentPublishRecord = { id: draft.id, incidentId, ...selection, openedAt, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateAt: draft.lifecycle === "Resolved" ? null : draft.nextUpdateAt, publishedAt, isRetroactive, authorOperatorId: operatorId, correctsUpdateId: draft.correctsUpdateId, peakImpact, createdAt: timestamp, updatedAt: timestamp, components, baselineComponents, stagedChanges, componentChanges, componentSnapshot, claimEventCounts, claimEvents, historyEntries, recovery, automation: input.automation, agentPublication: input.agentPublication };
     const channels = isRetroactive || hasRetroactiveUpdate ? [] : input.channels;

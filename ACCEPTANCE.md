@@ -2181,7 +2181,7 @@ Core · target · **partial** · From UPDATE-012
 
 **Acceptance.**
 1. All staged states, attachments, releases, update and recipients commit together under UPDATE-008.
-2. Each public state change writes exactly one history entry from old to new at publication, attributed to incident and operator. When INCIDENT-001 gives the first publication an earlier known start, its claims also enter history at that start, so UPTIME-001 and UPTIME-012 count the same downtime.
+2. Each public state change writes exactly one history entry from old to new at publication, attributed to incident and operator. When INCIDENT-001 gives the first publication an earlier known start, its claims also enter history at that start, so UPTIME-001 and UPTIME-012 count the same downtime. A first publication that is already Resolved enters them from that start until it is published.
 3. No aggregate state change means no history entry.
 4. A Partially unavailable second claimant makes Major outage → Degraded performance write one Major outage → Partially unavailable entry; a Major outage second claimant makes it write none and retain Major outage.
 5. Page, history, permalinks, feeds, widget, badges, public status and Statuspage-compatible APIs switch straight between snapshot generations without intermediate Operational state.
