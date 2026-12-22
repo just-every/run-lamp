@@ -116,10 +116,11 @@ export function createMaintenanceService(
     ]);
     return { ...record, ...automation, pagePaths: maintenancePagePaths(record.publicHidden, additionalPaths), components, notices, importedUpdates, smsNotifications: !smsDisabled, overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now() };
   };
-  const prepareNotice = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, recipientScope: "eligible" | "previous", social=false, explanation?: string) => {
+  const prepareNotice = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, scope: "eligible" | "previous", social=false, explanation?: string) => {
     if (!notificationStatements) throw new Error("Maintenance notification transaction wiring is required.");
     const timestamp = nowIso(); const notice: MaintenanceNotice = { id: createUlid(), maintenanceId: record.id, kind, body: [renderMaintenanceWording(record), explanation].filter(Boolean).join("\n\n"), publishedAt: timestamp, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp };
     if (record.publicHidden) return { notice, statements: [] };
+    const recipientScope = scope === "previous" && await repository.wasAnnouncedAtSource(record.id) ? "eligible" : scope;
     const previousEventIds = recipientScope === "previous" ? (await repository.listNotices(record.id)).map((prior) => prior.id) : [];
     const sms = !await repository.smsDisabled(record.id);
     const statements = await notificationStatements.forMaintenanceNotice({ eventId: notice.id, maintenanceId: record.id, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), kind, queuedAt: timestamp, recipientScope, previousEventIds, social, sms });

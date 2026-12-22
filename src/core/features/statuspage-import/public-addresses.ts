@@ -21,7 +21,7 @@ export function sourcePublicAddresses(sourceId: string, shortlink: unknown, name
   return addresses.filter((item, index) => addresses.findIndex((other) => other.path === item.path) === index);
 }
 export const aliasArtifactKey = (path: string) => `aliases/${encodeURIComponent(path)}.json`;
-export interface ImportedPublicRecord { namespace: string; sourceId: string; targetKind: string; targetId: string; shortlink?: unknown; publicAddresses?: string[] }
+export interface ImportedPublicRecord { namespace: string; sourceId: string; targetKind: string; targetId: string; shortlink?: unknown; publicAddresses?: string[]; /** The Lamp reference while the record is public, including one older than the retained window. */ reference?: string }
 
 /** Inspect old passthrough data without losing a safe canonical incident path. */
 export function inspectSourcePublicAddresses(sourceId: string, shortlink: unknown, namespace = "statuspage", supplied?: string[]) {

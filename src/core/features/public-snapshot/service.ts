@@ -8,6 +8,7 @@ import type { BlobStore } from "../../platform/blobs/store";
 import type { LampServerSlots } from "../../api/extensions";
 
 import { readGenerationArtifact } from "./generation-cache";
+import { OLDER_ALIASES_KEY } from "./import-aliases";
 import { renderArchiveArtifact, renderPublicSnapshot } from "./renderer";
 import type { SnapshotRepository } from "./repository";
 import { PRELAUNCH_ROBOTS_KEY } from "../prelaunch/policy";
@@ -352,6 +353,11 @@ export function createPublicSnapshotService(
 
   async function selectedArtifact(pointer: SnapshotPointer, key: string) {
     let object = protectedSnapshot ? await blobs.getBytes(`snapshots/${pointer.version}/${key}`) : await readGenerationArtifact(blobs, pointer.version, key);
+    if (!object && key.startsWith("aliases/")) {
+      const older = await readGenerationArtifact(blobs, pointer.version, OLDER_ALIASES_KEY);
+      const target = older && (JSON.parse(new TextDecoder().decode(older.bytes)) as Record<string, string>)[key];
+      return target ? { bytes: new TextEncoder().encode(JSON.stringify({ target })).buffer as ArrayBuffer, contentType: "application/vnd.lamp.redirect+json" } : null;
+    }
     if (!object && repository.loadArchive) {
       const context = await blobs.getText(`snapshots/${pointer.version}/archive-context.json`);
       const source = context ? await repository.loadArchive(JSON.parse(context.text), key, pointer.generatedAt) : null;

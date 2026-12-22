@@ -33,6 +33,26 @@ null \`group_id\` and \`group_name\`. The catalogue includes internal components
 Only confirmed visitors count in \`lamp.subscribers.counts\` as \`active\`.
 They subscribe on the public page themselves.
 
+## Take over a page from Statuspage
+
+The move is a command, not a tool in this catalogue. Follow
+[Move in from Statuspage](moving-in.md#statuspage) and its
+[switch-over order](moving-in.md#switch-over-from-statuspage). After the
+import, work with the carried records as with any other:
+
+1. Read \`/api/v2/incidents/unresolved.json\` and
+   \`/api/v2/scheduled-maintenances/upcoming.json\` on the public page for
+   the work still open. They keep the Statuspage IDs. \`lamp.incidents.list\`
+   with a \`window\` on the affected component and the last days gives the
+   Lamp \`id\`. Pass it to \`lamp.incidents.inspect\` for the \`revision\`.
+2. Your next update to an open incident reaches the carried subscribers.
+   Name the \`channels\`. If someone follows that incident by SMS, Lamp
+   answers \`paid_notification_requires_operator\` before anyone is asked to
+   approve, and an operator publishes the update in Lamp.
+3. Cancelling a carried window tells the subscribers to its components,
+   since Statuspage announced it to them. With SMS subscribers among them
+   it needs an operator (\`paid_channel_requires_operator\`).
+
 ## Preserve Sorry preferences
 
 Before collecting private files, ask a current Lamp owner or admin to
@@ -499,7 +519,9 @@ Use it for every declaration, update and resolution that must stay on
 the page. Pass the saved ID and revision. If a subscription or responder
 would require delivery, Lamp refuses the whole publication and keeps
 the draft. Stop on refusal. Omitting \`channels\` or passing an empty
-array still permits native deliveries. A published update ID proves
+array leaves out the page's subscribers. Followers of this incident and
+component subscriptions still receive it. To tell the page's subscribers,
+name \`email\`, \`webhook\` or both. A published update ID proves
 publication only. Check reach separately.
 
 With \`page_only\`, no subscriber, channel or responder is told. Lamp can

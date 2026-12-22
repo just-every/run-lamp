@@ -123,7 +123,7 @@ Subject to the selected source's documented fields and the dry-run report:
 | --- | --- |
 | Component groups and components | Native groups and components; supported names, descriptions, ordering and relationships are retained. |
 | Incidents and supplied updates | Native incident history at the source times the reader supports; notifications are not replayed. |
-| Scheduled maintenance | Native maintenance windows and source-specific history where supported; a window already over is imported as completed. |
+| Scheduled maintenance | Native maintenance windows and source-specific history where supported; a window already over is imported as completed. A Statuspage window that never started and does not start by itself stays Scheduled, as it is there; complete or cancel it in Lamp. |
 | Email subscribers | Eligible subscribers keep their component choices and receive later updates by default. Inactive Sorry intake stores preferences privately with delivery off. |
 | Statuspage SMS and webhooks | SMS uses the international phone number. Webhooks use the public HTTPS endpoint, contact email and Statuspage payload format. |
 | Statuspage subscriber states | The source listing establishes active, unconfirmed, quarantined or unsubscribed status. Lamp shows active, pending or deactivated, with a reason for deactivation. |
@@ -213,9 +213,17 @@ rer signin --as operator --json | node scripts/move-in-statuspage.mjs \
   --responses /path/to/statuspage-responses --subscriber-export "/path/to/Statuspage subscribers.csv"
 ```
 
-Add `--preview` for counts alone. Running the same move again returns its
+Add `--preview` to stop after the dry run. The output counts every kind of record
+and lists under `notCarried` each record that stays behind, with its Statuspage ID
+and the reason. The command works where a connected Business has turned on this
+installation's import door. Elsewhere it answers `import_authority_required`, and
+the Owner gives the same files to Move in. Enable the SMS countries your
+subscribers use in **Settings → SMS** first: numbers from a country that is off are
+skipped, and the same files read as already imported afterwards. After enabling a
+country later, take a fresh export and run that. Running the same move again returns its
 original job. To undo it, issue a fresh agent sign-in and pass the printed plan ID
-to `node scripts/move-in-statuspage.mjs --undo PLAN_ID`. The agent uses its own
+to `node scripts/move-in-statuspage.mjs --undo PLAN_ID`. Undo works in
+batches and can take minutes; if it stops, the same command carries on. The agent uses its own
 Lamp member account and the installation's Move in permission. Closing Business
 imports in Lamp also closes that entry.
 
@@ -236,6 +244,13 @@ selection from consent for future components. Slack, administration roles and
 protected audience membership use different source surfaces and are outside
 this public-page move.
 
+One address can hold several Statuspage records. The import settles these by itself
+and names the record that stands: current subscriptions combine their component
+choices, a current subscription stands over an unconfirmed one or over an earlier
+one that was left, and someone who left stays out when their only other record is
+unconfirmed. An address that is active and quarantined, or that left with no date to
+show it came back, refuses the dry run. The refusal names every such pair at once.
+
 Catch-up can switch between the CSV and the Management API. When Statuspage
 reports a withdrawal, Lamp matches the channel and destination to a subscriber
 already imported from that same page and stops delivery. The dry run shows the
@@ -243,6 +258,29 @@ subscriber as held and counts identical withdrawals once. A withdrawal without
 a destination can still match the original source ID. Switching from the CSV
 to the API requires the address because the CSV has no vendor ID. Native
 subscriptions keep their own consent.
+
+### Switch over from Statuspage
+
+Only one page may speak at any moment. Statuspage and Lamp do not know about each
+other's messages, so keep to this order:
+
+1. In Statuspage, turn off the reminder and the automatic start and completion
+   notices of every planned window. Post nothing there from now on.
+2. Take the export after that, then preview, import and read `notCarried`. The import
+   sends nothing. An export taken earlier misses later updates; run a fresh one
+   again, it adds only what changed.
+3. Ask the Owner for what only they can do: connect and verify the sending domain,
+   enable SMS countries, move the hostname's DNS to Lamp
+   ([custom domains](domains.md)), and point the monitoring tool at Lamp.
+4. Check the old addresses in **Settings → Cutover** and open incidents and planned
+   windows on the page.
+5. Post the next incident update in Lamp. It reaches the carried subscribers, with
+   the choices they had. Reminder, start, completion, change and cancellation notices
+   of planned windows come from Lamp from here on.
+6. Statuspage can be switched off when the hostname answers from Lamp, the first
+   Lamp update shows as delivered, and nothing still calls its API, email automation
+   or `stspg.io` links. Tell Slack subscribers separately. Statuspage does not
+   export them.
 
 The [synthetic Statuspage trial](../tools/statuspage-move-in.md) describes the
 Management API capture and its field mapping.

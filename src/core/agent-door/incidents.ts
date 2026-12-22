@@ -1,7 +1,7 @@
 import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { createApp } from "../app/server";
 import { RecoveryCheckError } from "../features/brief/recovery-check";
-import { agentPublicationRecipientLimit, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
+import { agentPublicationRecipientLimit, hasPaidIncidentFollower, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
 import { DraftConflictError } from "../features/incidents/repository";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
 import { allowIncidentOperation, correctionSummary, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
@@ -65,6 +65,9 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           ...incident.components.flatMap(component => component.componentId ? [component.componentId] : []),
           ...draft.componentChanges.map(component => component.componentId),
         ]);
+        // The publisher refuses these after approval; the answer is already known here.
+        if (await hasPaidIncidentFollower(ctx.db, incident.id)) throw new ToolRefusal("paid_notification_requires_operator");
+        if (!draft.affectedAudience.trim() || !draft.customerImpact.trim()) throw new ToolRefusal("incident_draft_incomplete");
         // Native selection still runs in the publication batch. Zero makes
         // an incident follow, component delivery or responder post abort it.
         const recipientLimit = input.channels === "page_only" ? 0 : await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []);

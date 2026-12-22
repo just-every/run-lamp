@@ -39,6 +39,8 @@ async function agentClient(input) {
       body: JSON.stringify(body),
     });
     const result = await response.json();
+    if (result.error === 'import_authority_required') throw new Error('import_authority_required: this installation does not accept an agent import. '
+      + 'It needs a connected Business, which turns the import door on. Otherwise the Owner signs in, opens Move in, chooses Statuspage and gives it these same files.');
     if (!response.ok) throw new Error(result.error ?? `Statuspage ${action} returned HTTP ${response.status}.`);
     return result;
   });
@@ -54,7 +56,7 @@ async function moveStatuspage(client, directory, subscriberExport, preview) {
   const { planId, fingerprint, report, jobId } = await client.plan({ source: 'statuspage', files });
   if (!report) throw new Error('Lamp did not return a dry run.');
   const result = { planId, fingerprint, state: report.state, jobId, counts: report.counts, childCounts: report.childCounts,
-    subscriberChannels: report.subscriberChannels, limits: report.limits, unavailableAddresses: report.unavailableAddresses,
+    subscriberChannels: report.subscriberChannels, notCarried: notCarried(report.items), limits: report.limits, unavailableAddresses: report.unavailableAddresses,
     reviewSeconds: secondsSince(start) };
   if (preview || report.state === 'already imported') return result;
   if (report.limits.length) throw new Error(report.limits.join(' '));
@@ -62,6 +64,19 @@ async function moveStatuspage(client, directory, subscriberExport, preview) {
   const job = await client.apply(planId, fingerprint);
   if (job.state !== 'completed') throw new Error(`The import is ${job.state}.`);
   return { ...result, state: job.state, jobId: job.id, applySeconds: secondsSince(applyStart) };
+}
+
+/** What stays behind and why, by the source's own IDs. Subscriber rows carry no address. */
+function notCarried(items) {
+  const groups = new Map();
+  for (const { kind, name, sourceId, outcome, reason } of items) {
+    if (outcome === 'imported' || outcome === 'changed') continue;
+    const why = reason.split(' The saved response retains')[0];
+    const key = JSON.stringify([kind, outcome, why]);
+    if (!groups.has(key)) groups.set(key, { kind, outcome, reason: why, records: [] });
+    groups.get(key).records.push(kind === 'subscriber' ? sourceId : `${name} (${sourceId})`);
+  }
+  return [...groups.values()];
 }
 
 function secondsSince(start) {

@@ -1,13 +1,27 @@
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility.ts";
 
-// An active ordinary SMS subscriber who received an earlier notice would be
+/** An imported window without a Lamp notice was announced by the page it came
+ * from. No delivery here names that audience, so the subscribers who choose its
+ * components stand for it. */
+export const announcedAtSourceSql = (id: string) => `(NOT EXISTS (SELECT 1 FROM maintenance_notices own_notice WHERE own_notice.maintenance_id = ${id})
+  AND (EXISTS (SELECT 1 FROM statuspage_import_targets imported WHERE imported.kind = 'maintenance' AND imported.id = ${id})
+    OR EXISTS (SELECT 1 FROM maintenance carried WHERE carried.id = ${id} AND carried.statuspage_id IS NOT NULL)))`;
+const choosesWindowSql = `EXISTS (SELECT 1 FROM maintenance_components mc JOIN components c ON c.id = mc.component_id
+  WHERE mc.maintenance_id = planned.id AND c.internal = 0 AND (s.selection_mode = 'all'
+    OR EXISTS (SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id = s.id AND sc.component_id = c.id)))`;
+
+export async function wasAnnouncedAtSource(db: D1Database, maintenanceId: string) {
+  return (await db.prepare(`SELECT ${announcedAtSourceSql("?1")} AS announced`).bind(maintenanceId).first<{ announced: number }>())!.announced === 1;
+}
+
+// An active ordinary SMS subscriber who heard of the window earlier would be
 // eligible for the native cancellation, which the agent cannot pay to send.
-export const paidMaintenanceRecipients = `SELECT 1 FROM subscriber_directory s
+export const paidMaintenanceRecipients = `SELECT 1 FROM (SELECT ? AS id) planned JOIN subscriber_directory s
   WHERE s.state = 'active' AND s.channel = 'sms' AND s.destination NOT LIKE 'deleted:%'
-    AND ${eventPreferenceSql("maintenance")} AND ${ordinarySubscriptionSql()} AND EXISTS (
+    AND ${eventPreferenceSql("maintenance")} AND ${ordinarySubscriptionSql()} AND (EXISTS (
       SELECT 1 FROM sms_deliveries d JOIN maintenance_notices n ON n.id = d.event_id
-      WHERE n.maintenance_id = ? AND d.subscriber_id = s.id AND d.kind = 'maintenance-notice'
-    )`;
+      WHERE n.maintenance_id = planned.id AND d.subscriber_id = s.id AND d.kind = 'maintenance-notice'
+    ) OR (${announcedAtSourceSql("planned.id")} AND ${choosesWindowSql}))`;
 
 export async function hasPaidMaintenanceRecipients(db: D1Database, maintenanceId: string) {
   return (await db.prepare(`${paidMaintenanceRecipients} LIMIT 1`).bind(maintenanceId).first()) !== null;

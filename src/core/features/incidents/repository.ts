@@ -255,7 +255,11 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
       return result?.peakImpact ?? null;
     },
     async hasRetroactiveUpdate(incidentId) {
-      const result = await binding.prepare(`SELECT EXISTS(SELECT 1 FROM incident_updates WHERE incident_id = ? AND is_retroactive = 1) AS hasRetroactiveUpdate`).bind(incidentId).first<{ hasRetroactiveUpdate: number }>();
+      // An import marks every carried update retroactive so that history stays silent. The incident itself was
+      // announced as it happened, by the page it came from, so its next live update is news here.
+      const result = await binding.prepare(`SELECT EXISTS(SELECT 1 FROM incident_updates WHERE incident_id = ?1 AND is_retroactive = 1)
+        AND NOT EXISTS(SELECT 1 FROM statuspage_import_targets WHERE kind = 'incident' AND id = ?1)
+        AND NOT EXISTS(SELECT 1 FROM incidents WHERE id = ?1 AND statuspage_id IS NOT NULL) AS hasRetroactiveUpdate`).bind(incidentId).first<{ hasRetroactiveUpdate: number }>();
       return result?.hasRetroactiveUpdate === 1;
     },
     async listInternalNotes(incidentId) {

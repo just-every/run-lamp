@@ -22,7 +22,8 @@ export function createMoveInClient(source: string, call: <T>(action: string, bod
         const result = await call<T & { state?: string }>("plan", request);
         if (result.state !== "preparing") return result;
       } catch (cause) {
-        if (!(cause instanceof Error) || cause.message !== "catchup_required" || request.catchup) throw cause;
+        // A catch-up dry run that stopped halfway answers the first, plain request with a mismatch; it continues as the catch-up it is.
+        if (!(cause instanceof Error) || !["catchup_required", "plan_continuation_mismatch"].includes(cause.message) || request.catchup) throw cause;
         request.catchup = true;
       }
     }

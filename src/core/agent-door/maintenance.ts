@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ToolRefusal, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
 import { MaintenancePublisherChanged, MaintenanceRevisionConflict, maintenanceRevision, type MaintenanceService, type MaintenanceView } from "../features/maintenance/service.ts";
-import { hasPaidMaintenanceRecipients } from "../features/maintenance/notice-policy.repository.ts";
+import { hasPaidMaintenanceRecipients, wasAnnouncedAtSource } from "../features/maintenance/notice-policy.repository.ts";
 import type { ComponentsService } from "../features/components/service.ts";
 import { MAINTENANCE_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
@@ -59,7 +59,7 @@ function record(window: MaintenanceView) {
 
 export function maintenanceTools(maintenance: MaintenanceService, components: ComponentsService, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
   const schedulePlans = new WeakMap<Record<string, unknown>, { recipientLimit: number; autoStart: boolean; autoComplete: boolean }>();
-  const cancelPlans = new WeakMap<Record<string, unknown>, { window: MaintenanceView; recipientLimit: number }>();
+  const cancelPlans = new WeakMap<Record<string, unknown>, { window: MaintenanceView; recipientLimit: number; announcedAtSource: boolean }>();
   const lists = new WeakMap<Record<string, unknown>, { maintenance: ReturnType<typeof record>[] } | Awaited<ReturnType<typeof maintenanceHistory>>>();
   const requireRead = (ctx: ToolContext) => requireOperatorAction(ctx, "GET", "maintenance");
   const requireSchedule = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "maintenance");
@@ -212,8 +212,11 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         if (maintenanceRevision(window) !== revision) throw new ToolRefusal("revision_conflict");
         if (window.state !== "Scheduled") throw new ToolRefusal("maintenance_not_scheduled");
         if (!window.publicHidden && window.smsNotifications && await hasPaidMaintenanceRecipients(ctx.db, id)) throw new ToolRefusal("paid_channel_requires_operator");
-        const recipientLimit = window.publicHidden ? 0 : await previousMaintenanceRecipients(ctx.db, id);
-        cancelPlans.set(args, { window, recipientLimit });
+        const announcedAtSource = !window.publicHidden && await wasAnnouncedAtSource(ctx.db, id);
+        const recipientLimit = window.publicHidden ? 0 : announcedAtSource
+          ? await currentNoticeRecipients(ctx.db, window.components.flatMap(component => component.componentId ? [component.componentId] : []), "maintenance")
+          : await previousMaintenanceRecipients(ctx.db, id);
+        cancelPlans.set(args, { window, recipientLimit, announcedAtSource });
         return customerVisibleClasses(recipientLimit, !window.publicHidden);
       },
       async summary(args, ctx) {
@@ -221,8 +224,8 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         const { id, reason } = parseInput(cancel, args);
         const plan = cancelPlans.get(args);
         if (!plan) throw new ToolRefusal("publication_plan_missing");
-        const { window, recipientLimit } = plan;
-        const recipients = window.publicHidden ? ["Protected status page"] : ["Public status page", `${recipientLimit} previously notified subscriptions, SMS excluded`];
+        const { window, recipientLimit, announcedAtSource } = plan;
+        const recipients = window.publicHidden ? ["Protected status page"] : ["Public status page", `${recipientLimit} ${announcedAtSource ? "carried or later subscriptions to these components (announced before the move)" : "previously notified subscriptions"}, SMS excluded`];
         return { target: { id, name: window.title }, items: [window.reference, ...(reason ? [reason] : [])], recipients };
       },
       async run(args, ctx) {

@@ -1,7 +1,7 @@
 import { inactiveReason, type Exclusion } from "./sorry/subscribers";
 import { mergeComponentUptime, type StatuspageUptime } from "./component-uptime";
 import type { OwnedPageSubscriber } from "./ownership.repository";
-import { mapStatuspageSubscriber } from "./statuspage-subscribers";
+import { mapStatuspageSubscriber, reconcileStatuspageSubscribers } from "./statuspage-subscribers";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { mapPageSettings, type ImportedPageSettings } from "./page-settings";
 import { defaultMaintenanceAutomation } from "../maintenance/automation.repository";
@@ -210,7 +210,8 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   const occupiedDestinations = snapshot.countedDestinations ?? new Set(snapshot.destinations.keys());
   const seenStatuspageDestinations = new Map<string, { sourceId: string; choices: string }>();
   const suppliedPageSubscribers = new Set(data.subscribers.filter(row => !row.incident_id).map(row => row.id));
-  const subscriberResults = data.subscribers.map(subscriber => {
+  const subscribers = namespace === "statuspage" ? reconcileStatuspageSubscribers(data.subscribers) : data.subscribers;
+  const subscriberResults = subscribers.map(subscriber => {
     if (namespace !== "statuspage") return mapSubscriber(subscriber, components, snapshot, asOf, identify, namespace, data.inactiveSorryPage);
     const incident = subscriber.incident_id ? results.find(row => row.kind === "incident" && row.sourceId === subscriber.incident_id)?.value?.tables.incidents?.[0] : undefined;
     return mapStatuspageSubscriber(subscriber, components, snapshot, asOf, identify, seenStatuspageDestinations, suppliedPageSubscribers, incident);

@@ -1,4 +1,4 @@
-import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
+import { eventPreferenceSql, incidentFollowRecipientSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 
 /** Count the largest possible delivery set for these channels before policy
  * runs. The native recipient statements still enforce each subscription's
@@ -36,6 +36,12 @@ export async function agentPublicationRecipientLimit(db: D1Database, incidentId:
     .first<{ incidentSubscribers: number; componentDeliveries: number; responderDestinations: number }>();
   if (!row) throw new Error("Incident publication recipients could not be read.");
   return row.incidentSubscribers + row.componentDeliveries + row.responderDestinations;
+}
+
+/** The delivery guard below refuses a publication that would text someone who follows this incident. */
+export async function hasPaidIncidentFollower(db: D1Database, incidentId: string) {
+  return await db.prepare(`SELECT 1 FROM subscriber_directory s WHERE s.channel = 'sms' AND s.state = 'active' AND s.destination NOT LIKE 'deleted:%'
+    AND ${incidentFollowRecipientSql("?1", "?2", false)} LIMIT 1`).bind(incidentId, new Date().toISOString()).first() !== null;
 }
 
 /** Check what the ordinary publisher actually captured, in its transaction.

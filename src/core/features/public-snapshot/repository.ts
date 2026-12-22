@@ -297,6 +297,10 @@ export function createSnapshotRepository(
         loadMetrics(),
         relayGated ? createRelayReadinessRepository(binding).proved() : false,
       ]);
+      // An old address keeps working for as long as its record is public, not only while it is in the recent window.
+      const importedIds = JSON.stringify(importedPublicRecords.map(record => record.targetId));
+      const references = new Map((importedPublicRecords.length ? (await binding.prepare(`SELECT i.id,i.reference FROM incidents i WHERE i.id IN (SELECT value FROM json_each(?1)) AND ${incidentVisibility}
+        UNION ALL SELECT m.id,m.reference FROM maintenance m WHERE m.id IN (SELECT value FROM json_each(?1)) AND ${maintenanceVisibility}`).bind(importedIds).all<{ id: string; reference: string }>()).results : []).map(row => [row.id, row.reference]));
       const sourceCatalogue = await importedComponentFacts(binding, componentRows.map(c => c.id), [...new Set(componentRows.flatMap(c => c.groupId ? [c.groupId] : []))]);
       return {
         bounded: true,
@@ -306,7 +310,7 @@ export function createSnapshotRepository(
         incidentIncludeReport: incidentFollow.includeReport,
         publicOrigin,
         publicApiIds, incidentImpacts: Object.fromEntries(incidentRowsWithImpact.flatMap(({ id, peakImpact }) => peakImpact === null ? [] : [[id, peakImpact]])),
-        importedPublicRecords, importedNamespaces, carriedSubscriberNamespaces,
+        importedPublicRecords: importedPublicRecords.map(record => ({ ...record, reference: references.get(record.targetId) })), importedNamespaces, carriedSubscriberNamespaces,
         settings,
         dependencies,
         components: componentRows.map(component => {

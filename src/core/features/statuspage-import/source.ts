@@ -58,6 +58,10 @@ export type SubscriberCohort = "active" | "unconfirmed" | "quarantined" | "unsub
 export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>> & {
   sourceCohort?: SubscriberCohort;
   component_matrix?: boolean;
+  /** Set by reconcileStatuspageSubscribers: the record that stands for this one's destination. */
+  supersededBy?: string;
+  /** Set by reconcileStatuspageSubscribers: the records this one stands for. */
+  standsFor?: string[];
 };
 export type SourceTemplate = z.infer<z.ZodObject<typeof shapes.template>>;
 export type SourceTemplateGroup = z.infer<z.ZodObject<typeof shapes.templateGroup>>;

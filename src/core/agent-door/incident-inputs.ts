@@ -50,7 +50,7 @@ export const publicationInput = z.strictObject({
   id: ulidSchema,
   revision,
   channels: z.union([z.literal("page_only"), z.array(z.enum(["email", "webhook"])).max(2)]).optional()
-    .describe("Use page_only to reach no subscriber or responder: publication is refused if any delivery would be queued. Lamp can still mail its own operators when a promised next update is due or late, or a report is owed. With an array or omitted channels, native subscriptions still apply."),
+    .describe("Use page_only to reach no subscriber or responder: publication is refused if any delivery would be queued. Name email, webhook or both to notify this page's subscribers. An empty array or omitted channels leaves them out; only followers of this incident, component subscriptions and linked responders still apply. Lamp can still mail its own operators when a promised next update is due or late, or a report is owed."),
 });
 
 export function schema(input: z.ZodType): JsonSchemaObject {

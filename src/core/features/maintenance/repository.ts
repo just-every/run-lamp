@@ -9,7 +9,7 @@ import { maintenance, maintenanceComponents } from "../../shared/schema";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 import type { SubscriberChannel } from "../subscribers/limits";
 import { activePublishingOperatorSql } from "../operators/roles.repository";
-import { paidMaintenanceRecipients } from "./notice-policy.repository";
+import { paidMaintenanceRecipients, wasAnnouncedAtSource } from "./notice-policy.repository";
 
 export type StoredMaintenance = typeof maintenance.$inferSelect;
 /** An agent's change holds only for the revision it read, its sponsor's current authority and a counted, unpaid audience. */
@@ -51,6 +51,7 @@ export interface MaintenanceRepository {
   listReminderSubscriberChannels(): Promise<MaintenanceReminderChannel[]>;
   writeNotice(input: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   listNotices(maintenanceId: string): Promise<MaintenanceNotice[]>;
+  wasAnnouncedAtSource(maintenanceId: string): Promise<boolean>;
 }
 
 export function createMaintenanceRepository(binding: D1Database): MaintenanceRepository {
@@ -217,6 +218,7 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
     async listImportedUpdates(maintenanceId) {
       return (await binding.prepare("SELECT id,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id=? ORDER BY published_at DESC,id").bind(maintenanceId).all<ImportedMaintenanceUpdate>()).results;
     },
+    wasAnnouncedAtSource: (maintenanceId) => wasAnnouncedAtSource(binding, maintenanceId),
     async listNotices(maintenanceId) {
       const result = await binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt, author_operator_id AS authorOperatorId, created_at AS createdAt, updated_at AS updatedAt FROM maintenance_notices WHERE maintenance_id = ? ORDER BY published_at DESC`).bind(maintenanceId).all<MaintenanceNotice>();
       return result.results;
