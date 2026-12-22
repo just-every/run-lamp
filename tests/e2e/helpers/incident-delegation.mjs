@@ -106,6 +106,62 @@ async function afterLampPreparesReminder({ j, call, run, component_id, next_upda
   assert.equal(errorCode(await call('incidents.draft', write({ id, revision: update.revision, body: 'Closed' }))), 'revision_conflict');
 }
 
+// Ten minutes before a promised update Lamp prepares a private one. An agent that comes back on time publishes its own
+// words, corrects them later without moving the end of the incident, and can then account for the time.
+async function dueUpdate({ j, call, run, component_id }) {
+  const soon = new Date(Date.now() + 300_000).toISOString();
+  const down = { id: component_id, state: 'Major outage' };
+  const from = new Date().toISOString();
+  const { id, revision } = await run('incidents.draft', write({ title: 'Checkout is down', body: 'Nobody can pay', affected_audience: 'Shoppers', next_update_at: soon, components: [down] }));
+  let live = await run('incidents.declare', page({ id, revision }));
+  await j.tick(Date.now());
+  const { draft: prepared } = await eventually(() => j.read(id), incident => incident.draft?.agentPreparation, 'Lamp prepares the due update');
+  assert.equal(errorCode(await call('incidents.update', page({ id, revision: live.revision }))), 'incident_draft_required', 'an agent never publishes the prepared text');
+  assert.equal((await run('incidents.inspect', { id })).revision, live.revision);
+  const next = { id, body: 'Send your orders again', lifecycle: 'Identified', next_update_at: soon };
+  // Once a person has worked on the prepared text, it is theirs.
+  const touched = at => j.db.prepare('UPDATE incident_drafts SET updated_at=? WHERE id=?').bind(at, prepared.id).run();
+  await touched(new Date(Date.parse(prepared.createdAt) + 1000).toISOString());
+  assert.equal(errorCode(await call('incidents.draft', write({ ...next, revision: live.revision }))), 'revision_conflict');
+  await touched(prepared.createdAt);
+  live = await run('incidents.update', page(await run('incidents.draft', write({ ...next, revision: live.revision }))));
+  const wrong = live.update_id;
+  assert.ok(!JSON.stringify((await j.read(id)).updates).includes('Still working on it'));
+  live = await run('incidents.resolve', page(await run('incidents.draft', write({ id, revision: live.revision, body: 'Payments work', lifecycle: 'Resolved' }))));
+  const { resolvedAt } = await j.read(id);
+  const correction = { id, revision: live.revision, body: 'No order was lost. Do not send it again.', lifecycle: 'Resolved' };
+  assert.equal(errorCode(await call('incidents.draft', write({ ...correction, corrects_update_id: id }))), 'corrected_update_not_found');
+  live = await run('incidents.resolve', page(await run('incidents.draft', write({ ...correction, corrects_update_id: wrong }))));
+  const { updates, resolved_at, reference } = await run('incidents.inspect', { id });
+  assert.equal(updates.at(-1).corrects_update_id, wrong);
+  assert.equal(resolved_at, resolvedAt, 'a correction does not lengthen the incident');
+  await eventually(() => j.publicText('/incidents/' + reference), html => html.includes(`data-corrects-update-id="${wrong}"`), 'the page marks the wrong notice');
+  const { uptime, downtime_minutes, states } = await run('components.uptime', { window: { component_id, from, to: new Date().toISOString() } });
+  assert.deepEqual(states.map(row => [row.state, row.cause.id, row.to, row.counted_minutes]), [[down.state, id, resolvedAt, downtime_minutes]]);
+  assert.match(uptime, /^\d+\.\d\d%$/);
+}
+
+// Work that overruns is not announced as completed until it is.
+async function overrun({ j, call, run, component_id }) {
+  const at = minutes => new Date(Date.now() + minutes * 60_000).toISOString();
+  const window = await run('maintenance.schedule', write({ title: 'Database upgrade', affected_audience: 'Shoppers', customer_impact: 'Payments are paused',
+    starts_at: at(-60), ends_at: at(10), component_ids: [component_id] }));
+  const { id } = window;
+  assert.equal(errorCode(await call('maintenance.complete', write({ id, revision: window.revision }))), 'maintenance_not_in_progress');
+  await j.tick(Date.now());
+  const current = async () => (await run('maintenance.list', {})).maintenance.find(row => row.id === id);
+  const running = await eventually(current, row => row.state === 'In progress', 'the work starts');
+  const extension = { id, revision: running.revision, ends_at: at(60) };
+  assert.equal(errorCode(await call('maintenance.extend', write({ ...extension, ends_at: at(5) }))), 'maintenance_end_not_later');
+  assert.equal(errorCode(await call('maintenance.extend', write({ ...extension, revision: window.revision }))), 'revision_conflict');
+  const extended = await run('maintenance.extend', write({ ...extension, affected_audience: 'Shoppers', customer_impact: 'Payments stay paused for longer' }));
+  await j.tick(Date.parse(running.ends_at) + 60_000);
+  assert.equal((await current()).state, 'In progress', 'the old end no longer completes it');
+  await j.visible('/', 'Payments stay paused for longer');
+  assert.equal((await run('maintenance.complete', write({ id, revision: extended.revision }))).state, 'Completed');
+  await eventually(async () => JSON.parse(await j.publicText('/api/public/v1/components')).data.find(row => row.id === component_id).state, state => state === 'Operational', 'the component is released');
+}
+
 export async function delegatedIncident(t, pairBusiness) {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
@@ -231,10 +287,12 @@ export async function delegatedIncident(t, pairBusiness) {
   await assertNoNewNotificationWork(j, before, 'page-only incident');
   await publishedStates({ j, client, call, run, component_id, next_update_at, approval: heldPolicy });
   await afterLampPreparesReminder({ j, call, run, component_id, next_update_at });
+  await dueUpdate({ j, call, run, component_id });
+  await overrun({ j, call, run, component_id });
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
   assert.equal((await call('incidents.draft', write(edit))).status, 401);
   await run('incidents.inspect', { id }, second);
   await client.stop();
   assert.equal((await call('incidents.inspect', { id }, second)).status, 401);
-  t.diagnostic('Signed Business policy, author-only edit, stale approval refused, approved declaration, follower rollback, autonomous update and resolution, zero delivery work, token revocation, revoked consent and Stop.');
+  t.diagnostic('Signed Business policy, author-only edit, stale approval refused, approved declaration, follower rollback, autonomous update and resolution, zero delivery work, a due update beside Lamp’s prepared one, a linked correction, extended and completed maintenance, uptime figures, token revocation, revoked consent and Stop.');
 }

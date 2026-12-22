@@ -136,7 +136,7 @@ export interface IncidentRepository {
   addInternalNote(input: typeof incidentInternalNotes.$inferInsert): Promise<void>;
   create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[], agentDraft?: boolean, preparation?: {reference:string;guard:EffectGuard;componentSnapshot:string}): Promise<string>;
   nextReference(): Promise<string>;
-  upsertDraft(input: typeof incidentDrafts.$inferInsert, expectedVersion: string, agentDraft?: boolean | EffectGuard, title?: string): Promise<void>;
+  upsertDraft(input: typeof incidentDrafts.$inferInsert & { correctsUpdateId?: string | null }, expectedVersion: string, agentDraft?: boolean | EffectGuard, title?: string): Promise<void>;
   scheduleDraft(incidentId: string, scheduledPublishAt: string | null, channels: Array<UpdateChannel>, updatedAt: string, expectedVersion: string, replacementDraftId: string, pagePaths: string[]): Promise<boolean>;
   reviewDraft(incidentId: string, reviewerOperatorId: string, reviewedAt: string, expectedVersion: string): Promise<boolean>;
   setDraftCorrection(incidentId: string, correctsUpdateId: string, updatedAt: string, expectedVersion: string): Promise<boolean>;
@@ -282,16 +282,16 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
     async upsertDraft(input, expectedVersion, agentDraft, title) {
       const [draftId, count] = expectedVersion.split(":");
       const guard = typeof agentDraft === "object" ? agentDraft : undefined;
-      const mutation = binding.prepare(`INSERT INTO incident_drafts (id,incident_id,lifecycle,affected_audience,customer_impact,what_still_works,details,next_update_at,author_operator_id,created_at,updated_at,component_changes_json)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE
+      const mutation = binding.prepare(`INSERT INTO incident_drafts (id,incident_id,lifecycle,affected_audience,customer_impact,what_still_works,details,next_update_at,author_operator_id,created_at,updated_at,component_changes_json,corrects_update_id)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE
         COALESCE((SELECT id FROM incident_drafts WHERE incident_id = ?), '-') = ?
         AND (SELECT count(*) FROM incident_updates WHERE incident_id = ?) = ?
         AND EXISTS (SELECT 1 FROM incidents WHERE id = ? AND deleted_at IS NULL)
         ${agentDraft ? `AND ${activeDrafter}
           AND NOT EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id=? AND (scheduled_publish_at IS NOT NULL OR (author_operator_id IS NOT ? AND NOT ${untouchedPreparationSql("incident_drafts")})))` : ""}
         ${guard ? `AND (${guard.sql})` : ""}
-        ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=NULL,component_changes_json=excluded.component_changes_json RETURNING id`)
-        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId,input.authorOperatorId] : []),...(guard?.values ?? []));
+        ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=excluded.corrects_update_id,component_changes_json=excluded.component_changes_json RETURNING id`)
+        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.correctsUpdateId ?? null,input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId,input.authorOperatorId] : []),...(guard?.values ?? []));
       const [result] = await binding.batch([
         mutation,
         binding.prepare(`UPDATE incident_agent_draft_preparations SET active=0 WHERE incident_id=? AND changes()=1`).bind(input.incidentId),

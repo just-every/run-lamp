@@ -34,10 +34,45 @@ export function reportingDays(windowStart: number, now: number, timezone: string
   return days;
 }
 
-export function computeUptime(source: Pick<PublicSnapshotSource, "history" | "corrections">, componentId: string, now: number, timezone: string, policies: PublicSnapshotPolicies, startDate: string | null = null, window?: { startsAt: number; endsAt: number }, calendar?: ReturnType<typeof reportingDays>): Uptime {
+type UptimeSource = Pick<PublicSnapshotSource, "history" | "corrections">;
+
+function componentRecord(source: UptimeSource, componentId: string) {
+  return {
+    events: source.history.filter((entry) => entry.componentId === componentId && entry.causeType !== "correction").sort((left, right) => left.changedAt.localeCompare(right.changedAt) || left.createdAt.localeCompare(right.createdAt) || (left.id ?? "").localeCompare(right.id ?? "")),
+    corrections: source.corrections.filter((entry) => entry.componentId === componentId).sort((left, right) => left.createdAt.localeCompare(right.createdAt)),
+  };
+}
+
+/** Each stretch of one recorded state, with the change or correction it comes from. Every uptime figure adds these up. */
+export function stateSegments({ events, corrections }: ReturnType<typeof componentRecord>, start: number, end: number) {
+  const boundaries = new Set<number>([start, end]);
+  for (const event of events) boundaries.add(new Date(event.changedAt).getTime());
+  for (const correction of corrections) { boundaries.add(new Date(correction.startsAt).getTime()); boundaries.add(new Date(correction.endsAt).getTime()); }
+  const instants = [...boundaries].filter((instant) => instant >= start && instant <= end).sort((left, right) => left - right);
+  return instants.slice(0, -1).map((startsAt, index) => {
+    const endsAt = instants[index + 1]!;
+    const midpoint = startsAt + (endsAt - startsAt) / 2;
+    const correction = corrections.filter((entry) => new Date(entry.startsAt).getTime() <= midpoint && midpoint < new Date(entry.endsAt).getTime()).at(-1);
+    const event = events.filter((entry) => new Date(entry.changedAt).getTime() <= midpoint).at(-1);
+    return { startsAt, endsAt, state: correction?.state ?? event?.newState ?? "Operational" as ComponentState, event, correction };
+  });
+}
+
+/** The stretches a component was shown as anything but Operational, for the same record and period as its figure. */
+export function reportedStates(source: UptimeSource, componentId: string, start: number, end: number) {
+  const reported: ReturnType<typeof stateSegments> = [];
+  for (const segment of end > start ? stateSegments(componentRecord(source, componentId), start, end) : []) {
+    const last = reported.at(-1);
+    if (last && last.endsAt === segment.startsAt && last.state === segment.state && last.correction?.id === segment.correction?.id
+      && last.event?.causeType === segment.event?.causeType && last.event?.causeId === segment.event?.causeId) last.endsAt = segment.endsAt;
+    else reported.push(segment);
+  }
+  return reported.filter(({ state }) => state !== "Operational");
+}
+
+export function computeUptime(source: UptimeSource, componentId: string, now: number, timezone: string, policies: PublicSnapshotPolicies, startDate: string | null = null, window?: { startsAt: number; endsAt: number }, calendar?: ReturnType<typeof reportingDays>): Uptime {
   const windowEnd = window?.endsAt ?? now;
-  const events = source.history.filter((entry) => entry.componentId === componentId && entry.causeType !== "correction").sort((left, right) => left.changedAt.localeCompare(right.changedAt) || left.createdAt.localeCompare(right.createdAt) || (left.id ?? "").localeCompare(right.id ?? ""));
-  const corrections = source.corrections.filter((entry) => entry.componentId === componentId).sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  const { events, corrections } = componentRecord(source, componentId);
   const windowStart = window?.startsAt ?? now - REPORTING_DAYS * DAY;
   const configuredStart = startDate ? localMidnight(startDate, timezone) : Number.NEGATIVE_INFINITY;
   const days = calendar ?? reportingDays(windowStart, window ? windowEnd - 1 : now, timezone);
@@ -48,19 +83,9 @@ export function computeUptime(source: Pick<PublicSnapshotSource, "history" | "co
   const coverageMinutes = Math.max(0, (windowEnd - coverageStart) / MINUTE);
   if (coverageMinutes <= 0) return { percentage: null, trackingSince: new Date(Math.max(earliest, configuredStart)).toISOString(), coverageDays: 0, coverageMinutes: 0, marks };
 
-  const boundaries = new Set<number>([coverageStart, windowEnd]);
-  for (const event of events) boundaries.add(new Date(event.changedAt).getTime());
-  for (const correction of corrections) { boundaries.add(new Date(correction.startsAt).getTime()); boundaries.add(new Date(correction.endsAt).getTime()); }
-  const segments = [...boundaries].filter((instant) => instant >= coverageStart && instant <= windowEnd).sort((left, right) => left - right);
   let weightedDowntime = 0;
   let firstDay = 0;
-  for (let index = 0; index < segments.length - 1; index += 1) {
-    const [segmentStart, segmentEnd] = [segments[index]!, segments[index + 1]!];
-    if (segmentEnd <= segmentStart) continue;
-    const midpoint = segmentStart + (segmentEnd - segmentStart) / 2;
-    const corrected = corrections.filter((entry) => new Date(entry.startsAt).getTime() <= midpoint && midpoint < new Date(entry.endsAt).getTime()).at(-1);
-    const historical = events.filter((entry) => new Date(entry.changedAt).getTime() <= midpoint).at(-1);
-    const state = corrected?.state ?? historical?.newState ?? "Operational";
+  for (const { startsAt: segmentStart, endsAt: segmentEnd, state } of stateSegments({ events, corrections }, coverageStart, windowEnd)) {
     const weight = policies.uptimeDowntimeWeight(state);
     weightedDowntime += ((segmentEnd - segmentStart) / MINUTE) * weight;
     if (weight === 0) continue;

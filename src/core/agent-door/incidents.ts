@@ -4,7 +4,7 @@ import { RecoveryCheckError } from "../features/brief/recovery-check";
 import { agentPublicationRecipientLimit, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
 import { DraftConflictError } from "../features/incidents/repository";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
-import { allowIncidentOperation, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
+import { allowIncidentOperation, correctionSummary, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
 import { claimReceipt, incidentClaims, hiddenIncidentNote } from "./incident-claims";
 import { recoveryRefusal } from "./recovery-hold";
 import { publicationInput, publicationResult, readInput, schema } from "./incident-inputs";
@@ -90,7 +90,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           target: { id: incident.id, name: incident.title },
           recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
           items: [draft.lifecycle, start ? `Began ${start}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
-            draft.nextUpdateAt ?? "", draft.correctsUpdateId ?? "",
+            draft.nextUpdateAt ?? "", draft.correctsUpdateId ? correctionSummary(incident, draft.correctsUpdateId) : "",
             ...claims.map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
           ].filter(Boolean),
         };

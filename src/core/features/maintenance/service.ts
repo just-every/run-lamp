@@ -19,6 +19,7 @@ export interface MaintenanceNotificationStatements {
 
 export interface MaintenanceInput extends Partial<MaintenanceAutomation> { social?: boolean; affectedAudience: string; customerImpact: string; title: string; startsAt: string; endsAt: string; componentIds: string[]; pagePaths?: string[]; }
 
+export interface AgentMaintenanceOptions { expectedRevision: string; recipientLimit: number }
 export class MaintenanceRevisionConflict extends Error {}
 export class MaintenancePublisherChanged extends Error {}
 
@@ -50,11 +51,11 @@ export interface MaintenanceService {
   saveAutomationDefault(value: MaintenanceAutomation): Promise<MaintenanceAutomation>;
   create(input: MaintenanceInput, operatorId: string, recipientLimit?: number): Promise<MaintenanceView>;
   start(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
-  reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "affectedAudience" | "customerImpact">>, operatorId: string): Promise<MaintenanceView | null>;
+  reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "affectedAudience" | "customerImpact">>, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt">, operatorId: string): Promise<MaintenanceView | null>;
-  cancel(maintenanceId: string, operatorId: string, reason?: string, options?: { expectedRevision: string; recipientLimit: number }): Promise<MaintenanceView | null>;
-  complete(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
-  finishCompletion(maintenanceId: string, operatorId: string): Promise<void>;
+  cancel(maintenanceId: string, operatorId: string, reason?: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
+  complete(maintenanceId: string, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
+  finishCompletion(maintenanceId: string, operatorId: string, delegated?: boolean): Promise<void>;
   runDue(now?: string): Promise<{ started: string[]; completed: string[]; reminded: string[] }>;
   refreshPublic(): Promise<void>;
 }
@@ -187,9 +188,11 @@ export function createMaintenanceService(
       if (!record.publicHidden) await events?.maintenanceScheduled({ maintenanceId, reference: record.reference, state: "Scheduled", occurredAt: timestamp });
       return view(record);
     },
-    async reschedule(maintenanceId, input, operatorId) {
+    async reschedule(maintenanceId, input, operatorId, options) {
       assertWindow(input.startsAt, input.endsAt);
       const record = await repository.find(maintenanceId); if (!record) return null;
+      // An agent extends work that has started. Moving a scheduled window stays with a person.
+      if (options && (record.state !== "In progress" || maintenanceRevision(record) !== options.expectedRevision)) throw new MaintenanceRevisionConflict();
       const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
       const wording = input.affectedAudience === undefined && input.customerImpact === undefined ? undefined : maintenanceWording(input);
       const changed = { ...record, ...wording, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
@@ -200,7 +203,10 @@ export function createMaintenanceService(
         if (input.startsAt !== record.startsAt) throw new Error("The start time cannot change after maintenance has started.");
         const hasSwitch = input.autoStart !== undefined || input.autoComplete !== undefined;
         if (Date.parse(input.endsAt) < Date.parse(record.endsAt) || (!hasSwitch && input.endsAt === record.endsAt)) throw new Error("An in-progress maintenance window can only be extended to a later end time, or keep its time while changing automation.");
-        if (!(await repository.extendInProgressWithNotice(maintenanceId, record.startsAt, record.endsAt, input.endsAt, timestamp, notice, statements, input.autoStart === undefined && input.autoComplete === undefined ? undefined : { autoStart: input.autoStart, autoComplete: input.autoComplete }, wording))) throw new Error("The maintenance window changed before it could be extended.");
+        if (!(await repository.extendInProgressWithNotice(maintenanceId, record.startsAt, record.endsAt, input.endsAt, timestamp, notice, statements, input.autoStart === undefined && input.autoComplete === undefined ? undefined : { autoStart: input.autoStart, autoComplete: input.autoComplete }, wording, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
+          if (options) throw new MaintenanceRevisionConflict();
+          throw new Error("The maintenance window changed before it could be extended.");
+        }
       } else {
         throw new Error("Only scheduled maintenance can be rescheduled or in-progress maintenance can be extended.");
       }
@@ -243,21 +249,27 @@ export function createMaintenanceService(
       }
       return view((await repository.find(maintenanceId))!);
     },
-    async complete(maintenanceId, operatorId) {
+    async complete(maintenanceId, operatorId, options) {
       const record = await repository.find(maintenanceId); if (!record) return null;
+      if (options && maintenanceRevision(record) !== options.expectedRevision) throw new MaintenanceRevisionConflict();
       const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, state: "Completed" as const, completedAt: timestamp, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "completed", operatorId, "eligible");
-      if (!(await repository.transitionWithNotice(maintenanceId, "In progress", "Completed", timestamp, timestamp, notice, statements))) throw new Error("Only in-progress maintenance can be completed.");
+      if (!(await repository.transitionWithNotice(maintenanceId, "In progress", "Completed", timestamp, timestamp, notice, statements, undefined, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
+        if (options) throw new MaintenanceRevisionConflict();
+        throw new Error("Only in-progress maintenance can be completed.");
+      }
       if (!record.publicHidden) await events?.maintenanceCompleted({ maintenanceId, reference: record.reference, state: "Completed", occurredAt: timestamp });
       return view((await repository.find(maintenanceId))!);
     },
-    async finishCompletion(maintenanceId, operatorId) {
+    async finishCompletion(maintenanceId, operatorId, delegated) {
       const record = await repository.find(maintenanceId);
       if (!record || record.state !== "Completed") return;
       const components = await repository.listComponents(maintenanceId);
       const changedAt = record.completedAt ?? record.updatedAt;
-      await recomputePublicClaims(record, components, operatorId, changedAt, true);
+      // Component notices carry the authority of the notice that ended the work.
+      const notice = delegated ? (await repository.listNotices(maintenanceId)).find(({ kind }) => kind === "completed") : undefined;
+      await recomputePublicClaims(record, components, operatorId, changedAt, notice ? { maintenanceNotice: notice.id } : true);
       await onPublicDataChanged();
     },
     async runDue(now = nowIso()) {

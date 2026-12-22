@@ -39,7 +39,8 @@ export async function draftEditEvidence(input: DraftInput, ctx: ToolContext, inc
   }
   const retained = await retainedDraftEdit(ctx.db, incident.id, incident.storedDraftId, ctx.person.id, wording);
   if (!retained) throw new ToolRefusal("incident_draft_last_copy_requires_operator");
-  const digest = await evidenceDigest(JSON.stringify([retained.snapshot, wording, input.title === undefined ? null : [incident.title, input.title]]));
+  const digest = await evidenceDigest(JSON.stringify([retained.snapshot, wording, input.title === undefined ? null : [incident.title, input.title],
+    ...(input.corrects_update_id === undefined ? [] : [input.corrects_update_id])]));
   // The title changes only if it is still the one this plan saw.
   const guard = input.title === undefined ? retained.guard
     : withGuard(retained.guard, { sql: "EXISTS(SELECT 1 FROM incidents WHERE id=? AND title=?)", values: [incident.id, incident.title] });

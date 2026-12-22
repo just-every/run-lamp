@@ -5,7 +5,7 @@ import { hasPaidMaintenanceRecipients } from "../features/maintenance/notice-pol
 import type { ComponentsService } from "../features/components/service.ts";
 import { MAINTENANCE_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
-import { currentNoticeRecipients, previousMaintenanceRecipients } from "./audience.repository.ts";
+import { currentNoticeRecipients, hasPaidCompletionRecipients, previousMaintenanceRecipients } from "./audience.repository.ts";
 import { customerVisibleClasses, parseInput, requireOperatorAction } from "./catalogue-schema.ts";
 import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
 import { schema } from "./incident-inputs";
@@ -18,6 +18,12 @@ const schedule = z.strictObject({
   component_ids: z.array(ulidSchema).min(1).max(100), auto_start: z.boolean().optional(), auto_complete: z.boolean().optional(),
 }).refine(input => Date.parse(input.ends_at) > Date.parse(input.starts_at) && new Set(input.component_ids).size === input.component_ids.length);
 const cancel = z.strictObject({ id: ulidSchema, revision: z.string().min(1).max(512), reason: z.string().trim().max(1000).optional() });
+const complete = z.strictObject({ id: ulidSchema, revision: z.string().min(1).max(512) });
+const extend = complete.extend({
+  ends_at: z.iso.datetime().describe("The new expected end, later than now and than the current end."),
+  affected_audience: wording.optional(),
+  customer_impact: wording.optional().describe("What customers should know about the overrun. Supply it together with affected_audience. The completion notice repeats this wording. Without it the scheduled wording is sent again."),
+}).refine(input => (input.affected_audience === undefined) === (input.customer_impact === undefined));
 const windowSchema = z.strictObject({
   id: z.string(), reference: z.string(), title: z.string(), state: z.enum(MAINTENANCE_STATES), starts_at: z.string(), ends_at: z.string(),
   component_ids: z.array(z.string()), affected_audience: z.string().nullable(), customer_impact: z.string().nullable(),
@@ -40,10 +46,12 @@ const listOutput = z.union([
   z.strictObject({ maintenance: z.array(historyItem), coverage, next_cursor: cursor.nullable() }),
 ]);
 
+const componentIds = (window: MaintenanceView) => window.components.flatMap(component => component.componentId ? [component.componentId] : []);
+
 function record(window: MaintenanceView) {
   return {
     id: window.id, reference: window.reference, title: window.title, state: window.state, starts_at: window.startsAt, ends_at: window.endsAt,
-    component_ids: window.components.flatMap(component => component.componentId ? [component.componentId] : []),
+    component_ids: componentIds(window),
     affected_audience: window.affectedAudience, customer_impact: window.customerImpact, auto_start: window.autoStart,
     auto_complete: window.autoComplete, sms_notifications: window.smsNotifications, revision: maintenanceRevision(window),
   };
@@ -61,6 +69,63 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
     if (!window) throw new ToolRefusal("not_found");
     return window;
   };
+  const runningPlans = new WeakMap<Record<string, unknown>, { window: MaintenanceView; recipientLimit: number }>();
+  /** Work that has started can be given a later end or finished. Both tell customers, under the same guards as a cancellation. */
+  function runningTool<Input extends z.infer<typeof complete>>(tool: Pick<ToolDefinition, "name" | "title" | "description" | "clauses"> & {
+    input: z.ZodType<Input>; action: [method: string, path: string]; check?(window: MaintenanceView, input: Input): void;
+    paid(ctx: ToolContext, window: MaintenanceView): Promise<boolean>;
+    recipients(ctx: ToolContext, window: MaintenanceView): Promise<{ limit: number; componentNotices?: number }>;
+    items(window: MaintenanceView, input: Input): string[]; audience: string;
+    change(input: Input, ctx: ToolContext, plan: { window: MaintenanceView; recipientLimit: number }): Promise<MaintenanceView | null>;
+  }): ToolDefinition {
+    const { name, title, description, clauses, input } = tool;
+    const allow = (ctx: ToolContext) => requireOperatorAction(ctx, ...tool.action);
+    return {
+      name, title, description, clauses, scope: "lamp:publish", readOnly: false, classes: ["external", "live"],
+      inputSchema: z.toJSONSchema(input) as JsonSchemaObject, outputSchema: z.toJSONSchema(windowSchema), untrusted: true,
+      async target(args, ctx) {
+        allow(ctx);
+        return { kind: "maintenance", id: (await resolved(parseInput(input, args).id)).id };
+      },
+      async classify(args, ctx, completed) {
+        allow(ctx);
+        if (completed) return [...completed];
+        const parsed = parseInput(input, args);
+        const window = await resolved(parsed.id);
+        if (window.state !== "In progress") {
+          throw new ToolRefusal("maintenance_not_in_progress", undefined, { reason: `This maintenance is ${window.state.toLowerCase()}${window.completedAt ? ` since ${window.completedAt}` : ""}. Only maintenance in progress can be extended or completed.` });
+        }
+        if (maintenanceRevision(window) !== parsed.revision) throw new ToolRefusal("revision_conflict");
+        tool.check?.(window, parsed);
+        if (!window.publicHidden && window.smsNotifications && await tool.paid(ctx, window)) throw new ToolRefusal("paid_channel_requires_operator");
+        const { limit, componentNotices = 0 } = window.publicHidden ? { limit: 0 } : await tool.recipients(ctx, window);
+        runningPlans.set(args, { window, recipientLimit: limit });
+        return customerVisibleClasses(limit + componentNotices, !window.publicHidden);
+      },
+      async summary(args, ctx) {
+        allow(ctx);
+        const plan = runningPlans.get(args);
+        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        const { window, recipientLimit } = plan;
+        return { target: { id: window.id, name: window.title }, items: [window.reference, ...tool.items(window, parseInput(input, args))],
+          recipients: window.publicHidden ? ["Protected status page"] : ["Public status page", `${recipientLimit} ${tool.audience}, SMS excluded`] };
+      },
+      async run(args, ctx) {
+        allow(ctx);
+        const plan = runningPlans.get(args);
+        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        try {
+          const window = await tool.change(parseInput(input, args), ctx, plan);
+          if (!window) throw new ToolRefusal("not_found");
+          return { result: record(window) };
+        } catch (cause) {
+          if (cause instanceof MaintenanceRevisionConflict) throw new ToolRefusal("revision_conflict");
+          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
+          throw cause;
+        }
+      },
+    };
+  }
   const refresh = () => waitUntil(maintenance.refreshPublic().catch(() => console.error("Lamp could not refresh the maintenance snapshot. Scheduled work will retry it.")));
   return [
     withReadEffect({
@@ -177,5 +242,41 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         }
       },
     },
+    runningTool({
+      name: "lamp.maintenance.extend", title: "Extend maintenance in progress", clauses: ["MAINT-004", "MAINT-006"],
+      description: "Move the end of maintenance that has started to a later time and tell everyone already notified about it. Extend before the current end: with automatic completion on, Lamp otherwise tells customers at that time that the work is completed. A window with paid SMS recipients requires an operator.",
+      input: extend, action: ["PUT", "maintenance/window/window"], audience: "previously notified subscriptions",
+      check(window, input) {
+        if (Date.parse(input.ends_at) <= Math.max(Date.now(), Date.parse(window.endsAt))) {
+          throw new ToolRefusal("maintenance_end_not_later", undefined, { reason: `Choose an end later than now and than the current end, ${window.endsAt}. To finish early, use lamp.maintenance.complete.` });
+        }
+      },
+      paid: (ctx, window) => hasPaidMaintenanceRecipients(ctx.db, window.id),
+      recipients: async (ctx, window) => ({ limit: await previousMaintenanceRecipients(ctx.db, window.id) }),
+      items: (window, input) => [`New end: ${input.ends_at} (was ${window.endsAt})`, input.affected_audience ?? window.affectedAudience ?? "", input.customer_impact ?? window.customerImpact ?? ""].filter(Boolean),
+      async change(input, ctx, { window, recipientLimit }) {
+        const changed = await maintenance.reschedule(input.id, { startsAt: window.startsAt, endsAt: input.ends_at,
+          affectedAudience: input.affected_audience, customerImpact: input.customer_impact }, ctx.person.id, { expectedRevision: input.revision, recipientLimit });
+        refresh();
+        return changed;
+      },
+    }),
+    runningTool({
+      name: "lamp.maintenance.complete", title: "Complete maintenance", clauses: ["MAINT-004", "MAINT-005"],
+      description: "Finish maintenance that is in progress once the work has really ended. Lamp tells customers that it is completed and releases its components. A window with paid SMS recipients requires an operator.",
+      input: complete, action: ["POST", "maintenance/window/complete"], audience: "eligible subscriptions",
+      paid: async (ctx, window) => await hasPaidMaintenanceRecipients(ctx.db, window.id) || hasPaidCompletionRecipients(ctx.db, componentIds(window)),
+      async recipients(ctx, window) {
+        const [limit, ...changes] = await Promise.all([currentNoticeRecipients(ctx.db, componentIds(window), "maintenance"),
+          ...componentIds(window).map(id => currentNoticeRecipients(ctx.db, [id], "components"))]);
+        return { limit, componentNotices: changes.reduce((sum, count) => sum + count, 0) };
+      },
+      items: window => ["Completed", `Planned end: ${window.endsAt}`],
+      async change(input, ctx, { recipientLimit }) {
+        const changed = await maintenance.complete(input.id, ctx.person.id, { expectedRevision: input.revision, recipientLimit });
+        if (changed) waitUntil(maintenance.finishCompletion(input.id, ctx.person.id, true).catch(() => console.error("Lamp could not finish the completed maintenance. Its components may still show Under maintenance.")));
+        return changed;
+      },
+    }),
   ];
 }

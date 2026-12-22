@@ -243,6 +243,26 @@ cannot reconstruct every earlier page. An empty result means no matching
 public evidence was found. Do not infer uptime, individual impact or
 subscriber receipt.
 
+## How long was it down, and what do the uptime figures say?
+
+Call `lamp.components.uptime` with a `window` of one `component_id`,
+`from` and `to`, at most 31 days. Repeat it for each component.
+
+- `uptime` and `downtime_minutes` cover the window up to
+  `observed_until`. `last_90_days` is the figure the public page uses.
+  Its `whole_days` says how much history is behind it: one bad hour weighs
+  far more on a page that is two weeks old.
+- `states` lists each stretch the component was not shown as Operational,
+  with its cause. `minutes` is how long it was shown and
+  `counted_minutes` how much counts as downtime. `method` gives the weights.
+  Under maintenance counts as none, so report that time separately.
+
+These figures follow what the page said, from publication to publication.
+They do not know when a problem really began or ended, or how many
+customers it reached. Say so when it matters: a slowdown for a few accounts
+counts like one for everyone. An Owner or Admin can correct the record in
+Lamp. A correction shows as `correction_reason`.
+
 ## From an alert to subscriber reach
 
 Call `lamp.incidents.drafts` with `{}` to find the draft an alert opened.
@@ -333,6 +353,24 @@ the ID, revision and body. Use this when an alert opened the draft and its
 title is not fit for customers. The approver sees the new title, and the
 audit log keeps the earlier one. A published title is refused with
 `incident_title_published`.
+
+### Publish an update when it is due
+
+Shortly before a promised `next_update_at`, Lamp prepares a private draft for
+a person. While nobody has changed it, the incident keeps its `-:N` revision
+and your own `lamp.incidents.draft` replaces it. The prepared text is never
+published for you: a publication call without your draft returns
+`incident_draft_required`. Once a person has edited, reviewed or scheduled
+it, you get `revision_conflict` and the draft is theirs.
+
+### Correct a published update
+
+Published words stay on the record. Draft a new update with
+`corrects_update_id` set to the ID of the wrong one, and say plainly what
+was wrong. Find the ID in `lamp.incidents.inspect`. The page marks the new
+update as a correction of the old one, and the approver sees the words being
+corrected. On a resolved incident, use `lifecycle` `Resolved` and
+`lamp.incidents.resolve`. The incident keeps the time it was resolved.
 
 ### Say how bad each component is
 
@@ -433,9 +471,27 @@ as a new action. The second catalogue permits only qualified operations.
 It cannot authorize page publication or replacing the only copy of
 private wording. Keep the draft for a permitted native action.
 
+### When maintenance overruns
+
+With automatic completion on, Lamp tells customers at the planned end that
+the work is completed. If it will take longer, act before that:
+
+1. Read the current `revision` with `lamp.maintenance.list`.
+2. Call `lamp.maintenance.extend` with a later `ends_at`. Add
+   `affected_audience` and `customer_impact` together to say what changed.
+   The completion notice repeats that wording, so it must still read well then.
+   Everyone already notified about the work is told.
+3. When the work has ended, call `lamp.maintenance.complete` with the new
+   revision. Lamp tells customers and releases the components.
+
+Both calls need maintenance that is in progress. Otherwise they return
+`maintenance_not_in_progress` with a `reason`. A completed window cannot be
+reopened. Moving a window that has not started stays with a person. You can
+cancel it and schedule another.
+
 ### Other writes
 
-Component claims and maintenance cancellation also use a current revision.
+Component claims and every maintenance change also use a current revision.
 
 To prepare a service discovered after setup, call `lamp.components.prepare`
 with its `name`, optional `description`, and an `idempotency_key`. Reuse
@@ -490,7 +546,8 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.components.prepare` — Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Show it later with lamp.components.edit. Owner or admin sponsorship is required. Use the same idempotency key when retrying. Scope `lamp:draft`. Policy classes standard.
 - `lamp.components.edit` — Rename or describe a component, or set internal to false to show it on the public page, at its current revision. Fields left out stay as they are and nobody is notified. Owner or admin only. Scope `lamp:publish`. Policy classes standard, external, live.
 - `lamp.components.set` — Set or clear a standing component claim at its current revision. Public component changes can reach subscribers. Scope `lamp:publish`. Policy classes standard, external, live.
-- `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published. Scope `lamp:draft`. Policy classes standard.
+- `lamp.components.uptime` — Read one component’s uptime and downtime for a period, its 90-day figure and each stretch it was shown as not working, with its cause. Scope `lamp:read`. Policy classes standard.
+- `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published. Set corrects_update_id to link a correction to the published update it corrects. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.drafts` — Find the draft an alert opened, or a draft you saved, with the ID and revision to draft or publish it. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
@@ -503,6 +560,8 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.maintenance.list` — Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.schedule` — Publish a maintenance window with customer wording and its optional automatic transitions. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.cancel` — Cancel a window at its current revision and issue the native cancellation notice. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.maintenance.extend` — Move the end of maintenance in progress to a later time and tell the customers already notified about it. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.maintenance.complete` — Complete maintenance in progress once the work has ended, tell customers and release its components. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.counts` — Read aggregate counts by channel and subscription state. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.preflight_sorry_inactive` — Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required. Scope `lamp:sorry-preflight`. Policy classes sensitive.
 - `lamp.subscribers.reconcile_sorry_inactive` — Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required. Scope `lamp:sorry-reconcile`. Policy classes sensitive.

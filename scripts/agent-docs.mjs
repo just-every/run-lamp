@@ -250,6 +250,26 @@ cannot reconstruct every earlier page. An empty result means no matching
 public evidence was found. Do not infer uptime, individual impact or
 subscriber receipt.
 
+## How long was it down, and what do the uptime figures say?
+
+Call \`lamp.components.uptime\` with a \`window\` of one \`component_id\`,
+\`from\` and \`to\`, at most 31 days. Repeat it for each component.
+
+- \`uptime\` and \`downtime_minutes\` cover the window up to
+  \`observed_until\`. \`last_90_days\` is the figure the public page uses.
+  Its \`whole_days\` says how much history is behind it: one bad hour weighs
+  far more on a page that is two weeks old.
+- \`states\` lists each stretch the component was not shown as Operational,
+  with its cause. \`minutes\` is how long it was shown and
+  \`counted_minutes\` how much counts as downtime. \`method\` gives the weights.
+  Under maintenance counts as none, so report that time separately.
+
+These figures follow what the page said, from publication to publication.
+They do not know when a problem really began or ended, or how many
+customers it reached. Say so when it matters: a slowdown for a few accounts
+counts like one for everyone. An Owner or Admin can correct the record in
+Lamp. A correction shows as \`correction_reason\`.
+
 ## From an alert to subscriber reach
 
 Call \`lamp.incidents.drafts\` with \`{}\` to find the draft an alert opened.
@@ -340,6 +360,24 @@ the ID, revision and body. Use this when an alert opened the draft and its
 title is not fit for customers. The approver sees the new title, and the
 audit log keeps the earlier one. A published title is refused with
 \`incident_title_published\`.
+
+### Publish an update when it is due
+
+Shortly before a promised \`next_update_at\`, Lamp prepares a private draft for
+a person. While nobody has changed it, the incident keeps its \`-:N\` revision
+and your own \`lamp.incidents.draft\` replaces it. The prepared text is never
+published for you: a publication call without your draft returns
+\`incident_draft_required\`. Once a person has edited, reviewed or scheduled
+it, you get \`revision_conflict\` and the draft is theirs.
+
+### Correct a published update
+
+Published words stay on the record. Draft a new update with
+\`corrects_update_id\` set to the ID of the wrong one, and say plainly what
+was wrong. Find the ID in \`lamp.incidents.inspect\`. The page marks the new
+update as a correction of the old one, and the approver sees the words being
+corrected. On a resolved incident, use \`lifecycle\` \`Resolved\` and
+\`lamp.incidents.resolve\`. The incident keeps the time it was resolved.
 
 ### Say how bad each component is
 
@@ -440,9 +478,27 @@ as a new action. The second catalogue permits only qualified operations.
 It cannot authorize page publication or replacing the only copy of
 private wording. Keep the draft for a permitted native action.
 
+### When maintenance overruns
+
+With automatic completion on, Lamp tells customers at the planned end that
+the work is completed. If it will take longer, act before that:
+
+1. Read the current \`revision\` with \`lamp.maintenance.list\`.
+2. Call \`lamp.maintenance.extend\` with a later \`ends_at\`. Add
+   \`affected_audience\` and \`customer_impact\` together to say what changed.
+   The completion notice repeats that wording, so it must still read well then.
+   Everyone already notified about the work is told.
+3. When the work has ended, call \`lamp.maintenance.complete\` with the new
+   revision. Lamp tells customers and releases the components.
+
+Both calls need maintenance that is in progress. Otherwise they return
+\`maintenance_not_in_progress\` with a \`reason\`. A completed window cannot be
+reopened. Moving a window that has not started stays with a person. You can
+cancel it and schedule another.
+
 ### Other writes
 
-Component claims and maintenance cancellation also use a current revision.
+Component claims and every maintenance change also use a current revision.
 
 To prepare a service discovered after setup, call \`lamp.components.prepare\`
 with its \`name\`, optional \`description\`, and an \`idempotency_key\`. Reuse

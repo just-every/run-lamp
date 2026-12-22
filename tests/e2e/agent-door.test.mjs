@@ -1,5 +1,5 @@
 import { checkPreflightRoles } from './helpers/sorry-preflight.mjs';
-import prepare from '../agent-conformance/fixtures.mjs';
+import { preparePreferences } from '../agent-conformance/fixtures.mjs';
 import { preferenceFixture } from './helpers/sorry-inactive-flow.mjs';
 import { sorryPreferences, changedPreferences } from './helpers/sorry-preferences.mjs';
 import assert from 'node:assert/strict';
@@ -25,9 +25,9 @@ import { eventually, openStatusJourney } from './helpers/status-journey.mjs';
 
 const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.list_uptime_mappings', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.patch_uptime_monitors', 'lamp.alerts.uptime_monitors',
-  'lamp.components.edit', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set',
+  'lamp.components.edit', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set', 'lamp.components.uptime',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
-  'lamp.maintenance.cancel', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
+  'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
   'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
 
@@ -69,7 +69,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   const restricted = await client.mcp('tools/list', {}, { token: draftToken });
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
-    'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
+    'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.uptime', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
     'lamp.maintenance.list', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
@@ -372,7 +372,7 @@ async function approvedPreferences(t) {
   const client = await pairBusiness(j);
   assert.deepEqual((await client.mcp('tools/list')).result.tools.map(tool => tool.name), catalogue);
   assert.deepEqual(client.surface.tools.map(tool => tool.name).sort(), catalogue);
-  const { values } = await prepare({ database: async () => j.db, request: j.raw, origin: j.appOrigin,
+  const { values } = await preparePreferences({ database: async () => j.db, request: j.raw, origin: j.appOrigin,
     cookie: j.cookie, phase: 'approval', now: Date.now() });
   const policy = autonomousPolicy();
   policy.rules.push({ id: 'review-stage', class: 'standard', do: 'approval', approver: ['sponsor'], wait: 'PT1H' });

@@ -132,6 +132,20 @@
       "description": "Set or clear a standing component claim at its current revision. Public component changes can reach subscribers."
     },
     {
+      "name": "lamp.components.uptime",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "UPTIME-001",
+        "UPTIME-002",
+        "UPTIME-012"
+      ],
+      "description": "Read one component’s uptime and downtime for a period, its 90-day figure and each stretch it was shown as not working, with its cause."
+    },
+    {
       "name": "lamp.incidents.draft",
       "scope": "lamp:draft",
       "readOnly": false,
@@ -143,7 +157,7 @@
         "UPDATE-005",
         "AGENT-008"
       ],
-      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published."
+      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published. Set corrects_update_id to link a correction to the published update it corrects."
     },
     {
       "name": "lamp.incidents.drafts",
@@ -310,6 +324,34 @@
         "MAINT-006"
       ],
       "description": "Cancel a window at its current revision and issue the native cancellation notice."
+    },
+    {
+      "name": "lamp.maintenance.extend",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "MAINT-004",
+        "MAINT-006"
+      ],
+      "description": "Move the end of maintenance in progress to a later time and tell the customers already notified about it."
+    },
+    {
+      "name": "lamp.maintenance.complete",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "MAINT-004",
+        "MAINT-005"
+      ],
+      "description": "Complete maintenance in progress once the work has ended, tell customers and release its components."
     },
     {
       "name": "lamp.subscribers.counts",
@@ -809,6 +851,79 @@
         },
         {
           "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "extend",
+      "tool": "lamp.maintenance.extend",
+      "args": {
+        "id": {
+          "$fixture": "runningMaintenance",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$fixture": "runningMaintenance",
+          "pointer": "/revision"
+        },
+        "ends_at": {
+          "$fixture": "runningMaintenance",
+          "pointer": "/newEnd"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "tool": "lamp.maintenance.complete",
+      "args": {
+        "id": {
+          "$from": "extend",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "extend",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
+      "id": "uptime",
+      "tool": "lamp.components.uptime",
+      "args": {
+        "window": {
+          "component_id": {
+            "$fixture": "uptimeWindow",
+            "pointer": "/component_id"
+          },
+          "from": {
+            "$fixture": "uptimeWindow",
+            "pointer": "/from"
+          },
+          "to": {
+            "$fixture": "uptimeWindow",
+            "pointer": "/to"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
         }
       ]
     },

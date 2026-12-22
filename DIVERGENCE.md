@@ -30,6 +30,18 @@ alert intake names the notices already open on its components. Slow-response
 events still open no draft, because an approved rule could claim an outage
 from one; the refusal now says so.
 
+## Agents carry a status page through a working week — 2026-12-22 00:43:43 UTC
+
+A replayed week showed three more places where an agent had to hand the page
+back. Work that overran was announced as completed at its planned end. A correction could
+not be linked to the wrong notice, and publishing one moved the incident's end.
+No tool could answer with an uptime figure. Under AGENT-008, let an agent
+link a correction, extend and complete maintenance in progress, and read uptime with the stretches behind it.
+A correction of a resolved incident, by an agent or a person, keeps the time it was
+resolved, as INCIDENT-004 already says of a rewording.
+Approval, company policy, paid messages and a person's own draft keep their
+rules. `tests/e2e/helpers/status-week.mjs` replays the week.
+
 ## From a new page to its first notice — 2026-12-22 00:35:00 UTC
 
 An agent setting up a page could not find the draft its own alert opened. It

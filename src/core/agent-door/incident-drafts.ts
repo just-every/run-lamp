@@ -25,6 +25,16 @@ export function incidentRevision(incident: IncidentView) {
   return `${incident.draft?.id ?? "-"}:${incident.updates.length}`;
 }
 
+function correctedUpdate(incident: IncidentView | null, id: string) {
+  return incident?.updates.find(update => update.id === id);
+}
+
+/** Name the notice being corrected by its time and words, because an ID tells an approver nothing. */
+export function correctionSummary(incident: IncidentView, id: string) {
+  const update = correctedUpdate(incident, id);
+  return update ? `Corrects the update of ${update.publishedAt}: ${update.customerImpact}` : `Corrects update ${id}`;
+}
+
 export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDefinition {
   const { components, incidents } = runtime.services;
   const existing = async (id: string, revision: string, author: string): Promise<EditableIncident> => {
@@ -45,6 +55,9 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     if (input.opened_at && Date.parse(input.opened_at) > Date.now()) {
       throw new ToolRefusal("invalid_arguments", undefined, { reason: "opened_at is in the future. Give the time the problem began, or leave it out." });
     }
+    if (input.corrects_update_id && !correctedUpdate(incident, input.corrects_update_id)) {
+      throw new ToolRefusal("corrected_update_not_found", undefined, { reason: "corrects_update_id must be a published update of this incident. lamp.incidents.list gives their IDs." });
+    }
     const chosen = incident ? input.components ?? [] : newComponents(input);
     return Promise.all(chosen.map(async ({ id, state }) => {
       const component = await components.get(id);
@@ -62,7 +75,8 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     try {
       if (incident) {
         if (commit && !("edit" in commit)) throw new ToolRefusal("approval_evidence_changed");
-        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, `${incident.storedDraftId}:${incident.updates.length}`, undefined, commit?.edit ?? true, input.title);
+        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, `${incident.storedDraftId}:${incident.updates.length}`, undefined, commit?.edit ?? true,
+          { title: input.title, correctsUpdateId: input.corrects_update_id === undefined ? incident.draft?.correctsUpdateId : input.corrects_update_id });
         if (!draft) throw new ToolRefusal("incident_not_found");
         return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
       }
@@ -86,7 +100,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
   return {
     name: "lamp.incidents.draft",
     title: "Save a private incident draft",
-    description: "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Set components to say how bad each one is, or that it is back. States are published with the notice and last until another update changes them or the incident is resolved. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published, including one an alert opened. Publishing an active notice requires an affected audience and a next update time.",
+    description: "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Set components to say how bad each one is, or that it is back. States are published with the notice and last until another update changes them or the incident is resolved. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published, including one an alert opened. To correct a published update, set corrects_update_id. Publishing an active notice requires an affected audience and a next update time.",
     scope: "lamp:draft",
     readOnly: false,
     classes: ["standard"],
@@ -94,7 +108,7 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     inputSchema: {
       ...schema(draftInput),
       oneOf: [
-        { required: ["title"], anyOf: [{ required: ["component_ids"] }, { required: ["components"] }], not: { anyOf: [{ required: ["id"] }, { required: ["revision"] }] } },
+        { required: ["title"], anyOf: [{ required: ["component_ids"] }, { required: ["components"] }], not: { anyOf: [{ required: ["id"] }, { required: ["revision"] }, { required: ["corrects_update_id"] }] } },
         { required: ["id", "revision"], not: { anyOf: [{ required: ["component_ids"] }, { required: ["opened_at"] }] } },
       ],
     },
@@ -116,7 +130,8 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
       return {
         target: { ...(incident ? { id: incident.id } : {}), name: incident?.title ?? input.title! },
         items: [
-          ...(incident && input.title !== undefined ? [`New public title: ${input.title}`] : []), input.body,
+          ...(incident && input.title !== undefined ? [`New public title: ${input.title}`] : []),
+          ...(incident && input.corrects_update_id ? [correctionSummary(incident, input.corrects_update_id)] : []), input.body,
           ...(input.opened_at ? [`Began ${input.opened_at}`] : []),
           ...(input.components ? chosen.map(({ id, name, state }) => `${name} (${id}) ${state}`) : []),
         ],

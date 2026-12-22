@@ -79,7 +79,7 @@ export interface IncidentsService extends IncidentTemplateService {
   findPrivateDraft: IncidentRepository["findPrivateDraft"];
   knownStart: IncidentRepository["knownStart"];
   recoveryCheck(incidentId: string): Promise<RecoveryCheck | null>;
-  saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: Parameters<IncidentRepository["upsertDraft"]>[2], title?: string): Promise<StoredIncidentDraft | null>;
+  saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: Parameters<IncidentRepository["upsertDraft"]>[2], agentChoices?: { title?: string; correctsUpdateId?: string | null }): Promise<StoredIncidentDraft | null>;
   preview(incidentId: string, input: IncidentDraftInput): Promise<RenderedIncidentUpdate | null>;
   /** The first update of an incident that is not created yet, as it would publish. */
   previewNew(input: { title: string; components: Array<{ componentId: string; state: IncidentClaimState }>; update: IncidentFirstUpdateInput }): Promise<RenderedIncidentUpdate>;
@@ -370,7 +370,7 @@ export function createIncidentsService(
       const incident = await repository.findIncident(incidentId);
       return incident ? toIncidentView(repository, incident, updateDuePolicy.leadMinutes()) : null;
     },
-    async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId, agentDraft, title) {
+    async saveDraft(incidentId, input, operatorId, expectedVersion, requestedId, agentDraft, agentChoices) {
       const [incident, currentDraft, currentComponents] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
       if (!incident) return null;
       const stored = currentDraft?.componentChanges ?? [];
@@ -389,7 +389,7 @@ export function createIncidentsService(
         createdAt: timestamp,
         updatedAt: timestamp,
       };
-      await repository.upsertDraft(draft, expectedVersion, agentDraft, title);
+      await repository.upsertDraft({ ...draft, correctsUpdateId: agentChoices?.correctsUpdateId ?? null }, expectedVersion, agentDraft, agentChoices?.title);
       return draft;
     },
     async preview(incidentId, input) {

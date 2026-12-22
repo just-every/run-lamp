@@ -29,9 +29,11 @@ export const draftInput = z.strictObject({
     .describe("When the problem began, if you know it. New incidents only, and never in the future. Customers read it as the start, and downtime counts from it. Without it, they read the first publication as the start."),
   id: ulidSchema.optional().describe("Set to prepare another draft for an existing incident."),
   revision: revision.optional(),
+  corrects_update_id: ulidSchema.nullable().optional()
+    .describe("The published update of this incident that this one corrects. Both stay on the timeline and the page links them. Null removes the link."),
 }).refine(args => args.id !== undefined
   ? args.revision !== undefined && args.component_ids === undefined && args.opened_at === undefined
-  : args.title !== undefined && args.revision === undefined
+  : args.title !== undefined && args.revision === undefined && args.corrects_update_id === undefined
     && newComponents(args).length > 0 && newComponents(args).length <= 100,
 "Provide a title and components for a new incident, or an incident ID and revision for an existing one.");
 

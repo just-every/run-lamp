@@ -12,6 +12,8 @@ import { activePublishingOperatorSql } from "../operators/roles.repository";
 import { paidMaintenanceRecipients } from "./notice-policy.repository";
 
 export type StoredMaintenance = typeof maintenance.$inferSelect;
+/** An agent's change holds only for the revision it read, its sponsor's current authority and a counted, unpaid audience. */
+export type AgentMaintenanceChange = Pick<StoredMaintenance, "updatedAt" | "startsAt" | "endsAt"> & { publisher: string; recipientLimit: number };
 export type MaintenanceWording = Pick<StoredMaintenance, "affectedAudience" | "customerImpact">;
 export type StoredMaintenanceComponent = typeof maintenanceComponents.$inferSelect;
 export type MaintenanceReminderChannel = Exclude<SubscriberChannel, "email">;
@@ -40,9 +42,9 @@ export interface MaintenanceRepository {
   smsDisabled(maintenanceId: string): Promise<boolean>;
   create(input: typeof maintenance.$inferInsert & MaintenanceWording, components: Array<typeof maintenanceComponents.$inferInsert>, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation: Partial<MaintenanceAutomation>, pagePaths: string[], recipientLimit?: number): Promise<boolean>;
   updateWindowWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording): Promise<boolean>;
-  extendInProgressWithNotice(maintenanceId: string, startsAt: string, previousEndsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording): Promise<boolean>;
-  transitionWithNotice(maintenanceId: string, from: "Scheduled" | "In progress", to: "In progress" | "Completed", completedAt: string | null, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expectedWindow?: Pick<StoredMaintenance, "startsAt" | "endsAt"> & Partial<MaintenanceAutomation>): Promise<boolean>;
-  cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expected?: Pick<StoredMaintenance, "updatedAt" | "startsAt" | "endsAt"> & { publisher: string; recipientLimit: number }): Promise<boolean>;
+  extendInProgressWithNotice(maintenanceId: string, startsAt: string, previousEndsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording, agent?: AgentMaintenanceChange): Promise<boolean>;
+  transitionWithNotice(maintenanceId: string, from: "Scheduled" | "In progress", to: "In progress" | "Completed", completedAt: string | null, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expectedWindow?: Pick<StoredMaintenance, "startsAt" | "endsAt"> & Partial<MaintenanceAutomation>, agent?: AgentMaintenanceChange): Promise<boolean>;
+  cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expected?: AgentMaintenanceChange): Promise<boolean>;
   reinstateWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   listDue(now: string): Promise<StoredMaintenance[]>;
   listReminderDue(now: string): Promise<StoredMaintenance[]>;
@@ -68,6 +70,14 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
     (SELECT count(*) FROM notification_deliveries WHERE notification_event_id = ?)
     + (SELECT count(*) FROM channel_subscriber_events WHERE event_id = ? AND kind = 'maintenance')
   ) <= ? THEN 1 ELSE json('Agent recipient scope changed or requires a paid channel') END`).bind(noticeId, noticeId, noticeId, limit);
+  const agentGuard = (maintenanceId: string, agent?: AgentMaintenanceChange) => agent ? {
+    sql: ` AND updated_at = ? AND starts_at = ? AND ends_at = ? AND ${activePublishingOperatorSql} AND ${beforeAdoption}
+        AND (public_hidden = 1 OR EXISTS (SELECT 1 FROM maintenance_sms_disabled WHERE maintenance_id = ?)
+          OR NOT EXISTS (${paidMaintenanceRecipients}))`,
+    values: [agent.updatedAt, agent.startsAt, agent.endsAt, agent.publisher, maintenanceId, maintenanceId],
+  } : { sql: "", values: [] };
+  const counted = (notice: MaintenanceNotice, statements: D1PreparedStatement[], agent?: AgentMaintenanceChange) =>
+    agent ? [...statements, deliveryCeiling(notice.id, agent.recipientLimit)] : statements;
   const writeMutationWithNotice = async (mutation: D1PreparedStatement, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, delegated = false) => {
     const auditId = createUlid();
     const guard = binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, reason, payload_json, created_at, updated_at)
@@ -152,34 +162,33 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
         automation,
       );
     },
-    async extendInProgressWithNotice(maintenanceId, startsAt, previousEndsAt, endsAt, updatedAt, notice, notificationStatements, automation, wording) {
+    async extendInProgressWithNotice(maintenanceId, startsAt, previousEndsAt, endsAt, updatedAt, notice, notificationStatements, automation, wording, agent) {
+      const guard = agentGuard(maintenanceId, agent);
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET ends_at = ?, updated_at = ?${wording ? ", affected_audience = ?, customer_impact = ?" : ""} WHERE id = ? AND state = 'In progress' AND starts_at = ? AND ends_at = ? AND julianday(ends_at) ${automation ? '<=' : '<'} julianday(?)`).bind(endsAt, updatedAt, ...(wording ? [wording.affectedAudience, wording.customerImpact] : []), maintenanceId, startsAt, previousEndsAt, endsAt),
+        binding.prepare(`UPDATE maintenance SET ends_at = ?, updated_at = ?${wording ? ", affected_audience = ?, customer_impact = ?" : ""} WHERE id = ? AND state = 'In progress' AND starts_at = ? AND ends_at = ? AND julianday(ends_at) ${automation ? '<=' : '<'} julianday(?)${guard.sql}`).bind(endsAt, updatedAt, ...(wording ? [wording.affectedAudience, wording.customerImpact] : []), maintenanceId, startsAt, previousEndsAt, endsAt, ...guard.values),
         notice,
-        notificationStatements,
-        automation,
+        counted(notice, notificationStatements, agent),
+        automation, Boolean(agent),
       );
     },
-    async transitionWithNotice(maintenanceId, from, to, completedAt, updatedAt, notice, notificationStatements, expectedWindow) {
+    async transitionWithNotice(maintenanceId, from, to, completedAt, updatedAt, notice, notificationStatements, expectedWindow, agent) {
+      const guard = agentGuard(maintenanceId, agent);
       const timerGuard = notice.authorOperatorId === null ? ` AND (${beforeAdoption} OR ${operatorSchedule("maintenance.id")})` : "";
       const windowGuard = expectedWindow ? " AND starts_at = ? AND ends_at = ?" : "";
       const automationGuard = [expectedWindow?.autoStart === undefined ? "" : ` AND COALESCE((SELECT auto_start FROM maintenance_automation WHERE maintenance_id=maintenance.id),1)=${Number(expectedWindow.autoStart)}`,expectedWindow?.autoComplete === undefined ? "" : ` AND COALESCE((SELECT auto_complete FROM maintenance_automation WHERE maintenance_id=maintenance.id),1)=${Number(expectedWindow.autoComplete)}`].join("");
-      const values = [to, completedAt, updatedAt, maintenanceId, from, ...(expectedWindow ? [expectedWindow.startsAt, expectedWindow.endsAt] : [])];
+      const values = [to, completedAt, updatedAt, maintenanceId, from, ...(expectedWindow ? [expectedWindow.startsAt, expectedWindow.endsAt] : []), ...guard.values];
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET state = ?, completed_at = ?, updated_at = ? WHERE id = ? AND state = ?${windowGuard}${automationGuard}${timerGuard}`).bind(...values),
+        binding.prepare(`UPDATE maintenance SET state = ?, completed_at = ?, updated_at = ? WHERE id = ? AND state = ?${windowGuard}${automationGuard}${timerGuard}${guard.sql}`).bind(...values),
         notice,
-        notificationStatements,
+        counted(notice, notificationStatements, agent), undefined, Boolean(agent),
       );
     },
     async cancelWithNotice(maintenanceId, updatedAt, notice, notificationStatements, expected) {
-      const guard = expected ? ` AND updated_at = ? AND starts_at = ? AND ends_at = ? AND ${activePublishingOperatorSql} AND ${beforeAdoption}
-        AND (public_hidden = 1 OR EXISTS (SELECT 1 FROM maintenance_sms_disabled WHERE maintenance_id = ?)
-          OR NOT EXISTS (${paidMaintenanceRecipients}))` : "";
-      const values = expected ? [expected.updatedAt, expected.startsAt, expected.endsAt, expected.publisher, maintenanceId, maintenanceId] : [];
+      const guard = agentGuard(maintenanceId, expected);
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET state = 'Cancelled', updated_at = ? WHERE id = ? AND state = 'Scheduled'${guard}`).bind(updatedAt, maintenanceId, ...values),
+        binding.prepare(`UPDATE maintenance SET state = 'Cancelled', updated_at = ? WHERE id = ? AND state = 'Scheduled'${guard.sql}`).bind(updatedAt, maintenanceId, ...guard.values),
         notice,
-        expected ? [...notificationStatements, deliveryCeiling(notice.id, expected.recipientLimit)] : notificationStatements, undefined, Boolean(expected),
+        counted(notice, notificationStatements, expected), undefined, Boolean(expected),
       );
     },
     async reinstateWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements) {

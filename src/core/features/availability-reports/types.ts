@@ -11,6 +11,16 @@ export interface AvailabilityFacts extends Pick<PublicSnapshotSource, "history" 
   incidents: Array<AffectedRecord & { attachedAt: string | null }>;
   maintenance: AffectedRecord[];
 }
+/** One stretch a component was shown as anything but Operational, and how much of it counts as downtime. */
+export interface ReportedState {
+  state: ComponentState; from: string; to: string; minutes: number; countedMinutes: number;
+  cause: { type: string; id: string | null; reference: string | null; title: string | null };
+  correctionReason: string | null;
+}
+export interface AvailabilityWindow {
+  observedUntil: string; uptime: string | null; downtimeMinutes: number | null; trackingSince: string | null;
+  last90Days: { uptime: string | null; coverageDays: number }; states: ReportedState[]; method: string;
+}
 export interface AvailabilityReport extends ReportPeriod {
   component: { id: string; name: string };
   timezone: string;

@@ -3092,6 +3092,9 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 14. Inspecting an untouched alert intake names the open public incidents already on its components, so that one problem gets one notice.
 15. Preparing a component says that it is hidden and how to show it. Publishing an incident whose components are all hidden says that customers cannot see it.
 16. An agent creating an incident can give the time its problem began. A future time is refused, and the approver sees a known start.
+17. An agent can link a draft to the published update it corrects under INCIDENT-004. The approval summary shows the time and words being corrected. An update of another incident is refused. Like a rewording, a correction published after an incident was resolved, by an agent or a person, keeps the time it was resolved.
+18. An agent can extend maintenance in progress under MAINT-004 and complete it. Each call is bound to the revision it read, its sponsor's current rights and the counted audience, and is refused where it would send a paid text message. Moving maintenance that has not started stays with a person.
+19. A `lamp:read` grant whose sponsor may read availability reports can read a component's uptime for a period of at most 31 days, its 90-day figure, and each stretch it was not shown as Operational with the cause and the minutes counted. The answer states that the figures follow what was published.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

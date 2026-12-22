@@ -14,6 +14,13 @@ export async function currentNoticeRecipients(db: D1Database, componentIds: stri
   return row!.count;
 }
 
+/** The native completion notice also reaches text message subscribers who never had an earlier one. */
+export async function hasPaidCompletionRecipients(db: D1Database, componentIds: string[]) {
+  return (await db.prepare(`WITH public_components AS (${components})
+    SELECT 1 FROM subscriber_directory s WHERE s.state = 'active' AND s.channel = 'sms' AND ${eventPreferenceSql("maintenance")}
+      AND ${ordinarySubscriptionSql()} AND ${selectsComponent} LIMIT 1`).bind(JSON.stringify(componentIds)).first()) !== null;
+}
+
 export async function previousMaintenanceRecipients(db: D1Database, maintenanceId: string) {
   const row = await db.prepare(`SELECT count(*) AS count FROM subscriber_directory s WHERE ${active}
       AND ${eventPreferenceSql("maintenance")} AND (
