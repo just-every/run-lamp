@@ -300,7 +300,9 @@ the source's signing secret and raw payload out of tool arguments.
    public update, call `lamp.incidents.reach` with the incident `id`
    and that update's `id` as `update_id`.
 4. Use the current revision to draft another update. A null revision
-   can mean a pending draft or read-only access. Ten minutes before a
+   can mean a pending draft or read-only access. `pending_draft` tells them
+   apart. It says whether your operator or someone else saved the draft, when
+   it is scheduled, and why you may not replace it. Ten minutes before a
    promised update Lamp saves its own private reminder draft. It does not
    change the revision, and your next draft replaces it. On `revision_conflict`,
    inspect again and review the change before drafting. Use
@@ -333,6 +335,41 @@ use the incident ID and the ID of its nested update. Repeat this read with
 
 Unknown historical counts are null. Partial coverage includes only known
 Lamp deliveries. Each send counts once across retries and repeated receipts.
+
+## Who heard about maintenance?
+
+Find the window with `lamp.maintenance.list` and call
+`lamp.maintenance.reach` with its `id`. It returns every notice in order,
+with its kind, time and counts per channel. `committed` is how many
+subscriptions a notice was meant for. An overrun appears as `rescheduled`
+with `extension` true. The other counts mean the same as for an update, plus:
+
+- Slack and Teams accept or reject a post and confirm no delivery, so
+  `delivered`, `bounced` and `complained` are null there.
+- A text message counts as delivered only on the carrier's receipt.
+- An answered webhook counts as both accepted and delivered.
+- `suppressed` was held back, for example because the reader left first.
+- Imported or restored notices have `unknown` coverage and null counts.
+
+A window that is not on the public page notifies nobody and returns
+`not_found`.
+
+## Is the audience growing?
+
+Call `lamp.subscribers.changes` with `from` and `to` as UTC days. `to` is
+the day after the last one, at most 366 days later. For each channel
+`opening` + `joined` − `left` = `closing`, and `left_by` adds up to
+`left`. The totals count pending and active subscriptions, so confirming is
+not a second join. An import counts as joins on the day it ran.
+
+- `tracking_started_at` is when Lamp began recording. Earlier changes are
+  null. If it falls inside the period, the figures start at `counted_from`.
+- `deactivated` means Lamp stopped a failing webhook or a closed chat
+  channel. `expired_unconfirmed` never confirmed within 72 hours.
+- `unrecorded` departures have no known cause. A reader who returns or is
+  erased takes the earlier cause with them, so older periods lose causes.
+- `no_confirmation_record` joined and took effect without a dated
+  confirmation, for example an import or a page whose mail relay holds consent.
 
 ## Drafts and publication
 
@@ -553,7 +590,7 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.components.uptime` — Read one component’s uptime and downtime for a period, its 90-day figure and each stretch it was shown as not working, with its cause. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.draft` — Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published. Set corrects_update_id to link a correction to the published update it corrects. Scope `lamp:draft`. Policy classes standard.
 - `lamp.incidents.drafts` — Find the draft an alert opened, or a draft you saved, with the ID and revision to draft or publish it. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed. Scope `lamp:read`. Policy classes standard.
-- `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. Scope `lamp:read`. Policy classes standard.
+- `lamp.incidents.inspect` — Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. When a saved draft is waiting, pending_draft says whose it is and whether you may replace it. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.list` — Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.reach` — Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.incidents.read` — Read your own unpublished, unscheduled incident draft by ID. Scope `lamp:read`. Policy classes standard.
@@ -562,11 +599,13 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.incidents.update` — Publish the saved non-resolution update and its component states to an existing public incident. A state lasts until an update changes it or the incident is resolved. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.incidents.resolve` — Publish the saved resolution after Lamp checks recovery. Linked monitors must have been recovered for five minutes. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.list` — Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20). Scope `lamp:read`. Policy classes standard.
+- `lamp.maintenance.reach` — Read aggregate outcomes per channel for every public notice of one maintenance window. Committed is how many subscriptions the notice was meant for. Only delivered counts confirmed delivery. Null is unknown, never zero. Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.schedule` — Publish a maintenance window with customer wording and its optional automatic transitions. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.cancel` — Cancel a window at its current revision and issue the native cancellation notice. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.extend` — Move the end of maintenance in progress to a later time and tell the customers already notified about it. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.complete` — Complete maintenance in progress once the work has ended, tell customers and release its components. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.counts` — Read aggregate counts by channel and subscription state. Scope `lamp:read`. Policy classes standard.
+- `lamp.subscribers.changes` — Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Null is unknown, never zero. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.preflight_sorry_inactive` — Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required. Scope `lamp:sorry-preflight`. Policy classes sensitive.
 - `lamp.subscribers.reconcile_sorry_inactive` — Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required. Scope `lamp:sorry-reconcile`. Policy classes sensitive.
 - `lamp.subscribers.review_sorry_inactive` — Review one private Sorry upload for inactive staging. Supply upload_id and a fresh UUID idempotency_key. Optional max_records reserves 1 to 5000 source subscribers (default 5000). Larger batches are refused in full. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship. Scope `lamp:sorry-review`. Policy classes standard, sensitive.

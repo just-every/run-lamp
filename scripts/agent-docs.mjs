@@ -307,7 +307,9 @@ the source's signing secret and raw payload out of tool arguments.
    public update, call \`lamp.incidents.reach\` with the incident \`id\`
    and that update's \`id\` as \`update_id\`.
 4. Use the current revision to draft another update. A null revision
-   can mean a pending draft or read-only access. Ten minutes before a
+   can mean a pending draft or read-only access. \`pending_draft\` tells them
+   apart. It says whether your operator or someone else saved the draft, when
+   it is scheduled, and why you may not replace it. Ten minutes before a
    promised update Lamp saves its own private reminder draft. It does not
    change the revision, and your next draft replaces it. On \`revision_conflict\`,
    inspect again and review the change before drafting. Use
@@ -340,6 +342,41 @@ use the incident ID and the ID of its nested update. Repeat this read with
 
 Unknown historical counts are null. Partial coverage includes only known
 Lamp deliveries. Each send counts once across retries and repeated receipts.
+
+## Who heard about maintenance?
+
+Find the window with \`lamp.maintenance.list\` and call
+\`lamp.maintenance.reach\` with its \`id\`. It returns every notice in order,
+with its kind, time and counts per channel. \`committed\` is how many
+subscriptions a notice was meant for. An overrun appears as \`rescheduled\`
+with \`extension\` true. The other counts mean the same as for an update, plus:
+
+- Slack and Teams accept or reject a post and confirm no delivery, so
+  \`delivered\`, \`bounced\` and \`complained\` are null there.
+- A text message counts as delivered only on the carrier's receipt.
+- An answered webhook counts as both accepted and delivered.
+- \`suppressed\` was held back, for example because the reader left first.
+- Imported or restored notices have \`unknown\` coverage and null counts.
+
+A window that is not on the public page notifies nobody and returns
+\`not_found\`.
+
+## Is the audience growing?
+
+Call \`lamp.subscribers.changes\` with \`from\` and \`to\` as UTC days. \`to\` is
+the day after the last one, at most 366 days later. For each channel
+\`opening\` + \`joined\` − \`left\` = \`closing\`, and \`left_by\` adds up to
+\`left\`. The totals count pending and active subscriptions, so confirming is
+not a second join. An import counts as joins on the day it ran.
+
+- \`tracking_started_at\` is when Lamp began recording. Earlier changes are
+  null. If it falls inside the period, the figures start at \`counted_from\`.
+- \`deactivated\` means Lamp stopped a failing webhook or a closed chat
+  channel. \`expired_unconfirmed\` never confirmed within 72 hours.
+- \`unrecorded\` departures have no known cause. A reader who returns or is
+  erased takes the earlier cause with them, so older periods lose causes.
+- \`no_confirmation_record\` joined and took effect without a dated
+  confirmation, for example an import or a page whose mail relay holds consent.
 
 ## Drafts and publication
 

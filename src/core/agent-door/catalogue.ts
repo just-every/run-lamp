@@ -9,9 +9,11 @@ import { componentTools } from "./components.ts";
 import { incidentHistoryTool, incidentInspectTool } from "./incident-history.ts";
 import { incidentReachTool } from "./incident-reach.ts";
 import { readInput, schema } from "./incident-inputs";
+import { maintenanceReachTool } from "./maintenance-reach.ts";
 import { maintenanceTools } from "./maintenance.ts";
 import { emptyInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { withReadEffect } from "./read-effect.ts";
+import { subscriberChangesTool } from "./subscriber-changes.ts";
 import { configuredUptimeMonitors } from "./uptime-monitors.repository";
 
 const lookup = z.strictObject({ component_id: ulidSchema });
@@ -71,5 +73,5 @@ export function catalogueTools(runtime: ReturnType<typeof createApp>, publicOrig
   const { components, maintenance, communicationPerformance, availabilityReports } = runtime.services;
   return [...componentTools(components), componentUptimeTool(availabilityReports), incidentHistoryTool(components, publicOrigin), incidentInspectTool(components),
     incidentReachTool(communicationPerformance), uptimeMonitors,
-    ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), subscriberCounts];
+    ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool];
 }

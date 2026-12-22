@@ -6,7 +6,7 @@ import { ulidSchema } from "../shared/ids";
 import { requireOperatorAction, standard } from "./catalogue-schema";
 import { drafts, type OperatorRole } from "../features/operators/permissions";
 import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
-import { incidentProgress, openPublicIncidents, publishedHistory } from "./incident-history.repository";
+import { incidentProgress, openPublicIncidents, pendingDraft, publishedHistory } from "./incident-history.repository";
 import { readInput, revision, schema } from "./incident-inputs";
 import { withReadEffect } from "./read-effect";
 
@@ -66,12 +66,17 @@ const progress = incident.omit({ title: true, components: true }).extend({
   next_cursor: cursor.nullable(),
   /** Set for an alert intake: open public notices that already name one of its components. */
   open_public_incidents: z.array(z.strictObject({ id: ulidSchema, reference: z.string() })).optional(),
+  /** Why revision is null: a saved draft is waiting on this public incident. */
+  pending_draft: z.strictObject({
+    revision: revision.nullable(), author: z.enum(["your_operator", "another_operator"]),
+    scheduled_publish_at: z.string().nullable(), agent_may_replace: z.boolean(), reason: z.string(),
+  }).optional(),
 });
 
 export function incidentInspectTool(components: ComponentsService): ToolDefinition {
   return withReadEffect({
     name: "lamp.incidents.inspect", title: "Follow an incident from alert to resolution",
-    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. For an intake, open_public_incidents lists any notices already open on its components. If one covers the same problem, update it instead of declaring a second notice. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision.",
+    description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. For an intake, open_public_incidents lists any notices already open on its components. If one covers the same problem, update it instead of declaring a second notice. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. When a saved draft is waiting, revision is null and pending_draft says whose it is and whether you may replace it.",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-002", "AGENT-008"], untrusted: true,
     inputSchema: schema(inspect), outputSchema: z.toJSONSchema(progress),
     target(args) {
@@ -86,7 +91,8 @@ export function incidentInspectTool(components: ComponentsService): ToolDefiniti
       const { id, limit, cursor } = readInput(inspect, args);
       if (cursor && cursor.incident_id !== id) throw new ToolRefusal("invalid_arguments");
       const current = await incidentProgress(ctx.db, id, ctx.person.id);
-      if (!drafts(ctx.person.role as OperatorRole)) {
+      const drafting = drafts(ctx.person.role as OperatorRole);
+      if (!drafting) {
         if (!current || current.state === "intake") throw new ToolRefusal("native_permission_required");
         current.revision = null;
       }
@@ -96,7 +102,8 @@ export function incidentInspectTool(components: ComponentsService): ToolDefiniti
         return { result: { ...current, updates: [], next_cursor: null, ...(open.length && { open_public_incidents: open }) } };
       }
       const page = await publishedHistory(ctx.db, components, limit ?? 20, cursor, { incidentId: id });
-      return { result: { ...current, updates: page.incidents[0]?.updates ?? [], next_cursor: page.next_cursor } };
+      const draft = drafting && current.revision === null ? await pendingDraft(ctx.db, id, ctx.person.id) : null;
+      return { result: { ...current, updates: page.incidents[0]?.updates ?? [], next_cursor: page.next_cursor, ...(draft && { pending_draft: draft }) } };
     },
   });
 }

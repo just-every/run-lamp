@@ -4,6 +4,7 @@ import { preferenceFixture } from './helpers/sorry-inactive-flow.mjs';
 import { sorryPreferences, changedPreferences } from './helpers/sorry-preferences.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { agentAudience } from './helpers/agent-audience.mjs';
 import { pairBusiness } from './helpers/pair-business.mjs';
 import { agentPreflight } from './helpers/sorry-agent-preflight.mjs';
 import { agentReview } from './helpers/sorry-agent-review.mjs';
@@ -27,8 +28,8 @@ const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.list_uptime_mappings', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.patch_uptime_monitors', 'lamp.alerts.uptime_monitors',
   'lamp.components.edit', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set', 'lamp.components.uptime',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
-  'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.schedule',
-  'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
+  'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.maintenance.schedule',
+  'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
 
 async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
@@ -70,7 +71,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
     'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.uptime', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
-    'lamp.maintenance.list', 'lamp.subscribers.counts',
+    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.subscribers.changes', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
   assert.equal(counts.result.isError, false, errorCode(counts));
@@ -165,6 +166,7 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   assert.ok(!JSON.stringify(history.body).includes(later.result.structuredContent.revision));
 
   await pairedReach(t, pairBusiness, addSubscriber);
+  await agentAudience(t, pairBusiness);
 });
 
 test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page-only communication and subscriber-only staging', { timeout: 480_000 }, async t => {

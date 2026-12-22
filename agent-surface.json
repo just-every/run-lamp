@@ -183,7 +183,7 @@
         "INTAKE-002",
         "AGENT-008"
       ],
-      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision."
+      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. When a saved draft is waiting, pending_draft says whose it is and whether you may replace it."
     },
     {
       "name": "lamp.incidents.list",
@@ -297,6 +297,20 @@
       "description": "Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20)."
     },
     {
+      "name": "lamp.maintenance.reach",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-015",
+        "MAINT-001",
+        "AGENT-008"
+      ],
+      "description": "Read aggregate outcomes per channel for every public notice of one maintenance window. Committed is how many subscriptions the notice was meant for. Only delivered counts confirmed delivery. Null is unknown, never zero."
+    },
+    {
       "name": "lamp.maintenance.schedule",
       "scope": "lamp:publish",
       "readOnly": false,
@@ -364,6 +378,19 @@
         "HIST-007"
       ],
       "description": "Read aggregate counts by channel and subscription state."
+    },
+    {
+      "name": "lamp.subscribers.changes",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "HIST-007",
+        "AGENT-008"
+      ],
+      "description": "Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Null is unknown, never zero."
     },
     {
       "name": "lamp.subscribers.preflight_sorry_inactive",

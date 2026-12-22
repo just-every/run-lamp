@@ -161,6 +161,24 @@ export async function incidentProgress(binding: D1Database, id: string, operator
     }>();
 }
 
+/** The saved draft that hides a public incident's revision. Lamp's untouched reminder draft hides nothing. */
+export async function pendingDraft(binding: D1Database, id: string, operator: string) {
+  const draft = await binding.prepare(`SELECT d.id||':'||(SELECT count(*) FROM incident_updates WHERE incident_id=d.incident_id) AS revision,
+      d.author_operator_id=? AS mine, d.scheduled_publish_at
+    FROM incident_drafts d WHERE d.incident_id=? AND NOT ${untouchedPreparationSql("d")}`).bind(operator, id)
+    .first<{ revision: string; mine: number; scheduled_publish_at: string | null }>();
+  if (!draft) return null;
+  const mine = draft.mine === 1, agent_may_replace = mine && !draft.scheduled_publish_at;
+  const reason = !mine ? "Another operator saved this draft, so you cannot read, replace or publish over it. Ask them to publish or discard it in Lamp."
+    : draft.scheduled_publish_at ? "This draft is scheduled to publish. A person must change or cancel the schedule in Lamp first."
+    : "Your operator's own draft. lamp.incidents.drafts returns its revision. Ask them before replacing wording you did not save. Policy can still refuse to replace the only copy.";
+  return {
+    // The operator's own editable draft is read through lamp.incidents.drafts.
+    revision: agent_may_replace ? null : draft.revision, author: mine ? "your_operator" as const : "another_operator" as const,
+    scheduled_publish_at: draft.scheduled_publish_at, agent_may_replace, reason,
+  };
+}
+
 /** Every saved draft this operator's agent can edit or publish now, newest first, including one an alert opened.
  * Lamp's reminder draft is left out while it holds Lamp's words, which no tool publishes.
  * Titles and wording stay out: an alert's title is private evidence, and lamp.incidents.read returns the operator's own. */

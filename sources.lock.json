@@ -476,11 +476,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "37aebfe0c2dc5bb830704b5e222c3e4d9443ba134ae0f2ae8f3fef74f76c870c",
+      "sha256": "c6d1d625c3605ab2c5d4506670dc511e64d9fff5dceed67b1a55aaa98b42a61b",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "5a19950b61bd1f511046aa2d84c6e3e1de8e2041c3a3659b660b978aaed6cd71",
+      "sha256": "67dddb2e6aeae3b447ee838d0179d76aa5e94b48a66063063221bc57089f53f6",
       "executable": false
     },
     "AGENTS.md": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "436faaac2ceb2dac1c181fb8cdc0ca3eb64c06970c61fb2df1a67a249c347fd2",
+      "sha256": "c5f46744a2cb63035233a483b75c439ecb70f81b007c7981c67b1347018d5473",
       "executable": false
     },
     "DEMO.md": {
@@ -556,7 +556,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "4e43108fb75049269377b1262a3b84f5b779132f8d85aaefa5491814a873c9d3",
+      "sha256": "67f3a9b94c2e570856e4d666621eae0c8b86218ca62341991db17cbada36152a",
       "executable": false
     },
     "docs/ai-assistance.md": {
@@ -4408,7 +4408,7 @@
       "executable": true
     },
     "scripts/agent-docs.mjs": {
-      "sha256": "01fabf9dd33f0dc6995678b5b15c43a004ce0d1e59b3f4c3013d37a36fd9e4d8",
+      "sha256": "6f4c3d6283ea2c8beafa80488a7f45451673147086a7869cca565313546b8c6e",
       "executable": false
     },
     "scripts/archive-runtime.mjs": {
@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "src/core/agent-door/catalogue.ts": {
-      "sha256": "2e0d32bba1d54d465d69f75586d96657119dc914324e829d1107b2a7a7601bea",
+      "sha256": "8129d29fbd0abd544e03316f29d723e66da0eb7c887410294ec257d8a49c4687",
       "executable": false
     },
     "src/core/agent-door/component-uptime.ts": {
@@ -5788,11 +5788,11 @@
       "executable": false
     },
     "src/core/agent-door/incident-history.repository.ts": {
-      "sha256": "dad9a78745b3166c691bbe3de2fabdf9a2b06880f93bb343375d3f055a24ace2",
+      "sha256": "97a1f62bb4238b03426139d423ea49174f2645d4a79a1f467fa99fb4a06eb92b",
       "executable": false
     },
     "src/core/agent-door/incident-history.ts": {
-      "sha256": "cac22ada967fa6df511d8e2ace3624e35eaf7ac33993edaa31158a9ee20bbbcf",
+      "sha256": "87d5ffd0767e6d84874687e89ed7560473b48b9bb6ad9accd24da0bfc3c848c9",
       "executable": false
     },
     "src/core/agent-door/incident-inputs.ts": {
@@ -5813,6 +5813,14 @@
     },
     "src/core/agent-door/maintenance-history.repository.ts": {
       "sha256": "565a07c573b9e444b37f0063f9ad6a30ef11aa35cd8f464f09e8749be3ebe031",
+      "executable": false
+    },
+    "src/core/agent-door/maintenance-reach.repository.ts": {
+      "sha256": "ac0de56d265aa72b9e5300e9787562c3137b7d2aaf38274e8af24916f7333ac6",
+      "executable": false
+    },
+    "src/core/agent-door/maintenance-reach.ts": {
+      "sha256": "3acd4dfcbf3399a179ef9ef1bbe448275c103c9a065a811708db096a5194b6d2",
       "executable": false
     },
     "src/core/agent-door/maintenance.ts": {
@@ -5857,6 +5865,14 @@
     },
     "src/core/agent-door/sorry-preferences.ts": {
       "sha256": "cc1980b0b0fb861de3ed38ea343117dbe4ca311123c2070a95ae0d353d4f990c",
+      "executable": false
+    },
+    "src/core/agent-door/subscriber-changes.repository.ts": {
+      "sha256": "265542e9c3f3a9d387a3dd91073cbd44944673ef7544944a1eedaa31b6d90251",
+      "executable": false
+    },
+    "src/core/agent-door/subscriber-changes.ts": {
+      "sha256": "f24b312713438ad9e0f982b94e821dc6cd39562458363e716d207bd0414ef660",
       "executable": false
     },
     "src/core/agent-door/uptime-join.ts": {
@@ -10256,7 +10272,7 @@
       "executable": false
     },
     "tests/e2e/agent-door.test.mjs": {
-      "sha256": "4877ef49fde7aaee7e181ddb3c63842d3cc8f35fcebae2a728729ceac0fc4b91",
+      "sha256": "7d103b4b07725e16426591f2291af9603e32bc4339ca6dd9eff0b3f638f25f19",
       "executable": false
     },
     "tests/e2e/auth-adoption-journey.test.mjs": {
@@ -10301,6 +10317,10 @@
     },
     "tests/e2e/helpers/accessibility-subscription-flow.mjs": {
       "sha256": "2ad624fa02c5ffde6f6ca425becd02f633c08d03c9bd3badcdacd2da0aaa7106",
+      "executable": false
+    },
+    "tests/e2e/helpers/agent-audience.mjs": {
+      "sha256": "a1756ea634027d456e4b51a9c1cd259522478e83069c76811faea754b2b89695",
       "executable": false
     },
     "tests/e2e/helpers/another-tool-setup-journey.mjs": {
