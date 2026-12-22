@@ -4,7 +4,9 @@ import type { TrafficSurface } from './surfaces';
  * object below R2's one-write/second limit without delaying public responses.
  * A waitUntil increment resolves only once its cumulative count is persisted. */
 export interface Counter { surface: TrafficSurface; minute: number; count: number }
-export interface TrafficSettings { multiple: number }
+/** A minute is a spike above `multiple` times the usual level, and only with at least `minimum` requests in it. */
+export interface TrafficSettings { multiple: number; minimum: number }
+const DEFAULTS: TrafficSettings = { multiple: 3, minimum: 30 };
 export interface TrafficSignal { surface: TrafficSurface; minute: number; count: number; baseline: number | null }
 export interface TrafficState { minute: number; active: boolean; pending: TrafficSignal | null }
 export const MINUTE = 60_000;
@@ -165,7 +167,8 @@ export function createTrafficStorage(bucket: R2Bucket) {
     async settings(): Promise<TrafficSettings> {
       // A reload right after Settings sent its last edit on the way out reads that edit, not the value before it.
       await settled('traffic/settings.json');
-      return (await read<TrafficSettings>('traffic/settings.json')).value ?? { multiple: 3 };
+      // Settings saved before the minimum existed hold only the multiple.
+      return { ...DEFAULTS, ...(await read<Partial<TrafficSettings>>('traffic/settings.json')).value };
     },
     async configure(settings: TrafficSettings) {
       await controlWrite('traffic/settings.json', () => bucket.put('traffic/settings.json', JSON.stringify(settings), { httpMetadata: { contentType: 'application/json' } }));

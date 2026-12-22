@@ -2481,21 +2481,22 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. Public read requests increment per-minute counters whose stored rows contain only surface, minute and count, with no address, user agent, cookie, query or raw path.
 2. The public page, feed and widget still serve and record counters when no database is bound.
 3. The baseline uses the previous seven complete UTC same-hour windows; missing hours after collection began count as zero, while absent or zero baselines never infer a spike.
-4. A five-times-baseline burst with no unresolved incident creates exactly one stored operator alert and one provider request; the alert names the surface/minute, observed count, baseline mean and app link.
+4. A five-times-baseline burst of at least the minimum requests, with no unresolved incident, creates exactly one stored operator alert and one provider request; the alert names the surface/minute, observed count, baseline mean and app link, and claims no cause or effect on customers.
 5. Repeated scheduled ticks and consecutive burst minutes create no extra alert or provider request.
 6. The same fresh burst during an unresolved incident sends no alert.
 7. Traffic alerts create no customer-facing incident or other public content.
 8. A plain GET whose user agent is exactly `Run Edit Run tool health` is a tool-health check, not a visit: it gets the same answer as any other read and increments no counter. A HEAD, any other or merely similar user agent, and every other request still count.
+9. A minute with fewer requests than the minimum is never a spike, however far above the usual level it is.
 
 #### HIST-009 — Traffic alert configuration
 
 *Tier:* Core · *From:* HIST-006 · *Cites:* BASE-INPUT-001, BASE-ACCESSIBILITY-001
 
-**Requirement.** The owner chooses the traffic multiple in Settings, with a default of three times the same-hour baseline. Invalid or unacknowledged edits never replace the saved setting.
+**Requirement.** The owner chooses the traffic multiple and the fewest requests in a minute in Settings, with defaults of three times the same-hour baseline and 30 requests. A spike needs both. Invalid or unacknowledged edits never replace the saved setting.
 
 **Acceptance.**
-1. The installed default is three; the owner’s six-times setting suppresses a five-times burst and changing it to three allows that burst.
-2. Invalid multiples are marked invalid and preserve the stored value; the invalid edit survives tab changes.
+1. The installed defaults are three and 30, also where only a multiple was saved before; the owner’s six-times setting suppresses a five-times burst and changing it to three allows that burst.
+2. Invalid multiples and minimums are marked invalid and preserve the stored value; the invalid edit survives tab changes.
 3. At 1440 and 390, acknowledged choices autosave serially and survive reload without overflow or hydration errors, under the Base accessibility bar.
 
 #### HIST-010 — Traffic evidence at resolution
@@ -2506,11 +2507,11 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 **Acceptance.**
 1. Only surfaces with a same-hour baseline are traffic evidence; unknown surfaces are listed as learning/not tracked.
-2. Elevated traffic refuses unreasoned immediate and backdated resolutions with 409 and preserves the incident and draft.
+2. Elevated traffic, above 1.5 times the usual level with at least the owner's minimum requests, refuses unreasoned immediate and backdated resolutions with 409 and preserves the incident and draft.
 3. A reasoned immediate override publishes, keeps its reason privately under the operator’s timeline and audit identity, and exposes no reason on the public incident page.
 4. An override authorizes only its publication: a later resolution of a reopened incident is checked again.
 5. A scheduled resolution is checked again when due; elevated traffic holds its publication and retains its draft.
-6. When traffic returns near baseline, that retained schedule publishes without adding an override.
+6. When traffic returns near baseline or below the minimum, that retained schedule publishes without adding an override.
 
 #### HIST-007 — Subscriber reporting
 

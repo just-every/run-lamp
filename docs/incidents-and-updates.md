@@ -128,6 +128,29 @@ page. The report holds a summary, timeline, cause and remediation. The operator
 app marks a report as due 7 days after resolution when the incident reached
 Partially unavailable or Major outage and has no report.
 
+## Traffic alerts
+
+Lamp counts the requests to each kind of public page every minute and keeps no
+visitor details. One minute is a spike when both of these are true:
+
+- It has more than 3 times the usual requests. The usual level is the average
+  per minute for the same hour (UTC) over the last seven days.
+- It has at least 30 requests. On a quiet page the usual level can be well under
+  one request a minute, so without this a second visitor would count as a spike.
+
+A spike emails operators once, and not while an incident is open. The email gives
+the number of requests and the usual level. Lamp counts requests, not people, and
+does not know why they rose. Until a page has seven days of counts it has no
+usual level and sends no alert.
+
+An owner or admin changes both numbers in **Settings → Notifications → Traffic
+alerts**. An installation that saved only the multiple uses 30 requests.
+
+The recovery check before you publish Resolved reads the same counts. It calls a
+page above its usual level when the latest counted minute has more than 1.5 times the usual
+requests and at least the same fewest requests. Fewer requests than that never
+hold a resolution back.
+
 ## Communication owner
 
 Every unresolved incident starts with the operator who opened it as its communication owner. In the private incident composer, **Take over communication** assigns it to you, or **Reassign owner** chooses another active operator; each change is recorded in the audit log. The owner receives the due and overdue email. An incident whose owner is inactive is marked **Unowned** on Overview and all active operators receive its reminder. Ten minutes after the original commitment, `incident.escalation.v1` sends one escalation to every active operator; every operator has publish rights until TEAM-004 roles ship. Ownership never appears on the public page, feeds or subscriber messages. Push, operator chat and Oncall responder delivery are not available yet (MOBILE-002, NOTIFY-016 and INTAKE-012).

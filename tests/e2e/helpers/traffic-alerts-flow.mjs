@@ -44,15 +44,22 @@ export async function trafficAlertsFlow(t) {
   try {
     assert.equal((await runtime.dispatchFetch(`${origin}/api/app/traffic-alerts`)).status, 401, 'traffic settings require an operator');
     assert.equal((await runtime.dispatchFetch(`${origin}/api/app/traffic-alerts`, { method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ multiple: 2 }) })).status, 401);
-    assert.deepEqual((await api('/api/app/traffic-alerts')).body, { settings: { multiple: 3 } }, 'the default is exactly 3×');
+    assert.deepEqual((await api('/api/app/traffic-alerts')).body, { settings: { multiple: 3, minimum: 30 } }, 'the defaults are exactly 3× and 30 requests');
     for (const multiple of [1, 101, '3', null]) {
       const invalid = await api('/api/app/traffic-alerts', { method: 'PUT', body: JSON.stringify({ multiple }) });
       assert.equal(invalid.status, 400, invalid.text);
       assert.equal((await api('/api/app/traffic-alerts')).body.settings.multiple, 3, 'refused configuration leaves the acknowledged value intact');
     }
+    for (const minimum of [0, 1.5, 100_001, '30', null]) {
+      assert.equal((await api('/api/app/traffic-alerts', { method: 'PUT', body: JSON.stringify({ multiple: 3, minimum }) })).status, 400);
+      assert.equal((await api('/api/app/traffic-alerts')).body.settings.minimum, 30, 'a refused minimum leaves the acknowledged value intact');
+    }
+    // An earlier version saved only the multiple; its choice is kept and the minimum joins it.
+    await bucket.put('traffic/settings.json', JSON.stringify({ multiple: 5 }));
+    assert.deepEqual((await api('/api/app/traffic-alerts')).body, { settings: { multiple: 5, minimum: 30 } });
     const configure = async multiple => {
       const result = await api('/api/app/traffic-alerts', { method: 'PUT', body: JSON.stringify({ multiple }) });
-      assert.equal(result.status, 200, result.text); assert.deepEqual(result.body, { settings: { multiple } });
+      assert.equal(result.status, 200, result.text); assert.deepEqual(result.body, { settings: { multiple, minimum: 30 } });
     };
     const target = Math.floor(Date.now() / HOUR) * HOUR + 30 * MINUTE;
     // Start the publication on the fixture clock so the alert ticks cross its refresh interval.
@@ -72,21 +79,23 @@ export async function trafficAlertsFlow(t) {
       }));
       await eventually(() => minuteCount(surface, at), value => value === before + count, 'each controlled public request increments its minute once');
     };
-    // Two controlled observed minutes produce 120 reads/hour; the other minutes
+    // Two controlled observed minutes produce 360 reads/hour; the other minutes
     // have zero requests. Uneven minute counts distinguish the same-hour mean
     // from a same-minute lookup. No fabricated counter row establishes baseline.
     for (let day = 7; day >= 1; day--) {
       const start = Math.floor((target - day * DAY) / HOUR) * HOUR;
       await readAt(start, 1);
-      await readAt(start + 30 * MINUTE, 119);
+      await readAt(start + 30 * MINUTE, 359);
       if (day !== 4) await readAt(start, 70, '/feed.atom', 'feed');
+      // 20 reads an hour: a quiet surface whose usual level is a third of one request a minute.
+      await readAt(start, 20, '/badge.svg', 'badge');
       const history = await rows('page', start);
       assert.equal(new Set(history.map(row => row.minute)).size, 2);
-      assert.equal(history.reduce((sum, row) => sum + row.count, 0), 120);
-      t?.diagnostic(`HIST-006 observed baseline day ${day}: 2 observed minutes / 120 public page requests`);
+      assert.equal(history.reduce((sum, row) => sum + row.count, 0), 360);
+      t?.diagnostic(`HIST-006 observed baseline day ${day}: 2 observed minutes / 360 public page requests`);
     }
     await configure(6);
-    await readAt(target, 10);
+    await readAt(target, 30);
     await fixture.tick(target + 2 * MINUTE);
     assert.equal((await trafficAlerts()).length, 0, 'the owner’s 6× multiple suppresses a 5× burst');
     await configure(3);
@@ -100,8 +109,12 @@ export async function trafficAlertsFlow(t) {
       t?.diagnostic(`HIST-006 public status generated at ${generatedAt}, read at ${new Date(readTime).toISOString()}`);
       return content;
     };
-    const burst = target + MINUTE;
-    await readAt(burst, 10);
+    const quietPage = target + MINUTE;
+    await readAt(quietPage, 2, '/badge.svg', 'badge');
+    await fixture.tick(quietPage + 2 * MINUTE);
+    assert.equal((await trafficAlerts()).length, 0, 'two requests against a usual 0.33 a minute are not a spike');
+    const burst = quietPage + MINUTE;
+    await readAt(burst, 30);
     const publicBefore = await readPublicContent(burst);
     await fixture.tick(burst + 2 * MINUTE);
     const [pageAlert] = await eventually(() => sent('page:'), value => value.length === 1, 'a 5× burst sends exactly one real operator-provider request');
@@ -109,16 +122,18 @@ export async function trafficAlertsFlow(t) {
     assert.equal(pageAlert.eventId, `traffic:page:${Math.floor(burst / MINUTE)}`, 'the alert names the page surface and its burst minute');
     const [pageRequest] = requests(pageAlert);
     assert.equal(requests(pageAlert).length, 1);
-    assert.ok(figures(pageRequest.text).includes(10), 'the provider request carries the minute’s 10 requests');
-    assert.ok(figures(pageRequest.text).includes(2), 'the provider request carries the same-hour mean of 2 per minute, not a same-minute lookup');
+    assert.ok(figures(pageRequest.text).includes(30), 'the provider request carries the minute’s 30 requests');
+    assert.ok(figures(pageRequest.text).includes(6), 'the provider request carries the same-hour mean of 6 per minute, not a same-minute lookup');
     assert.ok(pageRequest.text.includes(`${origin}/app`), 'the operator alert links to the actual app');
     assert.deepEqual(pageRequest.to, ['synthetic-lamp-owner@example.test']);
     const providerRequests = fixture.messages.length;
     await fixture.tick(burst + 2 * MINUTE);
     await fixture.tick(burst + 2 * MINUTE);
     assert.equal((await trafficAlerts()).length, 1, 'repeated Cron delivery does not resend the alert');
-    await readAt(burst + MINUTE, 10);
-    const afterBurst = burst + 3 * MINUTE;
+    await readAt(burst + MINUTE, 20); // under the minimum, still above 3×
+    await fixture.tick(burst + 3 * MINUTE);
+    await readAt(burst + 2 * MINUTE, 30);
+    const afterBurst = burst + 4 * MINUTE;
     await fixture.clock(afterBurst);
     await fixture.tick(afterBurst);
     assert.equal((await trafficAlerts()).length, 1, 'the same consecutive burst remains one episode');
@@ -127,16 +142,16 @@ export async function trafficAlertsFlow(t) {
 
     // A quiet minute ends the first episode; an unresolved incident suppresses
     // an otherwise identical fresh 5× episode through the native incident door.
-    const quiet = burst + 2 * MINUTE;
-    await readAt(quiet, 2);
+    const quiet = burst + 3 * MINUTE;
+    await readAt(quiet, 6);
     await fixture.tick(quiet + 2 * MINUTE);
     const feedBurst = quiet + MINUTE;
-    await readAt(feedBurst, 5, '/feed.atom', 'feed');
-    await readAt(feedBurst, 20, '/widget.js', 'widget');
+    await readAt(feedBurst, 30, '/feed.atom', 'feed');
+    await readAt(feedBurst, 40, '/widget.js', 'widget');
     await fixture.tick(feedBurst + 2 * MINUTE);
     const [feedAlert] = await eventually(() => sent('feed:'), value => value.length === 1, 'a missing historical feed hour is zero after seven-day collection coverage');
     assert.equal(feedAlert.eventId, `traffic:feed:${Math.floor(feedBurst / MINUTE)}`);
-    assert.ok(figures(requests(feedAlert)[0].text).includes(5) && figures(requests(feedAlert)[0].text).includes(1), 'the feed request carries 5 requests against a usual 1 per minute');
+    assert.ok(figures(requests(feedAlert)[0].text).includes(30) && figures(requests(feedAlert)[0].text).includes(1), 'the feed request carries 30 requests against a usual 1 per minute');
     assert.equal((await trafficAlerts('widget:')).length, 0, 'a cold-start surface without a seven-day baseline sends no spike alert');
     const incidentResult = await post('/api/app/incidents', { title: 'Synthetic Lamp unresolved traffic', components: [{ componentId: component.id, state: 'Partially unavailable', relationship: 'Primary' }] });
     assert.equal(incidentResult.status, 201, incidentResult.text);
@@ -149,7 +164,8 @@ export async function trafficAlertsFlow(t) {
     await saveDraft('Investigating');
     assert.equal((await post(`/api/app/incidents/${incident.id}/publish`, { channels: [] })).status, 200);
     const suppressed = feedBurst + MINUTE;
-    await readAt(suppressed, 10);
+    await readAt(suppressed, 30);
+    await readAt(suppressed, 2, '/badge.svg', 'badge');
     await fixture.tick(suppressed + 2 * MINUTE);
     await fixture.tick(suppressed + 2 * MINUTE);
     assert.equal((await trafficAlerts('page:')).length, 1, 'the same 5× burst during an unresolved incident sends no operator alert');
@@ -159,6 +175,7 @@ export async function trafficAlertsFlow(t) {
     const traffic = recoveryResult.body.recovery.items.find(item => item.kind === 'traffic' && item.key === 'page');
     assert.equal(traffic?.state, 'firing', 'the inherited recovery door reads elevated traffic as failing evidence');
     assert.equal(traffic.evidenceAt, new Date(suppressed).toISOString());
+    assert.equal(recoveryResult.body.recovery.items.find(item => item.key === 'badge')?.state, 'recovered', 'two requests on a quiet surface hold no recovery back');
     await saveDraft('Resolved');
     const beforeImmediate = await trafficResolutionRecords(fixture, incident.id);
     assert.equal(beforeImmediate.incidents.length, 1);
@@ -238,6 +255,8 @@ export async function trafficAlertsFlow(t) {
       if (process.env.LAMP_BROWSER_EVIDENCE) await page.screenshot({ path: join(process.env.LAMP_BROWSER_EVIDENCE, `${width}-traffic-recovery.png`), fullPage: true });
       await page.goto(`${origin}/app/settings#notifications`); await operatorHydrated(page);
       const field = page.getByRole('spinbutton', { name: 'Traffic spike multiple', exact: true });
+      const minimum = page.getByRole('spinbutton', { name: 'Fewest requests in a minute', exact: true });
+      await expect(minimum).toHaveValue('30');
       await expect(field).toBeVisible(); await expect(field).toHaveValue('3');
       await field.fill('1'); await field.blur();
       await expect(field).toHaveAttribute('aria-invalid', 'true');
@@ -301,12 +320,18 @@ export async function trafficAlertsFlow(t) {
       const reset = page.waitForResponse(response => response.url() === `${origin}/api/app/traffic-alerts` && response.request().method() === 'PUT');
       await field.fill('3'); await field.blur(); assert.equal((await reset).status(), 200);
       await expect.poll(async () => (await api('/api/app/traffic-alerts')).body.settings.multiple).toBe(3);
+      await minimum.fill('0'); await minimum.blur();
+      await expect(minimum).toHaveAttribute('aria-invalid', 'true');
+      await minimum.fill('50'); await minimum.blur();
+      await expect.poll(async () => (await api('/api/app/traffic-alerts')).body.settings).toEqual({ multiple: 3, minimum: 50 });
+      await minimum.fill('30'); await minimum.blur();
+      await expect.poll(async () => (await api('/api/app/traffic-alerts')).body.settings).toEqual({ multiple: 3, minimum: 30 });
       t?.diagnostic(`HIST-009 ${width}px Settings holds the first PUT, serializes the later choice after acknowledgement, reconciles 6 through native readback and reload, retains invalid edits, fits and passes axe and hydration`);
     }
     await context.close();
     const owner = (await api('/api/app/session')).body.operator;
     await trafficResolutionFlow({ fixture, incident, owner, now: suppressed + 2 * MINUTE, readAt, saveDraft, resolvedImpact, eventually: (read, predicate, message) => eventually(read, predicate, message, 400) });
-    t?.diagnostic('HIST-006: 840 public page + 420 feed baseline requests; default 3×, owner threshold, 5× exactly-once episode, incident suppression, recovery refusal, identifier-free counters and database-free reads asserted');
+    t?.diagnostic('HIST-006: 2520 public page + 420 feed + 140 badge baseline requests; default 3×, owner threshold, 5× exactly-once episode, incident suppression, recovery refusal, identifier-free counters and database-free reads asserted');
     t?.diagnostic('HIST-006 riders: unknown baselines not tracked, historical refusal with a retained draft, private attributed immediate override with no later authority, scheduled due-time hold with a retained draft, near-baseline scheduled success');
   } finally { await browser?.close(); await fixture.close(); }
 }

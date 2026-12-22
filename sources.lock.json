@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1e7c6bda3438b798bdaebd856a17b769a42f3425d96a15ba12a278085d8434dc",
+      "sha256": "90a383139a4252e5bb6e6ea0fffe0bc37ed242758dcba8f281b57fc5e563c63a",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a8418644667d15e57fc3313cf3c5aa91bbf636ad7d2d9781e4e8fe5df980e2ff",
+      "sha256": "51ad0b8f62876d07cca410c22cea9b6c5cef6c3f461db642d2e2788e86d7acf8",
       "executable": false
     },
     "DEMO.md": {
@@ -656,7 +656,7 @@
       "executable": false
     },
     "docs/incidents-and-updates.md": {
-      "sha256": "f0f7ad6a1c0c2ed106ea9e4a9467652f61962e2fa5946332b37dadd73f7a4daf",
+      "sha256": "ec2dd1540b40f9daa752a3c8f0aecb017ab5e8446bfbbbbb79c95b2a2f4bac04",
       "executable": false
     },
     "docs/install.md": {
@@ -6888,7 +6888,7 @@
       "executable": false
     },
     "src/core/features/incidents/ui/recovery-check.tsx": {
-      "sha256": "5658d9aa87eea16401b9368f8320d087f67a88232a0f9aa146fde8779cdc29b4",
+      "sha256": "23351e2ed4057c28a8830a478f692de8a671dfce90f19c60d07f4f4274835a3b",
       "executable": false
     },
     "src/core/features/incidents/ui/resolution-statuses.tsx": {
@@ -7596,7 +7596,7 @@
       "executable": false
     },
     "src/core/features/page-settings/ui/traffic-alert-settings.tsx": {
-      "sha256": "9115e546f7429368e328bf25c9ff5422f106fadad6eb96f6b6a809f5cff0ade2",
+      "sha256": "d969d82e068434c8fe2dd03eef8163183635b026c468f87d4918ffa4f5e845ea",
       "executable": false
     },
     "src/core/features/page-settings/ui/use-settings-autosave.ts": {
@@ -8864,15 +8864,15 @@
       "executable": false
     },
     "src/core/features/traffic-alerts/routes.ts": {
-      "sha256": "b250372975828d2e7e14b84a14d37bbe14cd96b797b4b01a72210ff015c87a34",
+      "sha256": "ef1f0609dd2e3b917bdacbc2d77bedd948a1ff0b6234576aae8e0b493c4fb451",
       "executable": false
     },
     "src/core/features/traffic-alerts/service.ts": {
-      "sha256": "b56268cfd4cdffb1fdaffe6b76c736e7e67f9264272d827961f3cd1c1841f67f",
+      "sha256": "68a9980aad630240fc6a8581071ff09fc347ad974f7723586d084a584aac3101",
       "executable": false
     },
     "src/core/features/traffic-alerts/storage.ts": {
-      "sha256": "33adf09746b47e12aac416af84aa91e1c330914e917301a1c00aed1e18a5d57d",
+      "sha256": "a5a97374a3595512461047019e63d8c7d4f6d343b60504d6fb31232bc80b4f36",
       "executable": false
     },
     "src/core/features/traffic-alerts/surfaces.ts": {
@@ -10988,7 +10988,7 @@
       "executable": false
     },
     "tests/e2e/helpers/traffic-alerts-flow.mjs": {
-      "sha256": "89970210d9767225cdd30affe080590ea8bcc26eb92b2c22e1e0ca3e0d2f8ecf",
+      "sha256": "9e9f8ec6670e9615995faa5d275fe4fe07b273530cb264df5a9622eccc2e78c5",
       "executable": false
     },
     "tests/e2e/helpers/traffic-alerts-runtime.mjs": {
@@ -10996,7 +10996,7 @@
       "executable": false
     },
     "tests/e2e/helpers/traffic-resolution-flow.mjs": {
-      "sha256": "ca4867563c6cf6ab510e5185b8d19b36d9ef15ba5cfb9d7290b462fe1e031e45",
+      "sha256": "896f12dfd08416015af3d543727463f8d77a4f0819a06ba817d32d6ef0d09089",
       "executable": false
     },
     "tests/e2e/helpers/update-component-flow.mjs": {

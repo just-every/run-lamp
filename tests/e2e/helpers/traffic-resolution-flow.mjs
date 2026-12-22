@@ -37,7 +37,7 @@ export async function trafficResolutionFlow({ fixture, incident, owner, now, rea
   // Unknown usual levels are labelled not tracked: never an evidence row, never passing or failing.
   const mixed = await check();
   assert.ok(mixed.trafficLearning.includes('widget'), 'a cold-start surface is listed as not tracked');
-  assert.deepEqual(traffic(mixed).map(item => item.key).sort(), ['feed', 'page'], 'only surfaces with a usual level are evidence rows');
+  assert.deepEqual(traffic(mixed).map(item => item.key).sort(), ['badge', 'feed', 'page'], 'only surfaces with a usual level are evidence rows');
   assert.ok(!mixed.trafficLearning.includes('page') && !mixed.trafficLearning.includes('feed'));
   await fixture.clock(Math.floor(now / HOUR) * HOUR + HOUR + 5 * MINUTE);
   const unknown = await check();
@@ -106,7 +106,7 @@ export async function trafficResolutionFlow({ fixture, incident, owner, now, rea
   assert.equal(savedSchedule.author_operator_id, owner.id);
   assert.equal(savedSchedule.customer_impact, resolvedImpact);
   assert.ok(savedSchedule.affected_audience && savedSchedule.what_still_works && savedSchedule.details, 'the held draft has distinctive saved wording to preserve');
-  await readAt(dueAt - 2 * MINUTE, 10);
+  await readAt(dueAt - 2 * MINUTE, 30);
   await fixture.clock(dueAt);
   await fixture.tick(dueAt);
   const held = await read();
@@ -117,9 +117,9 @@ export async function trafficResolutionFlow({ fixture, incident, owner, now, rea
 
   // Traffic back near its usual level: the next due-time check publishes it with no override.
   const nearAt = dueAt + MINUTE;
-  await readAt(nearAt, 2);
+  await readAt(nearAt, 6);
   await fixture.clock(nearAt + 2 * MINUTE);
-  assert.equal(pageState(await check()), 'recovered', 'two requests against a two-per-minute usual level are near baseline');
+  assert.equal(pageState(await check()), 'recovered', 'six requests against a six-per-minute usual level are near baseline');
   const beforeRecovery = await trafficResolutionRecords(fixture, incident.id);
   await fixture.tick(nearAt + 2 * MINUTE);
   const recovered = await read();
