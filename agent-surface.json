@@ -439,6 +439,36 @@
       ]
     },
     {
+      "id": "component-explain",
+      "tool": "lamp.components.edit",
+      "args": {
+        "id": {
+          "$from": "component-public",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "component-public",
+          "pointer": "/revision"
+        },
+        "description": "Takes card payments for synthetic orders"
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "component",
+        "id": {
+          "$from": "component-public",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
       "id": "component-internal",
       "tool": "lamp.components.set",
       "args": {
@@ -457,6 +487,33 @@
           "class": "standard"
         }
       ]
+    },
+    {
+      "id": "component-describe",
+      "tool": "lamp.components.edit",
+      "args": {
+        "id": {
+          "$from": "component-internal",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "component-internal",
+          "pointer": "/revision"
+        },
+        "description": "Synthetic private service"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ],
+      "target": {
+        "kind": "component",
+        "id": {
+          "$from": "component-internal",
+          "pointer": "/id"
+        }
+      }
     },
     {
       "id": "draft",
@@ -486,6 +543,16 @@
         "public": true,
         "risk_class": "external"
       }
+    },
+    {
+      "id": "drafts",
+      "tool": "lamp.incidents.drafts",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
     },
     {
       "id": "read-draft",
