@@ -49,6 +49,11 @@ function perChannel(entries: Iterable<[string, number]>): ChannelCount[] {
   return [...totals].filter(([, count]) => count > 0).map(([channel, count]) => ({ channel, count })).sort((a, b) => a.channel.localeCompare(b.channel));
 }
 
+/** The subscriber groups one notice told, with how many people of each. */
+type Told = Map<AudienceGroup, number>;
+const byChannel = (told: Told) => perChannel([...told].map(([{ channel }, count]) => [channel, count]));
+const without = (told: Told, others: Told): Told => new Map([...told].map(([group, count]) => [group, count - (others.get(group) ?? 0)]));
+
 function beyond(left: ChannelCount[], right: ChannelCount[]): ChannelCount[] {
   return left.map(({ channel, count }) => ({ channel, count: count - (right.find(row => row.channel === channel)?.count ?? 0) })).filter(row => row.count > 0);
 }
@@ -96,10 +101,10 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const { refused: overLimit } = planSubscriberCapacity({ total: 0, email: 0, webhook: 0, slack: 0, teams: 0, sms: 0 }, wanted);
   const placed = new Map<AudienceGroup, number>();
   for (const row of wanted) if (!overLimit.has(row)) placed.set(row.group, (placed.get(row.group) ?? 0) + 1);
-  const weights = new Map<string, number>();
-  for (const [group, count] of placed) {
+  const moved = new Map<string, AudienceGroup>();
+  for (const group of placed.keys()) {
     const id = createUlid();
-    weights.set(id, count);
+    moved.set(id, group);
     await scratch.addSubscriber(id, group, [...new Set((group.follows ?? []).flatMap(name => find(name)?.id ?? []))], before);
   }
   const follows = new Map(audience.map(group => [group, group.follows && new Set(group.follows.map(key))]));
@@ -189,22 +194,30 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   if (end) await runTimers(end);
 
   const deliveries = byOwner((await scratch.deliveries()).filter(({ channel }) => !silent(channel))), onPage = await scratch.publicOwners();
-  const lampSide = (attempt: Attempt, { notice, page, states }: Shown): LampSide => {
-    const sent = (deliveries.get(notice.ownerId) ?? []).filter(row => row.noticeId === notice.id || row.noticeId === null
-      && attempt.shown.reduce((near, other) => Math.abs(Date.parse(other.notice.at) - Date.parse(row.at)) < Math.abs(Date.parse(near.notice.at) - Date.parse(row.at)) ? other : near).notice.id === notice.id);
-    const told = new Map(sent.map(row => [row.subscriberId, row.channel]));
-    return {
-      at: notice.at, status: notice.status, page, messages: sent.reduce((total, row) => total + weights.get(row.subscriberId)!, 0),
-      reached: perChannel([...told].map(([id, channel]) => [channel, weights.get(id)!])),
-      components: known.filter(component => !component.internal && attempt.keys.has(component.id)).map(({ id, name }) => ({ name, state: states.get(id)! })),
-    };
+  const sentFor = (attempt: Attempt, { notice }: Shown) => (deliveries.get(notice.ownerId) ?? []).filter(row => row.noticeId === notice.id || row.noticeId === null
+    && attempt.shown.reduce((near, other) => Math.abs(Date.parse(other.notice.at) - Date.parse(row.at)) < Math.abs(Date.parse(near.notice.at) - Date.parse(row.at)) ? other : near).notice.id === notice.id);
+  const lampTold = (attempt: Attempt, shown: Shown): Told => new Map(sentFor(attempt, shown).map(({ subscriberId }) => [moved.get(subscriberId)!, placed.get(moved.get(subscriberId)!)!]));
+  const lampSide = (attempt: Attempt, shown: Shown): LampSide => ({
+    at: shown.notice.at, status: shown.notice.status, page: shown.page, messages: sentFor(attempt, shown).reduce((total, row) => total + placed.get(moved.get(row.subscriberId)!)!, 0),
+    reached: byChannel(lampTold(attempt, shown)),
+    components: known.filter(component => !component.internal && attempt.keys.has(component.id)).map(({ id, name }) => ({ name, state: shown.states.get(id)! })),
+  });
+  /** The old page tells the followers of the components named up to this update. A component that joins later brings its followers from then on. */
+  const oldTold = ({ event }: Attempt, update: OldUpdate): Told => {
+    const named = new Set([...event.components, ...event.updates.filter(({ at }) => at <= update.at).flatMap(row => row.components ?? [])].map(({ name }) => key(name)));
+    return new Map(audience.filter(group => { const chosen = follows.get(group); return !chosen || [...chosen].some(name => named.has(name)); }).map(group => [group, group.count]));
   };
   const oldSide = (attempt: Attempt, update: OldUpdate): OldSide => ({
     at: update.at, status: update.status, notified: update.notified, estimated: update.notified && !update.reached,
-    reached: !update.notified ? [] : update.reached ? perChannel(update.reached.map(({ channel, count }) => [channel, count]))
-      : perChannel(audience.filter(group => { const chosen = follows.get(group); return !chosen || [...chosen].some(name => attempt.keys.has(name)); }).map(group => [group.channel, group.count])),
+    reached: !update.notified ? [] : update.reached ? perChannel(update.reached.map(({ channel, count }) => [channel, count])) : byChannel(oldTold(attempt, update)),
   });
-  const row = (old: OldSide | null, lamp: LampSide | null): DryRunRow => ({ old, lamp, missed: beyond(old?.reached ?? [], lamp?.reached ?? []), extra: beyond(lamp?.reached ?? [], old?.reached ?? []) });
+  /** The same groups on both sides are compared person by person. Counts alone would let one group hide another. */
+  const row = (attempt: Attempt, update: OldUpdate | null, shown: Shown | null): DryRunRow => {
+    const old = update && oldSide(attempt, update), lamp = shown && lampSide(attempt, shown);
+    if (old && !old.estimated && old.notified) return { old, lamp, missed: beyond(old.reached, lamp?.reached ?? []), extra: beyond(lamp?.reached ?? [], old.reached) };
+    const before: Told = update && old?.notified ? oldTold(attempt, update) : new Map(), after: Told = shown ? lampTold(attempt, shown) : new Map();
+    return { old, lamp, missed: byChannel(without(before, after)), extra: byChannel(without(after, before)) };
+  };
 
   const inPeriod = [...attempts.values()].filter(({ event }) => event.updates.some(({ at }) => at >= period.from && at < period.to));
   const cases = inPeriod.map((attempt): ReplayedCase => {
@@ -214,10 +227,10 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       // Lamp starts, reminds and completes by its own timer, so its notice can come before or after the old one.
       const lamp = attempt.answers.get(update) ?? [...free].find(({ notice }) => notice.status === update.status);
       if (lamp) free.delete(lamp);
-      return row(oldSide(attempt, update), lamp ? lampSide(attempt, lamp) : null);
+      return row(attempt, update, lamp ?? null);
     });
     // After the period the old page may have said the same, so a lone Lamp notice there proves nothing.
-    rows.push(...[...free].filter(({ notice }) => notice.at < period.to).map(shown => row(null, lampSide(attempt, shown))));
+    rows.push(...[...free].filter(({ notice }) => notice.at < period.to).map(shown => row(attempt, null, shown)));
     return {
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
