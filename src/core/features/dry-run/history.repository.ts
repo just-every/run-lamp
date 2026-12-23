@@ -4,7 +4,7 @@ import { byOwner } from "./by-owner";
 import { dryRunLimits, type DryRunInput, type OldEvent } from "./schema";
 
 /** Subscribers who chose the same things, counted. `follows` is null for the whole page. Without `since` and `until` they were there throughout. */
-export interface AudienceGroup { channel: string; count: number; since?: string; until?: string;follows: string[] | null; eventKinds: string; minimumImpact: string | null; webhookFormat: string }
+export interface AudienceGroup { channel: string; count: number; since?: string; until?: string; follows: string[] | null; eventKinds: string; minimumImpact: string | null; webhookFormat: string }
 export interface CopiedTable { name: string; columns: string[]; rows: Array<Array<string | number | null>> }
 export interface LampCopy { schema: string[]; tables: CopiedTable[]; timezone: string }
 

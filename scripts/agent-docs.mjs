@@ -101,6 +101,8 @@ What a history often holds, and how to give it:
 - **An update dated back in time.** Give \`at\` as the moment it was published
   and \`shown_at\` as the earlier time the page put on it. Lamp keeps such an
   update quiet, and every later update of that incident.
+- **A postmortem.** Give it as an update with the status \`Report\` at the time
+  it was published. \`notified\` says whether subscribers were told of it.
 - **A long message.** Give its length as \`characters\`, never the text. Lamp
   refuses what its fields cannot hold, and nobody can tell what a person would
   have cut.

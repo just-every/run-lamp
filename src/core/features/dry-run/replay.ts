@@ -11,6 +11,7 @@ import { createIncidentRepository, createIncidentsService } from "../incidents";
 import { TEMPLATE_WORDING_FIELDS } from "../incidents/template-fields";
 import { createResponderRepository } from "../intake/responder-repository";
 import { createMaintenanceRepository, createMaintenanceService } from "../maintenance";
+import { createReportRepository, createReportsService } from "../reports";
 import { createSmsRepository } from "../sms/repository";
 import { createSocialRepository } from "../social/repository";
 import { planSubscriberCapacity, type SubscriberChannel } from "../subscribers/limits";
@@ -102,6 +103,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     () => Promise.reject(new Error("A dry run renders no email.")),
     { forMaintenanceNotice: statements.forMaintenanceNotice, reminderChannelConfigured: channel => !silent(channel) },
     extensions.maintenanceRemindersPolicy, nothing, undefined, nothing, clock);
+  const reports = createReportsService(createReportRepository(db), extensions.postmortemDuePolicy, statements, null, null, clock);
   const { author, reviewer } = await scratch.addOperators(before);
 
   const known = await components.list();
@@ -128,16 +130,18 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     return [event, { event, claims, keys, id: null, published: 0, shown: [], answers: new Map(), refused: null }];
   }));
 
-  const seen = { incidents: 0, maintenance: 0 };
+  const seen = { incidents: 0, maintenance: 0, reports: new Set<string>() }, reported = timeline.some(({ update }) => update.status === "Report");
   const collect = async () => {
     const updates = await scratch.incidentUpdatesAfter(seen.incidents), notices = await scratch.maintenanceNoticesAfter(seen.maintenance);
-    if (!updates.length && !notices.length) return;
+    const published = reported ? (await scratch.publishedReports()).filter(({ id }) => !seen.reports.has(id)) : [];
+    if (!updates.length && !notices.length && !published.length) return;
+    for (const { id } of published) seen.reports.add(id);
     seen.incidents = updates.at(-1)?.position ?? seen.incidents;
     seen.maintenance = notices.at(-1)?.position ?? seen.maintenance;
     const current = await components.list(), visible = current.filter(component => !component.internal);
     const page = extensions.publicSnapshotPolicies.pageStatusRollup(visible.map(component => component.publicState));
     const states = new Map(visible.map(component => [component.id, component.publicState]));
-    for (const notice of [...updates, ...notices]) [...attempts.values()].find(attempt => attempt.id === notice.ownerId)!.shown.push({ notice, page, states });
+    for (const notice of [...updates, ...notices, ...published])[...attempts.values()].find(attempt => attempt.id === notice.ownerId)!.shown.push({ notice, page, states });
   };
   let lastTimer = before;
   const runTimers = async (until: string) => {
@@ -153,7 +157,14 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     lastTimer = until;
   };
 
+  const publishReport = async ({ id, event }: Attempt, update: OldUpdate) => {
+    if (id === null) throw new Error("A report follows an incident that Lamp has shown.");
+    if ((await incidents.get(id))!.lifecycle !== "Resolved") throw new Error("Lamp publishes a report only after the incident is resolved.");
+    await reports.save(id, { summary: event.title, timeline: event.title, cause: event.title, remediation: event.title }, author);
+    await reports.publish(id, author, update.notified ? ["email", "webhook", "sms"] : []);
+  };
   const publishIncident = async (attempt: Attempt, update: OldUpdate) => {
+    if (update.status === "Report") return publishReport(attempt, update);
     const { event, claims } = attempt, lifecycle = update.status as IncidentLifecycle;
     const wording = {
       lifecycle, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, TEMPLATE_WORDING_FIELDS.affectedAudience.max), customerImpact: event.title, whatStillWorks: "", details: "",
@@ -255,7 +266,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       datedBack: updates.some(update => update.shown_at && update.shown_at < update.at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
       movedAt: moves.at(-1), windowLost: updates.some(update => update.status === "Rescheduled" && !update.starts_at),
-      tooLong: updates.filter(({ characters }) => characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
+      tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
         const component = find(name);

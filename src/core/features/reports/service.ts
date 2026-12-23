@@ -32,7 +32,7 @@ function assertReport(input: ReportInput, complete = false) {
   }
 }
 
-export function createReportsService(repository: ReportRepository, duePolicy: PostmortemDuePolicy = defaultPostmortemDuePolicy, notificationStatements: ReportsNotificationStatements | null = null, briefs: BriefService | null = null, remind: ((input: { incidentId: string; reference: string; title: string; week: number }) => Promise<void>) | null = null): ReportsService {
+export function createReportsService(repository: ReportRepository, duePolicy: PostmortemDuePolicy = defaultPostmortemDuePolicy, notificationStatements: ReportsNotificationStatements | null = null, briefs: BriefService | null = null, remind: ((input: { incidentId: string; reference: string; title: string; week: number }) => Promise<void>) | null = null, clock: () => string = nowIso): ReportsService {
   return {
     async draft(incidentId, operatorId) {
       if (!briefs) throw new Error("Post-incident report drafting requires incident brief wiring.");
@@ -69,7 +69,7 @@ export function createReportsService(repository: ReportRepository, duePolicy: Po
       assertReport(input);
       const existing = await repository.find(incidentId);
       if (existing?.publishedAt) throw new Error("A published report is immutable.");
-      const timestamp = nowIso();
+      const timestamp = clock();
       const report: IncidentReportRow = { id: existing?.id ?? createUlid(), incidentId, ...input, publishedAt: null, authorOperatorId: operatorId, createdAt: existing?.createdAt ?? timestamp, updatedAt: timestamp };
       await repository.upsert(report);
       return (await repository.find(incidentId))!;
@@ -82,7 +82,7 @@ export function createReportsService(repository: ReportRepository, duePolicy: Po
       }
       assertReport(report, true);
       if (!notificationStatements) throw new Error("Post-incident report publication requires notification transaction wiring.");
-      const timestamp = nowIso();
+      const timestamp = clock();
       const notifications = await repository.isPublicIncident(incidentId)
         ? await notificationStatements.forIncidentReport({ eventId: report.id, incidentId, componentIds: await repository.listComponentIds(incidentId), channels, queuedAt: timestamp })
         : [];

@@ -65,6 +65,10 @@ export function createScratchRepository(db: D1Database) {
       return (await db.prepare(`SELECT rowid AS position, id, maintenance_id AS ownerId, upper(substr(kind,1,1)) || substr(kind,2) AS status, published_at AS at
         FROM maintenance_notices WHERE rowid > ? ORDER BY rowid`).bind(position).all<ReplayedNotice>()).results;
     },
+    async publishedReports() {
+      return (await db.prepare("SELECT rowid AS position, id, incident_id AS ownerId, 'Report' AS status, published_at AS at FROM incident_reports WHERE published_at IS NOT NULL ORDER BY rowid")
+        .all<ReplayedNotice>()).results;
+    },
     /** The incidents and windows the live public page would list. */
     async publicOwners() {
       const { results } = await db.prepare(`SELECT i.id FROM incidents i WHERE ${publicIncident} UNION ALL SELECT m.id FROM maintenance m WHERE ${publicMaintenance}`).all<{ id: string }>();
@@ -76,8 +80,10 @@ export function createScratchRepository(db: D1Database) {
       const captured = await db.batch<ReplayedDelivery>([
         `SELECT COALESCE(u.incident_id, d.maintenance_id) AS ownerId, COALESCE(d.incident_update_id, d.notification_event_id) AS noticeId, d.queued_at AS at, d.subscriber_id AS subscriberId, d.channel
           FROM notification_deliveries d LEFT JOIN incident_updates u ON u.id = d.incident_update_id`,
-        `SELECT COALESCE(u.incident_id, s.maintenance_id) AS ownerId, s.event_id AS noticeId, s.queued_at AS at, s.subscriber_id AS subscriberId, 'sms' AS channel
-          FROM sms_deliveries s LEFT JOIN incident_updates u ON u.id = s.incident_update_id WHERE s.outcome <> 'suppressed'`,
+        `SELECT COALESCE(u.incident_id, r.incident_id, s.maintenance_id) AS ownerId, s.event_id AS noticeId, s.queued_at AS at, s.subscriber_id AS subscriberId, 'sms' AS channel
+          FROM sms_deliveries s LEFT JOIN incident_updates u ON u.id = s.incident_update_id LEFT JOIN incident_reports r ON r.id = s.incident_report_id WHERE s.outcome <> 'suppressed'`,
+        `SELECT r.incident_id AS ownerId, r.id AS noticeId, d.queued_at AS at, d.subscriber_id AS subscriberId, d.channel
+          FROM report_notification_deliveries d JOIN incident_reports r ON r.id = d.incident_report_id`,
         `SELECT u.incident_id AS ownerId, p.incident_update_id AS noticeId, p.queued_at AS at, p.destination_id AS subscriberId, c.kind AS channel
           FROM subscriber_channel_posts p JOIN incident_updates u ON u.id = p.incident_update_id JOIN subscriber_chat_destinations c ON c.subscriber_id = p.destination_id`,
         `SELECT n.maintenance_id AS ownerId, x.event_id AS noticeId, x.queued_at AS at, x.subscriber_id AS subscriberId, ${chatKind} AS channel

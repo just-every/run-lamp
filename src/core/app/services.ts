@@ -29,7 +29,7 @@ import type { BlobStore } from "../platform/blobs/store";
 import { createComponentRepository, createComponentsService } from "../features/components";
 import { createCatalogueRepository } from "../features/components/catalogue.repository";
 import { createCatalogueService } from "../features/components/catalogue-service";
-import { createDeliveriesService, createDeliveryRepository, notificationPublicationStatements } from "../features/deliveries";
+import { createDeliveriesService, createDeliveryRepository } from "../features/deliveries";
 import { noticeStatements } from "./notice-statements";
 import { createIncidentRepository, createIncidentsService, createUpdateReminders } from "../features/incidents";
 import { authOrigin, deployProviders } from "../platform/auth/config";
@@ -243,12 +243,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   });
   const availabilityReports = createAvailabilityReportService(createAvailabilityReportRepository(bindings.DB), extensions.publicSnapshotPolicies);
   const communicationPerformance = createCommunicationPerformanceService(createCommunicationPerformanceRepository(bindings.DB), extensions.postmortemDuePolicy);
-  const reports = createReportsService(createReportRepository(bindings.DB), extensions.postmortemDuePolicy, {
-    forIncidentReport: async (input) => [
-      ...notificationPublicationStatements(bindings.DB, { eventId: input.eventId, eventType: "incident-report", incidentReportId: input.eventId, componentIds: input.componentIds, channels: input.channels.filter((channel):channel is "email"|"webhook"=>channel!=="sms"), followChannels: [...allowedIncidentChannels], queuedAt: input.queuedAt }),
-      ...sms.publicationStatements({eventId:input.eventId,kind:"incident-report",incidentReportId:input.eventId,componentIds:input.componentIds,queuedAt:input.queuedAt,ordinaryEnabled:input.channels.includes("sms")}),
-    ],
-  }, briefs, async ({ incidentId, reference, title, week }) => deliveries.queueOperatorAlert({
+  const reports = createReportsService(createReportRepository(bindings.DB), extensions.postmortemDuePolicy, statements, briefs, async ({ incidentId, reference, title, week }) => deliveries.queueOperatorAlert({
     eventId: `report-reminder/${incidentId}/${week}`,
     recipients: await createCommunicationOwnerRepository(bindings.DB).recipients(incidentId),
     title: `Lamp report follow-up: ${reference}`,

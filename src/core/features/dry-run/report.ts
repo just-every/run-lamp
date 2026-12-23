@@ -50,6 +50,8 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
     worse.push(`${most.lamp!.status}: the old page told more people, ${list(most.missed)}.${without.length ? ` Lamp has no ${named(without)} channel.` : ""}`);
+    const post = lost.find(row => row.lamp!.status === "Report")?.missed.filter(({ channel }) => channel === "slack" || channel === "teams") ?? [];
+    if (post.length) worse.push(`Lamp sends a report by email, webhook and SMS, not to ${named(post.map(({ channel }) => channelNames[channel]))}.`);
     if (item.datedBack && lost.some(row => !row.lamp!.reached.length)) worse.push(`Lamp tells nobody about an update that is dated back, nor about any later update of that incident. Here nobody would have heard: ${lost.filter(row => !row.lamp!.reached.length).map(row => row.lamp!.status).join(", ")}.`);
   }
   const widerWhere = (notified: boolean) => item.rows.filter(row => row.old?.notified === notified && row.extra.length)
