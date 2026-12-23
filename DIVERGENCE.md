@@ -2516,7 +2516,7 @@ without a migration. The key row stays first and carries the choice as well, so 
 release that is put back reads the same on or off. `modules/agent-door/import-switch.ts` is Lamp's
 own file until the recorded Base copy brings one. A person's own Move in is outside this switch.
 
-## A deploy leaves an installed Lamp's addresses alone (DEPLOY-001)
+## A deploy leaves an installed Lamp's addresses alone
 
 Lamp used to write its routes on every standard deploy. Where the key could not read the zone's DNS, it asked for a
 custom domain, and Wrangler, with nobody there to confirm, takes over the DNS record of that name. A status address that
