@@ -1,5 +1,16 @@
 # DIVERGENCE.md
 
+## A renewal of a policy an older version stored is taken — 2026-12-23 17:42:45 UTC
+
+Up to v1.11.116 the agent door kept, beside the signed policy, the time its sequence was
+first adopted. The shared door compares the whole stored policy with a renewal and did not
+know that field, so after an update every renewal of the same sequence was refused, and
+fifteen minutes later every agent.
+
+`modules/agent-door/policy-head.ts` leaves the field out of that comparison and out of the
+digest an owner reads. Any other difference within one sequence is refused as before. The next
+renewal writes the row anew without the field, so nothing has to be migrated.
+
 ## The list for the way back says what somebody chose — 2026-12-23 09:56:30 UTC
 
 An owner who goes back copies whoever is subscribed only in Lamp to the old service by

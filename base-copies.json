@@ -783,7 +783,8 @@
       "adapted": {
         "modules/agent-door/import-switch.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
         "modules/agent-door/operator-people.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
-        "modules/agent-door/types.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+        "modules/agent-door/types.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "modules/agent-door/policy-head.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
       },
       "acknowledged": {
         "modules/agent-door/import-switch.ts": {
@@ -796,6 +797,10 @@
         },
         "modules/agent-door/types.ts": {
           "sha256": "0705e64d371efcfbec0d50e2bc65239b27088fa132c7183d89779779eb79c8ff",
+          "mode": "100644"
+        },
+        "modules/agent-door/policy-head.ts": {
+          "sha256": "a7b90f32242fc832eb087ef6b38428d0d0ee0d680902acda76c21376b10bbf42",
           "mode": "100644"
         }
       }

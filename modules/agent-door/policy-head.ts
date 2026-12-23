@@ -8,8 +8,9 @@ export type PolicyHead = Pick<PolicyState, 'document' | 'paused' | 'revision'> &
   v: number; iss: string; aud: string; sub: string; business: string; catalogue: string
   seq: number; iat: number; exp: number; revoked?: PolicyState['revoked']; revision_signature: string | null
 }
-// Receiver metadata is never accepted on the wire. Legacy rows have only claims.
-type Stored = PolicyHead & { receipt_sha256?: string }
+// Receiver metadata is never accepted on the wire. Legacy rows have only claims
+// or, from a door before this one, the time a sequence was first adopted.
+type Stored = PolicyHead & { receipt_sha256?: string; adopted_at?: number }
 
 async function sha256(text: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -19,7 +20,7 @@ const binding = (h: PolicyHead) => [h.iss, h.aud, h.sub, h.business]
 // A tool can move to its own domain. adoptPolicy() has matched the incoming
 // audience to this tool's address, so order and identity decide here.
 const installation = (h: PolicyHead) => canonical([h.iss, h.sub, h.business])
-const authority = ({ iat, exp, aud, receipt_sha256, ...claims }: Stored) => canonical(claims)
+const authority = ({ iat, exp, aud, receipt_sha256, adopted_at, ...claims }: Stored) => canonical(claims)
 function follows(previous: Stored, next: PolicyHead) {
   if (next.seq < previous.seq || installation(previous) !== installation(next)) return false
   if (next.seq === previous.seq) return next.iat > previous.iat && authority(previous) === authority(next)
@@ -82,7 +83,7 @@ export async function ownerHead(rt: Runtime, request: Request) {
     (request.headers.has('origin') && request.headers.get('origin') !== rt.options.origin)) return error('origin_refused', 403)
   const raw = await read(rt.options.db)
   if (raw === null) return json({ head: null })
-  const { receipt_sha256, ...h }: Stored = JSON.parse(raw)
+  const { receipt_sha256, adopted_at, ...h }: Stored = JSON.parse(raw)
   const fingerprints = (kind: 'agents' | 'consents') =>
     Promise.all((h.revoked?.[kind] ?? []).map(id => sha256(canonical([...binding(h), kind, id]))))
   return json({ head: {
