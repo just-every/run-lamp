@@ -144,6 +144,8 @@ async function dueUpdate({ j, call, run, component_id }) {
   const { updates, resolved_at, reference } = await run('incidents.inspect', { id });
   assert.equal(updates.at(-1).corrects_update_id, wrong);
   assert.equal(resolved_at, resolvedAt, 'a correction does not lengthen the incident');
+  live = await run('incidents.resolve', page(await run('incidents.draft', write({ id, revision: live.revision, body: 'Late orders were sent on. Nothing was lost.', lifecycle: 'Resolved' }))));
+  assert.equal((await run('incidents.inspect', { id })).resolved_at, resolvedAt, 'news after the end does not lengthen the incident');
   await eventually(() => j.publicText('/incidents/' + reference), html => html.includes(`data-corrects-update-id="${wrong}"`), 'the page marks the wrong notice');
   const { uptime, downtime_minutes, states } = await run('components.uptime', { window: { component_id, from, to: new Date().toISOString() } });
   assert.deepEqual(states.map(row => [row.state, row.cause.id, row.to, row.counted_minutes]), [[down.state, id, resolvedAt, downtime_minutes]]);

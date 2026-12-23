@@ -86,12 +86,12 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
       relationship = ?, published_at = CASE WHEN published_at IS NULL OR published_at > ? THEN ? ELSE published_at END, updated_at = ? WHERE id = ?`)
       .bind(component.relationship,input.publishedAt,input.publishedAt,input.updatedAt,component.id),
   );
-  // A correction published after the end changes the record's words, not when the incident ended.
+  // A correction or a further Resolved update published after the end adds words; the incident still ended when it was resolved.
   statements.push(binding.prepare(`UPDATE incidents SET
     lifecycle = (SELECT lifecycle FROM incident_updates WHERE incident_id = ? ORDER BY published_at DESC,created_at DESC,id DESC LIMIT 1),
     resolved_at = (SELECT CASE WHEN lifecycle = 'Resolved' THEN CASE WHEN ? AND incidents.lifecycle = 'Resolved' AND incidents.resolved_at IS NOT NULL THEN incidents.resolved_at ELSE published_at END ELSE NULL END FROM incident_updates WHERE incident_id = ? ORDER BY published_at DESC,created_at DESC,id DESC LIMIT 1),
     peak_impact = (SELECT value FROM json_each(?) WHERE value = incidents.peak_impact OR value = ? ORDER BY key LIMIT 1), opened_at = ?, updated_at = ? WHERE id = ?`)
-    .bind(input.incidentId,Number(input.correctsUpdateId !== null),input.incidentId,JSON.stringify(COMPONENT_STATE_SEVERITY),input.peakImpact,input.openedAt,input.updatedAt,input.incidentId));
+    .bind(input.incidentId,Number(input.correctsUpdateId !== null || !input.isRetroactive),input.incidentId,JSON.stringify(COMPONENT_STATE_SEVERITY),input.peakImpact,input.openedAt,input.updatedAt,input.incidentId));
   if (!input.isRetroactive && !input.publicHidden) {
     for (const component of input.components) if (component.componentId) {
       const historyId = createUlid();
