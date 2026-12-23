@@ -51,7 +51,7 @@ export function registerIncidentRoutes(app: Hono<AppEnv>, service: IncidentsServ
   app.get("/api/app/incident-templates", async (context) => context.json({ templates: await service.listTemplates() }));
   app.post("/api/app/incident-templates", async (context) => {
     const input = templateSchema.safeParse(await context.req.json().catch(() => null));
-    if (!input.success) return context.json({ error: "A complete template and at least one affected component are required." }, 400);
+    if (!input.success) return context.json({ error: input.error.issues.every(issue => issue.path[0] === "nextUpdateOffsetMinutes") ? "Set the time of the next update first: a template needs one." : "A complete template and at least one affected component are required." }, 400);
     try { return context.json({ template: await service.saveTemplate(input.data, context.get("operator").id) }, 201); }
     catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Template could not be saved." }, 409); }
   });
