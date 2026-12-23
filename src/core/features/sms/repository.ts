@@ -139,6 +139,9 @@ export function createSmsRepository(db:D1Database) {
     async suppress(id: string, now: string) {
       await db.prepare("UPDATE sms_deliveries SET outcome='suppressed',outcome_at=? WHERE id=? AND outcome='sending'").bind(now,id).run();
     },
+    /** One statement for the whole backlog, so old rows cannot hold a run's hundred places before fresh ones. */
+    async suppressStale(queuedBy:string,now:string) { await db.prepare("UPDATE sms_deliveries SET outcome='suppressed',outcome_at=? WHERE outcome='queued' AND queued_at<=?").bind(now,queuedBy).run(); },
+    async requeue(id:string) { await db.prepare("UPDATE sms_deliveries SET outcome='queued',outcome_at=NULL WHERE id=? AND outcome='sending'").bind(id).run(); },
     async accepted(id:string,sid:string,now:string) { await db.prepare("UPDATE sms_deliveries SET outcome='sent',provider_message_id=?,outcome_at=? WHERE id=? AND outcome='sending'").bind(sid,now,id).run(); },
     async failed(id:string,now:string) { await db.prepare("UPDATE sms_deliveries SET outcome='failed',outcome_at=? WHERE id=? AND outcome='sending'").bind(now,id).run(); },
     async status(sid:string,status:string,now:string) {

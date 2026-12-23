@@ -7,7 +7,8 @@ import { defaultPreferences,type SubscriberPreferences } from "../subscribers/pr
 import { createSmsRepository } from "./repository";
 import { validateSmsPhone } from "./phone";
 import { assertSmsWithinTwoSegments, renderSmsMessage } from "./message";
-import { sendTwilio,twilioConfigured,type TwilioConfig } from "./twilio";
+import { SmsProviderBusy,sendTwilio,twilioConfigured,type TwilioConfig } from "./twilio";
+import { SMS_MAX_AGE_MS } from "./freshness";
 import { createPublicWriteRateLimiter } from "../../platform/security/rate-limiter";
 
 /** A HELP reply is a paid text an inbound message can trigger: a few per number and a ceiling per installation each day. */
@@ -132,6 +133,8 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
     },
     async dispatchPending() {
       if(!configured())return;
+      const now=Date.now();
+      await repository.suppressStale(new Date(now-SMS_MAX_AGE_MS).toISOString(),new Date(now).toISOString());
       const pending=await repository.deliveries(undefined,100,true);
       if(!pending.length)return;
       const origin=await options.publicOrigin(),pageName=await options.pageName();
@@ -147,7 +150,11 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
           }
           const sid=await send(delivery.destination,renderSmsMessage(text,link),new URL('/api/public/sms/status',origin).href);
           await repository.accepted(delivery.id,sid,nowIso());
-        } catch(cause) { await repository.failed(delivery.id,nowIso()); throw cause; }
+        } catch(cause) {
+          if(cause instanceof SmsProviderBusy)await repository.requeue(delivery.id);
+          else await repository.failed(delivery.id,nowIso());
+          throw cause;
+        }
       }
     },
     async status(params:URLSearchParams) {

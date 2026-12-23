@@ -85,6 +85,13 @@ callback when sending. Both routes verify Twilio's signature with the auth token
 A configured status does not prove registration, carrier delivery or consent;
 subscribers still complete the existing SMS opt-in.
 
+Lamp sends a text within an hour or not at all. When Twilio is briefly too busy
+or unavailable (HTTP 429 or 503), the text waits and the next run tries again.
+Texts that have waited an hour, for example from before you connected Twilio,
+are not sent. **Subscribers → Delivery log** shows them as **Suppressed** with
+the reason. A text that failed in any other way is not repeated, because the
+subscriber may already have received it.
+
 ## Before you launch
 
 A new Lamp page accepts subscriptions from the moment it is reachable. If the page

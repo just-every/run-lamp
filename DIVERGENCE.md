@@ -21,6 +21,14 @@ A maintenance text read the same whether the work was scheduled, rescheduled,
 started, completed or cancelled. Under MAINT-009 it now says which directly
 after the page name, in the words the page and the email already use.
 
+Connecting Twilio sent every text that had been waiting, some weeks old, and a
+short provider outage lost fresh ones. NOTIFY-014 now ends a text after one
+hour, the age at which email and webhook retries already stop: a status from
+an hour ago is on the page, and a late text reads as a new problem. Until then
+a text the provider explicitly could not take (HTTP 429 or 503) stays queued.
+After any other failure Twilio may already have sent it, so Lamp does not
+repeat it.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

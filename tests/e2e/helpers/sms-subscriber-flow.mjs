@@ -19,7 +19,7 @@ export const smsBindings = {
 
 /** The fake handles only Twilio's documented HTTP edge. Application consent,
  * callbacks, token management and publication all use the real Worker doors. */
-export function smsProviderEdge(messages) {
+export function smsProviderEdge(messages, provider = {}) {
   return async request => {
     const url = new URL(request.url);
     if (url.origin !== 'https://api.twilio.com') return undefined;
@@ -30,6 +30,7 @@ export function smsProviderEdge(messages) {
     assert.equal(fields.From, smsBindings.TWILIO_FROM_NUMBER);
     assert.ok(fields.To && fields.Body);
     assert.deepEqual(Object.keys(fields).filter(key => /shorten|track/i.test(key)), [], 'Twilio receives no shortening or tracking option');
+    if (provider.refusal) { provider.refused += 1; return new Response(null, { status: provider.refusal }); }
     const sid = `synthetic-lamp-${messages.length + 3}`;
     messages.push({ ...fields, sid });
     return Response.json({ sid, status: 'queued' }, { status: 201 });
@@ -42,8 +43,8 @@ export function smsSignature(url, fields) {
 }
 
 export async function smsSubscriberFlow() {
-  const messages = [];
-  const fixture = await openSubscriberManagementFixture({ extraBindings: smsBindings, providerEdge: smsProviderEdge(messages) });
+  const messages = [], provider = { refusal: null, refused: 0 };
+  const fixture = await openSubscriberManagementFixture({ extraBindings: smsBindings, providerEdge: smsProviderEdge(messages, provider) });
   const { api, post, raw, db } = fixture;
   let inboundSequence = 0;
   const messagesFor = phone => messages.filter(message => message.To === phone);
@@ -301,6 +302,6 @@ export async function smsSubscriberFlow() {
     const erased = await fixture.databaseState();
     for (const [table, data] of erased) assert.ok(!data.includes(phone), `subscriber erasure removes the number from ${table}`);
     await incidentFollowSmsFlow({ fixture, publish, inbound, flush, messagesFor, component, pageOrigin });
-    await smsDeliveryReceiptsFlow({ ...fixture, flush, messages, pageOrigin });
+    await smsDeliveryReceiptsFlow({ ...fixture, flush, messages, provider, pageOrigin });
   } finally { await fixture.close(); }
 }

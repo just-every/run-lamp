@@ -2078,6 +2078,8 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. Every eligible message is provider-accepted within the displayed registered-throughput bound: subscriber count divided by campaign messages per second, plus 60 seconds; NOTIFY-018 reports missed bounds.
 4. Through Twilio test credentials, a three-recipient publish records three delivered receipts; an unsigned callback is refused.
 5. Both providers receive SUB-021's exact rendered text without shortening, click tracking or Lamp redirect; the three-recipient provider requests keep the cited secure-web URL intact.
+6. A text the provider answers with HTTP 429 or 503 waits for the next run; any other failed send is recorded as failed and never repeated.
+7. A text that has waited one hour, also because no provider was connected, is never sent; the delivery log shows it suppressed with that reason.
 
 #### NOTIFY-021 — SMS cost and spend controls
 

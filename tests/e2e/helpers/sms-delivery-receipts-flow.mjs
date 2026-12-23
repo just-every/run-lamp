@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { smsBindings, smsSignature } from './sms-subscriber-flow.mjs';
+import { smsWaitingFlow } from './sms-waiting-flow.mjs';
 import { subscriberCsvRows } from './subscriber-management-fixture.mjs';
 
 /** Public publish/callback/log doors; only the Twilio HTTP edge is replaced. */
-export async function smsDeliveryReceiptsFlow({ api, post, raw, request = raw, db, databaseState, flush, messages, pageOrigin }) {
+export async function smsDeliveryReceiptsFlow({ api, post, raw, request = raw, db, runtime, databaseState, flush, messages, provider, pageOrigin }) {
   const created = await post('/api/app/components', { groupId: null, name: 'synthetic-lamp-501', description: '', internal: false, displayOrder: 0, note: '' });
   assert.equal(created.status, 201, created.text);
   const phones = ['+12025550171', '+12025550172', '+12025550173'];
@@ -104,6 +105,8 @@ export async function smsDeliveryReceiptsFlow({ api, post, raw, request = raw, d
     assert.equal(records.length, 1, `${row.providerOutcome} text exports once`);
     for (const key of ['channel', 'outcome', 'incidentUpdateId', 'outcomeAt', 'providerOutcome']) assert.equal(records[0][key], row[key], `${row.providerOutcome} export ${key}`);
   }
+
+  await smsWaitingFlow({ api, post, runtime, db, flush, messages, provider, incident, phones });
 
   const [erasedPhone] = phones;
   const deliveredRow = delivered.find(row => row.destination === erasedPhone);

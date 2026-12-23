@@ -15,6 +15,9 @@ export async function verifyTwilioSignature(secret: string | undefined, url: str
   for (let i=0; i<expected.length; i++) different |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
   return different === 0;
 }
+/** The provider said it did not take this request, so sending it again cannot reach the reader twice.
+ * Any other failure leaves that open and is never retried. */
+export class SmsProviderBusy extends Error {}
 export async function sendTwilio(config: TwilioConfig, input: {to:string;body:string;statusCallback?:string}) {
   if (!twilioConfigured(config)) throw new Error("SMS sending is not configured.");
   const form = new URLSearchParams({To:input.to, Body:input.body});
@@ -24,6 +27,7 @@ export async function sendTwilio(config: TwilioConfig, input: {to:string;body:st
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(config.accountSid!)}/Messages.json`, {
     method:"POST", redirect:"manual", headers:{"Content-Type":"application/x-www-form-urlencoded",Authorization:`Basic ${btoa(`${config.accountSid}:${config.authToken}`)}`}, body:form.toString(),
   });
+  if (response.status === 429 || response.status === 503) throw new SmsProviderBusy(`Twilio could not take the SMS yet (HTTP ${response.status}).`);
   if (!response.ok) throw new Error(`Twilio refused the SMS (HTTP ${response.status}).`);
   const result = await response.json() as {sid?:unknown};
   if (typeof result.sid !== "string" || !result.sid) throw new Error("Twilio did not return a message receipt.");

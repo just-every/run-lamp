@@ -1,4 +1,5 @@
 import { RETRY_DELAYS_MS } from "./retry-policy";
+import { staleSmsReasonSql } from "../sms/freshness";
 import { incidentResolutionAcceptanceStatements, incidentResolutionReceiptStatements } from "../subscribers/incident-lifecycle.repository";
 import { incidentDispatchAllowedSql, incidentFinalDeliverySql } from "./subscriber-eligibility";
 import type { ComponentState } from "../../shared/domain";
@@ -229,7 +230,7 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
           d.queued_at AS createdAt,COALESCE(d.outcome_at,d.queued_at) AS updatedAt,s.destination,s.state AS subscriberState,
           NULL AS providerAcceptedAt,
           CASE WHEN d.provider_message_id IS NOT NULL THEN 'twilio' ELSE NULL END AS acceptingProvider,
-          NULL AS latestError,NULL AS localCaptureId,NULL AS localCapturedAt,
+          ${staleSmsReasonSql("d")} AS latestError,NULL AS localCaptureId,NULL AS localCapturedAt,
           m.reference AS maintenanceReference,m.title AS maintenanceTitle,n.kind AS maintenanceNoticeKind,
           i.reference AS incidentReference,i.title AS incidentTitle,u.lifecycle AS incidentLifecycle
         FROM sms_deliveries d JOIN subscriber_directory s ON s.id=d.subscriber_id
