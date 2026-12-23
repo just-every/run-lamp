@@ -47,6 +47,8 @@ export interface Replay {
   disconnected: ChannelCount[];
   /** Subscribers who chose only components Lamp lacks or hides. They move, and never hear anything. */
   unshown: number;
+  /** Updates whose history does not say whether anyone was told. */
+  assumed: number;
 }
 
 interface Shown { notice: ReplayedNotice; page: ComponentState; states: Map<string, ComponentState> }
@@ -58,6 +60,8 @@ interface Attempt {
 /** An incident has a field for the impact and one for details. Maintenance has the impact only. */
 const { customerImpact, details } = TEMPLATE_WORDING_FIELDS;
 const wordingLimit: Record<OldEvent["kind"], number> = { incident: customerImpact.max + details.max, maintenance: customerImpact.max };
+/** A history that does not say counts as told, and the answer says how often that was assumed. */
+const wasTold = ({ notified }: OldUpdate) => notified ?? true;
 const hour = 3_600_000;
 const nothing = async () => {};
 
@@ -88,7 +92,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   openScratch(storage, copy);
   const db = scratchDatabase(storage), scratch = createScratchRepository(db);
   const timeline = events.flatMap(event => event.updates.map(update => ({ event, update }))).sort((a, b) => a.update.at.localeCompare(b.update.at));
-  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, disconnected: [], unshown: 0 };
+  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, disconnected: [], unshown: 0, assumed: 0 };
   const silent = (channel: string) => disconnected.some(name => name === channel);
 
   // Each reading moves on, as it does live, so two writes never share an instant.
@@ -166,7 +170,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     if (id === null) throw new Error("A report follows an incident that Lamp has shown.");
     if ((await incidents.get(id))!.lifecycle !== "Resolved") throw new Error("Lamp publishes a report only after the incident is resolved.");
     await reports.save(id, { summary: event.title, timeline: event.title, cause: event.title, remediation: event.title }, author);
-    await reports.publish(id, author, update.notified ? ["email", "webhook", "sms"] : []);
+    await reports.publish(id, author, wasTold(update) ? ["email", "webhook", "sms"] : []);
   };
   const publishIncident = async (attempt: Attempt, update: OldUpdate) => {
     if (update.status === "Report") return publishReport(attempt, update);
@@ -186,7 +190,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     }
     const expectedVersion = `${draft.id}:${attempt.published}`;
     await incidents.review(attempt.id, reviewer, expectedVersion);
-    await incidents.publish(attempt.id, author, { channels: update.notified ? ["email", "webhook", "chat", "sms"] : [], expectedVersion, publishedAt: update.shown_at });
+    await incidents.publish(attempt.id, author, { channels: wasTold(update) ? ["email", "webhook", "chat", "sms"] : [], expectedVersion, publishedAt: update.shown_at });
     attempt.published += 1;
   };
   const publishMaintenance = async (attempt: Attempt, update: OldUpdate) => {
@@ -240,8 +244,8 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     return new Map(audience.filter(group => { const chosen = follows.get(group); return present(group, update.at) && (!chosen || [...chosen].some(name => named.has(name))); }).map(group => [group, group.count]));
   };
   const oldSide = (attempt: Attempt, update: OldUpdate): OldSide => ({
-    at: update.at, status: update.status, notified: update.notified, estimated: update.notified && !update.reached,
-    reached: !update.notified ? [] : update.reached ? perChannel(update.reached.map(({ channel, count }) => [channel, count])) : byChannel(oldTold(attempt, update)),
+    at: update.at, status: update.status, notified: wasTold(update), estimated: wasTold(update) && !update.reached,
+    reached: !wasTold(update) ? [] : update.reached ? perChannel(update.reached.map(({ channel, count }) => [channel, count])) : byChannel(oldTold(attempt, update)),
   });
   /** The same groups on both sides are compared person by person. Counts alone would let one group hide another. */
   const row = (attempt: Attempt, update: OldUpdate | null, shown: Shown | null): DryRunRow => {
@@ -297,7 +301,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   const staying = [...placed].filter(([group]) => present(group, period.to)), connected = staying.filter(([group]) => !silent(group.channel)), sum =(rows: Array<[AudienceGroup, number]>) => rows.reduce((total, [, count]) => total + count, 0);
   const unshown = sum(connected.filter(([{ follows }]) => follows && !follows.some(name => find(name)?.internal === false)));
   return {
-    unshown,
+    unshown, assumed: inPeriod.flatMap(({ event }) => event.updates).filter(({ notified, reached }) => notified === undefined && !reached).length,
     cases, outside: events.length - cases.length, estimated: cases.some(item => item.rows.some(({ old }) => old?.estimated)),
     oldAudience: audience.filter(group => present(group, period.to)).reduce((total, group) => total + group.count, 0), lampAudience: sum(connected) - unshown,
     disconnected: perChannel(staying.filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),
