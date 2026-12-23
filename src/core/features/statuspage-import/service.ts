@@ -24,6 +24,7 @@ import type { Accounting, Snapshot } from "./rows";
 import { assertSorryLineage, assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
 import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
 import type { SavedFile, SourceSubscriber } from "./source";
+import { withInstatusAddresses } from "./instatus/api";
 import { statuspageSubscriberAddress } from "./statuspage-subscribers";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
 import { attributedStatuspageTargets } from "./targets";
@@ -355,7 +356,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         return options.capturePublicFeeds(input.source, input.publicUrl).catch(() => { throw new Error("That status page's public feeds could not be read."); });
       }
       if (!input.pageId || !input.apiKey) throw new Error(`Choose saved ${sourceAdapter(input.source).label} responses, or enter a page ID and API key.`);
-      return sourceAdapter(input.source).fetch({ pageId: input.pageId, apiKey: input.apiKey }, options.apiOrigin);
+      const files = await sourceAdapter(input.source).fetch({ pageId: input.pageId, apiKey: input.apiKey }, options.apiOrigin);
+      return input.source === "instatus" && options.capturePublicFeeds ? withInstatusAddresses(files, input.pageId, options.capturePublicFeeds) : files;
     },
     /** The dry-run report of a door plan, from the plan the owner reviews. A
      * plan whose import already finished reads as already imported. */

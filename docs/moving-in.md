@@ -1093,7 +1093,9 @@ to copy your **API key**. See the [official API help](https://instatus.com/help/
 Enter the page ID for saved files or an API read. For an API read, also enter
 the **API key**. Lamp uses fixed-origin `GET` requests to
 `https://api.instatus.com`; it does not save the key or forward it through a
-redirect. It selects the requested page from `/v2/pages`, then reads components,
+redirect. The API gives no record's public address, so Lamp also reads
+`/summary.json` and `/history.atom` at the page's own `instatus.com` address,
+without the key, to learn your old links. It selects the requested page from `/v2/pages`, then reads components,
 incidents with embedded updates, maintenance lists and each maintenance's
 detail, subscribers and audience groups. Saved files require the selected page
 ID but no API key. The reader refuses incomplete
@@ -1113,8 +1115,9 @@ Empty component, incident, maintenance, subscriber and audience-group resources
 still need their empty `[]` response; the pages response must contain the
 selected page. Maintenance detail is required because the list does not
 establish affected components. The optional
-`instatus-summary.json` can preserve exact public links supplied for a record;
-it is not a complete history export. The API help uses v2 component and
+`instatus-summary.json` (the page's `/summary.json`) and `public-history.atom`
+(its `/history.atom`) preserve the exact public links they supply for a record;
+neither is a complete history export. The API help uses v2 component and
 maintenance lists while the official OpenAPI attaches their schemas to v1
 reads; check your dry run for missing or refused records before importing.
 
@@ -1125,7 +1128,9 @@ evidence. Known private, allow-listed, audience-scoped or secure-link pages are
 refused, and known unpublished records are not made public. Audience groups are
 access controls, not display groups. Visual parent components and their
 children retain their documented grouping; conflicts, cycles and missing group
-references are refused.
+references are refused. Archived components stay behind, listed by name. Their
+incidents, maintenance and subscribers come across with the components that
+remain, and a record that names nothing else is not carried.
 
 During Instatus normalization, a missing component or visual-group `createdAt`
 uses the selected page's `createdAt`, or `1970-01-01T00:00:00.000Z` if that is
@@ -1139,16 +1144,18 @@ documented duration minutes when completed or configured to end automatically.
 Missing or contradictory required ends are refused. Every maintenance update
 is retained as history without lifecycle notices or replayed notifications.
 
-Only confirmed, approved, email-only subscribers come across, subscribed. Unconfirmed,
-unapproved, unsubscribed or deleted rows and unsupported phone, webhook or chat
+Only confirmed, approved, email-only subscribers come across, subscribed. Instatus's
+subscriber list does not say who is approved; only a saved row that says a
+subscriber is unapproved leaves them behind. Unconfirmed, unapproved, unsubscribed or deleted rows and unsupported phone, webhook or chat
 subscriptions are skipped with reasons. Component preferences must resolve
 and are never widened. Capability fields such as tokens, component automation
 addresses and webhook credentials are omitted from retained source records.
 
-The optional summary file preserves exact supplied public URLs from
-`activeIncidents`, `activeMaintenances` and `recentlyResolvedIncidents`, matched
-to management records by source ID. A summary is not complete history. Old URLs
-missing from it are unavailable; Lamp never guesses a path or host. Supplied
+The summary preserves exact supplied public URLs from
+`activeIncidents`, `activeMaintenances` and `recentlyResolvedIncidents`, and the
+history feed those of the incidents it lists, matched to management records by
+source ID. Neither is complete history: links to finished maintenance are in
+no feed. Old URLs missing from both are unavailable; Lamp never guesses a path or host. Supplied
 incident and maintenance paths redirect to surviving Lamp records. The source's
 `/history.atom` and `/history.rss` paths reach Lamp's feeds. `/summary.json`,
 `/v3/summary.json` and `/v3/components.json` are unsupported. Update JSON readers

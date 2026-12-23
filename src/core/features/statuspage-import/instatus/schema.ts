@@ -44,11 +44,13 @@ export const pageSchema = z.object({
   private: z.boolean().optional(), useAllowList: z.boolean().optional(), allowList: z.array(text).optional(),
   secureLink: nullableText,
 }).passthrough();
-const publicLink = z.object({ id: instatusId, url: z.string().url() }).passthrough();
+// A page with nothing open answers with `page` alone, and a documented open
+// incident has no ID of its own: its address ends in it.
+const publicLink = z.object({ id: instatusId.optional(), url: z.string().url() }).passthrough();
 export const publicSummarySchema = z.object({
   page: z.object({ id: instatusId.optional(), url: z.string().url() }).passthrough(),
-  activeIncidents: z.array(publicLink), activeMaintenances: z.array(publicLink),
-  recentlyResolvedIncidents: z.array(publicLink).optional(),
+  activeIncidents: z.array(publicLink).default([]), activeMaintenances: z.array(publicLink).default([]),
+  recentlyResolvedIncidents: z.array(publicLink).default([]),
 }).passthrough();
 export type InstatusComponent = z.infer<typeof componentSchema>;
 export type InstatusIncident = z.infer<typeof incidentSchema>;

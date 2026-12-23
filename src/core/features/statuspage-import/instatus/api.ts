@@ -2,6 +2,17 @@ import type { SavedFile } from "../source";
 import { instatusId } from "./schema";
 import { assertInstatusKeyNotReflected, instatusLimits, instatusResources, type InstatusResource } from "./saved";
 
+/** Instatus's API gives no record's public address, so its old links come from the page's own public feeds, read
+ * keyless. They are read at its instatus.com address, which stays Instatus's when the company's own moves to Lamp.
+ * A page whose feeds do not answer keeps its account files; Cutover then names every address it is missing. */
+export async function withInstatusAddresses(files: SavedFile[], pageId: string, capture: (source: "instatus", publicUrl: string) => Promise<SavedFile[]>): Promise<SavedFile[]> {
+  const page = files.filter((file) => /^instatus-pages(?:-\d+)?\.json$/u.test(file.name)).flatMap((file) => JSON.parse(file.text) as Array<{ id?: unknown; subdomain?: unknown }>).find((row) => row.id === pageId);
+  if (typeof page?.subdomain !== "string" || !/^[A-Za-z0-9-]{1,63}$/u.test(page.subdomain)) return files;
+  const feeds = await capture("instatus", `https://${page.subdomain}.instatus.com`).catch(() => []);
+  const saved: Record<string, string> = { "public-summary.json": "instatus-summary.json", "public-history.atom": "public-history.atom" };
+  return [...files, ...feeds.flatMap((file) => saved[file.name] ? [{ ...file, name: saved[file.name] }] : [])];
+}
+
 /** Fixed-origin management GETs only. The supplied fetcher is a network-edge
  * dependency for credential-free tests, never an owner-controlled URL. */
 export async function fetchInstatusResponses(input: { pageId: string; apiKey: string; fetcher?: typeof fetch }): Promise<SavedFile[]> {

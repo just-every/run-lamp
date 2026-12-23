@@ -117,25 +117,34 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     data.subscribers.push({ id: row.id, mode: "email", email: row.email, components: row.all ? [] : [...new Set(components)] });
     if (left && !row.all) refusal("subscriber", row, left, "changed");
   }
+  const hosts = [`${saved.page.subdomain}.instatus.com`.toLowerCase()];
+  if (saved.page.customDomain) {
+    try { hosts.push(new URL(saved.page.customDomain.includes("://") ? saved.page.customDomain : `https://${saved.page.customDomain}`).hostname.toLowerCase()); }
+    catch { throw new Error("Instatus page has an invalid saved custom domain."); }
+  }
   if (saved.summary) {
     const pageUrl = new URL(saved.summary.page.url);
-    const hosts = [`${saved.page.subdomain}.instatus.com`.toLowerCase()];
-    if (saved.page.customDomain) {
-      try { hosts.push(new URL(saved.page.customDomain.includes("://") ? saved.page.customDomain : `https://${saved.page.customDomain}`).hostname.toLowerCase()); }
-      catch { throw new Error("Instatus page has an invalid saved custom domain."); }
-    }
     if (!["https:", "http:"].includes(pageUrl.protocol) || pageUrl.username || pageUrl.password || pageUrl.search || pageUrl.hash || !hosts.includes(pageUrl.hostname.toLowerCase())) throw new Error("The Instatus public summary URL does not match the selected page's saved domain.");
     if (saved.summary.page.id && saved.summary.page.id !== saved.page.id) throw new Error("The Instatus public summary belongs to another page.");
-    for (const [kind, links] of [["incident", [...saved.summary.activeIncidents, ...saved.summary.recentlyResolvedIncidents ?? []]], ["maintenance", saved.summary.activeMaintenances]] as const) {
+    for (const [kind, links] of [["incident", [...saved.summary.activeIncidents, ...saved.summary.recentlyResolvedIncidents]], ["maintenance", saved.summary.activeMaintenances]] as const) {
       for (const link of links) {
-        if (!records.some((record) => record.kind === kind && record.sourceId === link.id)) throw new Error("An Instatus public summary URL has no matching management record ID.");
-        const key = `${kind}:${link.id}`;
+        const id = link.id ?? new URL(link.url).pathname.split("/").at(-1)!;
+        if (!records.some((record) => record.kind === kind && record.sourceId === id)) throw new Error("An Instatus public summary URL has no matching management record ID.");
+        const key = `${kind}:${id}`;
         if (publicAddresses[key]) throw new Error("Instatus public summary repeats a record URL identity.");
         const address = new URL(link.url);
         if (!["http:", "https:"].includes(address.protocol) || address.username || address.password || address.search || address.hash || address.href !== link.url) throw new Error("An Instatus public URL is unsafe or includes access credentials; no address was retained.");
         publicAddresses[key] = [link.url];
       }
     }
+  }
+  // The feed's own entry IDs join each address to its record. Entries of incidents the account no longer has are left.
+  for (const { fields, links } of saved.history) {
+    const id = /Incident\/([A-Za-z0-9_-]+)$/u.exec(fields.id ?? "")?.[1], key = `incident:${id}`;
+    const link = links.find((item) => (item.rel ?? "alternate") === "alternate" && item.href)?.href;
+    if (!id || !link || publicAddresses[key] || !records.some((record) => record.kind === "incident" && record.sourceId === id)) continue;
+    if (!hosts.includes(new URL(link).hostname.toLowerCase())) throw new Error("The Instatus public history does not belong to the selected page's saved domain.");
+    publicAddresses[key] = [link];
   }
   return { namespace: "instatus" as const, data, records, artifacts: saved.artifacts, origins, accounting, publicAddresses, sourceInfo: { label: "Instatus", pageId: saved.page.id, publicUrl: saved.summary?.page.url ?? "" }, ownerPublicAccessAcknowledged: true };
 }

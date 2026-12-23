@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sha256, canonicalJson } from "../../../../../modules/import-kit/src/d1/index.ts";
 import { reflectedCredentialMatcher, decodedCredentialText } from "../../../../../modules/import-kit/src/provenance/credentials.ts";
 import type { SourceArtifact, Json } from "../../../../../modules/import-kit/src/types.ts";
+import { feedEntries, type FeedEntry } from "../../../platform/status-feeds/xml.ts";
 import type { SavedFile } from "../source";
 import { componentSchema, incidentSchema, maintenanceSchema, pageSchema, publicSummarySchema, subscriberSchema, instatusId } from "./schema";
 
@@ -34,6 +35,8 @@ export async function readInstatusFiles(files: SavedFile[], pageId: string) {
   const details = new Map<string, z.infer<typeof maintenanceSchema>>();
   const detailOrigins = new Map<string, SourceArtifact>();
   let summary: z.infer<typeof publicSummarySchema> | undefined;
+  /** The page's own public incident feed, read for the address of each record only. */
+  let history: FeedEntry[] = [];
   const names = new Set<string>(), identities = new Set<string>();
   for (const file of files) {
     if (names.has(file.name)) throw new Error("Duplicate Instatus response filename.");
@@ -42,12 +45,13 @@ export async function readInstatusFiles(files: SavedFile[], pageId: string) {
     bytes += size;
     if (bytes > instatusLimits.maxBytes) throw new Error("Saved Instatus responses exceed the 8 MiB total limit.");
     let value: unknown;
-    try { value = JSON.parse(file.text); } catch { throw new Error("An Instatus response contains invalid JSON."); }
+    try { value = file.name === "public-history.atom" ? null : JSON.parse(file.text); } catch { throw new Error("An Instatus response contains invalid JSON."); }
     const artifact = { name: file.name, sha256: sha256(file.text), size };
     artifacts.push(artifact);
     const match = filePattern.exec(file.name), detail = detailPattern.exec(file.name);
     try {
       if (file.name === "instatus-summary.json") { summary = publicSummarySchema.parse(value); continue; }
+      if (file.name === "public-history.atom") { if (!/<feed\b/iu.test(file.text)) throw new Error("feed"); history = feedEntries(file.text); continue; }
       if (detail) {
         const row = maintenanceSchema.parse(value);
         if (row.id !== detail[1] || !row.components || size > instatusLimits.maxRecordBytes) throw new Error("detail");
@@ -97,7 +101,7 @@ export async function readInstatusFiles(files: SavedFile[], pageId: string) {
     }
   }
   if ([...details.keys()].some((id) => !collections.maintenances.some((row) => row.id === id))) throw new Error("An Instatus maintenance detail is missing from its list response.");
-  return { collections, details, summary, page: pageSchema.parse(selected), artifacts, origins };
+  return { collections, details, summary, history, page: pageSchema.parse(selected), artifacts, origins };
 }
 
 export function assertInstatusKeyNotReflected(files: SavedFile[], key: string) {
