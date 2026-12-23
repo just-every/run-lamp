@@ -27,16 +27,25 @@ const told = (item: DryRunCase, side: "old" | "lamp") => widest(item.rows, side 
 /** How many of the people the old page told about this event Lamp would have told about it too. */
 const kept = (item: DryRunCase) => total(told(item, "old").map(({ channel, count }) => ({ channel, count: Math.min(count, told(item, "lamp").find(row => row.channel === channel)?.count ?? 0) })));
 
-function judge(item: ReplayedCase, position: number, disconnected: string[]): DryRunCase {
-  const worse: string[] = [], unsure: string[] = [], improved: string[] = [];
+function judge(item: ReplayedCase, position: number, disconnected: string[], timezone: string): DryRunCase {
+  // What sits aside is a difference that decides nothing.
+  const worse: string[] = [], unsure: string[] = [], improved: string[] = [], aside: string[] = [];
   const unknown = item.components.filter(component => !component.known).map(component => component.name);
   if (item.refused) worse.push(`Lamp would have refused ${item.visible ? "part of " : ""}this: ${item.refused}${item.components.length ? "" : " For a notice about everything, attach every component."}`);
   if (unknown.length) worse.push(`Lamp has no component named ${named(unknown)}.`);
   if (!item.refused && !item.visible) worse.push(`Lamp’s page would have shown nothing${item.components.length ? ", because it hides every component this names" : ""}.`);
   const unanswered = item.refused ? [] : item.rows.filter(row => row.old && !row.lamp);
-  const progress = unanswered.filter(({ old }) => old!.status === "Update").length, other = unanswered.filter(({ old }) => old!.status !== "Update");
+  const progress = unanswered.filter(({ old }) => old!.status === "Update").length;
+  // Only a reminder for the final window counts. One that went out before the work moved named another time.
+  const final = (at: string) => !item.movedAt || at > item.movedAt;
+  const reminders = (side: "old" | "lamp") => item.rows.flatMap(row => row[side]?.status === "Reminder" ? [row[side].at] : []);
+  const theirs = reminders("old").find(final), ours = reminders("lamp").find(final), lostReminder = item.windowLost && reminders("old").some(at => !final(at));
+  const other = unanswered.filter(({ old }) => old!.status !== "Update" && !(lostReminder && old!.status === "Reminder" && !final(old!.at)));
   if (progress) worse.push(`Lamp has no progress update for maintenance under way, so ${plural(progress, "update")} would not have appeared. Extending the work with new wording does tell people.`);
-  if (other.length) worse.push(`Lamp would have published nothing for: ${other.map(({ old }) => old!.status).join(", ")}.`);
+  if (other.length) {
+    const unreminded = !ours && other.some(({ old }) => old!.status === "Reminder");
+    worse.push(`Lamp would have published nothing for: ${other.map(({ old }) => old!.status).join(", ")}.${unreminded ? " It reminds people 24 hours before the start, unless it announced or moved the work after that." : ""}`);
+  }
   // A channel nobody has connected yet would decide every event alike, so the headline says it once.
   // It still decides an event that Lamp would have told nobody about.
   const heard = item.rows.some(row => row.lamp?.reached.length);
@@ -48,13 +57,22 @@ function judge(item: ReplayedCase, position: number, disconnected: string[]): Dr
     const silenced = lost.filter(({ old }) => item.datedBack.includes(old!.at)).map(({ lamp }) => lamp!.status);
     if (silenced.length) worse.push(`Lamp sends no notice of an update that is dated back${item.datedBack.length < item.rows.filter(({ old }) => old).length ? "" : ", nor of any update of an incident whose first one was"}. Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
   }
-  const widerWhere = (notified: boolean) => item.rows.filter(row => row.old?.notified === notified && row.extra.length)
+  const widerWhere = (fits: (old: NonNullable<DryRunRow["old"]>) => boolean) => item.rows.filter(row => row.old && fits(row.old) && row.extra.length)
     .toSorted((left, right) => total(right.extra) - total(left.extra)).at(0);
   // Telling people more than the old page chose to is not an improvement.
-  const quiet = widerWhere(false), wider = widerWhere(true);
+  // The two reminders go out at different times, so a wider one is a difference and not an advantage.
+  const quiet = widerWhere(old => !old.notified), wider = widerWhere(old => old.notified && old.status !== "Reminder"), reminded = widerWhere(old => old.notified && old.status === "Reminder");
   if (quiet) worse.push(`${quiet.old!.status}: the old page chose to tell nobody. Lamp announces planned work it shows, so it would have told ${list(quiet.extra)}.`);
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
-  if (item.rows.some(row => !row.old && row.lamp?.status === "Reminder")) improved.push("Lamp would have sent a reminder the day before.");
+  if (reminded) aside.push(`Lamp’s reminder would also have gone to ${list(reminded.extra)}.`);
+  if (lostReminder) unsure.push("The old page reminded people before the work moved, and the history no longer says of what time. Nobody can tell whether Lamp would have reminded them of it too.");
+  const early = item.rows.find(({ old, lamp }) => !old && lamp?.status === "Reminder" && !final(lamp.at))?.lamp;
+  if (early) aside.push(`Lamp would also have reminded people ${publicTime(early.at, timezone)}, before the work moved.`);
+  if (ours && !theirs) improved.push("Lamp would have sent a reminder the day before.");
+  if (ours && theirs && item.startsAt) {
+    const [oldLead, lampLead] = [theirs, ours].map(at => minutesBetween(at, item.startsAt!));
+    if (Math.abs(oldLead - lampLead) > 60) aside.push(`The old page reminded people ${lengthText(oldLead)} before the start, Lamp ${lengthText(lampLead)} before. Which is better is for the owner to say.`);
+  }
   const started = item.rows.find(row => (row.lamp ?? row.old)!.status === "Started"), finished = item.rows.find(row => (row.lamp ?? row.old)!.status === "Completed");
   if (started?.lamp) {
     const late = started.old && minutesBetween(started.lamp.at, started.old.at);
@@ -69,8 +87,8 @@ function judge(item: ReplayedCase, position: number, disconnected: string[]): Dr
     unsure.push(`${status}: the message had ${number(characters)} characters and Lamp takes ${number(limit)}. A person would have had to shorten it first. Nobody can tell how late that makes it or what would be left out.`);
   }
   const better: Verdict = worse.length ? "old" : unsure.length ? "unknown" : improved.length ? "new" : "same";
-  const { startsAt: _startsAt, datedBack: _datedBack, tooLong: _tooLong, ...kept } = item;
-  return { ...kept, number: position, better, notes: [...worse, ...unsure, ...improved] };
+  const { title, kind, at, components, visible, refused, rows } = item;
+  return { title, kind, at, components, visible, refused, rows, number: position, better, notes: [...worse, ...unsure, ...improved, ...aside] };
 }
 
 function sideText(item: DryRunCase, side: "old" | "lamp", timezone: string) {
@@ -90,7 +108,7 @@ function measure(label: string, old: number, lamp: number, prefer: "higher" | "l
 
 /** The shared answer, and every case behind it. Where the old page did better on anything, the case is the old page's. */
 export function compare(replayed: Replay, options: { period: DryRunInput["period"]; ranAt: string; timezone: string; page: string; imported: boolean; smsCountries?: string }): { answer: DryRunAnswer; cases: DryRunCase[] } {
-  const cases = replayed.cases.map((item, index) => judge(item, index + 1, replayed.disconnected.map(({ channel }) => channel)));
+  const cases = replayed.cases.map((item, index) => judge(item, index + 1, replayed.disconnected.map(({ channel }) => channel), options.timezone));
   const unconnected = replayed.disconnected.map(({ channel, count }) => `Lamp has no working ${channelNames[channel]} connection here, so ${plural(count, "subscriber")} would hear nothing on it. `).join("");
   const won = <Side extends Verdict>(side: Side) => cases.filter((item): item is DryRunCase & { better: Side } => item.better === side);
   const untold = won("unknown");
@@ -113,7 +131,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
       measure("People told, added up over the events", oldTold, sum(item => total(told(item, "lamp"))), "higher"),
       measure("People the other page told and this one did not, by notice", sum(item => total(item.rows.flatMap(row => row.extra))), sum(item => total(item.rows.flatMap(row => row.missed))), "lower"),
       measure("Messages sent", sum(item => total(item.rows.flatMap(oldReached))), sum(item => item.rows.reduce((amount, row) => amount + (row.lamp?.messages ?? 0), 0)), null),
-      measure("Maintenance windows with a day-before reminder", reminded("old"), reminded("lamp"), "higher"),
+      measure("Maintenance windows with a reminder", reminded("old"), reminded("lamp"), "higher"),
       measure("Subscribers each page could reach", replayed.oldAudience, replayed.lampAudience, "higher"),
     ] : [],
     examples: picked.map(item => ({

@@ -22,7 +22,7 @@ const update = z.strictObject({
     .describe("Investigating, Identified, Monitoring or Resolved for an incident. The rest are for maintenance."),
   components: z.array(z.strictObject({ name, state: z.enum(INCIDENT_CLAIM_STATES) })).max(100).optional()
     .describe("Incidents only: component states this update changed. Components left out keep theirs."),
-  starts_at: instant.optional().describe("Rescheduled only: the new start."),
+  starts_at: instant.optional().describe("Rescheduled only: the new start. Where the history lost an earlier window, leave both times out of every Rescheduled and give the event the final window."),
   ends_at: instant.optional().describe("Rescheduled only: the new end."),
   shown_at: instant.optional().describe("Incidents only: the earlier time the old page put on this update, when it was dated back."),
   characters: z.number().int().min(0).max(100_000).optional().describe("How long the message was, never its words. Lamp refuses longer ones than its fields hold."),
@@ -48,7 +48,10 @@ const event = z.strictObject({
   for (const entry of row.updates) {
     if (entry.shown_at && (!incident || entry.shown_at > entry.at)) fail("Only an incident update is dated back, and shown_at is not after at.");
     if ((INCIDENT_LIFECYCLES as readonly string[]).includes(entry.status) !== incident) fail(`${entry.status} does not belong to ${row.kind}.`);
-    if (entry.status === "Rescheduled" && (!entry.starts_at || !entry.ends_at)) fail("Rescheduled gives the new start and end.");
+  }
+  const moves = row.updates.filter(entry => entry.status === "Rescheduled"), timed = moves.filter(entry => entry.starts_at && entry.ends_at);
+  if (timed.length ? timed.length < moves.length : moves.some(entry => entry.starts_at || entry.ends_at || entry.at >= row.starts_at!)) {
+    fail("Every Rescheduled gives the new start and end. If the history lost them, none does, all come before the start, and the event gives the final window.");
   }
 });
 

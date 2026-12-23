@@ -104,6 +104,14 @@ What a history often holds, and how to give it:
 - **Maintenance that a person started or completed.** Give \`auto_start\` or
   \`auto_complete\` as false. Lamp has the same two switches for each window.
   Left out, Lamp's default starts and completes the work at the planned times.
+- **Work that moved.** \`starts_at\` and \`ends_at\` are the window as first
+  announced, and each \`Rescheduled\` gives the new one. Many exports keep only
+  the final window. Take the earlier ones from the notices' own words if they
+  name them. If they do not, never fill them in: give the final window and leave
+  the times out of every \`Rescheduled\`. Lamp reminds people again when the
+  start moves, so the reminder for the final time is still compared.
+- **Reminders.** Give each one as a \`Reminder\` at the time it went out. Many
+  exports hold it as a field of the window, not as a notice.
 
 Tell the owner the \`headline\`, the cases where the old page did better, the
 ones where nobody can tell and everything in \`not_compared\`. The headline

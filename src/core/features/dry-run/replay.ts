@@ -27,7 +27,9 @@ export interface ReplayInput {
 }
 export interface ReplayedCase {
   title: string; kind: OldEvent["kind"]; at: string; components: Array<{ name: string; known: boolean }>;
-  visible: boolean; refused: string | null; rows: DryRunRow[]; startsAt?: string;
+  visible: boolean; refused: string | null; rows: DryRunRow[];
+  /** The last window's start, and when the start last moved. `windowLost`: the history no longer says from when. */
+  startsAt?: string; movedAt?: string; windowLost: boolean;
   /** When the updates went out that the live rules keep quiet: those dated back, and every one of an incident whose first was. */
   datedBack: string[];
   /** Messages Lamp would have refused at their length. They are replayed in short words, since a person has to shorten them. */
@@ -180,8 +182,8 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
         autoStart: event.auto_start, autoComplete: event.auto_complete,
       }, author)).id;
     }
-    const { state, autoStart } = (await maintenance.get(attempt.id))!;
-    if (update.status === "Rescheduled") await maintenance.reschedule(attempt.id, { startsAt: update.starts_at!, endsAt: update.ends_at! }, author);
+    const { state, autoStart, startsAt, endsAt } = (await maintenance.get(attempt.id))!;
+    if (update.status === "Rescheduled") await maintenance.reschedule(attempt.id, { startsAt: update.starts_at ?? startsAt, endsAt: update.ends_at ?? endsAt }, author);
     if (update.status === "Started" && state === "Scheduled" && !autoStart) await maintenance.start(attempt.id, author);
     if (update.status === "Cancelled") await maintenance.cancel(attempt.id, author);
     if (update.status === "Completed" && state !== "Completed") {
@@ -236,10 +238,17 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const inPeriod = [...attempts.values()].filter(({ event }) => event.updates.some(({ at }) => at >= period.from && at < period.to));
   const cases = inPeriod.map((attempt): ReplayedCase => {
     const { event, refused } = attempt, updates = event.updates.toSorted((a, b) => a.at.localeCompare(b.at));
-    const free = new Set(attempt.shown.filter(shown => ![...attempt.answers.values()].includes(shown)));
+    // A reminder names the start, so only a new start makes the next one a different reminder. A new end alone does not.
+    const timed = updates.filter(({ status }) => status === "Rescheduled"), windowLost = timed.some(({ starts_at }) => !starts_at);
+    const moves = timed.filter(({ starts_at }, index) => !starts_at || starts_at !== (timed[index - 1]?.starts_at ?? event.starts_at)).map(({ at }) => at);
+    const free = new Set(attempt.shown.filter(shown => ![...attempt.answers.values()].includes(shown)
+      // Where the earlier window is lost, a reminder before the move would name a time nobody had announced yet.
+      && !(windowLost && shown.notice.status === "Reminder" && shown.notice.at < moves.at(-1)!)));
     const rows = updates.map(update => {
       // Lamp starts, reminds and completes by its own timer, so its notice can come before or after the old one.
-      const lamp = attempt.answers.get(update) ?? [...free].find(({ notice }) => notice.status === update.status);
+      // A reminder answers only one for the same window. Work that moved in between makes them two different ones.
+      const lamp = attempt.answers.get(update) ?? [...free].find(({ notice }) => notice.status === update.status
+        && (update.status !== "Reminder" || !moves.some(at => (at > notice.at) !== (at > update.at))));
       if (lamp) free.delete(lamp);
       return row(attempt, update, lamp ?? null);
     });
@@ -249,6 +258,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       datedBack: updates.filter(update => isDatedBack(update) || isDatedBack(updates[0])).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
+      movedAt: moves.at(-1), windowLost,
       tooLong: updates.filter(({ characters }) => characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
