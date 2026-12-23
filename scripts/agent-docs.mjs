@@ -94,6 +94,10 @@ quietly.
 
 What a history often holds, and how to give it:
 
+- **People who came or left.** Put them in groups of their own with \`since\`
+  or \`until\`. Lamp tells a later joiner less about work announced before, and
+  a group without either counts as there all along. If the list does not say
+  who has left, tell the owner so.
 - **An update dated back in time.** Give \`at\` as the moment it was published
   and \`shown_at\` as the earlier time the page put on it. Lamp keeps such an
   update quiet, and every later update of that incident.
