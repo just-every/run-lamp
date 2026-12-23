@@ -11,7 +11,9 @@ claim from an incident, maintenance or standing operator status.
 
 You can reschedule or cancel a scheduled window from its controls. A change tells
 the subscribers already notified about that maintenance and everyone who follows its
-components now; a cancellation tells those already notified.
+components now; a cancellation tells those already notified. Under **Change dates**
+you can also turn its **Auto-start** and **Auto-complete maintenance** off or on;
+saving only these tells nobody.
 Scheduled, rescheduled, started, completed and canceled notices
 appear in the Atom feed. Notices remain with their maintenance record and appear
 in public history when the window is completed or canceled.

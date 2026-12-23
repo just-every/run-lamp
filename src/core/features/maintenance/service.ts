@@ -217,6 +217,15 @@ export function createMaintenanceService(
       const wording = input.affectedAudience === undefined && input.customerImpact === undefined ? undefined : maintenanceWording(input);
       const text = { ...wording, ...titleChange(record, input.title) };
       const changed = { ...record, ...text, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
+      // Who presses start and end is the company's business. Customers hear only about new times or wording.
+      const sameForCustomers = changed.title === record.title
+        && Date.parse(changed.startsAt) === Date.parse(record.startsAt) && Date.parse(changed.endsAt) === Date.parse(record.endsAt)
+        && changed.affectedAudience === record.affectedAudience && changed.customerImpact === record.customerImpact;
+      const switched = input.autoStart !== undefined || input.autoComplete !== undefined;
+      if (sameForCustomers && switched && !input.social && (record.state === "Scheduled" || record.state === "In progress")) {
+        if (!(await repository.automation.save(record, { autoStart: input.autoStart, autoComplete: input.autoComplete }, timestamp))) throw new Error("The maintenance changed before its automation could be saved.");
+        return view((await repository.find(maintenanceId))!);
+      }
       // An agent's extension keeps the audience its company approved.
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, options ? "previous" : "previous-and-eligible", input.social);
       if (record.state === "Scheduled") {

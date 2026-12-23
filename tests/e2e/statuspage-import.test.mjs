@@ -735,6 +735,7 @@ test('MAINT-015 — imported maintenance messages retain their own source lifecy
     }, undefined, 'PUT');
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     assert.deepEqual(switches(findWindow(await readWindows(), running.name)), [true, true]);
+    await assertNoNewNotificationWork(runtime, outbound, 'changing only who starts and ends the work');
     const afterNativeEdit = await undoNotificationInventory(runtime);
     const corrected = { ...window, name: window.name + ' corrected at source' };
     const updatedFuture = { ...future, scheduled_auto_in_progress: true };

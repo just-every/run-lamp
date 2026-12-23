@@ -21,14 +21,26 @@ export function createMaintenanceAutomationRepository(db: D1Database) {
       const rows = (await db.prepare(`SELECT maintenance_id AS id,auto_start AS autoStart,auto_complete AS autoComplete FROM maintenance_automation`).all<{ id: string; autoStart: number; autoComplete: number }>()).results;
       return new Map(rows.map(row => [row.id, { autoStart: Boolean(row.autoStart), autoComplete: Boolean(row.autoComplete) }]));
     },
+    /** The switches alone, without a notice, while the window is still as it was read. */
+    async save(window: { id: string; state: string; startsAt: string; endsAt: string; updatedAt: string }, automation: Partial<MaintenanceAutomation>, at: string): Promise<boolean> {
+      const [changed] = await db.batch<{ id: string }>([
+        db.prepare("UPDATE maintenance SET updated_at=? WHERE id=? AND state=? AND starts_at=? AND ends_at=? AND updated_at=? RETURNING id").bind(at, window.id, window.state, window.startsAt, window.endsAt, window.updatedAt),
+        guardedStatement(db, window.id, automation, "EXISTS(SELECT 1 FROM maintenance WHERE id=? AND updated_at=?)", [window.id, at]),
+      ]);
+      return changed!.results.length === 1;
+    },
   };
 }
 
 /** Append after the guarded notice in the same write batch. Omitted switches
  * preserve an existing false value, including on a date-only reschedule. */
 export function automationStatement(db: D1Database, maintenanceId: string, automation: Partial<MaintenanceAutomation>, noticeId: string) {
+  return guardedStatement(db, maintenanceId, automation, "EXISTS(SELECT 1 FROM maintenance_notices WHERE id=?)", [noticeId]);
+}
+
+function guardedStatement(db: D1Database, maintenanceId: string, automation: Partial<MaintenanceAutomation>, guard: string, guardValues: string[]) {
   return db.prepare(`INSERT INTO maintenance_automation(maintenance_id,auto_start,auto_complete)
-    SELECT ?,COALESCE(?,1),COALESCE(?,1) WHERE EXISTS(SELECT 1 FROM maintenance_notices WHERE id=?)
+    SELECT ?,COALESCE(?,1),COALESCE(?,1) WHERE ${guard}
     ON CONFLICT(maintenance_id) DO UPDATE SET auto_start=COALESCE(?,maintenance_automation.auto_start),auto_complete=COALESCE(?,maintenance_automation.auto_complete)`)
-    .bind(maintenanceId,automation.autoStart === undefined ? null : Number(automation.autoStart),automation.autoComplete === undefined ? null : Number(automation.autoComplete),noticeId,automation.autoStart === undefined ? null : Number(automation.autoStart),automation.autoComplete === undefined ? null : Number(automation.autoComplete));
+    .bind(maintenanceId,automation.autoStart === undefined ? null : Number(automation.autoStart),automation.autoComplete === undefined ? null : Number(automation.autoComplete),...guardValues,automation.autoStart === undefined ? null : Number(automation.autoStart),automation.autoComplete === undefined ? null : Number(automation.autoComplete));
 }
