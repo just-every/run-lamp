@@ -217,12 +217,13 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
         autoStart: event.auto_start, autoComplete: event.auto_complete,
       }, author)).id;
     }
-    const { state, autoStart, startsAt, endsAt } = (await maintenance.get(attempt.id))!;
+    const { state, startsAt, endsAt } = (await maintenance.get(attempt.id))!;
     if (update.status === "Rescheduled") {
       const extension = lostExtensions(event).indexOf(update);
       await maintenance.reschedule(attempt.id, { startsAt: update.starts_at ?? startsAt, endsAt: update.ends_at ?? (extension < 0 ? endsAt : endBefore(event, extension + 1)) }, author);
     }
-    if (update.status === "Started" && state === "Scheduled" && !autoStart) await maintenance.start(attempt.id, author);
+    // Still scheduled means before the planned start, or without the automatic one. A person began it then, as one can in Lamp.
+    if (update.status === "Started" && state === "Scheduled") await maintenance.start(attempt.id, author);
     if (update.status === "Cancelled") await maintenance.cancel(attempt.id, author);
     if (update.status === "Completed" && state !== "Completed") {
       await maintenance.complete(attempt.id, author);

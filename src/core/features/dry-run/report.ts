@@ -96,7 +96,6 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     const late = started.old && minutesBetween(started.lamp.at, started.old.at);
     if (late === null) improved.push("Lamp would have announced the start. The old page did not.");
     else if (late > 1) improved.push(`Lamp would have announced the start at the planned time. The old page did ${lengthText(late)} later.`);
-    else if (late < -1) worse.push(`Lamp would have announced the start at the planned time, ${lengthText(-late)} after the old page.`);
   }
   if (finished?.lamp && finished.old && minutesBetween(finished.lamp.at, finished.old.at) > 1) {
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend work that overruns, or turn Auto-complete off and complete it yourself.`);
