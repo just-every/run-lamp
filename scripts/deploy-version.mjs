@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { nativePutBack, nativeVersionUpdate, servedVersion, versionText } from "@runeditrun/rer/internal/modules/deploy-kit/native-version.mjs";
 import { importDoor, pairedBindings } from "@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs";
 import { resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
-import { ownerPairingVars } from "./owner-claim-config.mjs";
+import { importDoorNotice, ownerPairingVars } from "./owner-claim-config.mjs";
 import { deploymentOwnership } from "./deployment-ownership.mjs";
 import { nativeWorkerCpuLimit } from "./deployment-cpu-limit.mjs";
 import { replacedSecrets } from "./deployment-secrets.mjs";
@@ -98,9 +98,9 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
     if (serving) trustChange = unpaired(version) === unpaired(serving) ? undefined : unpaired(version) ? "removed" : "applied";
     const door = version.bindings.find(row => row.name === importDoor);
     const held = door?.text;
-    // A Worker without the setting follows its Business link, so an update that asks for "off" needs the standard deploy.
+    // This path keeps the setting. A request to close imports it cannot meet is refused; one to open them is answered below.
     if ((door && (door.type !== "plain_text" || (held !== "on" && held !== "off")))
-      || (config.importDoor !== undefined && config.importDoor !== (putBack ? held ?? "off" : held))
+      || (config.importDoor === "off" && (putBack ? held ?? "off" : held) !== "off")
       || (serving && held !== versionText(serving, importDoor))) throw wrongPairing(version, [importDoor]);
     return held;
   };
@@ -133,6 +133,10 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
       upload: () => uploadVersion(builtConfig, identity, wranglerOptions),
     });
   }
+  const doorHeld = versionText(await servedVersion(ownership.api, names.worker), importDoor);
+  const notice = importDoorNotice(doorHeld, config);
+  if (notice) console.log(notice);
+  else if (!putBack && config.importDoor === "on" && doorHeld === undefined) console.log(`RER_IMPORT_DOOR=on was not applied, because ${flag} keeps the import setting. A Lamp linked to its Business does not need it: imports are open until the owner turns them off at https://${config.appHost}/agents.`);
   const served = { source: receipt.source.sha, fingerprint: receipt.fingerprint, versionId: receipt.provider.versionId };
   await servedEverywhere(config, served);
   if (flags.get("result-file")) await writeFile(resolve(flags.get("result-file")), JSON.stringify({ deployed: true, environment: config.environment, origin: `https://${config.appHost}`, versionId: served.versionId, ...(receipt.unchanged ? { unchanged: true } : {}) }) + "\n", { mode: 0o600, flag: "wx" });

@@ -155,14 +155,18 @@ mode shares its storage and has no second scheduler.
 
 ## Update an existing installation in place
 
-The standard `rer deploy` runs setup and `wrangler deploy`, which rewrites the generated status route and app custom domain. When an installation's routes and domains must stay exactly as they are, update it from the checkout that deployed it:
+The standard `rer deploy` updates an installed Lamp on your own domain without touching its addresses. It reads what serves the app and page hosts and prints it: a custom domain, or a Workers route such as `status.example.com/*`. It then writes no route, custom domain or DNS record. A deploy key that cannot read them (HTTP 403 on routes, domains or zones) does not stop the update; the deploy says so and leaves the addresses alone.
+
+Only these write an address: the first deploy, a changed `LAMP_APP_HOST` or `LAMP_PAGE_HOST`, and a newly set `LAMP_PAGE_HOST_ROUTE_ZONE`. When you change one host, Lamp has to read the other one to keep it, and stops before any change if it cannot. If a route or custom domain of an installed Lamp was removed, a deploy does not bring it back: add it to the Worker in Cloudflare under **Domains & Routes**.
+
+To change only the Worker version and the database schema, and skip setup altogether, update from the checkout that deployed it:
 
 ```sh
 rer install
 rer deploy --version-only --environment production --env-file <input file>
 ```
 
-It refuses before any write unless the serving Worker is the one this checkout's `.rer/deploy/<environment>.json` recorded, on its recorded D1, with the app and page hostnames the input file names. It then journals the update, applies the release's migrations to that D1, uploads a version with the installed `RER_IMPORT_DOOR` and inherited secrets, activates exactly that version and records it. A Worker without that setting stays without it, and imports follow the [Business link](moving-in.md#let-your-agent-bring-it-in). Both hostnames' `/health` must name the new version. A run that stops is settled by the next run of the same command: an activation that landed is recorded, otherwise the update starts again from the version that still serves.
+It refuses before any write unless the serving Worker is the one this checkout's `.rer/deploy/<environment>.json` recorded, on its recorded D1, with the app and page hostnames the input file names. It then journals the update, applies the release's migrations to that D1, uploads a version with the installed `RER_IMPORT_DOOR` and inherited secrets, activates exactly that version and records it. A Worker without that setting stays without it, and imports follow the [Business link](moving-in.md#let-your-agent-bring-it-in). `RER_IMPORT_DOOR=on` in the input file does not stop this update; the output says that it was not applied. `off` is refused unless the Worker already holds it. Both hostnames' `/health` must name the new version. A run that stops is settled by the next run of the same command: an activation that landed is recorded, otherwise the update starts again from the version that still serves.
 
 To serve the previous version again, on the same D1, run from the same checkout before switching its source back:
 

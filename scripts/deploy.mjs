@@ -19,8 +19,9 @@ import { readFirstRunState } from './installer/first-run-publication.mjs';
 import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
+import { answersAsLamp, plannedAddresses } from './installed-addresses.mjs';
 import { pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
-import { ownerPairingVars } from './owner-claim-config.mjs';
+import { importDoorNotice, ownerPairingVars } from './owner-claim-config.mjs';
 import { deriveWorkersDevHosts, derivedHostsNotice, requiredHostInputs, withDryRunHosts } from './workers-dev-hosts.mjs';
 import { readArchive } from './archive-validation.mjs';
 import { setupPlan } from './setup-plan.mjs';
@@ -100,18 +101,27 @@ async function main() {
   for (const prior of [app, priorPage]) {
     if (prior) checkInheritedInputs(config, prior, replace);
   }
+  // An update leaves the installed addresses alone, so a page host that is not Lamp's before it is not checked after it.
+  const { kept: keptAddresses } = await plannedAddresses(ownership, config);
+  const servedPage = !keptAddresses || Boolean(config.pageHostRoute) || await answersAsLamp(config.pageHost);
   run("pnpm", ["run", "setup:cloudflare", "--", "--environment", config.environment, ...restoreArgs]);
   if (!existsSync("wrangler.toml")) throw new Error("pnpm setup must generate wrangler.toml before deployment.");
   const { path: builtConfig } = await buildGeneratedWorker(resolve("wrangler.toml"), config);
   const identity = { source: deploySource(), fingerprint: await deployFingerprint() };
   const preserveDoor = config.importDoor === undefined || flags.get('import-door-source') === 'saved';
   const updates = [];
+  // An "off" this run did not ask for closes imports for a linked owner: say who opens them, and where.
+  const sayDoor = door => {
+    const notice = config.importDoor === 'off' && !preserveDoor ? null : importDoorNotice(door, config);
+    if (notice) console.log(notice);
+  };
   if (workersDev) {
     const upload = async (isPage, path, prior) => {
       const worker = ownership.target(isPage).worker;
-      const receipt = await ownership.upload(isPage, identity, door => uploadWorkersDev({
-        path, worker, prior, replace, config, door, identity, options: wranglerOptions,
-      }), { requestedDoor: config.importDoor, preserveDoor, prior });
+      const receipt = await ownership.upload(isPage, identity, door => {
+        if (!isPage) sayDoor(door);
+        return uploadWorkersDev({ path, worker, prior, replace, config, door, identity, options: wranglerOptions });
+      }, { requestedDoor: config.importDoor, preserveDoor, prior });
       if (receipt.settingsInheritance) {
         updates.push({ worker, ...receipt.settingsInheritance });
         console.log(`Worker ${worker} inherited its existing secrets from version ${receipt.settingsInheritance.from}. Supplied secret values were not applied.`);
@@ -130,6 +140,7 @@ async function main() {
     const ignored = ignoredOidcSecretNotice(config, kept);
     if (ignored) console.log(ignored);
     await withDeploymentSecrets(config, kept, file => ownership.upload(false, identity, door => {
+      sayDoor(door);
       const deploy = path => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)], wranglerOptions);
       return door === config.importDoor ? deploy(builtConfig) : withImportDoor(builtConfig, door, deploy);
     }, { requestedDoor: config.importDoor, preserveDoor }));
@@ -162,8 +173,8 @@ async function main() {
     await claimDeploymentOwner(`https://${config.appHost}`, config, firstRunReview);
   }
   // An in-zone page host on a zone route whose record is still DNS-only reaches the record's origin, not Lamp.
-  const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(ownership.api, config.pageHost) : undefined;
-  const page = zoneRoute?.proxied === false ? { state: "not-proxied" } : await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
+  const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute && !keptAddresses ? await inZonePageRoute(ownership.api, config.pageHost) : undefined;
+  const page = zoneRoute?.proxied === false ? { state: "not-proxied" } : !servedPage ? { state: "elsewhere" } : await awaitPageHostSnapshot(config.pageHost, { target: config.pageHostRoute?.target });
   if (page.state === "not-proxied") console.log(`Page host ${config.pageHost} is the Workers route ${config.pageHost}/* on ${zoneRoute.zone}, but its DNS record is not proxied: skipped.`);
   if (flags.get("result-file")) {
     const result = { deployed: true, environment, firstRunReview, origin: `https://${config.appHost}`, pageHost: config.pageHost };
@@ -173,6 +184,7 @@ async function main() {
   }
   console.log(`Deployment smoke check passed for ${config.appHost}.`);
   const closing = {
+    elsewhere: `Sign in at https://${config.appHost} (page host ${config.pageHost} did not answer as Lamp before this update; it was left as it is and not checked).`,
     detached: `Sign in at https://${config.appHost} (page host ${config.pageHost} is detached).`,
     "not-pointed": `Sign in at https://${config.appHost} (page host ${config.pageHost} does not point at ${config.pageHostRoute?.target} yet).`,
     "not-proxied": `Sign in at https://${config.appHost} (page host ${config.pageHost} reaches Lamp once its DNS record in ${zoneRoute?.zone} is proxied).`,

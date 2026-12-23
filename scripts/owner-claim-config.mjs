@@ -35,3 +35,11 @@ export function ownerPairingVars({ ownerClaim, businessTrust, importDoor }) {
     ...(importDoor && { RER_IMPORT_DOOR: importDoor }),
   };
 }
+
+/** What a deploy says when a linked Worker keeps RER_IMPORT_DOOR=off, which nobody may have chosen: an earlier deploy could write it. */
+export function importDoorNotice(held, config) {
+  if (held !== 'off' || !config.ownerClaim) return null;
+  return `RER_IMPORT_DOOR=off stays set where Lamp is deployed, so Lamp takes no imports from your linked Business or its agent. `
+    + `An earlier deploy may have written it. Whoever deploys Lamp opens imports: set RER_IMPORT_DOOR=on in the hosting input file and run rer deploy --environment ${config.environment} with it, without --version-only. That leaves the installed addresses as they are. `
+    + `If imports then read as turned off by the owner, the owner turns them on at https://${config.appHost}/agents under "Records coming in".`;
+}

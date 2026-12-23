@@ -237,6 +237,11 @@ tells the agent who can open it and where. An earlier import can still be undone
 Pausing agents, or ending the link with the Business, stops imports as well. The
 owner's own Move in keeps working in every case.
 
+If Lamp answers that `RER_IMPORT_DOOR=off` is set where it is deployed, nobody in Lamp
+can open imports. An earlier deploy may have written that setting. Whoever deploys Lamp
+sets `RER_IMPORT_DOOR=on` in the private hosting input file and runs the standard
+`rer deploy`, which [leaves your addresses as they are](deployment-reference.md#update-an-existing-installation-in-place).
+
 ## Statuspage
 
 Use the agent sign-in from the checkout that deployed the approved Lamp
