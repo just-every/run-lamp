@@ -8,7 +8,7 @@ import type { MaintenanceService } from "./service";
 const wordingField = z.string().trim().min(1).max(250);
 const maintenanceSchema = z.object({ pagePaths: pagePathsSchema.optional(), affectedAudience: wordingField, customerImpact: wordingField, title: z.string().trim().min(1).max(250), startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), componentIds: z.array(z.string().min(1)).min(1).max(100), autoStart: z.boolean().optional(), autoComplete: z.boolean().optional(), social: z.boolean().optional() }).strict();
 const automationSchema = z.object({ autoStart: z.boolean(), autoComplete: z.boolean() }).strict();
-const windowSchema = maintenanceSchema.pick({ startsAt: true, endsAt: true, autoStart: true, autoComplete: true, social: true }).extend({ affectedAudience: wordingField.optional(), customerImpact: wordingField.optional() }).superRefine((input, context) => {
+const windowSchema = maintenanceSchema.pick({ startsAt: true, endsAt: true, autoStart: true, autoComplete: true, social: true }).extend({ title: maintenanceSchema.shape.title.optional(), affectedAudience: wordingField.optional(), customerImpact: wordingField.optional() }).superRefine((input, context) => {
   if ((input.affectedAudience === undefined) !== (input.customerImpact === undefined)) context.addIssue({ code: "custom", message: "Provide both maintenance wording statements together." });
 });
 
@@ -48,7 +48,7 @@ export function registerMaintenanceRoutes(app: Hono<AppEnv>, service: Maintenanc
     try {
       const maintenance = await service.reschedule(context.req.param("maintenanceId"), input.data, context.get("operator").id);
       if (maintenance) context.executionCtx.waitUntil(service.refreshPublic());
-      return maintenance ? context.json({ maintenance }) : context.json({ error: "Maintenance not found." }, 404);
+      return maintenance ? context.json({ maintenance, titleWarning: await service.titleWarning(maintenance) }) : context.json({ error: "Maintenance not found." }, 404);
     }
     catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Maintenance could not be rescheduled." }, 409); }
   });

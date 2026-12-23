@@ -153,8 +153,9 @@ async function dueUpdate({ j, call, run, component_id }) {
 // Work that overruns is not announced as completed until it is.
 async function overrun({ j, call, run, component_id }) {
   const at = minutes => new Date(Date.now() + minutes * 60_000).toISOString();
-  const window = await run('maintenance.schedule', write({ title: 'Database upgrade', affected_audience: 'Shoppers', customer_impact: 'Payments are paused',
-    starts_at: at(-60), ends_at: at(10), component_ids: [component_id] }));
+  const ends_at = at(10), oldEnd = ends_at.slice(11, 16);
+  const window = await run('maintenance.schedule', write({ title: `Database upgrade until ${oldEnd}`, affected_audience: 'Shoppers', customer_impact: 'Payments are paused',
+    starts_at: at(-60), ends_at, component_ids: [component_id] }));
   const { id } = window;
   assert.equal(errorCode(await call('maintenance.complete', write({ id, revision: window.revision }))), 'maintenance_not_in_progress');
   await j.tick(Date.now());
@@ -164,6 +165,7 @@ async function overrun({ j, call, run, component_id }) {
   assert.equal(errorCode(await call('maintenance.extend', write({ ...extension, ends_at: at(5) }))), 'maintenance_end_not_later');
   assert.equal(errorCode(await call('maintenance.extend', write({ ...extension, revision: window.revision }))), 'revision_conflict');
   const extended = await run('maintenance.extend', write({ ...extension, affected_audience: 'Shoppers', customer_impact: 'Payments stay paused for longer' }));
+  assert.ok(extended.title_warning.includes(oldEnd), 'the agent learns that the title names the old end');
   await j.tick(Date.parse(running.ends_at) + 60_000);
   assert.equal((await current()).state, 'In progress', 'the old end no longer completes it');
   await j.visible('/', 'Payments stay paused for longer');

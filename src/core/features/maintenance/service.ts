@@ -1,5 +1,6 @@
 import { renderMaintenanceWording } from "../../shared/update-renderer";
 import { maintenanceNoticeDetails } from "../../shared/maintenance-notice";
+import { staleTitleWarning } from "../../shared/maintenance-title";
 import { brandEmail } from "../../shared/email-branding";
 import { renderMaintenanceNoticeEmail } from "../deliveries/service";
 import { formatMaintenanceWindow } from "../public-snapshot/format";
@@ -54,7 +55,9 @@ export interface MaintenanceService {
   saveAutomationDefault(value: MaintenanceAutomation): Promise<MaintenanceAutomation>;
   create(input: MaintenanceInput, operatorId: string, recipientLimit?: number): Promise<MaintenanceView>;
   start(maintenanceId: string, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
-  reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "affectedAudience" | "customerImpact">>, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
+  reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "title" | "affectedAudience" | "customerImpact">>, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
+  /** Names a time in the title that the window no longer has. Lamp never rewrites the title itself. */
+  titleWarning(window: Pick<StoredMaintenance, "title" | "startsAt" | "endsAt">): Promise<string | null>;
   reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt">, operatorId: string): Promise<MaintenanceView | null>;
   cancel(maintenanceId: string, operatorId: string, reason?: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   complete(maintenanceId: string, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
@@ -206,16 +209,19 @@ export function createMaintenanceService(
       if (options && (record.state !== "In progress" || maintenanceRevision(record) !== options.expectedRevision)) throw new MaintenanceRevisionConflict();
       const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
       const wording = input.affectedAudience === undefined && input.customerImpact === undefined ? undefined : maintenanceWording(input);
-      const changed = { ...record, ...wording, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
+      const title = input.title?.trim();
+      if (title !== undefined && (!title || title.length > 250)) throw new Error("Maintenance title must contain 1 to 250 characters.");
+      const text = { ...wording, ...(title === undefined || title === record.title ? {} : { title }) };
+      const changed = { ...record, ...text, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
       // An agent's extension keeps the audience its company approved.
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, options ? "previous" : "previous-and-eligible", input.social);
       if (record.state === "Scheduled") {
-        if (!(await repository.updateWindowWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements, { autoStart: input.autoStart, autoComplete: input.autoComplete }, wording))) throw new Error("Only scheduled maintenance can be rescheduled.");
+        if (!(await repository.updateWindowWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements, { autoStart: input.autoStart, autoComplete: input.autoComplete }, text))) throw new Error("Only scheduled maintenance can be rescheduled.");
       } else if (record.state === "In progress") {
         if (input.startsAt !== record.startsAt) throw new Error("The start time cannot change after maintenance has started.");
         const hasSwitch = input.autoStart !== undefined || input.autoComplete !== undefined;
-        if (Date.parse(input.endsAt) < Date.parse(record.endsAt) || (!hasSwitch && input.endsAt === record.endsAt)) throw new Error("An in-progress maintenance window can only be extended to a later end time, or keep its time while changing automation.");
-        if (!(await repository.extendInProgressWithNotice(maintenanceId, record.startsAt, record.endsAt, input.endsAt, timestamp, notice, statements, input.autoStart === undefined && input.autoComplete === undefined ? undefined : { autoStart: input.autoStart, autoComplete: input.autoComplete }, wording, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
+        if (Date.parse(input.endsAt) < Date.parse(record.endsAt) || (!hasSwitch && text.title === undefined && input.endsAt === record.endsAt)) throw new Error("An in-progress maintenance window can only be extended to a later end time, or keep its time while changing its title or automation.");
+        if (!(await repository.extendInProgressWithNotice(maintenanceId, record.startsAt, record.endsAt, input.endsAt, timestamp, notice, statements, input.autoStart === undefined && input.autoComplete === undefined ? undefined : { autoStart: input.autoStart, autoComplete: input.autoComplete }, text, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
           if (options) throw new MaintenanceRevisionConflict();
           throw new Error("The maintenance window changed before it could be extended.");
         }
@@ -223,6 +229,9 @@ export function createMaintenanceService(
         throw new Error("Only scheduled maintenance can be rescheduled or in-progress maintenance can be extended.");
       }
       return view((await repository.find(maintenanceId))!);
+    },
+    async titleWarning({ title, startsAt, endsAt }) {
+      return staleTitleWarning(title, { startsAt, endsAt }, (await loadPreviewPresentation()).timezone);
     },
     // Work can start early, with auto-start on or off. The timer and the reminders need a Scheduled window, so neither follows.
     async start(maintenanceId, operatorId, options) {

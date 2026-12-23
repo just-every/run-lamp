@@ -15,6 +15,8 @@ export type StoredMaintenance = typeof maintenance.$inferSelect;
 /** An agent's change holds only for the revision it read, its sponsor's current authority and a counted, unpaid audience. */
 export type AgentMaintenanceChange = Pick<StoredMaintenance, "updatedAt" | "startsAt" | "endsAt"> & { publisher: string; recipientLimit: number };
 export type MaintenanceWording = Pick<StoredMaintenance, "affectedAudience" | "customerImpact">;
+/** What a person or agent may reword while moving a window. Absent fields keep their stored words. */
+export type MaintenanceTextChange = Partial<MaintenanceWording & Pick<StoredMaintenance, "title">>;
 export type StoredMaintenanceComponent = typeof maintenanceComponents.$inferSelect;
 export type MaintenanceReminderChannel = Exclude<SubscriberChannel, "email">;
 export interface MaintenanceNotice { id: string; maintenanceId: string; kind: "scheduled" | "rescheduled" | "reminder" | "started" | "completed" | "cancelled"; body: string; publishedAt: string; authorOperatorId: string | null; createdAt: string; updatedAt: string; }
@@ -45,8 +47,8 @@ export interface MaintenanceRepository {
   /** Says no when the work has moved on since the caller read its latest notice. */
   includeTextCustomers(notice: Pick<MaintenanceNotice, "id" | "maintenanceId">, operatorId: string, at: string, textStatements: D1PreparedStatement[]): Promise<boolean>;
   create(input: typeof maintenance.$inferInsert & MaintenanceWording, components: Array<typeof maintenanceComponents.$inferInsert>, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation: Partial<MaintenanceAutomation>, pagePaths: string[], recipientLimit?: number): Promise<boolean>;
-  updateWindowWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording): Promise<boolean>;
-  extendInProgressWithNotice(maintenanceId: string, startsAt: string, previousEndsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, wording?: MaintenanceWording, agent?: AgentMaintenanceChange): Promise<boolean>;
+  updateWindowWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, text?: MaintenanceTextChange): Promise<boolean>;
+  extendInProgressWithNotice(maintenanceId: string, startsAt: string, previousEndsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, text?: MaintenanceTextChange, agent?: AgentMaintenanceChange): Promise<boolean>;
   transitionWithNotice(maintenanceId: string, from: "Scheduled" | "In progress", to: "In progress" | "Completed", completedAt: string | null, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expectedWindow?: Pick<StoredMaintenance, "startsAt" | "endsAt"> & Partial<MaintenanceAutomation>, agent?: AgentMaintenanceChange): Promise<boolean>;
   cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expected?: AgentMaintenanceChange): Promise<boolean>;
   reinstateWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
@@ -57,6 +59,12 @@ export interface MaintenanceRepository {
   writeReminder(input: MaintenanceNotice, startsAt: string, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   listNotices(maintenanceId: string): Promise<MaintenanceNotice[]>;
   wasAnnouncedAtSource(maintenanceId: string): Promise<boolean>;
+}
+
+const TEXT_COLUMNS = { title: "title", affectedAudience: "affected_audience", customerImpact: "customer_impact" } as const;
+function textChange(text: MaintenanceTextChange = {}) {
+  const fields = (Object.keys(TEXT_COLUMNS) as Array<keyof typeof TEXT_COLUMNS>).filter(field => text[field] !== undefined);
+  return { sql: fields.map(field => `, ${TEXT_COLUMNS[field]} = ?`).join(""), values: fields.map(field => text[field]!) };
 }
 
 export function createMaintenanceRepository(binding: D1Database): MaintenanceRepository {
@@ -181,18 +189,20 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       ]);
       return result.results.length === 1;
     },
-    async updateWindowWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements, automation, wording) {
+    async updateWindowWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements, automation, text) {
+      const words = textChange(text);
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET starts_at = ?, ends_at = ?, updated_at = ?${wording ? ", affected_audience = ?, customer_impact = ?" : ""} WHERE id = ? AND state = 'Scheduled'`).bind(startsAt, endsAt, updatedAt, ...(wording ? [wording.affectedAudience, wording.customerImpact] : []), maintenanceId),
+        binding.prepare(`UPDATE maintenance SET starts_at = ?, ends_at = ?, updated_at = ?${words.sql} WHERE id = ? AND state = 'Scheduled'`).bind(startsAt, endsAt, updatedAt, ...words.values, maintenanceId),
         notice,
         notificationStatements,
         automation,
       );
     },
-    async extendInProgressWithNotice(maintenanceId, startsAt, previousEndsAt, endsAt, updatedAt, notice, notificationStatements, automation, wording, agent) {
+    async extendInProgressWithNotice(maintenanceId, startsAt, previousEndsAt, endsAt, updatedAt, notice, notificationStatements, automation, text, agent) {
+      const words = textChange(text);
       const guard = agentGuard(maintenanceId, agent);
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET ends_at = ?, updated_at = ?${wording ? ", affected_audience = ?, customer_impact = ?" : ""} WHERE id = ? AND state = 'In progress' AND starts_at = ? AND ends_at = ? AND julianday(ends_at) ${automation ? '<=' : '<'} julianday(?)${guard.sql}`).bind(endsAt, updatedAt, ...(wording ? [wording.affectedAudience, wording.customerImpact] : []), maintenanceId, startsAt, previousEndsAt, endsAt, ...guard.values),
+        binding.prepare(`UPDATE maintenance SET ends_at = ?, updated_at = ?${words.sql} WHERE id = ? AND state = 'In progress' AND starts_at = ? AND ends_at = ? AND julianday(ends_at) ${automation || text?.title !== undefined ? '<=' : '<'} julianday(?)${guard.sql}`).bind(endsAt, updatedAt, ...words.values, maintenanceId, startsAt, previousEndsAt, endsAt, ...guard.values),
         notice,
         counted(notice, notificationStatements, agent),
         automation, Boolean(agent),

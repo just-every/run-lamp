@@ -21,7 +21,8 @@ const schedule = z.strictObject({
 const cancel = z.strictObject({ id: ulidSchema, revision: z.string().min(1).max(512), reason: z.string().trim().max(1000).optional() });
 const complete = z.strictObject({ id: ulidSchema, revision: z.string().min(1).max(512) });
 const extend = complete.extend({
-  ends_at: z.iso.datetime().describe("The new expected end, later than now and than the current end."),
+  ends_at: z.iso.datetime().describe("The new expected end, later than now and than the current end. With a new title it may stay the current end."),
+  title: wording.optional().describe("A new title, when the current one names a time that is no longer right. Lamp never rewrites a title itself. Without it the current title is sent again."),
   affected_audience: wording.optional(),
   customer_impact: wording.optional().describe("What customers should know about the overrun. Supply it together with affected_audience. The completion notice repeats this wording. Without it the scheduled wording is sent again."),
 }).refine(input => (input.affected_audience === undefined) === (input.customer_impact === undefined));
@@ -31,6 +32,10 @@ const windowSchema = z.strictObject({
   auto_start: z.boolean(), auto_complete: z.boolean(), sms_notifications: z.boolean(), revision: z.string(),
   text_customers_not_told: z.number().int().positive().optional().describe("Text message customers who hear nothing about this work, because an agent announced it and only a person can send texts."),
   text_customers_note: z.string().optional(),
+});
+
+const extendedSchema = windowSchema.extend({
+  title_warning: z.string().nullable().describe("Set when the title still names a time that is neither the start nor the end now. Correct it with title."),
 });
 
 const cursor = z.strictObject({
@@ -91,14 +96,15 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
     input: z.ZodType<Input>; action: [method: string, path: string]; scheduled?: boolean; check?(window: MaintenanceView, input: Input): void;
     paid(ctx: ToolContext, window: MaintenanceView): Promise<boolean>;
     recipients(ctx: ToolContext, window: MaintenanceView): Promise<{ limit: number; audience: string; componentNotices?: number }>;
-    items(window: MaintenanceView, input: Input): string[];
+    items(window: MaintenanceView, input: Input): string[] | Promise<string[]>;
     change(input: Input, ctx: ToolContext, plan: { window: MaintenanceView; recipientLimit: number }): Promise<MaintenanceView | null>;
+    output?: z.ZodType; answer?(window: MaintenanceView): Promise<Record<string, unknown>>;
   }): ToolDefinition {
-    const { name, title, description, clauses, input } = tool;
+    const { name, title, description, clauses, input, output = windowSchema } = tool;
     const allow = (ctx: ToolContext) => requireOperatorAction(ctx, ...tool.action);
     return {
       name, title, description, clauses, scope: "lamp:publish", readOnly: false, classes: ["external", "live"],
-      inputSchema: z.toJSONSchema(input) as JsonSchemaObject, outputSchema: z.toJSONSchema(windowSchema), untrusted: true,
+      inputSchema: z.toJSONSchema(input) as JsonSchemaObject, outputSchema: z.toJSONSchema(output), untrusted: true,
       async target(args, ctx) {
         allow(ctx);
         return { kind: "maintenance", id: (await resolved(parseInput(input, args).id)).id };
@@ -125,7 +131,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         const plan = runningPlans.get(args);
         if (!plan) throw new ToolRefusal("publication_plan_missing");
         const { window, recipientLimit, audience } = plan;
-        return { target: { id: window.id, name: window.title }, items: [window.reference, ...tool.items(window, parseInput(input, args))],
+        return { target: { id: window.id, name: window.title }, items: [window.reference, ...await tool.items(window, parseInput(input, args))],
           recipients: window.publicHidden ? ["Protected status page"] : ["Public status page", `${recipientLimit} ${audience}, SMS excluded`] };
       },
       async run(args, ctx) {
@@ -135,7 +141,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         try {
           const window = await tool.change(parseInput(input, args), ctx, plan);
           if (!window) throw new ToolRefusal("not_found");
-          return { result: record(window) };
+          return { result: { ...record(window), ...await tool.answer?.(window) } };
         } catch (cause) {
           if (cause instanceof MaintenanceRevisionConflict) throw new ToolRefusal("revision_conflict");
           if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
@@ -274,22 +280,28 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
     }),
     runningTool({
       name: "lamp.maintenance.extend", title: "Extend maintenance in progress", clauses: ["MAINT-004", "MAINT-006"],
-      description: "Move the end of maintenance that has started to a later time and tell everyone already notified about it. Extend before the current end: with automatic completion on, Lamp otherwise tells customers at that time that the work is completed. A window with paid SMS recipients requires an operator.",
-      input: extend, action: ["PUT", "maintenance/window/window"],
+      description: "Move the end of maintenance that has started to a later time and tell everyone already notified about it. If the title names the old time, send a new title in the same call. Extend before the current end: with automatic completion on, Lamp otherwise tells customers at that time that the work is completed. A window with paid SMS recipients requires an operator.",
+      input: extend, output: extendedSchema, action: ["PUT", "maintenance/window/window"],
       check(window, input) {
-        if (Date.parse(input.ends_at) <= Math.max(Date.now(), Date.parse(window.endsAt))) {
-          throw new ToolRefusal("maintenance_end_not_later", undefined, { reason: `Choose an end later than now and than the current end, ${window.endsAt}. To finish early, use lamp.maintenance.complete.` });
+        const end = Date.parse(input.ends_at), current = Date.parse(window.endsAt);
+        const retitled = input.title !== undefined && input.title !== window.title;
+        if (end <= Date.now() || end < current || (end === current && !retitled)) {
+          throw new ToolRefusal("maintenance_end_not_later", undefined, { reason: `Choose an end later than now and than the current end, ${window.endsAt}. To correct only the title, send the current end with a new title. To finish early, use lamp.maintenance.complete.` });
         }
       },
       paid: (ctx, window) => hasPaidMaintenanceRecipients(ctx.db, window.id),
       recipients: earlierAudience,
-      items: (window, input) => [`New end: ${input.ends_at} (was ${window.endsAt})`, input.affected_audience ?? window.affectedAudience ?? "", input.customer_impact ?? window.customerImpact ?? ""].filter(Boolean),
+      items: async (window, input) => [`New end: ${input.ends_at} (was ${window.endsAt})`,
+        ...(input.title === undefined || input.title === window.title ? [] : [`New title: ${input.title}`]),
+        await maintenance.titleWarning({ title: input.title ?? window.title, startsAt: window.startsAt, endsAt: input.ends_at }) ?? "",
+        input.affected_audience ?? window.affectedAudience ?? "", input.customer_impact ?? window.customerImpact ?? ""].filter(Boolean),
       async change(input, ctx, { window, recipientLimit }) {
-        const changed = await maintenance.reschedule(input.id, { startsAt: window.startsAt, endsAt: input.ends_at,
+        const changed = await maintenance.reschedule(input.id, { startsAt: window.startsAt, endsAt: input.ends_at, title: input.title,
           affectedAudience: input.affected_audience, customerImpact: input.customer_impact }, ctx.person.id, { expectedRevision: input.revision, recipientLimit });
         refresh();
         return changed;
       },
+      answer: async window => ({ title_warning: await maintenance.titleWarning(window) }),
     }),
     runningTool({
       name: "lamp.maintenance.complete", title: "Complete maintenance", clauses: ["MAINT-004", "MAINT-005"],

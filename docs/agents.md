@@ -661,6 +661,10 @@ the work is completed. If it will take longer, act before that:
    `affected_audience` and `customer_impact` together to say what changed.
    The completion notice repeats that wording, so it must still read well then.
    Everyone already notified about the work is told.
+   If the title names the old end, send a new `title` in the same call. Lamp
+   never rewrites a title. When the answer has a `title_warning`, the title
+   still says a time the work no longer has. Correct it with the current
+   `ends_at`, the new revision and a new `title`. That sends one more notice.
 3. When the work has ended, call `lamp.maintenance.complete` with the new
    revision. Lamp tells customers and releases the components.
 
