@@ -5,7 +5,8 @@ import { createSmsRepository } from "../sms/repository";
 import { readImportPageSettings } from "./page-settings.repository";
 import { createIncidentFollowSettingsRepository } from "../subscribers/incident-follow-settings.repository";
 import { createSubscriberLimitRepository } from "../subscribers/limits.repository";
-import { fetchSorryPublicResponses } from "./sorry";
+import { fetchSorryPublicResponses, type SorryRead } from "./sorry";
+import { keepKnownSteps } from "./sorry/known-steps.repository";
 import { readCutover } from "./cutover.repository";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans";
 import { readImportedPublicRecords } from "./alias-repository";
@@ -294,6 +295,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
           .map(row => ({ sourceId: row.sourceId, raw: row.payload as SourceSubscriber })) : [], input.subscriberMode === "inactive" ? installationId : undefined);
       if (namespace === "sorry") {
         await assertSorryLineage(db, installationId, read.sourceInfo?.pageId, input.subscriberMode === "inactive");
+        await keepKnownSteps(db, installationId, read as SorryRead);
       }
       const reviewed = pageState(native, operatorId);
       const draft = draftMoveIn(read,native,operatorId,asOf);

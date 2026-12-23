@@ -7,6 +7,14 @@ import type { SorryNotice, SorryUpdate } from "./schema.ts";
 const incidentStates = { investigating: "investigating", identified: "identified", recovering: "monitoring", resolved: "resolved", false_alarm: "resolved" } as const;
 const maintenanceStates = { scheduled: "scheduled", underway: "in_progress", complete: "completed", cancelled: "completed" } as const;
 
+export const projectedSteps = "Sorry management updates omit authored lifecycle states. Display lifecycle is projected from documented notice start/end times; every message and publication instant is retained. Original authored lifecycle is unavailable.";
+export const keptSteps = "Sorry management updates omit authored lifecycle states. Each update keeps the state an earlier import of its public page recorded.";
+
+/** Lamp's name for the state Sorry recorded on an update, if it recorded one. */
+export function updateStatus(kind: "incident" | "maintenance", state?: string | null) {
+  return kind === "maintenance" ? maintenanceStates[state as keyof typeof maintenanceStates] : incidentStates[state as keyof typeof incidentStates];
+}
+
 /** A management update doesn't document authored lifecycle. Text/time remain
  * exact; incident impact is bounded separately by the notice's began/ended times. */
 export function normalizeSorryNotice(row: SorryNotice, updates: SorryUpdate[], isPublic: boolean, componentScope: Map<string, string[]>, accounting: Accounting[]): SourceIncident | undefined {
@@ -50,7 +58,7 @@ export function normalizeSorryNotice(row: SorryNotice, updates: SorryUpdate[], i
     ids.add(id);
     let state: SourceUpdate["status"] | undefined;
     if (row.type === "general") state = "resolved";
-    else if (update.state) state = row.type === "planned" ? maintenanceStates[update.state as keyof typeof maintenanceStates] : incidentStates[update.state as keyof typeof incidentStates];
+    else if (update.state) state = updateStatus(kind, update.state);
     else if (!isPublic) {
       projected = true;
       if (row.type === "planned") state = resolvedAt && Date.parse(update.created_at) >= Date.parse(resolvedAt) ? "completed" : row.began_at && Date.parse(update.created_at) >= Date.parse(row.began_at) ? "in_progress" : "scheduled";
@@ -67,7 +75,7 @@ export function normalizeSorryNotice(row: SorryNotice, updates: SorryUpdate[], i
     if (row.latest_update.content !== latest.content || Date.parse(row.latest_update.created_at) !== Date.parse(latest.created_at)) throw new Error("Sorry latest_update and full progress history disagree.");
   }
   if (row.type === "general") notes.push("General Sorry notice is carried as a resolved informational incident; its messages and original times are retained without component outage claims.");
-  else if (projected) notes.push("Sorry management updates omit authored lifecycle states. Display lifecycle is projected from documented notice start/end times; every message and publication instant is retained. Original authored lifecycle is unavailable.");
+  else if (projected) notes.push(projectedSteps);
   else if (row.state === "false_alarm") notes.push("Sorry false alarm is represented as resolved; full source history remains retained.");
   if (notes.length) accounting.push({ kind, sourceId: row.id, name: row.subject, outcome: "changed", reason: notes.join(" ") });
   return { id: row.id, name: row.subject, status: row.type === "planned" && row.state === "cancelled" ? "cancelled" : state, impact: row.type === "general" ? "none" : row.type === "planned" ? "maintenance" : "minor",
