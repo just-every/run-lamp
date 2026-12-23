@@ -104,7 +104,7 @@ and the door's retained uploads and plan snapshots, which hold whole exports, ar
 withdrawn. Earlier imports still undo, but Lamp can no longer catch up with that
 source: it has nothing left to compare a new export with. An export that still
 holds the erased subscriber is refused as well (`source_erased`). So finish the
-catch-ups of a move before deleting anyone it brought. A Statuspage export with
+catch-ups of a move before deleting anyone an export names. A Statuspage export with
 unconfirmed sign-ups reaches that point 72 hours after its import: bring the last
 changes over before then. Someone deleted returns only by subscribing again, or
 through a CSV and a new confirmation.
@@ -1370,8 +1370,10 @@ Follow the switch-over order again, with these differences:
   Lamp since the last import, so Lamp keeps its own version. Expect it for components
   that had incidents in Lamp and for windows that started, ended or were changed there.
 - The import deactivates people it once brought in who have since left at Instatus.
-  Someone who signed up in Lamp directly and left at Instatus stays subscribed:
-  remove them in **Subscribers**.
+  Someone who signed up in Lamp directly and left at Instatus stays subscribed.
+  Remove them in **Subscribers**, but only after the last import of this move (step 4):
+  a deletion [closes every later import](#from-setup-without-a-key). Until then Lamp
+  still writes to them.
 - Turn **Send nothing to subscribers** off just before you point the hostname at Lamp.
   What waited is never sent; the next notice reaches everybody.
 
