@@ -6,6 +6,17 @@ const selectsComponent = `(s.selection_mode = 'all' OR EXISTS (
   SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id = s.id AND sc.component_id IN public_components
 )) AND EXISTS (SELECT 1 FROM public_components)`;
 
+/** The most subscriptions one publication may reach. Visitors join and leave while an approval waits, so the
+ * request reserves the next round number (10, 20 … 100, 200 …) and stays the same request. Publication still
+ * counts the real deliveries and refuses to pass this ceiling. */
+export function audienceCeiling(count: number) {
+  if (count <= 10) return 10;
+  const step = 10 ** (String(count).length - 1);
+  return Math.ceil(count / step) * step;
+}
+
+export const audienceSummary = (ceiling: number, audience = "eligible subscriptions") => `Up to ${ceiling} ${audience}, counted when it is published`;
+
 export async function currentNoticeRecipients(db: D1Database, componentIds: string[], kind: "components" | "maintenance") {
   const row = await db.prepare(`WITH public_components AS (${components})
     SELECT count(*) AS count FROM subscriber_directory s WHERE ${active} AND ${eventPreferenceSql(kind)}

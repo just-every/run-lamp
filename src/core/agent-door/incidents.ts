@@ -5,6 +5,7 @@ import { agentPublicationRecipientLimit, hasPaidIncidentFollower, textCustomersL
 import { DraftConflictError } from "../features/incidents/repository";
 import { RepeatedResolutionError, repeatedResolution } from "../features/incidents/repeated-resolution";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
+import { audienceCeiling, audienceSummary } from "./audience.repository";
 import { allowIncidentOperation, correctionSummary, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
 import { claimReceipt, incidentClaims, hiddenIncidentNote, textCustomersNote } from "./incident-claims";
 import { recoveryRefusal } from "./recovery-hold";
@@ -77,7 +78,8 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         if (!draft.affectedAudience.trim() || !draft.customerImpact.trim()) throw new ToolRefusal("incident_draft_incomplete");
         // Native selection still runs in the publication batch. Zero makes
         // an incident follow, component delivery or responder post abort it.
-        const recipientLimit = input.channels === "page_only" ? 0 : await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []);
+        const recipientLimit = input.channels === "page_only" ? 0
+          : audienceCeiling(await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []));
         const repeated = repeatedResolution(incident, draft, incident.updates, recipientLimit > 0);
         if (repeated) throw alreadyResolved(repeated);
         const [start, visibility] = await Promise.all([
@@ -96,11 +98,11 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         allowIncidentOperation(ctx.person, true);
         const plan = plans.get(args);
         if (!plan) throw new ToolRefusal("approval_evidence_changed");
-        const { input, incident, draft, start, hidden } = plan;
+        const { input, incident, draft, recipientLimit, start, hidden } = plan;
         const claims = incidentClaims(incident, draft);
         return {
           target: { id: incident.id, name: incident.title },
-          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions", "No text messages: a person sends those from Lamp"],
+          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions", audienceSummary(recipientLimit, "notices in all"), "No text messages: a person sends those from Lamp"],
           items: [draft.lifecycle, start ? `Began ${start}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
             draft.nextUpdateAt ?? "", draft.correctsUpdateId ? correctionSummary(incident, draft.correctsUpdateId) : "",
             ...claims.map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),

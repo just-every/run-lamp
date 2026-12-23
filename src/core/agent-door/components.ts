@@ -4,7 +4,7 @@ import { StandingClaimRevisionConflict, type ComponentsService, type ComponentVi
 import { COMPONENT_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { componentCreateSchema } from "../shared/schemas.ts";
-import { currentNoticeRecipients } from "./audience.repository.ts";
+import { audienceCeiling, audienceSummary, currentNoticeRecipients } from "./audience.repository.ts";
 import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { withReadEffect } from "./read-effect.ts";
 
@@ -164,7 +164,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         const { id, revision } = parseInput(change, args);
         if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw new ToolRefusal("revision_conflict");
         const item = await resolved(id);
-        const recipientLimit = item.internal ? 0 : await currentNoticeRecipients(ctx.db, [id], "components");
+        const recipientLimit = item.internal ? 0 : audienceCeiling(await currentNoticeRecipients(ctx.db, [id], "components"));
         plans.set(args, { item, recipientLimit });
         return item.internal ? [standard] : customerVisibleClasses(recipientLimit);
       },
@@ -175,7 +175,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         if (!plan) throw new ToolRefusal("publication_plan_missing");
         return {
           target: { id, name: plan.item.name }, items: [state ?? "Clear the standing claim"],
-          recipients: plan.item.internal ? [] : ["Public status page", `${plan.recipientLimit} eligible subscriptions`],
+          recipients: plan.item.internal ? [] : ["Public status page", audienceSummary(plan.recipientLimit)],
         };
       },
       async run(args, ctx) {

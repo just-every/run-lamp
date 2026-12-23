@@ -715,7 +715,14 @@ can delete it, with a reason, from the incident in Lamp. An owner or admin
 deletes a component in **Components**. Mail already sent cannot be recalled.
 
 Signed Business policy can hold a customer-visible action. Follow the returned
-approval link and sign in to review the exact request. Lamp also applies its
+approval link and sign in to review the exact request. People may subscribe or
+leave while it waits. The approval names the most subscriptions the notice may
+reach, the next round number from today's count and never below 10. That number
+is also the measure company policy checks. Whoever is subscribed when it is
+published is told, up to that number. If the audience passes it, or anything
+else in the request changes first, the call returns
+`approval_evidence_changed` and nobody is told. Make the call again with a new
+idempotency key and ask for a new approval. Lamp also applies its
 native publication review and recovery rules. Subscriber reporting is
 aggregate.
 

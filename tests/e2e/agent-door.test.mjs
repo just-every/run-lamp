@@ -161,8 +161,10 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   await j.tick(Date.now());
   assert.ok(!(await j.publicText('/')).includes(title), 'the customer page has no incident');
   await assertNoNewNotificationWork(j, beforeNotifications, 'held declaration');
+  // Visitors subscribe during an outage. The waiting approval still holds, and the newcomer is told too.
+  await addSubscriber(j, component, 'synthetic-lamp-door-newcomer@example.test');
   const approved = await client.decideApproval(held);
-  assert.equal(approved.body.approval?.state, 'executed');
+  assert.equal(approved.body.approval?.state, 'executed', 'a visitor who joins meanwhile does not void the approval');
   await j.visible('/', title);
   const replayed = await client.tool('lamp.incidents.declare', declaration);
   const { note, ...receipt } = replayed.result.structuredContent;
@@ -172,9 +174,9 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   });
   assert.ok(note, 'a notice that leaves its component Working says so');
   await j.tick(Date.now());
-  await eventually(() => j.messages.filter(mail => mail.text.includes(title)), messages => messages.length === 1, 'one local-recorder delivery after approval');
+  await eventually(() => j.messages.filter(mail => mail.text.includes(title)), messages => messages.length === 2, 'one local-recorder delivery for each subscriber after approval');
   await j.tick(Date.now());
-  assert.equal(j.messages.filter(mail => mail.text.includes(title)).length, 1);
+  assert.equal(j.messages.filter(mail => mail.text.includes(title)).length, 2);
   assert.equal((await j.read(id)).updates.length, 1);
   const published = await client.tool('lamp.incidents.discard', { id, revision: '-:1', idempotency_key: randomUUID() }, { token: draftToken });
   assert.equal(errorCode(published), 'incident_not_found');
