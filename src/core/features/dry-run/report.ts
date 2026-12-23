@@ -62,11 +62,14 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     if (silenced.length) worse.push(`Lamp sends no notice of an update that is dated back${history ? ", nor of any update of an incident whose first one was" : ""}. Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
   }
   const widerWhere = (fits: (old: NonNullable<DryRunRow["old"]>) => boolean) => item.rows.filter(row => row.old && fits(row.old) && row.extra.length)
-    .toSorted((left, right) => total(right.extra) - total(left.extra)).at(0);
+    .toSorted((left, right) => total(right.extra) - total(left.extra));
   // Telling people more than the old page chose to is not an improvement.
   // The two reminders go out at different times, so a wider one is a difference and not an advantage.
-  const quiet = widerWhere(old => !old.notified), wider = widerWhere(old => old.notified && old.status !== "Reminder"), reminded = widerWhere(old => old.notified && old.status === "Reminder");
-  if (quiet) worse.push(`${quiet.old!.status}: the old page chose to tell nobody. Lamp announces planned work it shows, so it would have told ${list(quiet.extra)}.`);
+  const quiet = widerWhere(old => !old.notified), wider = widerWhere(old => old.notified && old.status !== "Reminder").at(0), reminded = widerWhere(old => old.notified && old.status === "Reminder").at(0);
+  if (quiet.length) {
+    const statuses = item.rows.filter(row => quiet.includes(row)).map(row => row.old!.status).join(", ");
+    worse.push(`${statuses}: the old page chose to tell nobody. Lamp cannot publish maintenance quietly, so it would have told ${list(quiet[0].extra)}.`);
+  }
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
   if (reminded) aside.push(`Lamp’s reminder would also have gone to ${list(reminded.extra)}.`);
   if (lostReminder) unsure.push("The old page reminded people before the work moved, and the history no longer says of what time. Nobody can tell whether Lamp would have reminded them of it too.");
