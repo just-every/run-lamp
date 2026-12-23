@@ -250,8 +250,8 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
     const items = (entry.source.payload as { accounting?: Accounting[] }).accounting ?? [];
     // Catch-up can refuse a replacement after the source mapper described it.
     // Its final decision also applies to children owned by the refused target.
-    const reason = entry.rejection;
-    if ((plan.namespace === "statuspage" || plan.namespace === "sorry" && entry.source.kind === "subscriber") && reason) {
+    const reason = entry.rejection?.startsWith("Native edit conflict") ? "Native edit conflict: it was changed in Lamp since the last import, so it stays as it is in Lamp." : entry.rejection;
+    if ((plan.namespace === "statuspage" || plan.namespace === "instatus" || plan.namespace === "sorry" && entry.source.kind === "subscriber") && reason) {
       return items.map(item => item.outcome === "rejected" || item.outcome === "skipped" ? item
         : { ...item, outcome: "rejected" as const, reason });
     }
