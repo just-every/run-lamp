@@ -67,7 +67,7 @@ open Lamp from the Business once, or sign out and sign in again by mail.
 
 ## Let an agent you run in
 
-Open **Settings → Team** and choose **Let an agent in**. Make a key, give it to
+Open **Settings → Team → Operators** and choose **Let an agent in**. Make a key, give it to
 an agent such as Claude Code or Codex, and stop it on the same page. See
 [An agent the owner runs](agents.md#an-agent-the-owner-runs).
 

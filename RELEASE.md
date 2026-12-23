@@ -11,21 +11,31 @@ A company on Instatus, Statuspage or Better Stack can move its status page, its 
 - **Alarm addresses stay when the page moves.** They now use the hostname you sign in on. An address you copied earlier keeps working while the page's hostname leads to Lamp.
 - **The guide covers the way there and the way back** for Instatus, Statuspage and Better Stack, with who to tell by hand.
 - **What your agent asks reaches you.** When an agent has to wait for your yes, it now gets what it needs to put the question in front of you in your Business. Open Lamp from the Business once and you can answer there, also in a Lamp without email.
-- **Let an agent you run in.** Under Settings → Team you can make a key for an agent such as Claude Code or Codex, choose what it may do, and stop it on the same page.
+- **Let an agent you run in.** Under Settings → Team → Operators you can make a key for an agent such as Claude Code or Codex, choose what it may do, and stop it on the same page.
+- **The dry run tells you the truth on workers.dev.** It refuses an update the real run would refuse, and it runs for a linked Lamp without the two hostnames.
 - **An older backup no longer brings deleted people back** when you name your newest backup beside it.
 
 ### Updating an existing installation
 
 This release adds five migrations, `0111` to `0115`. They only add to the store: no subscriber, incident or setting changes, and no customer is written to. The rer pin moves to 0.2.282 and the lockfile with it. There is no new setting. Keep the `.rer/deploy` folder of the checkout that deployed Lamp, and keep the Business pairing lines in the input file.
 
-First note the Worker version that `/health` on the app host names: it is the way back. Then bring this release into that checkout and run:
+First note the Worker version that `/health` on the app host names: it is the way back. Then bring this release into that checkout. Which command you run depends on Lamp's address.
+
+**On your own domain,** as a Cloudflare route or a custom domain:
 
 ```sh
 rer install
 rer deploy --version-only --environment production --env-file <input file>
 ```
 
-This applies the migrations and changes the Worker version. It works from v1.11.116, on a Cloudflare route, on a custom domain and with a key that has no rights on routes or DNS. The standard `rer deploy --environment production --env-file <input file>` does the same and also leaves installed addresses alone.
+This applies the migrations and changes the Worker version. It works from v1.11.116, also with a key that has no rights on routes or DNS.
+
+**On `workers.dev`,** where Lamp runs as two Workers, use the standard deploy. It updates both:
+
+```sh
+rer install
+rer deploy --environment production --env-file <input file>
+```
 
 What you notice after the update:
 
@@ -37,8 +47,12 @@ What you notice after the update:
 
 **First look at Settings → Notifications. If Send nothing to subscribers is on, v1.11.116 does not know it: it sends the next news to everybody, and what is still waiting can go out as well.** Turn the switch off first, which settles what waited, and publish nothing until you are sure.
 
+On your own domain:
+
 ```sh
 rer deploy --put-back <previous version ID> --environment production --env-file <input file>
 ```
 
-Run it from the same checkout, before you switch its source back. Only the code changes. The added tables stay and v1.11.116 works with them. Imported records and subscribers stay, and no email is caused by going back. An agent key made in this version does nothing in v1.11.116.
+Run it from the same checkout, before you switch its source back. On `workers.dev`, switch the checkout's source back to v1.11.116 instead, and run `rer install` and the standard deploy again.
+
+Only the code changes. The added tables stay and v1.11.116 works with them. Imported records and subscribers stay, and no email is caused by going back. An agent key made in this version does nothing in v1.11.116.

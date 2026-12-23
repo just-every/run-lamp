@@ -160,7 +160,9 @@ The standard `rer deploy` updates an installed Lamp on your own domain without t
 
 Only these write an address: the first deploy, a changed `LAMP_APP_HOST` or `LAMP_PAGE_HOST`, and a newly set `LAMP_PAGE_HOST_ROUTE_ZONE`. When you change one host, Lamp has to read the other one to keep it, and stops before any change if it cannot. If a route or custom domain of an installed Lamp was removed, a deploy does not bring it back: add it to the Worker in Cloudflare under **Domains & Routes**.
 
-To change only the Worker version and the database schema, and skip setup altogether, update from the checkout that deployed it:
+On `workers.dev`, Lamp runs as two Workers. Update both with the standard `rer deploy`; `--version-only` and `--put-back` are refused there. To go back, switch the checkout's source to the earlier release, then run `rer install` and the standard deploy again.
+
+On your own domain, to change only the Worker version and the database schema, and skip setup altogether, update from the checkout that deployed it:
 
 ```sh
 rer install
