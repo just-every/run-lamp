@@ -45,6 +45,8 @@ function judge(item: ReplayedCase, number: number, disconnected: string[]): DryR
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
     worse.push(`${most.lamp!.status}: the old page told more people, ${list(most.missed)}.${without.length ? ` Lamp has no ${named(without)} channel.` : ""}`);
+    const silenced = lost.filter(({ old }) => item.datedBack.includes(old!.at)).map(({ lamp }) => lamp!.status);
+    if (silenced.length) worse.push(`Lamp sends no notice of an update that is dated back${item.datedBack.length < item.rows.filter(({ old }) => old).length ? "" : ", nor of any update of an incident whose first one was"}. Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
   }
   const widerWhere = (notified: boolean) => item.rows.filter(row => row.old?.notified === notified && row.extra.length)
     .toSorted((left, right) => total(right.extra) - total(left.extra)).at(0);
@@ -64,7 +66,7 @@ function judge(item: ReplayedCase, number: number, disconnected: string[]): DryR
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend work that overruns, or turn Auto-complete off and complete it yourself.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
   const better: Better = worse.length ? "old" : improved.length ? "new" : "same";
-  const { startsAt: _startsAt, ...kept } = item;
+  const { startsAt: _startsAt, datedBack: _datedBack, ...kept } = item;
   return { ...kept, number, better, notes: [...worse, ...improved] };
 }
 

@@ -24,6 +24,7 @@ const update = z.strictObject({
     .describe("Incidents only: component states this update changed. Components left out keep theirs."),
   starts_at: instant.optional().describe("Rescheduled only: the new start."),
   ends_at: instant.optional().describe("Rescheduled only: the new end."),
+  shown_at: instant.optional().describe("Incidents only: the earlier time the old page put on this update, when it was dated back."),
   notified: z.boolean().default(true).describe("False when the old page published it without telling subscribers."),
   reached: reached.optional().describe("How many people the old page told, by channel, if you know. Without it Lamp estimates it from the subscriber groups."),
 });
@@ -42,6 +43,7 @@ const event = z.strictObject({
   if (incident && row.components.some(component => !component.state)) fail("An incident gives each component's state.");
   if (!incident && (!row.starts_at || !row.ends_at || row.ends_at <= row.starts_at)) fail("Maintenance gives a planned start and a later end.");
   for (const entry of row.updates) {
+    if (entry.shown_at && (!incident || entry.shown_at > entry.at)) fail("Only an incident update is dated back, and shown_at is not after at.");
     if ((INCIDENT_LIFECYCLES as readonly string[]).includes(entry.status) !== incident) fail(`${entry.status} does not belong to ${row.kind}.`);
     if (entry.status === "Rescheduled" && (!entry.starts_at || !entry.ends_at)) fail("Rescheduled gives the new start and end.");
   }

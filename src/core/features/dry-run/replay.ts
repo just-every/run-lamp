@@ -27,6 +27,8 @@ export interface ReplayInput {
 export interface ReplayedCase {
   title: string; kind: OldEvent["kind"]; at: string; components: Array<{ name: string; known: boolean }>;
   visible: boolean; refused: string | null; rows: DryRunRow[]; startsAt?: string;
+  /** When the updates went out that the live rules keep quiet: those dated back, and every one of an incident whose first was. */
+  datedBack: string[];
 }
 export interface Replay {
   cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean;
@@ -42,6 +44,7 @@ interface Attempt {
   keys: Set<string>; id: string | null; published: number; shown: Shown[]; answers: Map<OldUpdate, Shown>; refused: string | null;
 }
 
+const isDatedBack = ({ at, shown_at }: OldUpdate) => shown_at !== undefined && shown_at < at;
 const hour = 3_600_000;
 const nothing = async () => {};
 
@@ -159,7 +162,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     }
     const expectedVersion = `${draft.id}:${attempt.published}`;
     await incidents.review(attempt.id, reviewer, expectedVersion);
-    await incidents.publish(attempt.id, author, { channels: update.notified ? ["email", "webhook", "chat", "sms"] : [], expectedVersion });
+    await incidents.publish(attempt.id, author, { channels: update.notified ? ["email", "webhook", "chat", "sms"] : [], expectedVersion, publishedAt: update.shown_at });
     attempt.published += 1;
   };
   const publishMaintenance = async (attempt: Attempt, update: OldUpdate) => {
@@ -237,6 +240,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     rows.push(...[...free].filter(({ notice }) => notice.at < period.to).map(shown => row(attempt, null, shown)));
     return {
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
+      datedBack: updates.filter(update => isDatedBack(update) || isDatedBack(updates[0])).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
