@@ -55,14 +55,14 @@ function judge(item: ReplayedCase, position: number, disconnected: string[]): Dr
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
   if (item.rows.some(row => !row.old && row.lamp?.status === "Reminder")) improved.push("Lamp would have sent a reminder the day before.");
   const started = item.rows.find(row => (row.lamp ?? row.old)!.status === "Started"), finished = item.rows.find(row => (row.lamp ?? row.old)!.status === "Completed");
-  if (started?.lamp && item.startsAt) {
-    const late = started.old && minutesBetween(item.startsAt, started.old.at);
+  if (started?.lamp) {
+    const late = started.old && minutesBetween(started.lamp.at, started.old.at);
     if (late === null) improved.push("Lamp would have announced the start. The old page did not.");
     else if (late > 1) improved.push(`Lamp would have announced the start at the planned time. The old page did ${lengthText(late)} later.`);
     else if (late < -1) worse.push(`Lamp would have announced the start at the planned time, ${lengthText(-late)} after the old page.`);
   }
   if (finished?.lamp && finished.old && minutesBetween(finished.lamp.at, finished.old.at) > 1) {
-    worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend the work in Lamp if it overruns.`);
+    worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend the work in Lamp if it overruns, or let a person complete it.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
   for (const { status, characters, limit } of item.tooLong) {
     unsure.push(`${status}: the message had ${number(characters)} characters and Lamp takes ${number(limit)}. A person would have had to shorten it first. Nobody can tell how late that makes it or what would be left out.`);

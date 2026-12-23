@@ -174,6 +174,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       attempt.id = (await maintenance.create({
         title: event.title, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, 250), customerImpact: event.title,
         startsAt: event.starts_at!, endsAt: event.ends_at!, componentIds: claims.map(claim => claim.id),
+        autoStart: event.auto_start, autoComplete: event.auto_complete,
       }, author)).id;
     }
     const { state, autoStart } = (await maintenance.get(attempt.id))!;
