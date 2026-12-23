@@ -1,0 +1,57 @@
+{
+  "can_an_owner_decide": { "as_it_came": false, "mended_with_the_old_pages_own_export": true, "mended_from_an_import_alone": false },
+  "worst_untrue_statement": "“Shift swaps fail in the mobile app” came out the same. Lamp would have sent customers neither the cause nor the end.",
+  "base": "896db63220a2bd6fb6eaa0099a0c38bd0f69ca05",
+  "patch_commit": "208c16d07bfa30e3af1d3e0a226fe8977a12c0c4",
+  "month": {
+    "events_scored": 25,
+    "order": ["right", "accepted", "wrong"],
+    "first_dry_run": { "old": [6, 0, 2], "lamp": [0, 0, 2], "same": [11, 0, 2], "unknown": [0, 1, 1] },
+    "first_owner_page": { "old": [6, 0, 2], "lamp": [0, 1, 1], "same": [12, 0, 1], "unknown": [0, 2, 0] },
+    "mended_dry_run": { "old": [8, 0, 0], "lamp": [1, 1, 0], "same": [13, 0, 0], "unknown": [1, 1, 0] },
+    "second_owner_page": { "old": [8, 0, 0], "lamp": [1, 1, 0], "same": [13, 0, 0], "unknown": [0, 2, 0] },
+    "not_right_in_the_first_dry_run": [
+      { "case": "moved-twice", "truth": "old", "said": "same", "is": "wrong", "mended": "old" },
+      { "case": "backdated-in-the-middle", "truth": "old", "said": "same", "is": "wrong", "mended": "old" },
+      { "case": "two-at-once", "truth": "lamp", "said": "same", "is": "wrong", "mended": "lamp" },
+      { "case": "outage-at-night", "truth": "lamp", "said": "same", "is": "wrong", "mended": "unknown", "mended_is": "accepted" },
+      { "case": "component-added-later", "truth": "same", "said": "old", "is": "wrong", "mended": "same" },
+      { "case": "overrun", "truth": "same", "said": "old", "is": "wrong", "mended": "same" },
+      { "case": "long-text", "truth": "unknown", "said": "same", "is": "wrong", "mended": "unknown", "note": "“The same” is accepted only when the answer says the text had to be shortened. The first dry run did not." },
+      { "case": "resolved-without-update", "truth": "unknown", "said": "old", "is": "accepted", "mended": "old", "mended_is": "accepted" }
+    ]
+  },
+  "examination_script_on_the_owner_answers": {
+    "first": { "agree": 7, "accept": 4, "wrong": 15, "missing": 27 },
+    "second": { "agree": 9, "accept": 3, "wrong": 14, "missing": 27 },
+    "note": "The script exits 1 for both. Read by hand, nearly all “wrong” rows of the second answer have the right verdict. They fail on who was told, where the export does not say when two people left, on webhook calls for component changes, and on an incident pair judged by its first record. “Missing” rows are per person or matched only by the script's own ids."
+  },
+  "eight_new_cases": {
+    "order": ["right", "accepted", "wrong"],
+    "given_once": { "old": [3, 0, 0], "lamp": [0, 1, 0], "same": [3, 0, 1], "unknown": [0, 0, 0] },
+    "cases": [
+      { "kind": "work announced forty minutes ahead", "truth": "same", "said": "same", "is": "right" },
+      { "kind": "work begun and ended by hand before its time", "truth": "old", "said": "old", "is": "right" },
+      { "kind": "end moved while the work runs", "truth": "same", "said": "lamp", "is": "wrong" },
+      { "kind": "incident on a component under maintenance", "truth": "lamp", "said": "same", "is": "accepted" },
+      { "kind": "opened silently, told from the second update", "truth": "old", "said": "old", "is": "right" },
+      { "kind": "a second Resolved message", "truth": "same", "said": "same", "is": "right" },
+      { "kind": "one of two components recovers first", "truth": "same", "said": "same", "is": "right" },
+      { "kind": "one of two components is missing in Lamp", "truth": "old", "said": "old", "is": "right" }
+    ],
+    "not_counted": { "kind": "the maintenance around the incident above", "truth": "same", "said": "lamp", "is": "wrong" },
+    "again_after_the_later_cures": { "right": 8, "accepted": 0, "wrong": 0, "note": "A regression check on known cases, not a fresh proof." }
+  },
+  "imported_history": { "scored": false, "note": "Run on one imported month without events or subscribers given, and read by hand. Before 368410d5, cf03fdfa and 59a26600 it counted three reminders for Lamp that an import cannot judge." },
+  "store": "Records and saved files were compared before and after each measured dry run. Only the agent door's own tables and the files under dry-runs/ changed.",
+  "checks": [
+    { "check": "typecheck", "exit": 0, "at": "40952f19" },
+    { "check": "build:app", "exit": 0, "at": "40952f19" },
+    { "check": "check:contract-docs", "exit": 0, "at": "40952f19" },
+    { "check": "tests/e2e/agent-door.test.mjs", "exit": 0, "at": "40952f19" },
+    { "check": "tests/e2e/publishing-contract.test.mjs", "exit": 0, "at": "6ed8d033" },
+    { "check": "tests/e2e/delivery-contract.test.mjs", "exit": 0, "at": "08350038" },
+    { "check": "tests/e2e/update-reminders.test.mjs", "exit": 0, "at": "08350038" }
+  ],
+  "not_run": ["the full test suite"]
+}

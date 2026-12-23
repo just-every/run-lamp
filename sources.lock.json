@@ -10207,6 +10207,22 @@
       "sha256": "5842c9f49d434802aa0a844e76b30a97e5f1bfcc37b200219f77a42510f413a5",
       "executable": false
     },
+    "switch-read/owner-after.md": {
+      "sha256": "43a8658e1cd050c2311b87e9687c4c8ae89cc972fecdf277e06f5ecbca2728b4",
+      "executable": false
+    },
+    "switch-read/owner-before.md": {
+      "sha256": "eed4900a4ae59c68502b29515205a594139f9379c1850cd30a4d2022cbf2485f",
+      "executable": false
+    },
+    "switch-read/REPORT.md": {
+      "sha256": "63c144a27e52e0239e3785151640ee07b6371eedff22efa39d0fce8fef18a5a5",
+      "executable": false
+    },
+    "switch-read/result.json": {
+      "sha256": "39adefdca54dae31300bdc78e0d34c5e6ea1c50b9952b407b30d949738a1599b",
+      "executable": false
+    },
     "test-budget.json": {
       "sha256": "a7f84e6b785dd7d9249cea69665ab3d78347c8f660a7fadb325856d0b1d9519a",
       "executable": false
