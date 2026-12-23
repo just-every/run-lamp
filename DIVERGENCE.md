@@ -1,5 +1,16 @@
 # DIVERGENCE.md
 
+## One address hears of an event once — 2026-12-23 08:41:00 UTC
+
+Somebody who subscribed to the page and also followed an incident got every update of
+that incident twice, by mail, text or webhook, because the two subscriptions are two
+rows with one address.
+
+SUB-022 now lets the page's copy stand for both. The follower's own copy goes out only
+when the page's did not reach that address: the page did not send the update, the
+person chose other components, or they left the page. A webhook that receives two
+different formats still gets both, since they are different messages.
+
 ## Alarms arrive on the app's hostname too — 2026-12-23 08:36:00 UTC
 
 The addresses Lamp gave to monitoring tools answered only on the status page's own

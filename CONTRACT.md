@@ -2017,6 +2017,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. A reopening before the subscription ends is notified.
 4. After ending, no more notification is sent and the address is deleted within 24 hours unless it has another subscription.
 5. The script-free journey follows one incident through its next update and resolution, receives nothing for a second incident or maintenance and nothing after resolution, and reads address deletion 24 hours later.
+6. An address that also subscribes to the page gets each event once: the page's copy, or the follow's when the page sends it none.
 
 #### SUB-020 — Subscriber limits are stated, enforced and reported
 

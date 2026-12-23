@@ -1,4 +1,4 @@
-import { eventPreferenceSql, incidentThresholdSql, ordinarySubscriptionSql, incidentFollowRecipientSql } from "./subscriber-eligibility";
+import { eventPreferenceSql, incidentThresholdSql, ordinarySubscriptionSql, incidentFollowRecipientSql, withoutPageCopySql } from "./subscriber-eligibility";
 import type { DeliveryChannel } from "../../shared/domain";
 import { createUlid } from "../../shared/ids";
 
@@ -47,7 +47,13 @@ export function notificationPublicationStatements(binding: D1Database, input: No
   // Return every chunk to the caller's original atomic batch. Unique event /
   // subscriber / channel keys collapse recipients matching multiple chunks.
   const chunks = usePrevious ? [[]] : componentIdChunks(input.componentIds);
-  for (const channel of channels) for (const componentIds of chunks) {
+  const deliveries = input.eventType === "incident-report" ? "report_notification_deliveries" : "notification_deliveries";
+  // The page's subscribers first, then the incident's followers whom the page's copy did not reach.
+  const captures = channels.flatMap(channel => [
+    ...(input.channels.includes(channel) ? chunks.map(componentIds => ({ channel, componentIds, follows: false })) : []),
+    ...(input.eventType !== "maintenance-notice" && followChannels.includes(channel) ? [{ channel, componentIds: [] as string[], follows: true }] : []),
+  ]);
+  for (const { channel, componentIds, follows } of captures) {
     const componentPlaceholders = componentIds.length ? componentIds.map(() => "?").join(", ") : "NULL";
     const selection = componentIds.length
       ? `(s.selection_mode = 'all' AND EXISTS (SELECT 1 FROM components public_component WHERE public_component.id IN (${componentPlaceholders}) AND public_component.internal = 0))
@@ -63,17 +69,18 @@ export function notificationPublicationStatements(binding: D1Database, input: No
     const previousPlaceholders = input.previousEventIds?.length ? input.previousEventIds.map(() => "?").join(", ") : "NULL";
     const eventPreference = eventPreferenceSql(input.eventType === "maintenance-notice" ? "maintenance" : "incidents");
     const threshold = input.eventType === "maintenance-notice" ? "1" : incidentThresholdSql("(SELECT incident_id FROM follow_event)");
-    const follow = input.eventType === "maintenance-notice" || !followChannels.includes(channel) ? "0" : incidentFollowRecipientSql("(SELECT incident_id FROM follow_event)", "(SELECT event_at FROM follow_event)", input.eventType === "incident-report");
-    const chosenChannel = input.channels.includes(channel) ? "1" : "0";
+    const recipients = follows
+      ? `${incidentFollowRecipientSql("(SELECT incident_id FROM follow_event)", "(SELECT event_at FROM follow_event)", input.eventType === "incident-report")}${input.eventType === "incident-update" ? " AND (SELECT live FROM follow_event)" : ""} AND ${withoutPageCopySql(deliveries, "notification_event_id")}`
+      : `${ordinarySubscriptionSql()} AND ${usePrevious ? "1" : `(${selection})`} AND ${eventPreference} AND ${threshold}`;
     const source = usePrevious
       ? `notification_deliveries previous JOIN subscriber_directory s ON s.id = previous.subscriber_id WHERE previous.notification_event_id IN (${previousPlaceholders}) AND previous.channel = ? AND s.state = 'active'`
       : `subscriber_directory s WHERE s.state = 'active' AND s.channel = ?`;
     const query = `
       WITH follow_event AS (SELECT ${input.eventType === "maintenance-notice" ? "NULL" : `(SELECT incident_id FROM ${input.eventType === "incident-update" ? "incident_updates" : "incident_reports"} WHERE id=?)`} AS incident_id, ? AS event_at${input.eventType === "incident-update" ? `, EXISTS(SELECT 1 FROM incident_updates live_update WHERE live_update.id=? AND live_update.is_retroactive=0) AS live` : ""})
-      INSERT INTO ${input.eventType === "incident-report" ? "report_notification_deliveries" : "notification_deliveries"}
+      INSERT INTO ${deliveries}
         (id, subscriber_id, incident_update_id, incident_report_id, maintenance_id, channel, outcome, queued_at, outcome_at, created_at, updated_at, notification_event_id, notification_event_type)
       SELECT upper(substr(hex(randomblob(16)), 1, 26)), s.id, ?, ?, ?, ?, 'queued', ?, NULL, ?, ?, ?, ?
-      FROM ${source} AND ((${ordinarySubscriptionSql()} AND ${chosenChannel} AND ${usePrevious ? "1" : `(${selection})`} AND ${eventPreference} AND ${threshold}) OR (${follow}${input.eventType === "incident-update" ? " AND (SELECT live FROM follow_event)" : ""}))${requiresPublishedNotice ? " AND EXISTS (SELECT 1 FROM maintenance_notices published_notice WHERE published_notice.id = ?)" : ""}
+      FROM ${source} AND ${recipients}${requiresPublishedNotice ? " AND EXISTS (SELECT 1 FROM maintenance_notices published_notice WHERE published_notice.id = ?)" : ""}
       ON CONFLICT DO NOTHING
     `;
     statements.push(binding.prepare(query).bind(
@@ -90,7 +97,7 @@ export function notificationPublicationStatements(binding: D1Database, input: No
       input.eventId,
       input.eventType,
       ...(usePrevious ? [...(input.previousEventIds ?? []), channel] : [channel, ...componentIds, ...componentIds]),
-      ...(requiresPublishedNotice ? [input.eventId] : []),
+      ...(follows || requiresPublishedNotice ? [input.eventId] : []),
     ));
   }
   if(input.eventType === "incident-update") statements.push(binding.prepare(`UPDATE incident_subscriptions

@@ -25,6 +25,15 @@ export function incidentFollowRecipientSql(incident: string, at: string, report:
     AND (incident_follow.resolution_at IS NULL OR incident_follow.resolution_at>strftime('%Y-%m-%dT%H:%M:%fZ',${at},'-30 days')))`;
 }
 
+/** One address, one message per event: somebody who subscribes to the page and also follows the incident gets the
+ * page's copy. Takes the event id as its only bind, and belongs in a statement after the page's own recipients. A
+ * webhook that asked for another format than the page's copy still gets its own. */
+export function withoutPageCopySql(deliveries: string, event: string, subscriber = "s") {
+  return `NOT EXISTS(SELECT 1 FROM subscribers page_subscriber JOIN ${deliveries} page_copy ON page_copy.subscriber_id=page_subscriber.id AND page_copy.${event}=?
+    WHERE page_subscriber.destination=${subscriber}.destination AND page_copy.outcome<>'suppressed'
+    AND COALESCE(page_subscriber.webhook_format,'lamp')=COALESCE(${subscriber}.webhook_format,'lamp'))`;
+}
+
 /** A report is captured before ending the subscription. Only that final event
  * may still dispatch, and explicit unsubscribe/erasure always overrides it. */
 export function incidentFinalDeliverySql(event: string, subscriber="s") {

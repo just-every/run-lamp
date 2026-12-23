@@ -28,6 +28,7 @@ import { subscriberFailuresFlow } from './helpers/subscriber-failures-flow.mjs';
 import { assertDeliveryInventory } from './helpers/delivery-log-flow.mjs';
 import { prelaunchFlow } from './helpers/prelaunch-flow.mjs';
 import { subscriberSilenceFlow } from './helpers/subscriber-silence-flow.mjs';
+import { oneMessagePerAddressFlow } from './helpers/one-message-per-address-flow.mjs';
 
 // Consent, publication, delivery and erasure are exercised through the ordinary
 // operator/public HTTP doors and captured provider transports. No repository or
@@ -65,6 +66,7 @@ test('Scoped incident subscriptions — native and Statuspage API consent, priva
   await incidentSubscriptionApiFlow();
 });
 
+test('SUB-022 — An address on the page and on the incident gets each update once', { timeout: 180_000 }, oneMessagePerAddressFlow);
 test('NOTIFY-002 — Every eligible capacity recipient reaches provider acceptance within five minutes', { timeout: 360_000 }, emailCapacityFlow);
 test('Failing subscriber destinations deactivate with reasons, alert the webhook contact and suppress queued and future notifications', { timeout: 300_000 }, t => subscriberFailuresFlow(t, assertDeliveryInventory));
 

@@ -159,6 +159,9 @@ maintenance and component changes are excluded. Its management link shows
 **Following INC-n** and lets the recipient unsubscribe immediately. Operators
 can see the audience on the incident and in **Subscribers**.
 
+An address that also subscribes to the page gets each update once: the page's
+message when the page sends one to it, and otherwise the follow's.
+
 **Settings → Notifications → Include the post-incident report** defaults on and
 sets the initial report choice on each public form. The visitor can change that
 choice before submitting; existing subscriptions retain their own choice.

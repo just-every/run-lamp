@@ -13,10 +13,10 @@ export async function incidentFollowSmsFlow({ fixture, publish, inbound, flush, 
   const subscriber = (await fixture.list()).find(row => row.destination === phone);
   assert.equal(subscriber.state, "active");
   assert.equal(subscriber.incident.reference, incident.reference);
-  const update = async impact => {
+  const update = async (impact, channels = []) => {
     const saved = await api(`/api/app/incidents/${incident.id}/draft`, { method: "PUT", body: JSON.stringify({ lifecycle: "Identified", affectedAudience: "Synthetic Lamp incident followers", customerImpact: impact, whatStillWorks: "The status page is available.", details: "The operator reviewed this update.", nextUpdateAt: new Date(Date.now() + 3_600_000).toISOString() }) });
     assert.equal(saved.status, 200, saved.text);
-    const sent = await post(`/api/app/incidents/${incident.id}/publish`, { channels: [] });
+    const sent = await post(`/api/app/incidents/${incident.id}/publish`, { channels });
     assert.equal(sent.status, 200, sent.text);
     await flush();
   };
@@ -26,6 +26,13 @@ export async function incidentFollowSmsFlow({ fixture, publish, inbound, flush, 
   const beforeOther = messagesFor(phone).length;
   await publish(component, "Synthetic Lamp SMS-follow other incident on the same component.");
   assert.equal(messagesFor(phone).length, beforeOther, "another incident on the same component sends no SMS to this follower");
+  const joined = await post("/api/app/subscribers", { channel: "sms", phone, componentIds: [component.id] });
+  assert.equal(joined.status, 201, joined.text);
+  await db.prepare("UPDATE subscribers SET state='active' WHERE id=?").bind(joined.body.subscriber.id).run();
+  const beforeBoth = messagesFor(phone).length;
+  await update("Synthetic Lamp SMS update to the page and its followers.", ["sms"]);
+  assert.equal(messagesFor(phone).length, beforeBoth + 1, "a number on the page and on the incident gets one text");
+  assert.equal((await api(`/api/app/subscribers/${joined.body.subscriber.id}`, { method: "DELETE" })).status, 204);
   const stopped = await inbound(phone, "STOP");
   assert.equal(stopped.status, 200, await stopped.text());
   const ended = await db.prepare("SELECT ended_at,final_event_id FROM incident_subscriptions WHERE subscriber_id=?").bind(subscriber.id).first();
