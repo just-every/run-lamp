@@ -47,6 +47,54 @@ import, work with the carried records as with any other:
    SMS subscribers among them it needs an operator
    (`paid_channel_requires_operator`).
 
+## Compare Lamp with the old status page
+
+Before a company switches, `lamp.moving.dry_run` answers what Lamp would
+have shown and whom it would have told, beside what the old page did. It
+replays the old notices through the rules Lamp runs live, in a separate
+throwaway database. It publishes nothing and tells nobody. An owner or admin
+must sponsor the grant.
+
+- `period`: `from` and `to`, at most 92 days. An event counts when one of
+  its updates falls in the period.
+- `events`: the old page's incidents and maintenance, at most 100 with 500
+  updates. Use Lamp's component names and states. Leave it out to use the
+  history Lamp imported.
+- `subscribers`: counts by channel, with the components each group chose. Send
+  no addresses. Name a channel Lamp does not have by its own name, and its
+  people count as not reached. Leave it out to use Lamp's active subscribers.
+
+```json
+{
+  "period": { "from": "2026-11-01T00:00:00Z", "to": "2026-12-01T00:00:00Z" },
+  "events": [{
+    "title": "API errors", "kind": "incident",
+    "components": [{ "name": "API", "state": "Major outage" }],
+    "updates": [
+      { "at": "2026-11-03T14:00:00Z", "status": "Investigating", "reached": [{ "channel": "email", "count": 418 }] },
+      { "at": "2026-11-03T16:00:00Z", "status": "Resolved", "components": [{ "name": "API", "state": "Operational" }] }
+    ]
+  }],
+  "subscribers": [{ "channel": "email", "count": 420 }, { "channel": "sms", "count": 85, "components": ["API"] }],
+  "idempotency_key": "one-value-per-run"
+}
+```
+
+Maintenance gives `starts_at` and `ends_at`. Its updates are `Scheduled`,
+`Rescheduled`, `Reminder`, `Started`, `Update`, `Completed` or
+`Cancelled`. Set `notified` to false on an update the old page published
+quietly.
+
+Tell the owner the `headline`, the cases where the old page did better and
+everything in `not_compared`. The answer's `url` opens the page in Lamp
+that lists every event, and each example's `url` opens its own case there. The
+answer's fields go into a Business switching report as they are.
+
+`dry_run_period_too_long` asks for a shorter period, and
+`dry_run_subscribers_required` asks for `subscribers` as counts. Where the
+events do not fit together, `invalid_arguments` carries `at` and
+`problem`, which say what to correct.
+
 ## Preserve Sorry preferences
 
 Before collecting private files, ask a current Lamp owner or admin to
@@ -624,6 +672,7 @@ publication through MCP refuses an action that would incur an SMS send.
 - `lamp.maintenance.list` — Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.reach` — Read aggregate outcomes per channel for every public notice of one maintenance window. Committed is how many subscriptions the notice was meant for. Only delivered counts confirmed delivery. Null is unknown, never zero. Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.schedule` — Publish a maintenance window with customer wording and its optional automatic transitions. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.moving.dry_run` — Replay the old status page's notices through Lamp's live rules without publishing or telling anyone, and compare what each would have shown and how many people each would have reached. Scope `lamp:draft`. Policy classes standard.
 - `lamp.maintenance.cancel` — Cancel a window at its current revision and issue the native cancellation notice. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.extend` — Move the end of maintenance in progress to a later time and tell the customers already notified about it. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.complete` — Complete maintenance in progress once the work has ended, tell customers and release its components. Scope `lamp:publish`. Policy classes external, live.

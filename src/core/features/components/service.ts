@@ -58,9 +58,11 @@ export function createComponentsService(
   repository: ComponentRepository,
   onPublicDataChanged: () => Promise<void>,
   events: ComponentEvents = defaultComponentEvents,
+  /** A dry run replays past times through these same rules. */
+  clock: () => string = nowIso,
 ): ComponentsService {
   const recomputePublicState = async (componentId: string, cause: StateClaimCause, changedAt?: string) => {
-    const timestamp = nowIso();
+    const timestamp = clock();
     const transition = await repository.appendCurrentStateHistory({
       id: createUlid(), componentId, cause,
       changedAt: changedAt ?? timestamp, createdAt: timestamp, updatedAt: timestamp,
@@ -129,7 +131,7 @@ export function createComponentsService(
       return toView(repository, { ...component, groupName: null });
     },
     async create(input, operatorId) {
-      const timestamp = nowIso();
+      const timestamp = clock();
       const id = createUlid();
       const cause = { type: "standing-claim" as const, id: null, operatorId };
       await repository.insertComponent(
@@ -146,7 +148,7 @@ export function createComponentsService(
       return toView(repository, { ...component, groupName: null });
     },
     async update(componentId, input, agentEdit) {
-      const updated = await repository.updateComponent(componentId, { ...input, updatedAt: nowIso() }, agentEdit);
+      const updated = await repository.updateComponent(componentId, { ...input, updatedAt: clock() }, agentEdit);
       if (!updated) return null;
       await onPublicDataChanged();
       const component = await repository.findComponent(componentId);
@@ -158,14 +160,14 @@ export function createComponentsService(
       return removed;
     },
     async createGroup(input) {
-      const timestamp = nowIso();
+      const timestamp = clock();
       const group = { id: createUlid(), ...input };
       await repository.insertGroup({ ...group, createdAt: timestamp, updatedAt: timestamp });
       await onPublicDataChanged();
       return group;
     },
     async updateGroup(groupId, input) {
-      const updated = await repository.updateGroup(groupId, { ...input, updatedAt: nowIso() });
+      const updated = await repository.updateGroup(groupId, { ...input, updatedAt: clock() });
       if (updated) await onPublicDataChanged();
       return updated;
     },
@@ -178,7 +180,7 @@ export function createComponentsService(
       const component = await repository.findComponent(componentId);
       if (!component) return null;
 
-      const timestamp = nowIso();
+      const timestamp = clock();
       const { changed, transition } = await repository.replaceStandingClaim({
         id: createUlid(),
         componentId,
@@ -201,7 +203,7 @@ export function createComponentsService(
       const component = await repository.findComponent(componentId);
       if (!component) throw new Error("Component not found.");
       if (new Date(input.endsAt).getTime() > Date.now()) throw new Error("A history correction must describe a closed interval.");
-      const timestamp = nowIso();
+      const timestamp = clock();
       const historyId = createUlid();
       const previousState = (await repository.findStateAt(componentId, input.startsAt)) ?? "Operational";
       await repository.appendStateHistory({
@@ -253,7 +255,7 @@ export function createComponentsService(
     },
     async prepareHistoricalStateTransitions({ componentId, cause, claimEvent, endsAt }) {
       const startsAt = claimEvent.changedAt;
-      const timestamp = nowIso();
+      const timestamp = clock();
       const [baseline, eventTimes, existingHistory] = await Promise.all([
         repository.findStateBefore(componentId, startsAt),
         repository.listClaimEventTimes(componentId, startsAt, timestamp),

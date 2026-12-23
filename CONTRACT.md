@@ -1148,6 +1148,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
 4. Imported email subscribers arrive subscribed by default under MOVE-013. A reviewed inactive Sorry intake keeps them inactive. Neither choice sends mail.
 5. After the import, the next current-time update of an imported incident, and the first change or cancellation of an imported window, reach the active subscribers whose choices cover them. Unconfirmed, unsubscribed and deactivated subscribers receive nothing.
+6. A dry run over the old page's history publishes that history through the same incident, maintenance and recipient rules that run live, in a separate throwaway database that holds counts and no addresses. It sends nothing, and adds no incident, notice, delivery or subscriber and no figure the page counts. The saved report shows every event beside what the old page did, says where the old page did better, and is open to owners and admins only.
 
 #### MOVE-013 — Subscribers arrive as they were
 
@@ -3101,6 +3102,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 18. An agent can extend maintenance in progress under MAINT-004 and complete it. Each call is bound to the revision it read, its sponsor's current rights and the counted audience, and is refused where it would send a paid text message. Moving maintenance that has not started stays with a person.
 19. A `lamp:read` grant whose sponsor may read availability reports can read a component's uptime for a period of at most 31 days, its 90-day figure, and each stretch it was not shown as Operational with the cause and the minutes counted. The answer states that an incident counts from its recorded start, and that a state ends only when a published update changes it.
 20. Inspecting a public incident with a saved draft waiting says whether the operator or someone else saved it, when it is scheduled and why the agent may not replace it, with the revision of a draft it may not replace. It never returns the wording or the author.
+21. With owner or admin sponsorship, a `lamp:draft` grant can run the MOVE-002 dry run for a period of at most 92 days. The agent gives the old page's events and subscriber counts, or Lamp uses the history it imported and its own active subscribers. The answer names its basis, counts, measures and examples, states what it cannot compare, and links each example to its case in Lamp.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

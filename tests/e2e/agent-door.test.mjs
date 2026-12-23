@@ -14,7 +14,7 @@ import { APPROVAL, errorCode } from '../../modules/agent-door/conformance/protoc
 import { advertisedLifetime, dayBearerPhase, longBearer } from '../../modules/agent-door/conformance/day-bearer.mjs';
 import { checkAgentArtifacts } from '../../modules/agent-door/index.ts';
 import { operatorAgentArtifacts } from '../../src/core/features/operators/agent-artifacts.repository.ts';
-import { assertNoNewNotificationWork, undoNotificationInventory } from '../helpers/import-notifications.mjs';
+import { assertNoNewNotificationWork, importedRecordInventory, undoNotificationInventory } from '../helpers/import-notifications.mjs';
 import { submitPublicSubscription } from './helpers/public-subscribe-request.mjs';
 import { inventoryMappings, maintainMappings } from './helpers/uptime-mappings.mjs';
 import { beforeFirstAlert, monitorTool } from './helpers/paired-monitors.mjs';
@@ -29,6 +29,7 @@ const catalogue = [
   'lamp.components.edit', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set', 'lamp.components.uptime',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.maintenance.schedule',
+  'lamp.moving.dry_run',
   'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];
 
@@ -43,7 +44,27 @@ async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscrib
   await response.body?.cancel();
 }
 
-test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains publication approval and checks subscriber reach', async t => {
+async function dryRunReachesNobody(j, client, token, component, beforeNotifications) {
+  const records = await importedRecordInventory(j), page = await j.publicText('/');
+  const old = name => ({ kind: 'incident', title: `Synthetic old ${name}`, components: [{ name, state: 'Major outage' }], updates: [
+    { at: '2026-05-04T09:00:00Z', status: 'Investigating' }, { at: '2026-05-04T10:00:00Z', status: 'Resolved', components: [{ name, state: 'Operational' }] },
+  ] });
+  const ran = await client.tool('lamp.moving.dry_run', {
+    period: { from: '2026-05-01T00:00:00Z', to: '2026-06-01T00:00:00Z' }, events: [old(component.name), old('Old name')], idempotency_key: randomUUID(),
+  }, { token });
+  assert.equal(ran.result.isError, false, errorCode(ran));
+  const { basis, cases, examples, url } = ran.result.structuredContent;
+  assert.deepEqual([basis, cases, examples.map(row => row.better)], ['replay', 2, ['old', 'same']], 'the notice Lamp cannot place counts for the old page');
+  assert.match(examples.find(row => row.title.endsWith(component.name)).new, /Told 1 by email\./, 'the live recipient rules counted the real follower');
+  const { report } = await j.json(`/api/app/dry-runs/${new URL(url).searchParams.get('run')}`);
+  assert.equal(report.cases.length, 2, 'the owner can read every case');
+  await j.tick(Date.now());
+  await assertNoNewNotificationWork(j, beforeNotifications, 'a dry run');
+  assert.deepEqual(await importedRecordInventory(j), records, 'a dry run changes no live record');
+  assert.equal(await j.publicText('/'), page, 'the public page stays as it was');
+}
+
+test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and reaches nobody, drafts privately, obtains publication approval and checks subscriber reach', async t => {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
   await checkAgentArtifacts(j.db, operatorAgentArtifacts);
@@ -71,11 +92,12 @@ test('AGENT-008 NOTIFY-015 — a Business agent drafts privately, obtains public
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
     'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.uptime', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
-    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.subscribers.changes', 'lamp.subscribers.counts',
+    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.moving.dry_run', 'lamp.subscribers.changes', 'lamp.subscribers.counts',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
   assert.equal(counts.result.isError, false, errorCode(counts));
   assert.deepEqual(counts.result.structuredContent, { total: 1, counts: [{ channel: 'email', state: 'active', count: 1 }] });
+  await dryRunReachesNobody(j, client, draftToken, component, beforeNotifications);
   const drafted = await client.tool('lamp.incidents.draft', {
     title, body, component_ids: [component.id], affected_audience: 'Shoppers at checkout',
     next_update_at: new Date(Date.now() + 3_600_000).toISOString(), idempotency_key: randomUUID(),

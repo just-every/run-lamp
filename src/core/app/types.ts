@@ -52,7 +52,7 @@ export interface AppBindings {
   RER_RELEASE_DIGEST?: string;
   RER_VERSION_METADATA?: { id: string };
   LAMP_QUEUE_SCHEDULED?: "1";
-  MOVE_IN_WORKER?: DurableObjectNamespace;
+  MOVE_IN_WORKER?: DurableObjectNamespace<import("../features/statuspage-import/worker").MoveInWorker>;
   HEALTH_WORKER?: DurableObjectNamespace;
   LAMP_PAGE_NAME?: string;
   LAMP_PAGE_TAGLINE?: string;

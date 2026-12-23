@@ -96,6 +96,8 @@ export function createMaintenanceService(
   onOverrun: (event: MaintenanceOverrunAlertEvent) => Promise<void>,
   events?: MaintenanceRuntimeEvents,
   onStartDue?: (event: { maintenanceId: string; startsAt: string }) => Promise<void>,
+  /** A dry run replays past times through these same rules. */
+  clock: () => string = nowIso,
 ): MaintenanceService {
   const validateSchedule = async (input: MaintenanceInput) => {
     const title = input.title.trim();
@@ -118,7 +120,7 @@ export function createMaintenanceService(
   };
   const prepareNotice = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, scope: "eligible" | "previous", social=false, explanation?: string) => {
     if (!notificationStatements) throw new Error("Maintenance notification transaction wiring is required.");
-    const timestamp = nowIso(); const notice: MaintenanceNotice = { id: createUlid(), maintenanceId: record.id, kind, body: [renderMaintenanceWording(record), explanation].filter(Boolean).join("\n\n"), publishedAt: timestamp, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp };
+    const timestamp = clock(); const notice: MaintenanceNotice = { id: createUlid(), maintenanceId: record.id, kind, body: [renderMaintenanceWording(record), explanation].filter(Boolean).join("\n\n"), publishedAt: timestamp, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp };
     if (record.publicHidden) return { notice, statements: [] };
     const recipientScope = scope === "previous" && await repository.wasAnnouncedAtSource(record.id) ? "eligible" : scope;
     const previousEventIds = recipientScope === "previous" ? (await repository.listNotices(record.id)).map((prior) => prior.id) : [];
@@ -177,7 +179,7 @@ export function createMaintenanceService(
       const { title, wording, pagePaths, components } = await validateSchedule(input);
       if (!notificationStatements) throw new Error("Maintenance notification transaction wiring is required.");
       const publicHidden = !pagePaths.includes("public");
-      const timestamp = nowIso(); const maintenanceId = createUlid();
+      const timestamp = clock(); const maintenanceId = createUlid();
       const reference = await repository.allocateMaintenanceReference();
       const record: StoredMaintenance = { id: maintenanceId, reference, title, ...wording, state: "Scheduled", startsAt: input.startsAt, endsAt: input.endsAt, completedAt: null, createdByOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp, publicHidden };
       const attached = components.map((component) => ({ id: createUlid(), maintenanceId, componentId: component!.id, componentName: component!.name, state: "Under maintenance" as const, createdAt: timestamp, updatedAt: timestamp }));
@@ -194,7 +196,7 @@ export function createMaintenanceService(
       const record = await repository.find(maintenanceId); if (!record) return null;
       // An agent extends work that has started. Moving a scheduled window stays with a person.
       if (options && (record.state !== "In progress" || maintenanceRevision(record) !== options.expectedRevision)) throw new MaintenanceRevisionConflict();
-      const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
+      const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
       const wording = input.affectedAudience === undefined && input.customerImpact === undefined ? undefined : maintenanceWording(input);
       const changed = { ...record, ...wording, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, "previous", input.social);
@@ -217,7 +219,7 @@ export function createMaintenanceService(
       const record = await repository.find(maintenanceId); if (!record) return null;
       const automation = await repository.automation.get(maintenanceId);
       if (record.state !== "Scheduled" || automation.autoStart) throw new Error("Only scheduled maintenance with auto-start off can be started by this action.");
-      const timestamp = nowIso();
+      const timestamp = clock();
       const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, state: "In progress" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "started", operatorId, "eligible");
@@ -232,7 +234,7 @@ export function createMaintenanceService(
       if (Date.parse(input.startsAt) <= Date.now()) throw new Error("Choose a future start time to reinstate this maintenance.");
       const record = await repository.find(maintenanceId); if (!record) return null;
       if (record.state !== "Cancelled") throw new Error("Only cancelled maintenance can be reinstated.");
-      const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
+      const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, ...input, state: "Scheduled" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, "previous", false, "Maintenance reinstated. The work will go ahead at the times shown.");
       if (!(await repository.reinstateWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements))) throw new Error("The maintenance changed before it could be reinstated. Refresh and try again.");
@@ -241,7 +243,7 @@ export function createMaintenanceService(
     async cancel(maintenanceId, operatorId, reason, options) {
       const record = await repository.find(maintenanceId); if (!record) return null;
       if (options && maintenanceRevision(record) !== options.expectedRevision) throw new MaintenanceRevisionConflict();
-      const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
+      const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, state: "Cancelled" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "cancelled", operatorId, "previous", false, reason?.trim() ? `Reason: ${reason.trim()}` : undefined);
       if (!(await repository.cancelWithNotice(maintenanceId, timestamp, notice, statements, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
@@ -253,7 +255,7 @@ export function createMaintenanceService(
     async complete(maintenanceId, operatorId, options) {
       const record = await repository.find(maintenanceId); if (!record) return null;
       if (options && maintenanceRevision(record) !== options.expectedRevision) throw new MaintenanceRevisionConflict();
-      const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
+      const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, state: "Completed" as const, completedAt: timestamp, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "completed", operatorId, "eligible");
       if (!(await repository.transitionWithNotice(maintenanceId, "In progress", "Completed", timestamp, timestamp, notice, statements, undefined, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
@@ -273,7 +275,7 @@ export function createMaintenanceService(
       await recomputePublicClaims(record, components, operatorId, changedAt, notice ? { maintenanceNotice: notice.id } : true);
       await onPublicDataChanged();
     },
-    async runDue(now = nowIso()) {
+    async runDue(now = clock()) {
       const due = await repository.listDue(now); const started: string[] = []; const completed: string[] = []; const reminded: string[] = [];
       for (const record of due) {
         const automation = await repository.automation.get(record.id);

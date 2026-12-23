@@ -28,11 +28,11 @@ export function settingsTabFromHash(hash: string): SettingsTab {
   return TABS.has(key) ? key as SettingsTab : ALIASES.get(key) ?? "page";
 }
 
-/** The destination an /app address shows, or null outside Settings. Cutover is reached from Move in, so it marks Move in. */
+/** The destination an /app address shows, or null outside Settings. Cutover and dry runs are reached from Move in, so they mark Move in. */
 export function settingsDestination(pathname: string, hash: string): SettingsDestination | null {
   const path = pathname.replace(/\/$/, "");
   if (path === "/app/settings") return settingsTabFromHash(hash);
-  return path === "/app/move-in" || path === "/app/cutover" ? "move-in" : null;
+  return ["/app/move-in", "/app/cutover", "/app/dry-run"].includes(path) ? "move-in" : null;
 }
 
 export function settingsLabel(destination: SettingsDestination) {
