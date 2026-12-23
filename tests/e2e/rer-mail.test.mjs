@@ -745,7 +745,8 @@ test('Mail-off keeps email unavailable, queues no operator alert email, folds he
     outboundService: async request => {
       requests.push(request.url);
       if (new URL(request.url).host === 'relay.example.test') { relaySends.push(await request.json()); return Response.json({ messageId: `<synthetic-off-${relaySends.length}@relay.example.test>` }, { status: 202 }); }
-      return new Response('<!doctype html><html><body>Synthetic public check</body></html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+      // The public address leads to Lamp here, and every page Lamp serves names its snapshot.
+      return new Response('<!doctype html><html><body>Synthetic public check</body></html>', { status: 200, headers: { 'Content-Type': 'text/html', 'X-Lamp-Snapshot-Version': '1' } });
     },
   }));
   let runtime = runtimeWith({ MAIL_PROVIDER: 'none' });
