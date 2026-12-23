@@ -35,6 +35,11 @@ already told and to everyone who follows the components now, once each. A
 cancellation still goes to those already told. So does an agent's extension,
 because the company approved exactly that audience.
 
+Work that moved after its reminder was never reminded about again, so the only
+reminder people had named the old start. Under MAINT-005 a reminder counts only
+until the window changes. Migration 0110 lifts the one-reminder limit from the
+index; the reminder's own insert now admits one for the window as it stands.
+
 A person could publish an update to no one and Lamp still called every webhook
 that follows component changes, while the note beside Publish said "notifies no
 one". Under NOTIFY-007 the channels chosen for an update now also decide who

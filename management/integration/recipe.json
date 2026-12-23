@@ -670,6 +670,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0110_reminder_for_each_window.sql",
+      "sha256": "c52019f883afa38829a9b3b2b38b6192afa30c378694336458b3f4152ce3f223",
+      "sql": "-- A window that moves after its reminder needs another for its new start. The\n-- reminder's own insert admits one per window as last changed; the other\n-- lifecycle notices stay unique.\nDROP INDEX maintenance_notices_one_transition_idx;\nCREATE UNIQUE INDEX maintenance_notices_one_transition_idx ON maintenance_notices(maintenance_id, kind)\n  WHERE kind IN ('scheduled', 'started', 'completed');\n"
+    },
+    {
+      "binding": "DB",
       "name": "setup-initial-page.sql",
       "sha256": "11f3684dd73e42d0d0b5764ba5e5810b3e756a4692850a3e6370298946b33287",
       "sql": "INSERT INTO page_settings (id, page_name, tagline, accent_color, timezone, hostname, feed_id, footer_credit_enabled, widget_allowed_origins, mail_from_address, created_at, updated_at) SELECT 'default', 'RER_RECIPE_NAME', 'RER_RECIPE_TAGLINE', '#112233', 'Australia/Brisbane', 'page.recipe.invalid', lower(hex(randomblob(16))), 1, '[]', 'mail@recipe.invalid', 'RER_RECIPE_TIMESTAMP', 'RER_RECIPE_TIMESTAMP' WHERE NOT EXISTS (SELECT 1 FROM page_settings WHERE id = 'default');"

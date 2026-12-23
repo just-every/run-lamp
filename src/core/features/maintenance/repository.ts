@@ -9,7 +9,7 @@ import { maintenance, maintenanceComponents } from "../../shared/schema";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 import type { SubscriberChannel } from "../subscribers/limits";
 import { activePublishingOperatorSql } from "../operators/roles.repository";
-import { paidMaintenanceRecipients, wasAnnouncedAtSource } from "./notice-policy.repository";
+import { paidMaintenanceRecipients, remindedSql, wasAnnouncedAtSource } from "./notice-policy.repository";
 
 export type StoredMaintenance = typeof maintenance.$inferSelect;
 /** An agent's change holds only for the revision it read, its sponsor's current authority and a counted, unpaid audience. */
@@ -49,7 +49,8 @@ export interface MaintenanceRepository {
   listDue(now: string): Promise<StoredMaintenance[]>;
   listReminderDue(now: string): Promise<StoredMaintenance[]>;
   listReminderSubscriberChannels(): Promise<MaintenanceReminderChannel[]>;
-  writeNotice(input: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
+  /** Says no when the window has moved, started or been reminded about since the caller read it. */
+  writeReminder(input: MaintenanceNotice, startsAt: string, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   listNotices(maintenanceId: string): Promise<MaintenanceNotice[]>;
   wasAnnouncedAtSource(maintenanceId: string): Promise<boolean>;
 }
@@ -63,8 +64,8 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
     WHERE n.maintenance_id=${window} AND n.kind IN ('scheduled','rescheduled')
     ORDER BY n.created_at DESC,n.id DESC LIMIT 1),0)`;
   const beforeAdoption = "NOT EXISTS(SELECT 1 FROM lamp_publication_policy_floor WHERE id=1)";
-  const noticeStatement = (notice: MaintenanceNotice) => binding.prepare(`INSERT OR IGNORE INTO maintenance_notices (id,maintenance_id,kind,body,published_at,author_operator_id,created_at,updated_at,operator_publication) SELECT ?,?,?,?,?,?,?,?,${operatorSchedule('?')} WHERE ${beforeAdoption} OR ${operatorSchedule('?')}`)
-    .bind(notice.id, notice.maintenanceId, notice.kind, notice.body, notice.publishedAt, notice.authorOperatorId, notice.createdAt, notice.updatedAt,notice.maintenanceId,notice.maintenanceId);
+  const noticeStatement = (notice: MaintenanceNotice, guard: { sql: string; values: string[] } = { sql: "", values: [] }) => binding.prepare(`INSERT OR IGNORE INTO maintenance_notices (id,maintenance_id,kind,body,published_at,author_operator_id,created_at,updated_at,operator_publication) SELECT ?,?,?,?,?,?,?,?,${operatorSchedule('?')} WHERE (${beforeAdoption} OR ${operatorSchedule('?')})${guard.sql}`)
+    .bind(notice.id, notice.maintenanceId, notice.kind, notice.body, notice.publishedAt, notice.authorOperatorId, notice.createdAt, notice.updatedAt,notice.maintenanceId,notice.maintenanceId,...guard.values);
   const deliveryCeiling = (noticeId: string, limit: number) => binding.prepare(`SELECT CASE WHEN NOT EXISTS (
     SELECT 1 FROM sms_deliveries WHERE event_id = ? AND outcome = 'queued'
   ) AND (
@@ -204,12 +205,12 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       return result.results;
     },
     async listReminderDue(now) {
-      const result = await binding.prepare(`SELECT maintenance.id, maintenance.reference, maintenance.title, maintenance.affected_audience AS affectedAudience, maintenance.customer_impact AS customerImpact, maintenance.state, maintenance.starts_at AS startsAt, maintenance.ends_at AS endsAt, maintenance.completed_at AS completedAt, maintenance.created_by_operator_id AS createdByOperatorId, maintenance.created_at AS createdAt, maintenance.updated_at AS updatedAt, maintenance.public_hidden AS publicHidden FROM maintenance LEFT JOIN maintenance_notices ON maintenance_notices.maintenance_id = maintenance.id AND maintenance_notices.kind = 'reminder' WHERE (${beforeAdoption} OR ${operatorSchedule('maintenance.id')}) AND maintenance.state = 'Scheduled' AND maintenance.starts_at <= ? AND maintenance.starts_at > ? AND maintenance_notices.id IS NULL AND EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = maintenance.id AND announcement.kind IN ('scheduled','rescheduled')) AND NOT EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = maintenance.id AND announcement.kind IN ('scheduled','rescheduled') AND julianday(announcement.published_at) >= julianday(maintenance.starts_at,'-24 hours'))`).bind(new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000).toISOString(), now).all<StoredMaintenance>();
+      const result = await binding.prepare(`SELECT maintenance.id, maintenance.reference, maintenance.title, maintenance.affected_audience AS affectedAudience, maintenance.customer_impact AS customerImpact, maintenance.state, maintenance.starts_at AS startsAt, maintenance.ends_at AS endsAt, maintenance.completed_at AS completedAt, maintenance.created_by_operator_id AS createdByOperatorId, maintenance.created_at AS createdAt, maintenance.updated_at AS updatedAt, maintenance.public_hidden AS publicHidden FROM maintenance WHERE (${beforeAdoption} OR ${operatorSchedule('maintenance.id')}) AND maintenance.state = 'Scheduled' AND maintenance.starts_at <= ? AND maintenance.starts_at > ? AND NOT ${remindedSql("maintenance.id")} AND EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = maintenance.id AND announcement.kind IN ('scheduled','rescheduled')) AND NOT EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = maintenance.id AND announcement.kind IN ('scheduled','rescheduled') AND julianday(announcement.published_at) >= julianday(maintenance.starts_at,'-24 hours'))`).bind(new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000).toISOString(), now).all<StoredMaintenance>();
       return result.results;
     },
-    async writeNotice(input, notificationStatements) {
+    async writeReminder(input, startsAt, notificationStatements) {
       const results = await binding.batch([
-        noticeStatement(input),
+        noticeStatement(input, { sql: ` AND EXISTS (SELECT 1 FROM maintenance WHERE id = ? AND state = 'Scheduled' AND starts_at = ?) AND NOT ${remindedSql("?")}`, values: [input.maintenanceId, startsAt, input.maintenanceId] }),
         binding.prepare("INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, payload_json, created_at, updated_at) SELECT ?, 'maintenance', ?, 'notice-published', ?, ?, ?, ? WHERE changes() = 1").bind(`${input.id}-audit`, input.maintenanceId, input.authorOperatorId, JSON.stringify({ kind: input.kind }), input.createdAt, input.updatedAt),
         ...notificationStatements,
       ]);

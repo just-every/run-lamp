@@ -665,6 +665,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0110_reminder_for_each_window.sql",
+      "sha256": "c52019f883afa38829a9b3b2b38b6192afa30c378694336458b3f4152ce3f223",
+      "sql": "-- A window that moves after its reminder needs another for its new start. The\n-- reminder's own insert admits one per window as last changed; the other\n-- lifecycle notices stay unique.\nDROP INDEX maintenance_notices_one_transition_idx;\nCREATE UNIQUE INDEX maintenance_notices_one_transition_idx ON maintenance_notices(maintenance_id, kind)\n  WHERE kind IN ('scheduled', 'started', 'completed');\n"
+    },
+    {
+      "binding": "DB",
       "name": "ext-0001_statuspage_page_settings.sql",
       "sha256": "30fa5e815b111fcacfc5a3adef2358aeafe0e75a7ba5a7ec5291fb47519fffa3",
       "sql": "-- Import custody owns the changed public presentation, never the settings\n-- singleton. Keep its original presentation until the last untouched undo.\nCREATE TABLE statuspage_import_page_targets (\n  id TEXT PRIMARY KEY NOT NULL REFERENCES page_settings(id),\n  revision TEXT NOT NULL\n);\nCREATE TABLE statuspage_import_page_baselines (\n  id TEXT PRIMARY KEY NOT NULL REFERENCES page_settings(id),\n  before_json TEXT NOT NULL CHECK(json_valid(before_json))\n);\nCREATE VIEW statuspage_import_page_values AS\n  SELECT p.id, page_name, tagline, timezone, accent_color, theme, email_branding, b.before_json\n  FROM page_settings p JOIN statuspage_import_page_baselines b ON b.id=p.id;\n\n-- A first apply must still match the presentation reviewed by the owner,\n-- even if the settings changed between the last review check and the batch.\nCREATE TRIGGER statuspage_page_baseline_guard BEFORE INSERT ON statuspage_import_page_baselines\nWHEN NOT EXISTS (SELECT 1 FROM page_settings p WHERE p.id=NEW.id\n  AND p.page_name=json_extract(NEW.before_json,'$.page_name') AND p.tagline=json_extract(NEW.before_json,'$.tagline')\n  AND p.timezone=json_extract(NEW.before_json,'$.timezone') AND p.accent_color=json_extract(NEW.before_json,'$.accent_color')\n  AND p.theme=json_extract(NEW.before_json,'$.theme') AND p.email_branding=json_extract(NEW.before_json,'$.email_branding'))\nBEGIN SELECT RAISE(ABORT, 'Page settings changed since review'); END;\n"

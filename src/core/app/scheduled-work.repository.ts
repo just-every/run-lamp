@@ -4,6 +4,7 @@ import { defaultUpdateDuePolicy, defaultIncidentEscalationPolicy } from "../feat
 import { HELD_SORRY_DAYS } from "../features/statuspage-import/held-sorry";
 import { heldOperatorAlertSql } from "../features/deliveries/mail-off";
 import { operatorChannelDelivery } from "../features/channels/repository";
+import { remindedSql } from "../features/maintenance/notice-policy.repository";
 import { beforePublicationPolicy } from "../features/deliveries/agent-dispatch";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -74,7 +75,8 @@ const dueSql = `
       OR EXISTS(SELECT 1 FROM maintenance m WHERE m.state='Scheduled' AND m.starts_at>?9 AND m.starts_at<=?10
         AND EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.maintenance_id=m.id AND n.kind IN ('scheduled','rescheduled'))
         AND NOT EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.maintenance_id=m.id
-          AND (n.kind='reminder' OR (n.kind IN ('scheduled','rescheduled') AND julianday(n.published_at)>=julianday(m.starts_at,'-24 hours')))))
+          AND n.kind IN ('scheduled','rescheduled') AND julianday(n.published_at)>=julianday(m.starts_at,'-24 hours'))
+        AND NOT ${remindedSql("m.id")})
       OR EXISTS(SELECT 1 FROM maintenance WHERE state='In progress' AND ends_at<=?9)) AS maintenance,
     (EXISTS(SELECT 1 FROM scheduled_work_initialization WHERE completed=0)
       OR EXISTS(SELECT 1 FROM incident_update_reminder_work WHERE due_soon_sent=0 AND next_update_at BETWEEN ?17 AND ?11)

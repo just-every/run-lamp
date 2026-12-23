@@ -664,6 +664,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 **Acceptance.**
 1. Unless the owner replaces the reminder policy, subscribers are notified at scheduling, twenty-four hours before start, at In progress and at Completed.
+2. Work that moves after its reminder is reminded about again twenty-four hours before its new start, once.
 
 #### MAINT-006 — Rescheduling and cancellation
 

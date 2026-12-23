@@ -130,9 +130,9 @@ export function createMaintenanceService(
     const statements = await Promise.all(recipientScopes.map((recipientScope, index) => notificationStatements.forMaintenanceNotice({ ...input, recipientScope, social: social && index === 0 })));
     return { notice, statements: statements.flat() };
   };
-  const notify = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, recipientScope: "eligible" | "previous") => {
-    const { notice, statements } = await prepareNotice(record, components, kind, operatorId, recipientScope);
-    return repository.writeNotice(notice, statements);
+  const remind = async (record: StoredMaintenance) => {
+    const { notice, statements } = await prepareNotice(record, await repository.listComponents(record.id), "reminder", null, "eligible");
+    return repository.writeReminder(notice, record.startsAt, statements);
   };
   const recomputePublicClaims = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], operatorId: string | null, at: string, publication: true | { maintenanceNotice: string }) => {
     if (record.publicHidden) return;
@@ -312,7 +312,7 @@ export function createMaintenanceService(
       }
       for (const record of await repository.listReminderDue(now)) {
         if (!reminderPolicy.shouldNotify({ kind: "scheduled", state: record.state, startsAt: record.startsAt, now })) continue;
-        const components = await repository.listComponents(record.id); if (await notify(record, components, "reminder", null, "eligible")) reminded.push(record.id);
+        if (await remind(record)) reminded.push(record.id);
       }
       if (started.length || completed.length || reminded.length) await onPublicDataChanged();
       return { started, completed, reminded };

@@ -6,6 +6,10 @@ import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subsc
 export const announcedAtSourceSql = (id: string) => `(NOT EXISTS (SELECT 1 FROM maintenance_notices own_notice WHERE own_notice.maintenance_id = ${id})
   AND (EXISTS (SELECT 1 FROM statuspage_import_targets imported WHERE imported.kind = 'maintenance' AND imported.id = ${id})
     OR EXISTS (SELECT 1 FROM maintenance carried WHERE carried.id = ${id} AND carried.statuspage_id IS NOT NULL)))`;
+/** A reminder names a start. Once the window has changed after it, that reminder no longer counts.
+ * In the same instant the change is the later one: a change this close to its start replaces the reminder. */
+export const remindedSql = (id: string) => `EXISTS (SELECT 1 FROM maintenance_notices reminded WHERE reminded.maintenance_id = ${id} AND reminded.kind = 'reminder'
+  AND NOT EXISTS (SELECT 1 FROM maintenance_notices moved WHERE moved.maintenance_id = reminded.maintenance_id AND moved.kind = 'rescheduled' AND moved.created_at >= reminded.created_at))`;
 const choosesWindowSql = `EXISTS (SELECT 1 FROM maintenance_components mc JOIN components c ON c.id = mc.component_id
   WHERE mc.maintenance_id = planned.id AND c.internal = 0 AND (s.selection_mode = 'all'
     OR EXISTS (SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id = s.id AND sc.component_id = c.id)))`;

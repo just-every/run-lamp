@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "eb72f73703a824d6e680090d5bb3bd692d7392174727e87ab8499a63cf998b6b",
+      "sha256": "1f3fda64268cf6de91e9580e89296c6243e9be0e9c35079b164990e75fbdc87a",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a9d3ec38708d5fa7d57b601504de10297fe837be3c662d77e98278a358518d09",
+      "sha256": "24ffff7bca103c2eeaeb69a3f278f89b637a87976e6e76608806892e46f65fa6",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "99cee386412dd58c44e716a89507f60f754f5abbf38e109a88dd81c6d14586c8",
+      "sha256": "01ec8261e1efdee45ecfdc985cac33073698785f4a64251e25fb924ab54667b1",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -664,7 +664,7 @@
       "executable": false
     },
     "docs/maintenance.md": {
-      "sha256": "abd7b2650d01d823977eee270c2ef92c373a167d497929b00a61fe16845dc34e",
+      "sha256": "945b52eec35514db26527de35a2fe3dd2f4ac1931f4953fd2a940eba737d2630",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -752,7 +752,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "c36437c67a7508432f769df36cb9880456c0f0c3c73bddf2d1ee24bebabab9e1",
+      "sha256": "fc68fda442e3d759df718cd7f746fe81f155710e471ba08b1f64a4c197df6f0c",
       "executable": false
     },
     "management/integration/first-run.ts": {
@@ -780,7 +780,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "031b77294f0f3e0ec7d88321de766d372b5dd74641dfa463146a37eff0089844",
+      "sha256": "d8a9b614da7da539fe5b8f41bcedd5138baf77e9959f723b9841863c7629d155",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -1229,6 +1229,10 @@
     },
     "migrations/core/0109_agent_access_revocations.sql": {
       "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
+      "executable": false
+    },
+    "migrations/core/0110_reminder_for_each_window.sql": {
+      "sha256": "c52019f883afa38829a9b3b2b38b6192afa30c378694336458b3f4152ce3f223",
       "executable": false
     },
     "migrations/ext/0001_statuspage_page_settings.sql": {
@@ -6124,7 +6128,7 @@
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "a92d24122e8b38b3cda7eb4dc1a462125e8fb273e326e55a6b6428aed73bdf1f",
+      "sha256": "4d6ec74f75deaa6241739a282092cdaf1924279838f370bb31df8c8792b601eb",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -7176,7 +7180,7 @@
       "executable": false
     },
     "src/core/features/maintenance/notice-policy.repository.ts": {
-      "sha256": "d67a75ff16b9e7cd1af25eecd1b67eb01b76e08f8c77ca042c00b89e2e53de95",
+      "sha256": "cb0eda08e998afefd6170fc6e580237820fcfb86485aa0524dfdf1df975d6aa7",
       "executable": false
     },
     "src/core/features/maintenance/policies.ts": {
@@ -7184,7 +7188,7 @@
       "executable": false
     },
     "src/core/features/maintenance/repository.ts": {
-      "sha256": "ef2190108a1dddbdd5fe6b7612b89c89b7c649701520cc8fd8ca1a690e700bcd",
+      "sha256": "0c6385852f4bd85d248a0d30dd03f04651efbb185e36878c711f71ad8e25c07a",
       "executable": false
     },
     "src/core/features/maintenance/routes.ts": {
@@ -7192,7 +7196,7 @@
       "executable": false
     },
     "src/core/features/maintenance/service.ts": {
-      "sha256": "2a78916805ab3fce31db412f1f587e0d15ace9ae5205dd959968ce15aef9e9d2",
+      "sha256": "a299dc0efd72a0e11f4ed35df07559ddf8078f50f8d2bf541b6201cde9dfa57f",
       "executable": false
     },
     "src/core/features/maintenance/ui/automation-default-card.tsx": {
@@ -7364,7 +7368,7 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/maintenance.repository.ts": {
-      "sha256": "b3f2bc6d94574d815c177c41c356942f1997df6f31cb64f17c534e5a5240cbb0",
+      "sha256": "dbdf0c381e6149bc96ff1c3f72cffade4f7f8ddadfdf5788a49bd526ee7e0ea3",
       "executable": false
     },
     "src/core/features/overview/follow-ups/notification.repository.ts": {
@@ -10684,7 +10688,7 @@
       "executable": false
     },
     "tests/e2e/helpers/maintenance-notices-flow.mjs": {
-      "sha256": "2442ce94f5d3a4c75923697dc8610c57fe8365b38bbba649bcdbf8625b2783f2",
+      "sha256": "06001961ed2ede0209556b357342e51fe200744be0c43c9bbbf6ce0bc854b1e5",
       "executable": false
     },
     "tests/e2e/helpers/metric-setup-journey.mjs": {

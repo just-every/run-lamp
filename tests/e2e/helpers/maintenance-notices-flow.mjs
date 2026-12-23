@@ -53,6 +53,7 @@ export async function maintenanceReminderTimingFlow() {
     const atBoundary = await create('Tomorrow’s upgrade', now + 24 * hour);
     const changed = await create('Changed upgrade', now + 50 * hour);
     const cancelled = await create('Cancelled upgrade', now + 48 * hour);
+    const moved = await create('Moved upgrade', now + 48 * hour);
     await j.json(`/api/app/maintenance/${cancelled.id}/cancel`, 'POST', {});
     const read = async item => (await j.json('/api/app/maintenance')).maintenance.find(row => row.id === item.id);
     const reminders = async item => (await read(item)).notices.filter(row => row.kind === 'reminder');
@@ -103,6 +104,8 @@ export async function maintenanceReminderTimingFlow() {
     await assertNoticeDelivery('reminder', 'Scheduled', 'Reminder');
     assert.equal((await reminders(cancelled)).length, 0, 'cancelled work never reminds');
     await j.json(`/api/app/maintenance/${changed.id}/window`, 'PUT', { startsAt: iso(now + 48 * hour), endsAt: iso(now + 49 * hour) });
+    assert.equal((await reminders(moved)).length, 1);
+    await j.json(`/api/app/maintenance/${moved.id}/window`, 'PUT', { startsAt: iso(now + 80 * hour), endsAt: iso(now + 81 * hour) });
     await tick(now + 26 * hour);
     assert.equal((await reminders(changed)).length, 0, 'a change notice inside the lead window replaces the reminder');
     await tick(now + 27 * hour);
@@ -140,6 +143,14 @@ export async function maintenanceReminderTimingFlow() {
     }
     assert.deepEqual((await earlyDeliveries()).map(row => row.maintenanceNoticeKind), ['scheduled', 'reminder', 'started', 'completed']);
     assert.equal(earlyMail().length, 4, 'each of the four notices reached only the selected subscriber once');
+
+    await tick(now + 56 * hour - 1);
+    assert.equal((await reminders(moved)).length, 1, 'the new start is not yet a day away');
+    await j.json('/test/clock', 'PUT', { now: now + 56 * hour }, 204);
+    await Promise.all([j.tick(now + 56 * hour), j.tick(now + 56 * hour)]);
+    await tick(now + 57 * hour);
+    assert.equal((await reminders(moved)).length, 2, 'work that moved after its reminder is announced again a day before its new start, once');
+    await eventually(async () => j.messages.filter(mail => mail.subject.endsWith(`: Reminder: ${moved.title}`)), rows => rows.length === 2, 'both reminders reach the subscriber');
   } finally { await j.close(); }
 }
 
