@@ -131,6 +131,8 @@ export function createAlertRuleService(repository:ReturnType<typeof createAlertR
       const rules=(await repository.list()).filter(rule=>rule.sourceId===context.sourceId);
       const selected=context.componentIds.length ? context.componentIds.map(id=>rules.find(rule=>rule.componentId===id)) : rules;
       if(!selected.length || selected.some(rule=>!rule || rule.mode==='draft' || rule.degradationReason))return true;
+      // While planned work holds a rule back, only the team can tell whether this is something else.
+      for(const rule of selected)if(rule && await work.guard.inMaintenance(rule,Date.now()))return true;
       for(const rule of selected)if(rule?.mode==='claim-and-publish') {
         const template=(await incidents.listTemplates()).find(row=>row.id===rule.templateId) ?? null;
         try {assertAutomationTemplate(template);} catch {return true;}

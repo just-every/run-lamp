@@ -34,6 +34,11 @@ recovery hold keeps the existing claim instead of briefly showing recovery.
 Set either value to zero for an immediate transition. The saved approval and
 later edits appear in the audit log.
 
+An alert that begins while its component is in announced maintenance is held back
+from customers, who already know about the work. Lamp keeps it as a private draft
+and emails your operators, so you can publish if it is a different problem. If the
+alert is still firing when the work completes, the rule acts after its firing delay.
+
 When a person resolves an incident that a rule published, their words stay the
 last ones. The monitor's later recovery publishes nothing, also when they have
 reopened the incident; the private timeline notes it. After interim updates

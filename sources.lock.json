@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8fac51eea6881fc9963fca2c986a7004a5bba65a17081716af3ea11ffb67d5dc",
+      "sha256": "eb72f73703a824d6e680090d5bb3bd692d7392174727e87ab8499a63cf998b6b",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5831812a044c223b45d0d63b5d7049c5cf54936e8f4bfd845a025e89344b002",
+      "sha256": "a9d3ec38708d5fa7d57b601504de10297fe837be3c662d77e98278a358518d09",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "854a621286a8de704742a2893495f7e694217be90fb1999973e356d5fdbb26b2",
+      "sha256": "99cee386412dd58c44e716a89507f60f754f5abbf38e109a88dd81c6d14586c8",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -564,7 +564,7 @@
       "executable": false
     },
     "docs/alerts-from-monitoring-tools.md": {
-      "sha256": "1d7f063b9e1df3b74d1b511167bcc9dedbd99b68254a268bbbc8acb42b027ebf",
+      "sha256": "5525c0a5878c97c745f276cfbe67ec34d1a45502a919af5837a502e0d9f02570",
       "executable": false
     },
     "docs/backups-and-recovery.md": {
@@ -7068,7 +7068,7 @@
       "executable": false
     },
     "src/core/features/intake/rule-guard.repository.ts": {
-      "sha256": "f7f407e96674e4f49f3e41b59cf6f063642b15f92f9b402b54a9f68b51488727",
+      "sha256": "79ef2225160b82ba8e07b9983203b72aa0cac87286de47feefc70e0e305f41e6",
       "executable": false
     },
     "src/core/features/intake/rule-repository.ts": {
@@ -7084,7 +7084,7 @@
       "executable": false
     },
     "src/core/features/intake/rule-service.ts": {
-      "sha256": "1891f14002872b326f981558d4169d6cbb1aba4287b47f4b0c17e7e9d4df022f",
+      "sha256": "10b0d51d64220c7b29b920aecb9e10e760e66fbf85b9b289dc43ae960d84a388",
       "executable": false
     },
     "src/core/features/intake/rule-work.repository.ts": {
@@ -10428,7 +10428,7 @@
       "executable": false
     },
     "tests/e2e/helpers/automation-flap-flow.mjs": {
-      "sha256": "f7bca751a39c82e81dee59d8b2ea8d3ec7186c3ae0060fcb39fe648cbdc1860a",
+      "sha256": "163246c5b555ef67a68c261d91e099172e75b4af9eb69a9d8a3fbd7ca25c07ba",
       "executable": false
     },
     "tests/e2e/helpers/automation-person-flow.mjs": {

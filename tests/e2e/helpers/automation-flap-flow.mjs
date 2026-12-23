@@ -129,6 +129,28 @@ export async function automationFlapFlow({ t }) {
       assert.deepEqual((await incident(active.incidentId)).updates,priorIncident.updates);
       assert.equal((await send(source,key,true,4)).status,202);
     }
+    const planned=await make("Synthetic Lamp API under planned work");
+    const plannedRule=await put(`/api/app/intake/rules/${planned.source.id}/${planned.target.id}`,{name:"Synthetic Lamp rule during planned work",mode:"claim-and-publish",state:"Major outage",templateId:template.body.template.id});
+    assert.equal(plannedRule.status,200,plannedRule.text);
+    const window=await post("/api/app/maintenance",{title:"Synthetic Lamp planned work",affectedAudience:"Synthetic Lamp API customers",customerImpact:"Synthetic Lamp API requests pause.",startsAt:new Date(clock+3_600_000).toISOString(),endsAt:new Date(clock+14_400_000).toISOString(),componentIds:[planned.target.id]});
+    assert.equal(window.status,201,window.text);
+    const windowPath=`/api/app/maintenance/${window.body.maintenance.id}`;
+    await advance(3600);await tick();
+    const expected=await send(planned.source,"planned-restart");
+    assert.equal(expected.status,202);
+    assert.equal((await fixture.db.prepare("SELECT count(*) AS n FROM notification_outbox WHERE kind='operator-alert' AND aggregate_id=?").bind(`intake-draft/${expected.body.incidentId}`).first()).n,1,"the team hears of an alert that planned work holds back from customers");
+    await advance(180);await tick();
+    assert.equal(await publicState(planned.target.id),"Under maintenance","an alert on a component under announced maintenance publishes no outage");
+    assert.equal((await send(planned.source,"planned-restart",true)).status,202);
+    await advance(400);await tick();
+    assert.ok(!(await runs()).some(row=>row.ruleId===plannedRule.body.rule.id),"an alert that ends with the planned work is never published");
+    assert.equal((await send(planned.source,"still-down-afterwards")).status,202);
+    await advance(180);await tick();
+    assert.equal((await post(`${windowPath}/complete`)).status,200);
+    await advance(60);await tick();
+    assert.equal(await publicState(planned.target.id),"Operational","the firing delay also runs from the end of the work");
+    await advance(61);await tick();
+    assert.equal(await publicState(planned.target.id),"Major outage","an alert that outlives the planned work is published");
     const pending=await make("Synthetic Lamp erased guard");
     assert.equal((await put(`/api/app/intake/rules/${pending.source.id}/${pending.target.id}`,{name:"Synthetic Lamp erased pending rule",mode:"claim",state:"Major outage"})).status,200);
     assert.equal((await send(pending.source,"erased-pending")).status,202);

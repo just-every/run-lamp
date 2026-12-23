@@ -42,6 +42,12 @@ hears of the component changes it carries. A quiet update leaves such a webhook
 at the state it last heard; the public API always has the current one. Agents
 keep their documented choices, and so do alert rules.
 
+A monitor that failed because of announced maintenance told every follower of an
+outage. Under AUTO-002 a rule now waits while its component is in public
+maintenance and for its own firing delay after the work completes, as INTAKE-018
+already asks of automation email. The operators hear of the private draft
+meanwhile. A person's own incident during maintenance still reaches everyone.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

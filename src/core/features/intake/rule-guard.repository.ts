@@ -2,9 +2,18 @@ import { createUlid } from "../../shared/ids";
 import { currentStateHistoryStatement } from "../components/state-history-repository";
 import type { RuleView } from "./rule-schema";
 
+/** Planned work customers were told of already explains an alert on its component. A rule's
+ * firing delay also runs from the end of that work, since a monitor notices recovery late. */
+const duringMaintenance = (component: string, delaySeconds: string) => `EXISTS(SELECT 1 FROM maintenance_components covered JOIN maintenance planned ON planned.id=covered.maintenance_id
+  WHERE covered.component_id=${component} AND planned.public_hidden=0
+    AND (planned.state='In progress' OR (planned.state='Completed' AND unixepoch(planned.completed_at)+${delaySeconds}>?/1000)))`;
+
 /** Durable clocks share the accepted receipt's evidence; Cron never invents an alert. */
 export function createRuleGuardRepository(db: D1Database) {
+  const inMaintenance = async (rule: Pick<RuleView, "componentId" | "firingDelaySeconds">, now: number) =>
+    Boolean((await db.prepare(`SELECT ${duringMaintenance("?", "?")} AS held`).bind(rule.componentId,rule.firingDelaySeconds,now).first<{held:number}>())!.held);
   return {
+    inMaintenance,
     async heldIncident(ruleId: string, sourceIncidentId: string | null) {
       const row = await db.prepare(`SELECT window.source_incident_id AS id FROM alert_rule_windows window
         JOIN alert_receipts receipt ON receipt.id=window.receipt_id
@@ -22,7 +31,8 @@ export function createRuleGuardRepository(db: D1Database) {
       await db.prepare(`INSERT INTO alert_rule_windows(rule_id,source_incident_id,receipt_id,firing,changed_at,due_at,completed) VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(rule_id,source_incident_id) DO UPDATE SET receipt_id=excluded.receipt_id,firing=excluded.firing,changed_at=excluded.changed_at,due_at=excluded.due_at,completed=excluded.completed`)
         .bind(rule.id,incidentId,receiptId,firing?1:0,changedAt,dueAt,!firing && !hasRun ? 1 : 0).run();
-      return (firing || hasRun) && dueAt <= now;
+      if (!(firing || hasRun) || dueAt > now) return false;
+      return hasRun || !await inMaintenance(rule,now);
     },
     async complete(ruleId: string, incidentId: string, receiptId: string) {
       await db.prepare("UPDATE alert_rule_windows SET completed=1 WHERE rule_id=? AND source_incident_id=? AND receipt_id=?").bind(ruleId,incidentId,receiptId).run();
@@ -31,7 +41,11 @@ export function createRuleGuardRepository(db: D1Database) {
       return (await db.prepare(`SELECT window.rule_id AS ruleId,window.source_incident_id AS incidentId,receipt.id AS receiptId,receipt.source_id AS sourceId,
         receipt.payload_json AS payloadJson,receipt.received_at AS receivedAt,work.source_version AS sourceVersion
         FROM alert_rule_windows window JOIN alert_receipts receipt ON receipt.id=window.receipt_id JOIN alert_rule_work work ON work.receipt_id=receipt.id
-        WHERE window.completed=0 AND window.due_at<=? ORDER BY window.due_at LIMIT 100`).bind(now)
+        JOIN alert_rules rule ON rule.id=window.rule_id
+        WHERE window.completed=0 AND window.due_at<=? AND (window.firing=0
+          OR EXISTS(SELECT 1 FROM alert_rule_runs run WHERE run.rule_id=window.rule_id AND run.source_incident_id=window.source_incident_id AND run.released_at IS NULL)
+          OR NOT ${duringMaintenance("rule.component_id","rule.firing_delay_seconds")})
+        ORDER BY window.due_at LIMIT 100`).bind(now,now)
         .all<{ruleId:string;incidentId:string;receiptId:string;sourceId:string;payloadJson:string;receivedAt:string;sourceVersion:string}>()).results;
     },
     async undo(runId: string, actor: string, at: string) {

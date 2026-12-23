@@ -2397,6 +2397,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. A 60-second firing followed by recovery changes nothing public under the default two-minute firing delay.
 2. A three-minute firing claims state; recovery followed by refiring two minutes later retains it under the default five-minute recovery hold.
 3. One Undo restores the previous state and appends the actor’s history and incident-timeline entry without deleting prior entries.
+4. An alert that first fires while its component is under public maintenance in progress changes nothing public and tells the operators of its private draft. If it still fires once the rule's firing delay has passed since the work completed, the rule applies.
 
 #### AUTO-003 — Every follow-up obligation is visible
 
