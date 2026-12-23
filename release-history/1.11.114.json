@@ -1,0 +1,54 @@
+{
+  "version": "1.11.114",
+  "previousVersion": "1.11.113",
+  "date": "2026-12-23",
+  "publicReleaseNotes": "Your agent can now show you what Lamp would have done with your old status page's history before you switch, and Lamp tells your customers about changes it used to miss.\n\n- **See it before you switch.** Open Settings, Move in, and read each past event beside what the old page did: what it showed, when, and how many people it told. Nothing is published and nobody is told.\n- **Your agent can bring in a saved copy of a Sorry page.** That includes the people who follow it by email, with their choices. A copy loaded after the public import keeps the steps of your past updates. Text, Slack and Teams followers have to subscribe again.\n- **Text message customers.** Your agent cannot send paid texts. Lamp now says how many text customers a notice left out, and one button texts them.\n- **Planned work.** People are reminded again when work moves after its reminder, and about work you brought from your old page. Everyone who follows moved work hears about it, not only those told earlier. Each text starts with what happened to the work.\n- **Incidents.** A backdated entry no longer silences later updates. When you resolve an alert rule's incident, the rule leaves it alone.\n- **Fewer wrong notices.** An alert rule waits while its component is in announced maintenance. An update you send to nobody no longer reaches webhooks. A text that has waited an hour is not sent.\n- **New email to your team.** If an alert rule changes your page without telling customers, Lamp emails your operators once per incident and component.",
+  "contractChanges": {
+    "INCIDENT-009": {
+      "change": "changed",
+      "summary": "A backdated entry in a live incident no longer silences its later updates.",
+      "was": "Any incident with a backdated update stayed silent from then on, except an imported one.",
+      "now": "An incident is history only when its first published update carries a past time. A backdated entry in a live incident notifies nobody, and later current-time updates still notify."
+    },
+    "MAINT-005": {
+      "change": "changed",
+      "summary": "Reminders follow a window that moves and cover imported work.",
+      "was": "One reminder per window, also when it moved later. Imported work got none.",
+      "now": "Work that moves after its reminder is reminded about again a day before its new start. Imported work gets the reminder unless it was imported, or its old page last wrote about it, within those 24 hours."
+    },
+    "MAINT-006": {
+      "change": "changed",
+      "summary": "A change reaches everyone who follows the work now.",
+      "was": "A change notified only subscribers already notified about the maintenance.",
+      "now": "A person's change or reinstatement notifies those already told and every active subscriber who follows the components now, once each. A cancellation, and an agent's extension, still go to those already told."
+    },
+    "NOTIFY-007": {
+      "change": "changed",
+      "summary": "The chosen channels also decide who hears of the component changes an update carries.",
+      "was": "Webhooks that follow component changes heard them even when the update was sent to nobody.",
+      "now": "Component-change notifications that accompany a person's update use only its selected channels."
+    },
+    "MOVE-001": {
+      "change": "changed",
+      "summary": "The rer agent can load a saved Sorry copy.",
+      "was": "The rer agent could stage, preview, apply, replay and undo a Statuspage move only.",
+      "now": "It can do the same for a Sorry move, under the same approval."
+    },
+    "MOVE-002": {
+      "change": "changed",
+      "summary": "An agent can dry run Lamp over the old page's history.",
+      "was": "A dry run showed only which records an import would bring.",
+      "now": "A second kind of dry run publishes the old history through the live rules in a throwaway database, sends nothing, and reports every event beside what the old page did."
+    }
+  },
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [
+    {
+      "id": "0110_reminder_for_each_window.sql",
+      "buyerSteps": "Apply with the application migrations. It replaces one index so that work moved after its reminder can be reminded about again. No stored row changes."
+    }
+  ],
+  "breaking": false,
+  "agentUpdateInstructions": "Apply migration 0110 with the application migrations. There is no backfill, setting or new grant. Keep rer 0.2.251, bindings, stores, migration ledgers and the lockfile.\n\nIf Twilio is connected, or once it is, the next scheduled run marks texts that have waited more than an hour as not sent, with the reason in the delivery log. Planned work imported earlier gets its day-before reminder from now on, so expect subscribers to hear about it. If an alert rule only claims a component's state, tell the operators that Lamp now emails them once per incident and component.\n\nAn agent can load a saved Sorry copy where a connected Business has turned on the import door; docs/moving-in.md gives the command. Only an owner or admin can still review a private preference batch in Lamp.\n\nIf the company is moving from another status page, run the dry run described in docs/agents.md and give the owner its page, /app/dry-run.\n\n### Putting back\n\nRestore signed v1.11.113 on the same installation and stores, and leave migration 0110 applied. The earlier code checks for a reminder before it writes one, so it runs on the new index. Do not recreate the old index: a window with two reminders would refuse it."
+}

@@ -1,25 +1,31 @@
-# Lamp 1.11.114
+# Lamp 1.11.115
 
-Your agent can now show you what Lamp would have done with your old status page's history before you switch, and Lamp tells your customers about changes it used to miss.
+The dry run before a switch no longer flatters Lamp, a maintenance email says the same as your page, and customers hear once that an incident is over.
 
-- **See it before you switch.** Open Settings, Move in, and read each past event beside what the old page did: what it showed, when, and how many people it told. Nothing is published and nobody is told.
-- **Your agent can bring in a saved copy of a Sorry page.** That includes the people who follow it by email, with their choices. A copy loaded after the public import keeps the steps of your past updates. Text, Slack and Teams followers have to subscribe again.
-- **Text message customers.** Your agent cannot send paid texts. Lamp now says how many text customers a notice left out, and one button texts them.
-- **Planned work.** People are reminded again when work moves after its reminder, and about work you brought from your old page. Everyone who follows moved work hears about it, not only those told earlier. Each text starts with what happened to the work.
-- **Incidents.** A backdated entry no longer silences later updates. When you resolve an alert rule's incident, the rule leaves it alone.
-- **Fewer wrong notices.** An alert rule waits while its component is in announced maintenance. An update you send to nobody no longer reaches webhooks. A text that has waited an hour is not sent.
-- **New email to your team.** If an alert rule changes your page without telling customers, Lamp emails your operators once per incident and component.
+- **A dry run you can decide on.** It used to count people Lamp could not reach. It now leaves out channels you have not connected and people who follow a part Lamp does not have, and says how many there are. Where the old page's history does not show who did better, it says that nobody can tell, and why. Give your agent the old page's own export: an import alone cannot answer everything.
+- **Maintenance emails match your page.** When the end of running work moves, the email says In progress, as the page does. It used to say Scheduled.
+- **A title that names the wrong time.** If you move work called “Database upgrade until 10:40”, Lamp tells you that the title still says 10:40 and lets you change it in the same step. Lamp never changes a title by itself.
+- **One end for each incident.** Publishing the same Resolved text a second time is refused, and nobody is written to again. New wording from you still goes out, and so does the end of an incident you reopened.
+- **Start planned work early.** You or your agent can start it before its planned time, also when it would start by itself. Customers hear of the start once, and no reminder follows.
+- **Approvals.** A request from your agent stays valid when a customer joins or leaves while it waits. It says the most subscriptions it may reach and shows times in your page's timezone. Overview lists the requests waiting for you.
+- **Moving in.** The guide now says how to turn on the import door for a Lamp you deploy yourself.
 
 ### Updating an existing installation
 
-Apply migration 0110 with the application migrations. There is no backfill, setting or new grant. Keep rer 0.2.251, bindings, stores, migration ledgers and the lockfile.
+There is no migration, backfill, setting or new grant. Keep rer 0.2.251, bindings, stores, migration ledgers and the lockfile.
 
-If Twilio is connected, or once it is, the next scheduled run marks texts that have waited more than an hour as not sent, with the reason in the delivery log. Planned work imported earlier gets its day-before reminder from now on, so expect subscribers to hear about it. If an alert rule only claims a component's state, tell the operators that Lamp now emails them once per incident and component.
+The update itself writes to no customer. Email already waiting leaves once, as before. The stored public pages are built again on the first run after the update.
 
-An agent can load a saved Sorry copy where a connected Business has turned on the import door; docs/moving-in.md gives the command. Only an owner or admin can still review a private preference batch in Lamp.
+Finish or reject waiting agent requests before you update. One made by v1.11.114 may be refused once and then has to be asked again.
 
-If the company is moving from another status page, run the dry run described in docs/agents.md and give the owner its page, /app/dry-run.
+If a company policy limits how many people an agent may reach, check that number. Lamp now measures the most subscriptions a request may reach, never fewer than 10, and one more for the public page, so a limit below 11 now applies to every notice an agent sends to subscribers.
+
+An agent can now call lamp.maintenance.start with the lamp:publish scope it already has. A resolution that repeats the published text and was scheduled before the update is held with its draft, and nobody is written to.
+
+If you ran a dry run in v1.11.114, run it again with the old page's own export before you decide.
 
 ### Putting back
 
-Restore signed v1.11.113 on the same installation and stores, and leave migration 0110 applied. The earlier code checks for a reminder before it writes one, so it runs on the new index. Do not recreate the old index: a window with two reminders would refuse it.
+Restore signed v1.11.114 on the same installation and stores. Only the code changes, and no stored data changes shape. Finish or reject waiting agent requests first. The public pages are built again, and no email is caused by going back.
+
+v1.11.114 again calls running work Scheduled in the email about a moved end, writes to followers again when a Resolved is repeated, and gives the earlier dry run answer. Work you started early stays started.
