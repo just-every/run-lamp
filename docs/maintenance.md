@@ -42,6 +42,9 @@ A connected agent cannot send texts. When it schedules work, the work's row says
 how many text message customers will not hear about it. **Text these customers**
 sends them the latest notice and includes them in every later one.
 
+The Slack or Teams channel you connect for your own team receives incident updates,
+not planned work. Post the start and end there yourself.
+
 With email off, Lamp cannot send email notices or reminders. The maintenance
 form shows whether an active subscriber on an available non-email channel can
 receive the 24-hour reminder. If no such subscriber follows a selected

@@ -174,7 +174,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       },
     }),
     {
-      name: "lamp.maintenance.schedule", title: "Schedule maintenance", description: "Publish a maintenance window and queue notices on the page's email, webhook and chat channels.",
+      name: "lamp.maintenance.schedule", title: "Schedule maintenance", description: "Publish a maintenance window and queue notices to subscribers by email, webhook, Slack and Teams. The company's own connected Slack or Teams channel receives incident updates only, so planned work must be posted there by hand.",
       scope: "lamp:publish", readOnly: false, classes: ["external", "live"], clauses: ["MAINT-001", "MAINT-002", "MAINT-005", "MAINT-009"],
       inputSchema: z.toJSONSchema(schedule) as JsonSchemaObject, outputSchema: z.toJSONSchema(windowSchema), untrusted: true,
       async classify(args, ctx, completed) {
