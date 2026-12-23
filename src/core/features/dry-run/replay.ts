@@ -256,12 +256,16 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   };
 
   const inPeriod = [...attempts.values()].filter(({ event }) => event.updates.some(({ at }) => at >= period.from && at < period.to));
-  /** Trouble the old page wiped off a component while another incident on it was still open. Lamp shows the worst open one. */
+  /** Trouble or work the old page wiped off a component before that was over. Lamp shows the worst that is left. */
+  const goingOn = ({ kind, updates, closed_at }: OldEvent, at: string) => {
+    const done = updates.filter(update => update.at <= at).map(({ status }) => status);
+    if (closed_at && closed_at <= at) return false;
+    return kind === "incident" ? done.length > 0 && !done.includes("Resolved") : done.includes("Started") && !done.includes("Completed") && !done.includes("Cancelled");
+  };
   const wiped = (attempt: Attempt) => [...attempt.answers].flatMap(([{ at, components }, shown]) => (components ?? []).flatMap(({ name, state }) => {
     const component = find(name), kept = component && shown.states.get(component.id);
     if (state !== "Operational" || !kept || kept === "Operational") return [];
-    const other = events.find(event => event !== attempt.event && event.kind === "incident" && attempts.get(event)!.keys.has(component.id)
-      && event.updates.some(update => update.at <= at) && !event.updates.some(update => update.status === "Resolved" && update.at <= at) && !(event.closed_at && event.closed_at <= at));
+    const other = events.find(event => event !== attempt.event && (event.kind === "maintenance") === (kept === "Under maintenance") && attempts.get(event)!.keys.has(component.id) && goingOn(event, at));
     return other ? [{ component: component.name, state: kept, title: other.title }] : [];
   }));
   const severity = (state: ComponentState) => COMPONENT_STATE_SEVERITY.indexOf(state);

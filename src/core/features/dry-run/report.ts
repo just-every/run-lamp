@@ -86,7 +86,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend the work in Lamp if it overruns, or let a person complete it.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
   for (const { component, state, title } of item.wiped) {
-    improved.push(`The old page showed ${component} as Operational while “${title}” was still open. Lamp would have kept it at ${state}.`);
+    improved.push(`The old page showed ${component} as Operational before “${title}” was over. Lamp would have kept it at ${state}.`);
   }
   if (item.watched.length) unsure.push(`An alert rule here publishes trouble on ${named(item.watched)} by itself. This history holds no monitoring record, so nobody can tell whether Lamp would have told people sooner, or twice.`);
   for (const { status, characters, limit } of item.tooLong) {
