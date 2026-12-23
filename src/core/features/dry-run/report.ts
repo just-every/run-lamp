@@ -29,7 +29,7 @@ const told = (item: DryRunCase, side: "old" | "lamp") => widest(item.rows, side 
 /** How many of the people the old page told about this event Lamp would have told about it too. */
 const kept = (item: DryRunCase) => total(told(item, "old").map(({ channel, count }) => ({ channel, count: Math.min(count, told(item, "lamp").find(row => row.channel === channel)?.count ?? 0) })));
 
-function judge(item: ReplayedCase, position: number, disconnected: string[], timezone: string): DryRunCase {
+function judge(item: ReplayedCase, position: number, disconnected: string[], timezone: string, imported: boolean): DryRunCase {
   // What sits aside is a difference that decides nothing.
   const worse: string[] = [], unsure: string[] = [], improved: string[] = [], aside: string[] = [];
   const unknown = item.components.filter(component => !component.known).map(component => component.name);
@@ -74,6 +74,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   if (stale && unreminded) worse.push(`Lamp would have reminded people ${publicTime(ours.at, timezone)}, before the work moved, and not again for the final time. The old page did.`);
   else if (item.windowLost) unsure.push("The history no longer says when the work was planned before it moved. Lamp reminds only once, so nobody can tell whether its reminder would have named the final time.");
   else if (stale) aside.push(`Lamp would have reminded people ${publicTime(ours.at, timezone)}, before the work moved, and not again for the final time.`);
+  else if (ours && !reminder && imported) aside.push("Lamp would have sent a reminder the day before. The import does not keep whether the old page sent one.");
   else if (ours && !reminder) improved.push("Lamp would have sent a reminder the day before.");
   if (ours && !stale && !item.windowLost && reminder && item.startsAt) {
     const [theirs, lead] = [reminder, ours].map(({ at }) => minutesBetween(at, item.startsAt!));
@@ -118,7 +119,7 @@ function measure(label: string, old: number, lamp: number, prefer: "higher" | "l
 
 /** The shared answer, and every case behind it. Where the old page did better on anything, the case is the old page's. */
 export function compare(replayed: Replay, options: { period: DryRunInput["period"]; ranAt: string; timezone: string; page: string; imported: boolean; smsCountries?: string }): { answer: DryRunAnswer; cases: DryRunCase[] } {
-  const cases = replayed.cases.map((item, index) => judge(item, index + 1, replayed.disconnected.map(({ channel }) => channel), options.timezone));
+  const cases = replayed.cases.map((item, index) => judge(item, index + 1, replayed.disconnected.map(({ channel }) => channel), options.timezone, options.imported));
   const unconnected = replayed.disconnected.map(({ channel, count }) => `Lamp has no working ${channelNames[channel]} connection here, so ${plural(count, "subscriber")} would hear nothing on it. `).join("");
   const won = <Side extends Verdict>(side: Side) => cases.filter((item): item is DryRunCase & { better: Side } => item.better === side);
   const untold = won("unknown");
@@ -133,7 +134,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
   return { cases, answer: {
     basis: "replay", period: options.period, ran_at: options.ranAt, cases: cases.length,
     headline: cases.length
-      ? `${unconnected}${replayed.unshown ? `${plural(replayed.unshown, "subscriber")} would hear nothing at all, because Lamp has or shows none of the components they chose. ` : ""}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.${untold.length ? ` Nobody can tell for ${number(untold.length)}: ${named(untold.map(({ title }) => `“${title}”`))}.` : ""}`
+      ? `${unconnected}${replayed.unshown ? `${plural(replayed.unshown, "subscriber")} would hear nothing at all, because Lamp has or shows none of the components they chose. ` : ""}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.${untold.length ? ` Nobody can tell for ${number(untold.length)}: ${named(untold.map(({ title }) => `“${title}”`))}.` : ""}${options.imported ? " This knows only what the import kept, not which notices the old page sent quietly. Give the old page’s own export as events before you decide." : ""}`
       : "The old page published nothing in this period, so there is nothing to compare.",
     measures: cases.length ? [
       measure("Events shown on the page", cases.length, shown, "higher"),
@@ -141,7 +142,8 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
       measure("People told, added up over the events", oldTold, sum(item => total(told(item, "lamp"))), "higher"),
       measure("People the other page told and this one did not, by notice", sum(item => total(item.rows.flatMap(row => row.extra))), sum(item => total(item.rows.flatMap(row => row.missed))), "lower"),
       measure("Messages sent", sum(item => total(item.rows.flatMap(oldReached))), sum(item => item.rows.reduce((amount, row) => amount + (row.lamp?.messages ?? 0), 0)), null),
-      measure("Maintenance windows with a reminder", reminded("old"), reminded("lamp"), "higher"),
+      options.imported ? { label: "Maintenance windows with a reminder", old: "Not kept by the import", new: number(reminded("lamp")), better: null }
+        : measure("Maintenance windows with a reminder", reminded("old"), reminded("lamp"), "higher"),
       measure("Subscribers each page could reach", replayed.oldAudience, replayed.lampAudience, "higher"),
     ] : [],
     examples: picked.map(item => ({
