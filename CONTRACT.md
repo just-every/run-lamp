@@ -518,7 +518,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. An operator opens incidents with historical update publication times.
 2. Public timeline and history show those original times.
 3. Component claims enter state history at those times and contribute to UPTIME-001.
-4. No update of the retroactive incident notifies subscribers, including later current-time updates. An imported incident was announced by the page it came from, so its later current-time updates notify as any other update does.
+4. An incident is retroactive when its first published update carries a past time. No update of the retroactive incident notifies subscribers, including later current-time updates. A past-time update added to an incident announced as it happened notifies nobody, and that incident's later current-time updates still notify. An imported incident was announced by the page it came from, so its later current-time updates notify as any other update does.
 
 #### INCIDENT-010 — Update due
 

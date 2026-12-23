@@ -531,7 +531,7 @@ Core · published · **done**
 1. An operator opens incidents with historical update publication times.
 2. Public timeline and history show those original times.
 3. Component claims enter state history at those times and contribute to UPTIME-001.
-4. No update of the retroactive incident notifies subscribers, including later current-time updates. An imported incident was announced by the page it came from, so its later current-time updates notify as any other update does.
+4. An incident is retroactive when its first published update carries a past time. No update of the retroactive incident notifies subscribers, including later current-time updates. A past-time update added to an incident announced as it happened notifies nobody, and that incident's later current-time updates still notify. An imported incident was announced by the page it came from, so its later current-time updates notify as any other update does.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs` (reviewed incident from private template to immutable updates, recovery, report and audited deletion, lines 30-301): an incident opened at a historical instant is published at its original instants (209-221); its permalink and month history show those instants in the configured zone (227-242); its claims enter component history at those instants and the month's availability report charges its downtime (223-226, 243-246); none of its three updates, including a later current-time correction, commits a delivery or reaches the mail provider while a confirmed email subscriber follows the component (70-74, 247-253).
 **Gap.** None.

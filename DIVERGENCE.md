@@ -1,5 +1,16 @@
 # DIVERGENCE.md
 
+## Followers hear each change once, in time — 2026-12-23 01:00:00 UTC
+
+A month of invented events showed where followers heard too little, too much or
+too late.
+
+One backdated entry silenced every later update of its incident, so followers of
+a live incident never heard Resolved. Under INCIDENT-009 only an incident whose
+first published update is backdated counts as history and stays silent
+throughout. The people caught up when a component is attached follow the same
+rule.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

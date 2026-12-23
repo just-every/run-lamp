@@ -45,8 +45,9 @@ Open a resolved incident from **Incidents** to use the same update composer.
 To reopen an incident resolved in error, choose **Investigating** above its fields,
 write the update, set the next-update time and publish. The resolution and
 reopening updates both remain in history. You can also create a retroactive incident with updates dated in the past; its
-component history uses those times and subscribers are not notified about those
-retroactive updates.
+component history uses those times and subscribers are not notified about that
+incident. A backdated update added to an incident you announced as it happened
+is also silent, and subscribers still receive the updates you publish after it.
 
 To correct an earlier publication, compose a new update, then choose
 **Update options › Publish as a correction…**, select the earlier update and

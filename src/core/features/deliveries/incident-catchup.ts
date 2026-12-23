@@ -1,4 +1,5 @@
 import { eventPreferenceSql, incidentThresholdSql, ordinarySubscriptionSql } from "./subscriber-eligibility";
+import { enteredAsHistorySql } from "../incidents/retroactive";
 import { createUlid } from "../../shared/ids";
 
 /** The preview and atomic attachment capture use the same recipient eligibility.
@@ -22,7 +23,7 @@ export function incidentCatchupRecipients(input: { incidentId: string } & ({ com
           OR EXISTS (SELECT 1 FROM component_claim_events public_claim JOIN components public_component ON public_component.id = public_claim.component_id
           WHERE public_claim.id NOT IN (SELECT id FROM attaching) AND public_claim.cause_type = 'incident' AND public_claim.cause_id = i.id AND public_claim.state IS NOT NULL AND public_claim.changed_at <= u.published_at AND public_component.internal = 0
             AND public_claim.id = (SELECT current_claim.id FROM component_claim_events current_claim WHERE current_claim.component_id = public_claim.component_id AND current_claim.cause_type = 'incident' AND current_claim.cause_id = i.id AND current_claim.changed_at <= u.published_at ORDER BY current_claim.changed_at DESC,current_claim.created_at DESC,current_claim.id DESC LIMIT 1)))
-        AND NOT EXISTS (SELECT 1 FROM incident_updates historical WHERE historical.incident_id = i.id AND historical.is_retroactive = 1)
+        AND NOT ${enteredAsHistorySql('i.id')}
         AND EXISTS (SELECT 1 FROM attaching JOIN components c ON c.id = attaching.component_id
           WHERE c.internal = 0 AND (s.selection_mode = 'all' OR EXISTS (SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id = s.id AND sc.component_id = c.id)))
         AND NOT EXISTS (SELECT 1 FROM notification_delivery_records previous LEFT JOIN incident_updates prior_update ON prior_update.id = previous.incident_update_id

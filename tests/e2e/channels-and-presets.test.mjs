@@ -205,6 +205,15 @@ async function channelPublicationFlow(t) {
     assert.deepEqual(requests, committedRequests, "the backdated publication and later delivery passes reach no chat receiver");
     t.diagnostic("PROBE NOTIFY-012 retroactive silence: POST a distinct saved draft with chat selected and the earlier publication timestamp -> 200, isRetroactive=true, 3 updates; complete 4-post inventory and 4 receiver requests unchanged.");
 
+    // The incident was announced as it happened, so its followers still hear what comes next.
+    const laterDetails = "Synthetic Lamp live update after a backdated one";
+    await save(id, laterDetails);
+    const later = await post(path, { channels: ["chat"] });
+    assert.equal(later.status, 200, later.text);
+    assert.equal(later.body.update.isRetroactive, false);
+    await accepted(6);
+    assert.deepEqual(requests.slice(4).map(row => [row.url, row.body.includes(laterDetails)]).sort(), [[SLACK_A, true], [new URL(TEAMS).href, true]].sort(), "a live update after a backdated one reaches the same two destinations once");
+
     const liveIncident = await post("/api/app/incidents", {
       title: "Payment processing delays", components: [{ componentId: targets[0].id, state: "Partially unavailable", relationship: "Primary" }],
     });

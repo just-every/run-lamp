@@ -215,9 +215,9 @@ export function createIncidentsService(
       const reconstructable = await Promise.all(components.flatMap((component) => component.componentId ? [componentsService.canReconstructHistoricalState(component.componentId, publishedAt)] : []));
       if (reconstructable.some((allowed) => !allowed)) throw new Error("A retroactive update cannot reconstruct a component's state history before claim provenance was recorded.");
     }
-    const [historicalImpact, hasRetroactiveUpdate] = await Promise.all([
+    const [historicalImpact, enteredAsHistory] = await Promise.all([
       repository.findPeakImpact(incidentId),
-      repository.hasRetroactiveUpdate(incidentId),
+      repository.enteredAsHistory(incidentId),
     ]);
     const peakImpact = mostSevereState([historicalImpact ?? "Operational", ...components.map((component) => component.state)]);
     // Customers read a known start, or else the first publication. Nothing published can precede it.
@@ -261,7 +261,7 @@ export function createIncidentsService(
       ? (await Promise.all(claimEvents.filter(event => claimedEarlier.has(event.componentId) ? event.changedAt === openedAt : isRetroactive).map((claimEvent) => componentsService.prepareHistoricalStateTransitions({ componentId: claimEvent.componentId, cause: { type: "incident", id: incidentId, operatorId }, claimEvent, endsAt: draft.lifecycle === "Resolved" && claimEvent.state ? publishedAt : undefined })))).flat()
       : [];
     const record: IncidentPublishRecord = { id: draft.id, incidentId, ...selection, openedAt, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateAt: draft.lifecycle === "Resolved" ? null : draft.nextUpdateAt, publishedAt, isRetroactive, authorOperatorId: operatorId, correctsUpdateId: draft.correctsUpdateId, peakImpact, createdAt: timestamp, updatedAt: timestamp, components, baselineComponents, stagedChanges, componentChanges, componentSnapshot, claimEventCounts, claimEvents, historyEntries, recovery, automation: input.automation, agentPublication: input.agentPublication };
-    const channels = isRetroactive || hasRetroactiveUpdate ? [] : input.channels;
+    const channels = isRetroactive || enteredAsHistory ? [] : input.channels;
     const recipientStatements = selection.publicHidden ? [] : await publicationStatements.forIncidentUpdate({ updateId: record.id, incidentId, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), channels, queuedAt: publishedAt });
     // The object store can outlive a restored or reset D1 generation counter.
     // Fence off each already-selected generation as well as the D1 reservations.

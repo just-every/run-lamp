@@ -6,6 +6,7 @@ import { projectIncidentUpdateWording } from "../statuspage-import/imported-upda
 import { publishes } from '../operators/permissions';
 import { createCommunicationOwnerRepository } from "./communication-owner.repository";
 import { knownIncidentStart } from "./incident-start.repository";
+import { enteredAsHistorySql } from "./retroactive";
 import { createUlid } from "../../shared/ids";
 import { createIncidentTemplateRepository } from "./template-repository";
 import type { IncidentTemplateRecord, IncidentTemplateComponentRecord } from "./template-repository";
@@ -131,7 +132,7 @@ export interface IncidentRepository {
   findPublishingDraft(incidentId: string): Promise<PublishingDraft | null>;
   claimEventCounts(componentIds: string[]): Promise<Record<string, number>>;
   findPeakImpact(incidentId: string): Promise<ComponentState | null>;
-  hasRetroactiveUpdate(incidentId: string): Promise<boolean>;
+  enteredAsHistory(incidentId: string): Promise<boolean>;
   listInternalNotes(incidentId: string): Promise<Array<typeof incidentInternalNotes.$inferSelect>>;
   addInternalNote(input: typeof incidentInternalNotes.$inferInsert): Promise<void>;
   create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[], agentDraft?: boolean, preparation?: {reference:string;guard:EffectGuard;componentSnapshot:string}): Promise<string>;
@@ -254,13 +255,13 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
       const result = await binding.prepare(`SELECT peak_impact AS peakImpact FROM incidents WHERE id = ?`).bind(incidentId).first<{ peakImpact: ComponentState | null }>();
       return result?.peakImpact ?? null;
     },
-    async hasRetroactiveUpdate(incidentId) {
+    async enteredAsHistory(incidentId) {
       // An import marks every carried update retroactive so that history stays silent. The incident itself was
       // announced as it happened, by the page it came from, so its next live update is news here.
-      const result = await binding.prepare(`SELECT EXISTS(SELECT 1 FROM incident_updates WHERE incident_id = ?1 AND is_retroactive = 1)
+      const result = await binding.prepare(`SELECT ${enteredAsHistorySql("?1")}
         AND NOT EXISTS(SELECT 1 FROM statuspage_import_targets WHERE kind = 'incident' AND id = ?1)
-        AND NOT EXISTS(SELECT 1 FROM incidents WHERE id = ?1 AND statuspage_id IS NOT NULL) AS hasRetroactiveUpdate`).bind(incidentId).first<{ hasRetroactiveUpdate: number }>();
-      return result?.hasRetroactiveUpdate === 1;
+        AND NOT EXISTS(SELECT 1 FROM incidents WHERE id = ?1 AND statuspage_id IS NOT NULL) AS enteredAsHistory`).bind(incidentId).first<{ enteredAsHistory: number }>();
+      return result?.enteredAsHistory === 1;
     },
     async listInternalNotes(incidentId) {
       return database.select().from(incidentInternalNotes).where(eq(incidentInternalNotes.incidentId, incidentId)).orderBy(desc(incidentInternalNotes.createdAt)).all();
