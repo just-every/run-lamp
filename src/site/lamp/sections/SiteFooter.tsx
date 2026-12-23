@@ -22,6 +22,7 @@ export function SiteFooter({ onDocs = false, variant }: { onDocs?: boolean; vari
           {variant === 'site' && <a href={contractUrl}>Contract</a>}
           <a href={sourceUrl}>GitHub</a>
           <a className="lamp-footer__licence" href={licenceUrl}>MIT licence</a>
+          {variant === 'site' && <a href="https://justevery.com/lamp/">Part of JustEvery</a>}
         </nav>
       </div>
     </div>
