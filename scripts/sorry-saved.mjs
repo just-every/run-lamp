@@ -97,7 +97,7 @@ export async function checkSaved(directory, pageId, perPage) {
   // A list that changed between two reads cannot be patched with a single new answer.
   const files = await checkSorryResponses({ pageId, subscribersPerPage: perPage, async answer(url) {
     return new Response(saved.get(known.get(`${url.pathname}?${new URLSearchParams([...url.searchParams].sort())}`)));
-  } }).catch(error => { throw new Error(`${error.message} Read the page again into a new directory.`); });
+  } }).catch(error => { throw new Error(`${error.message.replace("; nothing was retained.", ".")} Keep these answers: the check changed nothing. If Sorry's list changed between two reads, read the page again into a new directory.`); });
   try { return { complete: true, saved: files.length, contents: await contents(files, pageId), files }; }
   catch (error) { return { complete: true, saved: files.length, loads: false, reason: error.message, files }; }
 }
