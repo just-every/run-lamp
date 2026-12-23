@@ -29,6 +29,12 @@ a text the provider explicitly could not take (HTTP 429 or 503) stays queued.
 After any other failure Twilio may already have sent it, so Lamp does not
 repeat it.
 
+People who subscribed after the last notice of a maintenance were not told
+when it moved. MAINT-006 now sends a person's change or reinstatement to those
+already told and to everyone who follows the components now, once each. A
+cancellation still goes to those already told. So does an agent's extension,
+because the company approved exactly that audience.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

@@ -116,15 +116,17 @@ export function createMaintenanceService(
     ]);
     return { ...record, ...automation, pagePaths: maintenancePagePaths(record.publicHidden, additionalPaths), components, notices, importedUpdates, smsNotifications: !smsDisabled, overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now() };
   };
-  const prepareNotice = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, scope: "eligible" | "previous", social=false, explanation?: string) => {
+  const prepareNotice = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, scope: "eligible" | "previous" | "previous-and-eligible", social=false, explanation?: string) => {
     if (!notificationStatements) throw new Error("Maintenance notification transaction wiring is required.");
     const timestamp = nowIso(); const notice: MaintenanceNotice = { id: createUlid(), maintenanceId: record.id, kind, body: [renderMaintenanceWording(record), explanation].filter(Boolean).join("\n\n"), publishedAt: timestamp, authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp };
     if (record.publicHidden) return { notice, statements: [] };
-    const recipientScope = scope === "previous" && await repository.wasAnnouncedAtSource(record.id) ? "eligible" : scope;
-    const previousEventIds = recipientScope === "previous" ? (await repository.listNotices(record.id)).map((prior) => prior.id) : [];
+    const recipientScopes: Array<"eligible" | "previous"> = scope === "eligible" || await repository.wasAnnouncedAtSource(record.id) ? ["eligible"] : scope === "previous" ? ["previous"] : ["previous", "eligible"];
+    const previousEventIds = recipientScopes.includes("previous") ? (await repository.listNotices(record.id)).map((prior) => prior.id) : [];
     const sms = !await repository.smsDisabled(record.id);
-    const statements = await notificationStatements.forMaintenanceNotice({ eventId: notice.id, maintenanceId: record.id, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), kind, queuedAt: timestamp, recipientScope, previousEventIds, social, sms });
-    return { notice, statements };
+    const input = { eventId: notice.id, maintenanceId: record.id, componentIds: components.flatMap((component) => component.componentId ? [component.componentId] : []), kind, queuedAt: timestamp, previousEventIds, sms };
+    // A subscriber in both audiences is captured once: every delivery is unique for its event and subscriber.
+    const statements = await Promise.all(recipientScopes.map((recipientScope, index) => notificationStatements.forMaintenanceNotice({ ...input, recipientScope, social: social && index === 0 })));
+    return { notice, statements: statements.flat() };
   };
   const notify = async (record: StoredMaintenance, components: StoredMaintenanceComponent[], kind: MaintenanceNotice["kind"], operatorId: string | null, recipientScope: "eligible" | "previous") => {
     const { notice, statements } = await prepareNotice(record, components, kind, operatorId, recipientScope);
@@ -197,7 +199,8 @@ export function createMaintenanceService(
       const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
       const wording = input.affectedAudience === undefined && input.customerImpact === undefined ? undefined : maintenanceWording(input);
       const changed = { ...record, ...wording, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
-      const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, "previous", input.social);
+      // An agent's extension keeps the audience its company approved.
+      const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, options ? "previous" : "previous-and-eligible", input.social);
       if (record.state === "Scheduled") {
         if (!(await repository.updateWindowWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements, { autoStart: input.autoStart, autoComplete: input.autoComplete }, wording))) throw new Error("Only scheduled maintenance can be rescheduled.");
       } else if (record.state === "In progress") {
@@ -234,7 +237,7 @@ export function createMaintenanceService(
       if (record.state !== "Cancelled") throw new Error("Only cancelled maintenance can be reinstated.");
       const timestamp = nowIso(); const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, ...input, state: "Scheduled" as const, updatedAt: timestamp };
-      const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, "previous", false, "Maintenance reinstated. The work will go ahead at the times shown.");
+      const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, "previous-and-eligible", false, "Maintenance reinstated. The work will go ahead at the times shown.");
       if (!(await repository.reinstateWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements))) throw new Error("The maintenance changed before it could be reinstated. Refresh and try again.");
       return view((await repository.find(maintenanceId))!);
     },

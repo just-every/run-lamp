@@ -8,6 +8,12 @@ import { operatorHydrated } from './operator-hydrated.mjs';
 const hour = 3_600_000;
 const iso = value => new Date(value).toISOString();
 
+async function confirmReader(j, email, component, now) {
+  assert.equal((await submitPublicSubscriptionAt(j.raw, j.publicOrigin + '/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ email, componentId: component.id }) }, now)).status, 202);
+  const confirmation = await eventually(() => j.messages.find(mail => mail.to.includes(email)), Boolean, 'subscriber confirmation');
+  assert.equal((await j.raw(confirmation.text.match(/https?:\/\/\S+\/confirm-subscription\/\S+/)[0])).status, 200);
+}
+
 export async function maintenanceReminderTimingFlow() {
   const providerRequests = [];
   const j = await openStatusJourney({
@@ -33,11 +39,7 @@ export async function maintenanceReminderTimingFlow() {
     }, 201)).maintenance;
     const reader = ['synthetic-lamp-1', 'example.test'].join('@');
     const otherReader = ['synthetic-lamp-2', 'example.test'].join('@');
-    for (const [email, selected] of [[reader, component], [otherReader, otherComponent]]) {
-      assert.equal((await submitPublicSubscriptionAt(j.raw, j.publicOrigin + '/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ email, componentId: selected.id }) }, now)).status, 202);
-      const confirmation = await eventually(() => j.messages.find(mail => mail.to.includes(email)), Boolean, 'reminder subscriber confirmation');
-      assert.equal((await j.raw(confirmation.text.match(/https?:\/\/\S+\/confirm-subscription\/\S+/)[0])).status, 200);
-    }
+    for (const [email, selected] of [[reader, component], [otherReader, otherComponent]]) await confirmReader(j, email, selected, now);
     const subscribers = (await j.json('/api/app/subscribers')).subscribers;
     const selectedReader = subscribers.find(row => row.destination === reader);
     for (const [subscriber, selected] of [[selectedReader, component], [subscribers.find(row => row.destination === otherReader), otherComponent]]) {
@@ -153,9 +155,7 @@ export async function maintenanceCancellationFlow() {
     await j.json('/api/app/page-settings', 'PUT', { pageName, tagline, accentColor, hostname, footerCreditEnabled, widgetAllowedOrigins, mailFromAddress, timezone: 'Australia/Brisbane' });
     const component = await j.component('Billing');
     const reader = 'synthetic-maintenance-reader@example.test';
-    assert.equal((await submitPublicSubscriptionAt(j.raw, j.publicOrigin + '/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ email: reader, componentId: component.id }) }, now)).status, 202);
-    const confirmation = await eventually(() => j.messages.find(mail => mail.to.includes(reader)), Boolean, 'subscriber confirmation');
-    assert.equal((await j.raw(confirmation.text.match(/https?:\/\/\S+\/confirm-subscription\/\S+/)[0])).status, 200);
+    await confirmReader(j, reader, component, now);
     browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}), args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] });
     const context = await browser.newContext({ timezoneId: 'America/Los_Angeles', viewport: { width: 1440, height: 1000 } });
     const [name, ...value] = j.cookie.split('=');
@@ -334,11 +334,21 @@ export async function maintenanceCancellationFlow() {
     await j.json(`/api/app/maintenance/${item.id}/reinstate`, 'POST', { startsAt: iso(now - hour), endsAt: iso(now) }, 409);
     assert.equal((await read()).state, 'Cancelled', 'invalid reinstatement cannot publish or reopen the window');
     const changedStart = iso(now + 2 * hour), changedEnd = iso(now + 3 * hour);
-    await j.json(`/api/app/maintenance/${item.id}/reinstate`, 'POST', { startsAt: changedStart, endsAt: changedEnd });
+    // Someone who joined after the last notice hears that the work is on again and that it moved.
+    const lateReader = 'synthetic-maintenance-late@example.test';
+    await confirmReader(j, lateReader, component, now + 180_000);
+    const heardChanges = email => j.messages.filter(mail => mail.to.includes(email) && mail.subject.endsWith(`: Rescheduled: ${title}`)).length;
+    await j.json(`/api/app/maintenance/${item.id}/reinstate`, 'POST', { startsAt: iso(now + 4 * hour), endsAt: iso(now + 5 * hour) });
+    await j.tick(now + 180_000);
+    await eventually(() => [heardChanges(reader), heardChanges(lateReader)], counts => counts[0] === 2 && counts[1] === 1, 'the reinstatement reaches the earlier and the new reader');
+    await j.json(`/api/app/maintenance/${item.id}/window`, 'PUT', { startsAt: changedStart, endsAt: changedEnd });
+    await j.tick(now + 180_000); await j.tick(now + 180_000);
+    await eventually(() => [heardChanges(reader), heardChanges(lateReader)], counts => counts[0] === 3 && counts[1] === 2, 'the move reaches both readers');
     await j.json('/test/clock', 'PUT', { now: now + 2 * hour }, 204); await j.tick(now + 2 * hour);
     assert.equal((await read()).state, 'In progress', 'reinstatement preserves automatic start');
     await j.json('/test/clock', 'PUT', { now: now + 3 * hour }, 204); await j.tick(now + 3 * hour);
     assert.equal((await read()).state, 'Completed', 'reinstatement preserves automatic completion');
+    assert.deepEqual([heardChanges(reader), heardChanges(lateReader)], [3, 2], 'nobody hears a change twice');
     if (proof) await writeFile(`${proof}/after-receipt.json`, JSON.stringify({ widths: [1440, 390], assertionsWidth: 1440, confirmationDismissedWithoutChange: true, cancelledWithReason: true, restoredSameWindow: true, noticeKindsAfterUndo: restored.notices.map(n => n.kind), nearStartReminderCount: restored.notices.filter(n => n.kind === 'reminder').length, subscriberMessagesAfterUndo: 3, automaticTransitionsAfterUndo: ['In progress', 'Completed'], networkEdges: 'Synthetic mail provider only; no hosted inbox claim' }, null, 2) + '\n');
   } finally { await browser?.close(); await j.close(); }
 }

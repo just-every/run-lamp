@@ -760,10 +760,10 @@ Core · published · **partial**
 
 Core · published · **partial**
 
-**Requirement.** Changed and cancelled maintenance tells its already-notified audience.
+**Requirement.** Changed maintenance tells its already-notified and its current audience; cancelled maintenance tells its already-notified audience.
 
 **Acceptance.**
-1. A changed window notifies every subscriber already notified about the maintenance.
+1. A change or reinstatement made by a person notifies, once each, every subscriber already notified about the maintenance and every active subscriber who follows its components now. An agent's extension notifies the audience its company approved: those already notified.
 2. Cancellation publishes a cancellation notice to those same subscribers.
 3. Cancellation removes the upcoming listing within ten seconds and retains the cancelled maintenance in history.
 4. An imported window with no Lamp notice yet was announced by the page it came from. Its first change or cancellation notifies the subscribers who choose its components.

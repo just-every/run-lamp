@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b75fce46e436b652e6fcbfb9ab395984a17f0a1c758f3a636d0cf894264f3de7",
+      "sha256": "32ee61bd86ffeb65cb44639cfa93d9d84696b53e965c42812fde60860c910fbe",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4b846b174448d5eadbf6d023580bfc72255872e1578470d57ef06b1d274b2aac",
+      "sha256": "d67938f39285e0fedd4397a144e863506840c33e04bfe30e75aa810db32f4590",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "d8e24d336460368f8f19ada6107176bd4c1d488be9ba6561704cec7d46336690",
+      "sha256": "0e45ae3e37de2dfdb1078a2ddf09507fd413ec9a6dd359889e88b89566bfd937",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -664,7 +664,7 @@
       "executable": false
     },
     "docs/maintenance.md": {
-      "sha256": "eb4bf2b8c04dd648245c0e8117de344728e3b4d006d4f3b1e6f94b4798868b28",
+      "sha256": "abd7b2650d01d823977eee270c2ef92c373a167d497929b00a61fe16845dc34e",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -7144,7 +7144,7 @@
       "executable": false
     },
     "src/core/features/maintenance/service.ts": {
-      "sha256": "6a14b444dd12bde4be7c4a996bf9d13d689229b5a442af1bb6b80492ab0eff57",
+      "sha256": "5a8fa31f877e1f80a353e0a4142cb9810cc990ec022e43d426da8f14a1fed5cb",
       "executable": false
     },
     "src/core/features/maintenance/ui/automation-default-card.tsx": {
@@ -7156,7 +7156,7 @@
       "executable": false
     },
     "src/core/features/maintenance/ui/cancellation-controls.tsx": {
-      "sha256": "49fae37651a64c6de1548d3f12fc73c2dabfcf8e2ff48c63cdc92a620d668b94",
+      "sha256": "7b783606ab780b39c0bffd73567e51e9032afa4aebca8b7aaef2e43b1f844b05",
       "executable": false
     },
     "src/core/features/maintenance/ui/maintenance-page.tsx": {
@@ -10632,7 +10632,7 @@
       "executable": false
     },
     "tests/e2e/helpers/maintenance-notices-flow.mjs": {
-      "sha256": "33f8de539aef8cfe38807fdade28586ebcd8a938337415e8363873a893e76258",
+      "sha256": "2442ce94f5d3a4c75923697dc8610c57fe8365b38bbba649bcdbf8625b2783f2",
       "executable": false
     },
     "tests/e2e/helpers/metric-setup-journey.mjs": {

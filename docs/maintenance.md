@@ -9,9 +9,10 @@ While it is in progress, maintenance claims **Under maintenance** for its
 attached components. The public component state still reflects the most severe
 claim from an incident, maintenance or standing operator status.
 
-You can reschedule or cancel a scheduled window from its controls. Changes and
-cancellation publish notices to subscribers already notified about that
-maintenance. Scheduled, rescheduled, started, completed and canceled notices
+You can reschedule or cancel a scheduled window from its controls. A change tells
+the subscribers already notified about that maintenance and everyone who follows its
+components now; a cancellation tells those already notified.
+Scheduled, rescheduled, started, completed and canceled notices
 appear in the Atom feed. Notices remain with their maintenance record and appear
 in public history when the window is completed or canceled.
 
@@ -25,8 +26,10 @@ Cancelling asks you to confirm that previous subscribers will receive a cancella
 
 By default, Lamp sends notices to matching confirmed subscribers when you
 schedule maintenance, 24 hours before it starts, when it starts and when it
-completes. Changes and cancellations notify the subscribers already notified
-about that window. Imported maintenance history does not replay these notices.
+completes. When you change or reinstate a window, the subscribers already
+notified about it and everyone who follows its components by then hear it once.
+Cancellations, and extensions by a connected agent, notify the subscribers
+already notified about that window. Imported maintenance history does not replay these notices.
 A text message says first what happened, for example "Maintenance rescheduled",
 because a long wording is cut to fit the text.
 
