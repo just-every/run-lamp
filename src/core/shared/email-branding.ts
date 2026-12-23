@@ -23,6 +23,9 @@ export function renderEmailDocument(title: string, content: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title></head><body style="margin:0;padding:24px;color:#17212b;background:#fff;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;overflow-wrap:anywhere"><main style="max-width:640px;margin:0 auto">${content}</main></body></html>`;
 }
 
+/** The saved sender name beside the page's From address. */
+export const brandedSender = (branding: Pick<EmailBranding, "displayName">, fromAddress: string) => branding.displayName ? `"${branding.displayName}" <${fromAddress}>` : fromAddress;
+
 /** Shared notification content for delivery and the operator's email preview.
  * Personal management/unsubscribe links are appended by delivery, outside all
  * editable wording. No setting is interpreted as HTML or as a destination URL. */
@@ -31,7 +34,7 @@ export function brandEmail(email: { subject: string; plainText: string }, input:
 }) {
   const { branding, pageName, fromAddress, origin, hasLogo } = input;
   const subject = [branding.subjectPrefix, `${pageName}: ${email.subject}`].filter(Boolean).join(" ");
-  const from = branding.displayName ? `"${branding.displayName}" <${fromAddress}>` : fromAddress;
+  const from = brandedSender(branding, fromAddress);
   const statusUrl = input.pageUrl ?? new URL("/", origin).href;
   const logoUrl = branding.usePageLogo && hasLogo ? input.logoUrl ?? new URL("/assets/logo", origin).href : undefined;
   const plainText = [pageName, branding.header, email.plainText, branding.footer, branding.postalLine].filter(Boolean).join("\n\n");

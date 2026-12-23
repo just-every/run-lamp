@@ -184,6 +184,10 @@ test('BASE-ACCESS-001 BASE-ACCESS-002 SUB-001 SUB-002 SUB-003 SUB-005 SUB-006 SU
         assert.equal((await call('/api/app/page-settings', { ...settingsInput, emailBranding: { replyTo: 'support@example.test' } }, 'PUT')).status, 400);
       }
       assert.equal((await call('/api/app/page-settings', { ...settingsInput, emailBranding: branding }, 'PUT')).status, 200);
+      if (provider === 'resend') {
+        assert.equal((await subscribe('named-sender@example.test')).status, 202);
+        assert.equal(sentTo('named-sender@example.test').at(-1).body.from, `"${branding.displayName}" <${initialSettings.mailFromAddress}>`, 'the mail that asks for a confirmation carries the saved sender name');
+      }
       const isolatedBranding = { displayName: 'Partner dispatch', subjectPrefix: '[Partner dispatch]',
         header: 'For pickup partners only', footer: 'Use the partner support desk',
         postalLine: '12 Dispatch Avenue', usePageLogo: true };

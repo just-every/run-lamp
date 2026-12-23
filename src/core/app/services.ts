@@ -22,7 +22,7 @@ import { createAvailabilityReportRepository, createAvailabilityReportService } f
 import { createCommunicationPerformanceRepository, createCommunicationPerformanceService } from "../features/communication-performance";
 import { createIncidentImpactRepository, createIncidentImpactService } from "../features/incident-impact";
 import { isLoopbackHostname } from "../platform/development/access";
-import { brandEmail } from "../shared/email-branding";
+import { brandedSender, brandEmail } from "../shared/email-branding";
 import { componentStateLabel } from "../shared/component-state-label";
 import { publicPageOrigin } from "./public-origin";
 import type { AppBindings } from "./types";
@@ -233,7 +233,11 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     pageBrand: configuredPageBrand,
     pageTime: async at => (await formatPreviewTimestamp(at)).offset,
     statuspageSubscriber: recordId => importedStatuspageSubscriber(bindings.DB, recordId),
-    fromAddress: configuredFromAddress,
+    // Managed mail controls its own sender name; every other provider shows the one the owner saved, as notices do.
+    fromAddress: async () => {
+      const settings = await pageSettings.get(), address = settings?.mailFromAddress ?? bindings.MAIL_FROM_ADDRESS;
+      return address && settings?.mailIdentityEditable ? brandedSender(settings.emailBranding, address) : address;
+    },
     tokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,
     confirmationPolicy: extensions.subscriberConfirmationPolicy,
     events: {
