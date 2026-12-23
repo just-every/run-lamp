@@ -101,6 +101,9 @@ What a history often holds, and how to give it:
 - **An update dated back in time.** Give \`at\` as the moment it was published
   and \`shown_at\` as the earlier time the page put on it. Lamp keeps such an
   update quiet, and every later update of that incident.
+- **Component states.** Give every state an update set, \`Operational\` at the
+  end included. Lamp then sees where two incidents shared a component and the
+  old page showed it as fine too early.
 - **An incident that ended without a Resolved.** Give \`closed_at\` and no
   invented update. Lamp keeps such an incident open until somebody publishes
   \`Resolved\`.

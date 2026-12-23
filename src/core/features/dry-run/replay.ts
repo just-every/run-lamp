@@ -31,6 +31,7 @@ export interface ReplayedCase {
   visible: boolean; refused: string | null; rows: DryRunRow[];
   /** The last window's start, and when the work last moved. `windowLost`: the history no longer says from when. */
   startsAt?: string; movedAt?: string; windowLost: boolean;
+  wiped: Array<{ component: string; state: ComponentState; title: string }>;
   /** When the old page closed an incident without a word. Lamp has no way to. */
   closedAt?: string;
   /** An update was dated back. The live rules then keep it and everything after it quiet. */
@@ -249,6 +250,14 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   };
 
   const inPeriod = [...attempts.values()].filter(({ event }) => event.updates.some(({ at }) => at >= period.from && at < period.to));
+  /** Trouble the old page wiped off a component while another incident on it was still open. Lamp shows the worst open one. */
+  const wiped = (attempt: Attempt) => [...attempt.answers].flatMap(([{ at, components }, shown]) => (components ?? []).flatMap(({ name, state }) => {
+    const component = find(name), kept = component && shown.states.get(component.id);
+    if (state !== "Operational" || !kept || kept === "Operational") return [];
+    const other = events.find(event => event !== attempt.event && event.kind === "incident" && attempts.get(event)!.keys.has(component.id)
+      && event.updates.some(update => update.at <= at) && !event.updates.some(update => update.status === "Resolved" && update.at <= at) && !(event.closed_at && event.closed_at <= at));
+    return other ? [{ component: component.name, state: kept, title: other.title }] : [];
+  }));
   const cases = inPeriod.map((attempt): ReplayedCase => {
     const { event, refused } = attempt, updates = event.updates.toSorted((a, b) => a.at.localeCompare(b.at));
     const moves = updates.filter(({ status }) => status === "Rescheduled").map(({ at }) => at);
@@ -267,7 +276,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       datedBack: updates.some(update => update.shown_at && update.shown_at < update.at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
-      closedAt: event.closed_at, movedAt: moves.at(-1), windowLost: updates.some(update => update.status === "Rescheduled" && !update.starts_at),
+      wiped: wiped(attempt), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost: updates.some(update => update.status === "Rescheduled" && !update.starts_at),
       tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
