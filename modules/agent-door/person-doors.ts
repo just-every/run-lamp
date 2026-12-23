@@ -7,6 +7,7 @@ import { approvalDoor } from './approvals.ts'
 import { reviewDoor } from './reviews.ts'
 import { auditPage } from './audit.ts'
 import { installerGrants, revokeInstallerGrants } from './installer-grants.ts'
+import { importsDoor } from './import-switch.ts'
 
 export async function personDoor(rt: Runtime, request: Request): Promise<Response> {
   if (request.headers.has('authorization')) return error('person_session_required', 403)
@@ -30,6 +31,7 @@ export async function personDoor(rt: Runtime, request: Request): Promise<Respons
     const state = await policyState(rt)
     return json({ paused: { business: state.paused, local: state.localPaused } })
   }
+  if (path.startsWith('/agents/api/imports/')) return role === 'owner' ? importsDoor(rt, request, path.slice(20)) : error('forbidden', 403)
   if (path === '/agents/api/audit') return role && request.method === 'GET' ? json(await auditPage(rt, new URL(request.url))) : error('forbidden', 403)
   if (path === '/agents/api/agents') {
     if (!role) return error('forbidden', 403)

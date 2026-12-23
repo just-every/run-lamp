@@ -30,6 +30,7 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
     if (!tool.inputSchema || tool.inputSchema.type !== 'object' || !schemaValid(tool.inputSchema) || tool.outputSchema === undefined || !schemaValid(tool.outputSchema)) throw new TypeError(`Missing or invalid schema: ${tool.name}`)
     if (!tool.scope || !tool.title || !tool.description || typeof tool.readOnly !== 'boolean' || !Array.isArray(tool.clauses) || typeof tool.classify !== 'function' || typeof tool.run !== 'function') throw new TypeError(`Invalid tool: ${tool.name}`)
     if ((tool.proof !== undefined || tool.proofKind !== undefined) && (tool.proof !== 'native' || typeof tool.proofKind !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(tool.proofKind) || typeof options.nativeProof?.verify !== 'function' || typeof options.nativeProof?.handoff !== 'function')) throw new TypeError(`Missing native proof verifier or kind: ${tool.name}`)
+    if (tool.imports !== undefined && (tool.readOnly || tool.imports !== true && typeof tool.imports !== 'function')) throw new TypeError(`Invalid imports mark: ${tool.name}`)
     if ('cost' in tool) throw new TypeError(`Provider cost is not enforced: ${tool.name}`)
     if (!tool.readOnly && typeof tool.summary !== 'function') throw new TypeError(`Missing approval summary: ${tool.name}`)
     if (tool.target !== undefined && typeof tool.target !== 'function') throw new TypeError(`Invalid target resolver: ${tool.name}`)

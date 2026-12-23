@@ -633,7 +633,12 @@
       "adapted": {
         "modules/agent-door/operator-people.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
         "modules/agent-door/audit.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
-        "modules/agent-door/pipeline.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
+        "modules/agent-door/pipeline.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/index.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/pages.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/person-doors.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/registry.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/types.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
       },
       "acknowledged": {
         "modules/agent-door/operator-people.ts": {
@@ -646,6 +651,26 @@
         },
         "modules/agent-door/pipeline.ts": {
           "sha256": "69e49722c35b548c43e33fec368d52edbae7d9198a8dff4c3d1b8d624c32222d",
+          "mode": "100644"
+        },
+        "modules/agent-door/index.ts": {
+          "sha256": "1a1c9dec76b004fd17e00b35f471a169a5fd2401aa72c208801f238dde91a8f5",
+          "mode": "100644"
+        },
+        "modules/agent-door/pages.ts": {
+          "sha256": "3e917493119e0a92c62fd3cfb51f719de8857204eb9e75ad949a0b4984a05fbf",
+          "mode": "100644"
+        },
+        "modules/agent-door/person-doors.ts": {
+          "sha256": "4fe7aff4e509fca0417458e0ea745da8555609dbed4fcdbf547e46da22619318",
+          "mode": "100644"
+        },
+        "modules/agent-door/registry.ts": {
+          "sha256": "c4293451c58cc497ccc7deeb6dda1cf28bff19a43360469b313c1facecff5bfb",
+          "mode": "100644"
+        },
+        "modules/agent-door/types.ts": {
+          "sha256": "37148dbfacff4e4ac1b06ec974db75ac7ccb566b9a203aaeb7278243ae23dcd6",
           "mode": "100644"
         }
       }
@@ -2949,11 +2974,14 @@
         "modules/import-kit/src/door/jobs.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/planning.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/store.ts": "3637852064bf6ddadd15418518964d99d615cc46",
-        "modules/import-kit/src/door/types.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+        "modules/import-kit/src/door/types.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/admission.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/handler.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/index.ts": "3637852064bf6ddadd15418518964d99d615cc46"
       },
       "acknowledged": {
         "modules/import-kit/src/door/authority.ts": {
-          "sha256": "56f9e934f183183c7315ddddb501a832905b299b4c123e3abda1a7ecb23eb5b6",
+          "sha256": "bb40f8bcd21909656df05e9416f122cad3cca64881d0002b11547ee0d9bae6c1",
           "mode": "100644"
         },
         "modules/import-kit/src/door/jobs.ts": {
@@ -2969,7 +2997,19 @@
           "mode": "100644"
         },
         "modules/import-kit/src/door/types.ts": {
-          "sha256": "27405ee4b335e3bdd857a3d919eaaffb23e39e7ab7d428b751b655d4baca00c6",
+          "sha256": "7b7f4194b264bb1617c3c82fadd10cdb904b611a4b66642a99c950b5f66ee3b5",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/admission.ts": {
+          "sha256": "1a6875088ce11347d5f3af3a79d97dc9038e36b407729a6d4d7f21a2f8f69558",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/handler.ts": {
+          "sha256": "38a02e215d8b8a1ab08d819cf518a382536625de81faba1ba334ec097f044fcc",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/index.ts": {
+          "sha256": "53c35cc3901d6ecf93853e7164944133be8057790b78b29cfa4a514a90c713ba",
           "mode": "100644"
         }
       }
@@ -5354,7 +5394,16 @@
       },
       "originFiles": [
         "foundation/runtime/owner-claim-status.ts"
-      ]
+      ],
+      "adapted": {
+        "src/base/owner-claim-status.ts": "53122e47d64dec59773260e1b38492b6daf672be"
+      },
+      "acknowledged": {
+        "src/base/owner-claim-status.ts": {
+          "sha256": "d2a06f79238af3035f28ac42ec979106798207713d0405820b9960039f8d6a6a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/page-style.ts",
@@ -5621,6 +5670,7 @@
   "ignore": [
     "migrations/core/0097_business_settings.sql",
     "migrations/core/0098_business_people.sql",
-    "migrations/core/0099_business_retired.sql"
+    "migrations/core/0099_business_retired.sql",
+    "modules/agent-door/import-switch.ts"
   ]
 }

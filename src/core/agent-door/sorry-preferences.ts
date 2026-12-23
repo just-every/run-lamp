@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CATALOGUE } from "../../../modules/agent-door/policy/catalogue";
 import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index";
+import { importSwitch } from "../../../modules/owner-claim/import-switch.mjs";
 import type { AppBindings } from "../app/types";
 import { createImportDoorRepository } from "../features/statuspage-import/door.repository";
 import { sorryPreflight } from "../features/statuspage-import/sorry/preflight.repository";
@@ -78,7 +79,9 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
   const clauses = ["MOVE-013", "AGENT-008"];
   const sensitive = (measure: number) => ({ class: "sensitive" as const, facts: { kind: "inactive email preferences", measure } });
   const target = (id: string) => ({ kind: "sorry-preferences", id });
-  const optedIn = { sql: "(SELECT enabled FROM ik_door_settings ORDER BY rowid LIMIT 1)=1" };
+  const optedIn = importSwitch({ setting: bindings.RER_IMPORT_DOOR, unpaired: { sql: "(SELECT enabled FROM ik_door_settings ORDER BY rowid LIMIT 1)=1" } }).own;
+  // Staging reads the switch again beside the write. Without a link it never asked for one.
+  const staging = importSwitch({ setting: bindings.RER_IMPORT_DOOR, unpaired: { sql: "1" } }).own;
   function reviewRequest(args: Record<string, unknown>, ctx: ToolContext) {
     const { upload_id, max_records } = readInput(reviewInput, args);
     return { upload_id, limits: { ...manager(ctx), context: ctx, records: max_records ?? sorryLimits.maxRecords } };
@@ -110,7 +113,7 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
   }, {
     name: reviewName, title: "Review inactive Sorry preferences",
     description: "Review one private Sorry upload for inactive staging. Supply upload_id and a fresh UUID idempotency_key. Optional max_records reserves 1 to 5000 source subscribers (default 5000). Larger batches are refused in full. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship.",
-    scope: reviewScope, readOnly: false, classes: ["standard", "sensitive"], clauses,
+    scope: reviewScope, readOnly: false, imports: true, classes: ["standard", "sensitive"], clauses,
     inputSchema: schema(reviewInput), outputSchema: z.toJSONSchema(reviewOutput),
     async classify(args, ctx, completed) {
       const { limits } = reviewRequest(args, ctx);
@@ -132,7 +135,7 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     async run(args, ctx) {
       const { upload_id, limits } = reviewRequest(args, ctx);
       const guard = authority(ctx, installation);
-      const enabled = { ...guard, sql: `(${guard.sql}) AND ${optedIn.sql}` };
+      const enabled = { ...guard, sql: `(${guard.sql}) AND (${optedIn.sql})=1` };
       if (!await door.allowed(enabled)) throw new ToolRefusal("native_permission_required");
       try {
         const result = await batches.review(await door.key(bindings), upload_id, enabled, limits);
@@ -149,7 +152,7 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
   }, {
     name: stageName, title: "Stage inactive Sorry preferences",
     description: "Stage only the reviewed inactive Sorry email preferences on the existing public import. Requires owner or admin sponsorship, batch_id and reviewed_fingerprint from the subscriber-only review. Retry with the original idempotency_key.",
-    scope: stageScope, readOnly: false, classes: ["standard", "sensitive"], clauses,
+    scope: stageScope, readOnly: false, imports: true, classes: ["standard", "sensitive"], clauses,
     inputSchema: schema(stageRequest), outputSchema: z.toJSONSchema(receiptSchema),
     target(args) { return target(readInput(stageRequest, args).batch_id); },
     async classify(args, ctx, completed) {
@@ -175,7 +178,8 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     },
     async run(args, ctx) {
       const input = readInput(stageRequest, args);
-      const guard = authority(ctx, installation);
+      const native = authority(ctx, installation);
+      const guard = { ...native, sql: `(${native.sql}) AND (${staging.sql})=1` };
       const records = input.max_records ?? sorryLimits.maxRecords;
       const limits = { client: manager(ctx).client, records, staged: input.max_staged ?? records, context: ctx };
       try {

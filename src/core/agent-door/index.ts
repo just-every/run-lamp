@@ -3,6 +3,7 @@ import { rpcError } from '../../../modules/agent-door/wire.ts';
 import { notificationOrigin } from '../app/mail.ts';
 import type { createApp } from '../app/server.ts';
 import type { AppBindings } from '../app/types.ts';
+import { newDoorKey } from '../features/statuspage-import/door.repository.ts';
 import { drafts, publishes, managesTeam, OPERATOR_ROLES } from '../features/operators/permissions.ts';
 import { ownerClaimConfig } from '../platform/auth/claim.ts';
 import { authOrigin } from '../platform/auth/config.ts';
@@ -50,6 +51,7 @@ export async function lampAgentResponse(
     effectAuthority: lampEffectAuthority(bindings.DB, trust),
     receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
+    imports: { setting: bindings.RER_IMPORT_DOOR, key: newDoorKey(bindings) },
     tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, await notificationOrigin(bindings), work => execution.waitUntil(work)),
       ...sorryPreferenceTools(bindings, trust?.installationId ?? ''),
       ...uptimeJoinTools(runtime.services.intake, runtime.services.components, bindings.LAMP_PAGE_HOST)],

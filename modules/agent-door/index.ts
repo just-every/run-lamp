@@ -10,6 +10,7 @@ import { admit } from './admission.ts'
 import { callTool } from './pipeline.ts'
 import { revoked } from './execution.ts'
 import { json } from './errors.ts'
+import { guardImports } from './import-switch.ts'
 import { BEARER_MAX_LIFETIME_SECONDS } from './credentials.ts'
 import { relayDecisions } from './relay.ts'
 import { NATIVE_APPROVAL_READ_PATH, relayNativeApproval } from './native-approval-wire.ts'
@@ -46,7 +47,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   const limits = { requestsPerMinute: 600, maxBodyBytes: 1048576, ...options.limits }
   if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new TypeError('Invalid capacity limits')
   const rt: Runtime = { options: { ...options, limits }, tools: registry(options), now: options.now ?? Date.now }
-  rt.tools = [...rt.tools, ...(offers(options.capabilities, 'events') ? [eventsTool(rt)] : [])].sort((a, b) => a.name.localeCompare(b.name))
+  rt.tools = [...rt.tools.map(tool => guardImports(rt, tool)), ...(offers(options.capabilities, 'events') ? [eventsTool(rt)] : [])].sort((a, b) => a.name.localeCompare(b.name))
   return {
     async handle(request) {
       const path = new URL(request.url).pathname

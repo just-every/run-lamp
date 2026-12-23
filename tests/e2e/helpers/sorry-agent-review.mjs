@@ -67,8 +67,23 @@ async function transfer(j, client, input, token) {
     await assert.rejects(uploadSorryPreferences(options, send), /^Error: Private Sorry upload failed/);
     await writeFile(unsafe, original);
     assert.equal(calls, 0);
-    assert.equal((await post(uploads, {}, await grant(client))).status, 404);
-    await j.json(settings, 'PUT', { enabled: true });
+    // The Business link opened imports. The owner turns them off and on again on the Agents page.
+    assert.equal((await post(uploads, {}, await grant(client))).status, 400);
+    assert.deepEqual(await j.json('/agents/api/imports/off', 'POST', {}), { imports: 'off' });
+    assert.match(await (await j.raw('/agents', { headers: { Cookie: client.person.cookie } })).text(), /data-imports="off".*data-imports-action="on"/);
+    const seen = await post('/api/rer/owner-claim-status', {}, await grant(client, { action: 'owner-claim-status',
+      namespace: undefined, maxBytes: undefined, maxChunks: undefined, maxRecords: undefined }));
+    assert.equal(seen.headers.get('rer-import-switch'), 'off');
+    assert.equal((await seen.json()).importDoor.enabled, false);
+    const closed = await post(uploads, {}, await grant(client));
+    assert.equal(closed.status, 403);
+    const { error, details } = await closed.json();
+    assert.equal(error, 'imports_closed');
+    assert.match(details.message, /owner turned imports off in Lamp/);
+    assert.ok(details.next.includes(`${client.origin}/agents`));
+    assert.equal((await post(uploads, {}, 'not-a-grant')).status, 404);
+    assert.equal((await post('/api/rer/import/status', { planId: randomUUID() }, await grant(client, { action: 'status' }))).status, 404);
+    assert.deepEqual(await j.json('/agents/api/imports/on', 'POST', {}), { imports: 'open' });
     assert.equal((await post(uploads, {}, token)).status, 403);
     for (const bad of [{ installationId: randomUUID() }, { exp: seconds() - 1, iat: seconds() - 20 }, { action: 'plan' }]) {
       assert.equal((await post(uploads, {}, await grant(client, bad))).status, 403);
@@ -337,7 +352,11 @@ export async function agentReview() {
     }
     const count = async () => (await j.db.prepare('SELECT count(*) n FROM sorry_preference_batches').first()).n;
     await j.json(settings, 'PUT', { enabled: false });
-    assert.equal(errorCode(await call()), 'native_permission_required');
+    const closed = await call();
+    assert.equal(errorCode(closed), 'imports_closed');
+    assert.ok(closed.result.content[0].text.includes(`${client.origin}/agents`));
+    assert.equal(errorCode(await client.tool(stage, { batch_id: randomUUID(), reviewed_fingerprint: '0'.repeat(64), idempotency_key: randomUUID() },
+      { token: await accessToken(client, { scope: 'lamp:sorry-stage' }) })), 'imports_closed');
     await j.json(settings, 'PUT', { enabled: true });
     await client.adopt(null);
     assert.equal(errorCode(await call()), 'policy_unset');

@@ -92,6 +92,9 @@ export interface ToolDefinition {
   proof?: 'native'; proofKind?: string
   widens?: false; narrowing?: { effect: 'revoke' | 'narrow'; target: string | string[] }
   untrusted?: boolean
+  /** This call brings records in from outside: true, or a test of its arguments. In an app linked to a Business it is
+   * refused with `imports_closed` while the import switch is closed. */
+  imports?: true | ((args: Record<string, unknown>) => boolean)
 }
 export type ResourceContext = Principal & Pick<ToolContext, 'ownerSponsorGuard'> & { db: D1Database }
 export interface ResourceDefinition {
@@ -138,6 +141,9 @@ export interface AgentDoorOptions {
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
+  /** The import switch on the owner's Agents page: `setting` is RER_IMPORT_DOOR as deployed, `key` the import door's
+   * permanent key when none is stored yet. */
+  imports?: { setting?: string; key: string }
   ownerSponsor?: import('./owner-sponsor.ts').OwnerSponsorOptions
   effectAuthority?(business: string, installation: string): Promise<{owner: string; receiverOwnerId?: string; guard: import('./effect-types.ts').EffectGuard} | null>
   receiverQualification?: import('./receiver-qualification.ts').ReceiverQualification
