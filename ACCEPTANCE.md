@@ -2306,6 +2306,7 @@ Core · target · **partial**
 5. Existing windows retain title-only notices without backfill.
 6. Calendar event descriptions carry current maintenance wording.
 7. Statuspage-format maintenance webhooks retain lifecycle, scheduled start/end and all maintenance updates.
+8. A maintenance SMS names the notice's kind directly after the page name, before the wording that its two-segment limit may cut.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs` (MAINT-001 MAINT-002 MAINT-003 MAINT-004 MAINT-005 MAINT-006 MAINT-007 MAINT-009 MAINT-013 — owner schedules, announces, starts, extends and completes maintenance without losing window or calendar history). The native schedule accepts affected-audience and customer-impact wording; the public permalink and Atom feed contain the customer impact. `tests/e2e/rer-mail.test.mjs` (Sign in, confirm a reader, publish, recover frozen mail, inspect receipts, notify maintenance and opt out). The delivery list contains one scheduled, reminder and started notice, and the two latest sent maintenance messages contain audience and impact in text and HTML.
 **Gap.** Required-wording refusal and length limits, optional wording, Verifying and other notice wording, calendar wording, remaining non-email surfaces and Statuspage-format bodies remain unbuilt or unproven. The deleted migration proof for legacy null wording and unchanged title-only notices has no equivalent assertion in the current tests; no-backfill preservation is unproven.

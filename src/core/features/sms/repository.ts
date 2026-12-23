@@ -4,7 +4,7 @@ import { finishIncidentSubscriptionStatements } from "../subscribers/incident-li
 import { createUlid } from "../../shared/ids";
 import { eventPreferenceSql, incidentThresholdSql, ordinarySubscriptionSql, incidentFollowRecipientSql, incidentFinalDeliverySql, incidentDispatchAllowedSql } from "../deliveries/subscriber-eligibility";
 import type { SubscriberPreferences } from "../subscribers/preferences";
-export interface SmsDelivery { id:string;subscriberId:string;destination:string;eventId:string;kind:"incident-update"|"maintenance-notice"|"incident-report";incidentUpdateId:string|null;outcome:string;providerMessageId:string|null;queuedAt:string;outcomeAt:string|null;subscriberState:string;reference:string|null;title:string|null;wording:string|null;body:string|null;maintenanceReference:string|null;reportSummary:string|null;reportTimeline:string|null;reportCause:string|null;reportRemediation:string|null }
+export interface SmsDelivery { id:string;subscriberId:string;destination:string;eventId:string;kind:"incident-update"|"maintenance-notice"|"incident-report";incidentUpdateId:string|null;outcome:string;providerMessageId:string|null;queuedAt:string;outcomeAt:string|null;subscriberState:string;reference:string|null;title:string|null;wording:string|null;body:string|null;noticeKind:string|null;maintenanceReference:string|null;reportSummary:string|null;reportTimeline:string|null;reportCause:string|null;reportRemediation:string|null }
 export function createSmsRepository(db:D1Database) {
   const incident = "COALESCE((SELECT incident_id FROM incident_updates WHERE id=sms_deliveries.incident_update_id),(SELECT incident_id FROM incident_reports WHERE id=sms_deliveries.incident_report_id))";
   const recipient = `((s.state='active' AND ${incidentDispatchAllowedSql("sms_deliveries.event_id", incident)}) OR ${incidentFinalDeliverySql("sms_deliveries.event_id")})`;
@@ -111,7 +111,7 @@ export function createSmsRepository(db:D1Database) {
         d.outcome,d.provider_message_id AS providerMessageId,d.queued_at AS queuedAt,d.outcome_at AS outcomeAt,CASE WHEN ${incidentFinalDeliverySql("d.event_id")} THEN 'active'
           WHEN ${incidentDispatchAllowedSql("d.event_id", "COALESCE(u.incident_id,r.incident_id)")} THEN s.state ELSE 'deactivated' END AS subscriberState,
         i.reference,i.title,CASE WHEN u.id IS NULL THEN NULL ELSE u.lifecycle||': '||u.affected_audience||' '||u.customer_impact||' '||COALESCE(u.what_still_works,'')||' '||COALESCE(u.details,'') END AS wording,
-        n.body,m.reference AS maintenanceReference,r.summary AS reportSummary,r.timeline AS reportTimeline,r.cause AS reportCause,r.remediation AS reportRemediation
+        n.body,n.kind AS noticeKind,m.reference AS maintenanceReference,r.summary AS reportSummary,r.timeline AS reportTimeline,r.cause AS reportCause,r.remediation AS reportRemediation
         FROM sms_deliveries d JOIN subscriber_directory s ON s.id=d.subscriber_id
         LEFT JOIN incident_updates u ON u.id=d.incident_update_id LEFT JOIN incidents i ON i.id=COALESCE(u.incident_id,(SELECT incident_id FROM incident_reports WHERE id=d.incident_report_id))
         LEFT JOIN maintenance_notices n ON n.id=d.event_id AND d.kind='maintenance-notice' LEFT JOIN maintenance m ON m.id=d.maintenance_id

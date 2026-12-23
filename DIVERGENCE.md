@@ -17,6 +17,10 @@ person's resolution ends the rule's say: its recovery is noted privately and
 nothing else changes. An incident with only interim updates from a person still
 gets the rule's recovery, because nobody has told customers it is over.
 
+A maintenance text read the same whether the work was scheduled, rescheduled,
+started, completed or cancelled. Under MAINT-009 it now says which directly
+after the page name, in the words the page and the email already use.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

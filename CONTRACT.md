@@ -1807,6 +1807,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 5. Existing windows retain title-only notices without backfill.
 6. Calendar event descriptions carry current maintenance wording.
 7. Statuspage-format maintenance webhooks retain lifecycle, scheduled start/end and all maintenance updates.
+8. A maintenance SMS names the notice's kind directly after the page name, before the wording that its two-segment limit may cut.
 
 #### MAINT-011 — Maintenance drafts and previews
 

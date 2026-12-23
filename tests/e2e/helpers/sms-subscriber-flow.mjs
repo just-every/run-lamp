@@ -195,12 +195,26 @@ export async function smsSubscriberFlow() {
     const maintenance = await post('/api/app/maintenance', { title: 'synthetic-lamp-306', affectedAudience: 'Synthetic Lamp readers', customerImpact: 'Maintenance starts shortly. See https://help.example.com/kb/123.', startsAt: new Date(Date.now() + 7200000).toISOString(), endsAt: new Date(Date.now() + 10800000).toISOString(), componentIds: [component.id], autoStart: false, autoComplete: false });
     assert.equal(maintenance.status, 201, maintenance.text);
     await flush();
+    // One text per step, and its first words say which step it is.
+    const step = async (kind, path, init) => {
+      const before = messagesFor(phone).length;
+      const result = await api(`/api/app/maintenance/${maintenance.body.maintenance.id}/${path}`, init);
+      assert.equal(result.status, 200, result.text);
+      await flush();
+      assert.equal(messagesFor(phone).length, before + 1, `${kind} sends one text`);
+      assertStep(kind);
+    };
+    const assertStep = kind => assert.match(messagesFor(phone).at(-1).Body, new RegExp(`^Synthetic Lamp[^:]*: Maintenance ${kind}\\. `));
+    assertStep('scheduled');
+    await step('rescheduled', 'window', { method: 'PUT', body: JSON.stringify({ startsAt: new Date(Date.now() + 10800000).toISOString(), endsAt: new Date(Date.now() + 14400000).toISOString() }) });
     const beforeStart = messagesFor(phone).length;
     const started = await post(`/api/app/maintenance/${maintenance.body.maintenance.id}/start`);
     assert.equal(started.status, 200, started.text);
     await flush();
     assert.equal(messagesFor(phone).length, beforeStart + 1, 'maintenance-only SMS receives one start notice');
     assert.ok(messagesFor(phone).at(-1).Body.includes('https://help.example.com/kb/123.'), 'maintenance wording inherits intact links');
+    assertStep('started');
+    await step('completed', 'complete', { method: 'POST' });
 
     const added = await post('/api/app/subscribers', { channel: 'sms', phone: '+12025550103', componentIds: [component.id] });
     assert.equal(added.status, 201, added.text);

@@ -138,7 +138,8 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
       for(const delivery of pending) {
         if(!await repository.claim(delivery.id,nowIso())||delivery.subscriberState!=='active')continue;
         const link=new URL(delivery.kind==='maintenance-notice'?`/maintenance/${delivery.maintenanceReference}`:`/incidents/${delivery.reference}`,origin).href;
-        const text=delivery.kind==='maintenance-notice'?`${pageName}: ${delivery.body??''}`:delivery.kind==='incident-report'?`${pageName}: ${delivery.title??''}. ${delivery.reportSummary??''} ${delivery.reportTimeline??''} ${delivery.reportCause??''} ${delivery.reportRemediation??''}`:`${pageName}: ${delivery.title??''}. ${delivery.wording??''}`;
+        // Say what happened first, in the same words as the email and the page: the rest of the notice reads the same each time.
+        const text=delivery.kind==='maintenance-notice'?`${pageName}: Maintenance ${delivery.noticeKind}. ${delivery.body??''}`:delivery.kind==='incident-report'?`${pageName}: ${delivery.title??''}. ${delivery.reportSummary??''} ${delivery.reportTimeline??''} ${delivery.reportCause??''} ${delivery.reportRemediation??''}`:`${pageName}: ${delivery.title??''}. ${delivery.wording??''}`;
         try {
           if (!await repository.maySend(delivery)) {
             await repository.suppress(delivery.id,nowIso());

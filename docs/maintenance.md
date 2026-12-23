@@ -27,6 +27,8 @@ By default, Lamp sends notices to matching confirmed subscribers when you
 schedule maintenance, 24 hours before it starts, when it starts and when it
 completes. Changes and cancellations notify the subscribers already notified
 about that window. Imported maintenance history does not replay these notices.
+A text message says first what happened, for example "Maintenance rescheduled",
+because a long wording is cut to fit the text.
 
 With email off, Lamp cannot send email notices or reminders. The maintenance
 form shows whether an active subscriber on an available non-email channel can

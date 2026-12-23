@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a89a0a7ae02b995bbeabaf1ee5fbd2eea178830d402bb848fd6fb73d06f64e68",
+      "sha256": "d57158d853252ff617ae367c17af307e9e0c8ff5ca10502c26120fe9d1f7b4f9",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ef9c228cf69fe4af761ffd4983f7f9f18d1ab2c71a7f214573a4e11fe3b1c2b5",
+      "sha256": "77419de78c9bb84c384cc82119cf3d57321f0486ae0fac9ea6a73457da522daf",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "f3570b58f8cde20e3cbb1c250da42da3be867ed52dfcbc739d61a8cf7dd27f3a",
+      "sha256": "08a4536f74299b411963a2cd3ef20bfa834f65c7a5c333e0d2a948edd0c684d8",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -664,7 +664,7 @@
       "executable": false
     },
     "docs/maintenance.md": {
-      "sha256": "344365c3c7f2570c311cdc05044a62a95fa0629beb951ac1ad9fef3273291a55",
+      "sha256": "eb4bf2b8c04dd648245c0e8117de344728e3b4d006d4f3b1e6f94b4798868b28",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -8228,7 +8228,7 @@
       "executable": false
     },
     "src/core/features/sms/repository.ts": {
-      "sha256": "a9f3e00023b7406ff3a9fea501175c672dce7d2ffd21c74e0b50605a84250fc4",
+      "sha256": "befc6d2372296610c189f554d49595527178fdf31dd46f36e7a19da4c77b2bee",
       "executable": false
     },
     "src/core/features/sms/routes.ts": {
@@ -8236,7 +8236,7 @@
       "executable": false
     },
     "src/core/features/sms/service.ts": {
-      "sha256": "3b0d36fffc58a4479f2704c4ca2641de7a36fdd3b15c65fef8f2ae9a648f183c",
+      "sha256": "3f1aafd36df7183172846a6bb632af707f2bc516ba76c916f5be0335d8dfe935",
       "executable": false
     },
     "src/core/features/sms/twilio.ts": {
@@ -10812,7 +10812,7 @@
       "executable": false
     },
     "tests/e2e/helpers/sms-subscriber-flow.mjs": {
-      "sha256": "bb6914739afe33bc7d5fae476c681dbe25efa3c0b86de140ecc8b4fd53652a89",
+      "sha256": "0596d55d9245fd80793d6d3cae09ed23c65d605ccdd2880db16ff78091f2e242",
       "executable": false
     },
     "tests/e2e/helpers/snapshot-release-rebuild-flow.mjs": {
