@@ -96,12 +96,19 @@ those choices cannot answer whom a notice reached.
 What a history often holds, and how to give it:
 
 - **People who came or left.** Put them in groups of their own with `since`
-  or `until`. Lamp tells a later joiner less about work announced before, and
-  a group without either counts as there all along. If the list does not say
+  or `until`. Lamp tells people that work moved only if they were
+  told of it before, so somebody who joined in between hears from its next
+  reminder, start or end. A group without either counts as there all along. If the list does not say
   who has left, tell the owner so.
 - **An update dated back in time.** Give `at` as the moment it was published
-  and `shown_at` as the earlier time the page put on it. Lamp keeps such an
-  update quiet, and every later update of that incident.
+  and `shown_at` as the earlier time the page put on it. Lamp sends no
+  notice of such an update, nor of any later update of that incident.
+- **An update the old page kept quiet.** Lamp still calls receivers that follow
+  component changes when it changes a component, and it cannot publish
+  maintenance quietly.
+- **A renamed component.** Many exports give the new name to old events too.
+  Give the name Lamp has. If the answer says Lamp has no component of that name,
+  look for the old name before you call it lost.
 - **Component states.** Give every state an update set, `Operational` at the
   end included. Lamp then sees where two incidents shared a component and the
   old page showed it as fine too early.
@@ -126,7 +133,7 @@ What a history often holds, and how to give it:
 
 Tell the owner the `headline`, the cases where the old page did better, the
 ones where nobody can tell and everything in `not_compared`. The headline
-names the undecided cases and the page explains them; they are in no example.
+names the undecided cases and `not_compared` says why; they are in no example.
 The answer holds at most 12 examples. Its `url` opens the page in Lamp that
 lists every event, and each example's `url` opens its own case there. The
 answer's fields go into a Business switching report as they are.
