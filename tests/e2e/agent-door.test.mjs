@@ -60,6 +60,7 @@ async function dryRunReachesNobody(j, client, token, component, beforeNotificati
   assert.deepEqual([basis, cases, examples.map(row => row.better)], ['replay', 3, ['old', 'same']], 'the notice Lamp cannot place counts for the old page');
   assert.match(headline, /Nobody can tell for 1: “Synthetic moved work”\./, 'a window whose first times are lost is no verdict');
   assert.ok(not_compared.some(line => /For 4 updates the history does not say whether anyone was told/.test(line)), 'the owner reads what was assumed');
+  assert.ok(not_compared.some(line => /Nobody can tell for “Synthetic moved work”\. The history no longer says when the work was planned/.test(line)), 'the owner reads why a case stays open');
   assert.match(examples.find(row => row.title.endsWith(component.name)).new, /Told 1 by email\./, 'the live recipient rules counted the real follower');
   const { report } = await j.json(`/api/app/dry-runs/${new URL(url).searchParams.get('run')}`);
   assert.deepEqual(report.cases.map(row => row.better).sort(), ['old', 'same', 'unknown'], 'the owner can read every case');
