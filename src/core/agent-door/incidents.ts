@@ -105,7 +105,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         const time = await pageClock(runtime.services.pageSettings);
         return {
           target: { id: incident.id, name: incident.title },
-          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions", audienceSummary(recipientLimit, "notices in all"), "No text messages: a person sends those from Lamp"],
+          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "People who follow this incident or its components", audienceSummary(recipientLimit, "notices in all"), "No text messages: a person sends those from Lamp"],
           items: [draft.lifecycle, start ? `Began ${time(start)}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
             draft.nextUpdateAt ? `Next update by ${time(draft.nextUpdateAt)}` : "", draft.correctsUpdateId ? correctionSummary(incident, draft.correctsUpdateId, time) : "",
             ...claims.map(component => `${component.componentName} shows as ${componentStateLabel(component.state)} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
