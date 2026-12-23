@@ -55,6 +55,7 @@ import { createAiService } from "../features/ai";
 import { createBriefRepository, createBriefService } from "../features/brief";
 import { createStatuspageImportService } from "../features/statuspage-import";
 import { createDryRunService } from "../features/dry-run/service";
+import type { SubscriberChannel } from "../features/subscribers/limits";
 import { createChannelsService } from "../features/channels";
 import { createPageExportRepository, createPageExportService } from "../features/page-export";
 import { configuredMailReceiptProviders, createOwnerSignInTransport, type MailExecution } from "./mail";
@@ -201,6 +202,13 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       : kind === "escalation" ? { eventId: `incident-escalation/${updateId}`, title: `Lamp communication escalation: ${reference}`, text: `${reference} ${title} is at least ${extensions.incidentEscalationPolicy.overdueMinutes()} minutes past its next-update commitment of ${committed}. Every active operator can publish until TEAM-004 roles ship. Write the update here: ${link}` }
       : { eventId: `incident-overdue/${updateId}`, recipients, title: `Lamp incident is overdue for an update: ${reference}`, text: `${reference} ${title} passed its next-update commitment of ${committed} with no newer update. The public page still shows that time. Write the update here: ${link}` });
   }, extensions.incidentEscalationPolicy, createPromiseDraftPreparer(createPromiseDraftRepository(bindings.DB), briefs));
+  /** Whether this installation can send on a channel at all. */
+  const channelConfigured = (channel: SubscriberChannel) => {
+    if (channel === "email") return mailConfiguration.primaryProvider !== null;
+    if (channel === "sms") return sms.configured();
+    const signingConfigured = Boolean(bindings.WEBHOOK_SIGNING_SECRET?.split(",").some(secret => secret.trim()));
+    return signingConfigured && bindings.EFFECTS_PAUSED !== "1" && (channel === "webhook" || !channels.unavailable);
+  };
   const maintenance = createMaintenanceService(createMaintenanceRepository(bindings.DB), components, publicSnapshots.rebuild, async () => {
     const settings = await pageSettings.get();
     if (!settings) throw new Error("Page settings are not configured.");
@@ -209,11 +217,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       fromAddress: settings.mailFromAddress, origin: publicPageOrigin(authOrigin(bindings), bindings.LAMP_PAGE_HOST), hasLogo: Boolean(settings.logoKey),
     };
   }, {
-    reminderChannelConfigured: (channel) => {
-      if (channel === "sms") return sms.configured();
-      const signingConfigured = Boolean(bindings.WEBHOOK_SIGNING_SECRET?.split(",").some(secret => secret.trim()));
-      return signingConfigured && bindings.EFFECTS_PAUSED !== "1" && (channel === "webhook" || !channels.unavailable);
-    },
+    reminderChannelConfigured: channelConfigured,
     forMaintenanceNotice: statements.forMaintenanceNotice,
     textMaintenanceNotice: statements.textMaintenanceNotice,
   }, extensions.maintenanceRemindersPolicy,
@@ -326,7 +330,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const chatDesk = createChatDeskService(bindings, incidents, components, async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { blockedTerms: settings.wordingBlockedTerms, friendlyLength: settings.wordingFriendlyLength }; });
   return {
     statusPages, scopedSnapshots, mailConfiguration, dependencies, alertRules, social, trafficStorage, trafficAlerts, sms, metrics, teamsSubscriptions, chatDesk, auth, signInAuth, signIn, operators, availabilityReports, communicationPerformance, incidentImpact, pageSettings, pageExport, components, componentCatalogue, incidents, maintenance, subscribers, deliveries, reports, intake, briefs, ai, overview, website, updateReminders, publicSnapshots, statuspageImport, channels,
-    dryRuns: createDryRunService(bindings, blobs, () => authOrigin(bindings)) };
+    dryRuns: createDryRunService(bindings, blobs, () => authOrigin(bindings), channelConfigured) };
 }
 
 export type AppServices = ReturnType<typeof createAppServices>;

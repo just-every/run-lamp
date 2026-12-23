@@ -27,7 +27,7 @@ const told = (item: DryRunCase, side: "old" | "lamp") => widest(item.rows, side 
 /** How many of the people the old page told about this event Lamp would have told about it too. */
 const kept = (item: DryRunCase) => total(told(item, "old").map(({ channel, count }) => ({ channel, count: Math.min(count, told(item, "lamp").find(row => row.channel === channel)?.count ?? 0) })));
 
-function judge(item: ReplayedCase, number: number): DryRunCase {
+function judge(item: ReplayedCase, number: number, disconnected: string[]): DryRunCase {
   const worse: string[] = [], improved: string[] = [];
   const unknown = item.components.filter(component => !component.known).map(component => component.name);
   if (item.refused) worse.push(`Lamp would have refused ${item.visible ? "part of " : ""}this: ${item.refused}${item.components.length ? "" : " For a notice about everything, attach every component."}`);
@@ -37,7 +37,10 @@ function judge(item: ReplayedCase, number: number): DryRunCase {
   const progress = unanswered.filter(({ old }) => old!.status === "Update").length, other = unanswered.filter(({ old }) => old!.status !== "Update");
   if (progress) worse.push(`Lamp has no progress update for maintenance under way, so ${plural(progress, "update")} would not have appeared. Extending the work with new wording does tell people.`);
   if (other.length) worse.push(`Lamp would have published nothing for: ${other.map(({ old }) => old!.status).join(", ")}.`);
-  const lost = item.rows.filter(row => row.lamp && row.missed.length);
+  // A channel nobody has connected yet would decide every event alike, so the headline says it once.
+  // It still decides an event that Lamp would have told nobody about.
+  const heard = item.rows.some(row => row.lamp?.reached.length);
+  const lost = item.rows.map(row => ({ ...row, missed: heard ? row.missed.filter(({ channel }) => !disconnected.includes(channel)) : row.missed })).filter(row => row.lamp && row.missed.length);
   if (lost.length && item.visible) {
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
@@ -81,8 +84,9 @@ function measure(label: string, old: number, lamp: number, prefer: "higher" | "l
 }
 
 /** The shared answer, and every case behind it. Where the old page did better on anything, the case is the old page's. */
-export function compare(replayed: Replay, options: { period: DryRunInput["period"]; ranAt: string; timezone: string; page: string; imported: boolean }): { answer: DryRunAnswer; cases: DryRunCase[] } {
-  const cases = replayed.cases.map((item, index) => judge(item, index + 1));
+export function compare(replayed: Replay, options: { period: DryRunInput["period"]; ranAt: string; timezone: string; page: string; imported: boolean; smsCountries?: string }): { answer: DryRunAnswer; cases: DryRunCase[] } {
+  const cases = replayed.cases.map((item, index) => judge(item, index + 1, replayed.disconnected.map(({ channel }) => channel)));
+  const unconnected = replayed.disconnected.map(({ channel, count }) => `Lamp has no working ${channelNames[channel]} connection here, so ${plural(count, "subscriber")} would hear nothing on it. `).join("");
   const won = (side: Better) => cases.filter(item => item.better === side);
   const sum = (value: (item: DryRunCase) => number) => cases.reduce((amount, item) => amount + value(item), 0);
   const notices = (item: DryRunCase, side: "old" | "lamp") => side === "lamp" && !item.visible ? 0 : item.rows.filter(row => row[side]).length;
@@ -95,7 +99,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
   return { cases, answer: {
     basis: "replay", period: options.period, ran_at: options.ranAt, cases: cases.length,
     headline: cases.length
-      ? `Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.`
+      ? `${unconnected}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.`
       : "The old page published nothing in this period, so there is nothing to compare.",
     measures: cases.length ? [
       measure("Events shown on the page", cases.length, shown, "higher"),
@@ -114,7 +118,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
     not_compared: [
       "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted.",
       `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times." : ""}`,
-      "Arrival is not tested. Counts are the people Lamp would have sent to when a person publishes, with every subscriber moved, SMS agreed and Slack and Teams connected. A connected agent sends no texts: Lamp then names the number left out, and a person texts them.",
+      `Arrival is not tested. Counts are the people Lamp would have sent to when a person publishes, on the channels connected here today, with every subscriber moved and SMS agreed. A connected agent sends no texts: Lamp then names the number left out, and a person texts them.${options.smsCountries ? ` Lamp here texts numbers in ${options.smsCountries} only, and a move leaves other numbers behind.` : ""}`,
       "The wording of notices, and people who read the page or its feeds without subscribing, are not compared.",
       ...(replayed.estimated ? ["Where the old page's own counts were not given, its reach is estimated from the subscriber groups and today's numbers."] : []),
       ...(replayed.outside ? [`${plural(replayed.outside, "event")} outside the period ${replayed.outside === 1 ? "was" : "were"} replayed for overlap and not counted.`] : []),
