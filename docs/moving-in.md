@@ -217,6 +217,26 @@ restore a complete Lamp installation from an archive, follow [Backups and
 recovery](backups-and-recovery.md). Full restore has its own archive and
 empty-destination requirements.
 
+## Let your agent bring it in
+
+Once Lamp is linked to your Business, your agent can load your records and your
+subscriber list. Nothing else has to be turned on, in Lamp or where it is deployed.
+
+1. The owner opens the signed link from the Business, and Lamp is linked. This works
+   the same on a `workers.dev` address and on your own domain.
+2. The agent asks the Business to look at Lamp again with `app.verify_owner`. The
+   answer says that imports are open.
+3. The agent imports: through the Business, or with the commands for
+   [Statuspage](#statuspage) and [Sorry](#let-the-agent-bring-it-in) below.
+
+Loading a subscriber list sends nobody an email.
+
+The owner can turn this off on Lamp's **Agents** page (`/agents`), under **Records
+coming in**, and turn it back on there. While it is off, Lamp refuses the import and
+tells the agent who can open it and where. An earlier import can still be undone.
+Pausing agents, or ending the link with the Business, stops imports as well. The
+owner's own Move in keeps working in every case.
+
 ## Statuspage
 
 Use the agent sign-in from the checkout that deployed the approved Lamp
@@ -230,17 +250,18 @@ rer signin --as operator --json | node scripts/move-in-statuspage.mjs \
 
 Add `--preview` to stop after the dry run. The output counts every kind of record
 and lists under `notCarried` each record that stays behind, with its Statuspage ID
-and the reason. The command works where this installation's
-[import door is on for your Business](#turn-the-import-door-on). Elsewhere it
-answers `import_authority_required`, and the Owner gives the same files to Move in. Enable the SMS countries your
+and the reason. The command works as soon as Lamp is [linked to your
+Business](#let-your-agent-bring-it-in). Without a link it answers
+`import_authority_required`, and the Owner gives the same files to Move in. While
+imports are closed it answers `imports_closed`, with who can open them and where. Enable the SMS countries your
 subscribers use in **Settings → SMS** first: numbers from a country that is off are
 skipped, and the same files read as already imported afterwards. After enabling a
 country later, take a fresh export and run that. Running the same move again returns its
 original job. To undo it, issue a fresh agent sign-in and pass the printed plan ID
 to `node scripts/move-in-statuspage.mjs --undo PLAN_ID`. Undo works in
 batches and can take minutes; if it stops, the same command carries on. The agent uses its own
-Lamp member account and the installation's Move in permission. Closing Business
-imports in Lamp also closes that entry.
+Lamp member account and the installation's Move in permission. Turning imports off on
+the **Agents** page also closes that entry; undo stays open.
 
 Use [Atlassian's Export subscribers](https://support.atlassian.com/statuspage/docs/export-subscribers/)
 to select email, SMS and webhook and download the CSV. Give Lamp that file as
@@ -552,9 +573,8 @@ See the [REST API](https://docs.sorryapp.com/v1),
 
 #### Let the agent bring it in
 
-Where this installation's
-[import door is on for your Business](#turn-the-import-door-on), the agent can
-load the saved copy with the same sign-in as [Statuspage](#statuspage).
+Once Lamp is [linked to your Business](#let-your-agent-bring-it-in), the
+agent can load the saved copy with the same sign-in as [Statuspage](#statuspage).
 The owner first confirms that the page and its history are public.
 
 ```sh
@@ -783,9 +803,9 @@ differ from it.
 Use the same installation and private stores as the completed public import.
 Keep the existing bindings, migrations through `ext/0007_sorry_preferences.sql`,
 and first-catalogue policy. There is no new migration, signer or default grant.
-The owner must permit **Allow Business imports** in **Settings → Export and
-restore**. This setting also controls the general import door. If the owner
-does not want that door enabled, use the native procedure below.
+Imports must be open: Lamp is linked to the Business and the owner has not
+turned them off on the **Agents** page. That switch also controls the general
+import door. If the owner wants it off, use the native procedure below.
 
 1. Confirm unrestricted public history and permission to use the saved
    authenticated export. Keep the original files in a private directory
@@ -824,7 +844,7 @@ does not want that door enabled, use the native procedure below.
    privately with a native transport. In that transport post each chunk to
    `/api/operator/import/uploads` using the owner's own session, same-origin
    checks and `X-Import-Source: sorry`. Return the original response to
-   the helper. Business imports must still be enabled for delegated review.
+   the helper. Business imports must still be open for delegated review.
    Alternatively keep the entire review native as described below.
 5. Give the agent only the final upload UUID. Follow the
    [scoped review instructions](agents.md#preserve-sorry-preferences).
@@ -838,8 +858,8 @@ does not want that door enabled, use the native procedure below.
    import, subscriber write or delivery follows from review alone.
 
 For removal, revoke the review consent and stop issuing upload grants.
-Turn off Business imports if no other import needs it. This also prevents
-new delegated reviews. Revoke stage and reconciliation separately. Reverse
+Turn imports off on the **Agents** page if no other import needs them. This also
+prevents new delegated reviews and staging. Revoke stage and reconciliation separately. Reverse
 staged preferences with native undo below.
 
 Before rolling back, pause new requests and scheduled work. Finish or
@@ -1130,42 +1150,37 @@ incident and maintenance paths redirect to surviving Lamp records. The source's
 to Lamp's native `/api/public/v1/` format. The source hostname
 remains outside Lamp's control.
 
-## Business import door (opt-in)
+## Business import door
 
-An installation with RER's owner-claim trust configured can enable **Allow
-Business imports** in Settings → Export and restore. It starts off; uploads and every other
-`/api/rer/import/` route return 404 until enabled. When RER sets the app up for a
-Business plan, it also sets `RER_IMPORT_DOOR=on`, and the owner's first claim turns
-the door on (Lamp still claims its owner with the setup token there). The owner can
-turn it off and on again in the same settings row; a later claim or sign-in never
-reopens a door the owner turned off. On your own deployment nothing sets the
-variable for you: see [Turn the import door on](#turn-the-import-door-on). The trusted grant key selector
-in that same settings row permanently revokes a key immediately. Re-enabling the
-door does not restore a revoked key; provisioning must rotate to a new key id.
+The door opens when the owner links Lamp to the Business with the signed link. There
+is no second consent in Lamp and no variable to set where it is deployed. The owner
+turns it off, and back on, on the **Agents** page under **Records coming in**; **Allow
+Business imports** in Settings → Export and restore is the same switch.
+
+| State | New imports | Status and undo |
+| --- | --- | --- |
+| Linked | Open | Open |
+| The owner turned imports off | Refused | Open |
+| Agents are paused | Refused | Open to the Business and the owner |
+| The link ended | Refused. The owner can open them again for Lamp's own rer agent; the Business stays out | The owner, and Lamp's own agent once the owner opened them again |
+| `RER_IMPORT_DOOR=off` where Lamp is deployed | Refused | The owner only |
+
+A refusal is 403 `imports_closed`, and its `details` say who can open the door
+(`message`) and where (`next`). Only the holder of a valid grant sees it; every other
+request gets 404. The answer to `POST /api/rer/owner-claim-status` names the state in
+its `rer-import-switch` header: `open`, `off`, `paused`, `ended`, `deployment` or
+`unlinked`.
+
+An installation that already carries `RER_IMPORT_DOOR=on` keeps working, and an
+update keeps the setting a Worker holds. Without a link, the door stays closed until
+the owner turns it on in Settings, or until the first owner claim where that setting
+is `on`. The trusted grant key selector
+in Settings → Export and restore permanently revokes a key immediately. Opening the
+door again does not restore a revoked key; provisioning must rotate to a new key id.
 The door uses the installation ID, issuer, app origin and ES256 public keys from
 owner-claim trust. After setup, Business import grants must name the stored
 Owner's current sign-in email. Move in keeps using the same stored owner ID after
 an email change. It never accepts an operator cookie as an import grant.
-
-### Turn the import door on
-
-For a Lamp you deploy yourself, whoever deploys it does this once, after Lamp is
-[connected to your Business](deployment-reference.md#apply-a-first-business-trust):
-
-1. Add `RER_IMPORT_DOOR=on` to the private hosting input file, beside the five
-   Business values. Without those values the deploy refuses it.
-2. Run the standard `rer deploy --environment production --env-file <input file>`.
-   `--version-only` cannot change this setting. It refuses with "different
-   installed pairing or import settings", which can come after it has applied the
-   release's migrations; the earlier version keeps serving. Run the standard
-   deploy then.
-3. Have your agent call `app.verify_owner` in the Business, so that it reads the
-   new setting. If the answer still says that imports are off, call it once more.
-
-An owner who used Move in before step 2 already has a saved setting, and it says
-off. A deploy never changes a saved setting, so the owner then turns on **Allow
-Business imports** in Settings → Export and restore. Without the import door, an
-owner or admin can always load the same files in **Settings → Move in**.
 
 ### What Business sends
 
@@ -1257,7 +1272,8 @@ For a public Sorry page, Business can also have Lamp read the page for it:
 are on. It takes an RER grant of action `source-capture` under the owner-claim
 keys (401 without a grant, 403 for a revoked key, another action, installation or
 owner, or an expired grant, 405 for anything but POST, 404 when RER's trust is not
-configured and 404 `import_door_off` while Business imports are off) and
+configured, 403 `imports_closed` with who can open them and where while a linked
+Lamp's imports are closed, and 404 `import_door_off` while they are closed without a link) and
 `{"source":"sorry","publicUrl":"https://<host>","maxBytes":<1 to 16777216>}`, at
 most 4 KiB. Lamp reads the page keylessly, as **Run dry run** on a public page
 does: four fixed GET paths on that origin, no credential, no redirect followed, at

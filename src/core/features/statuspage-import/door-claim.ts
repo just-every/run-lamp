@@ -3,8 +3,8 @@ import { businessOwnerTrust } from '../../platform/auth/claim';
 import type { AppBindings } from '../../app/types';
 import { createImportDoorRepository } from './door.repository';
 
-/** An install RER provisioned for a Business plan carries `RER_IMPORT_DOOR=on`
- * with its door trust. Its first owner claim opens the Business import door,
+/** An installation that carries `RER_IMPORT_DOOR=on` with its door trust may not
+ * be linked yet. Its first owner claim opens the Business import door,
  * and the scheduler retries a missing settings row after the claim commits.
  * Once a row exists, the company's choice stands, including a disabled door.
  * Standalone installations leave the variable unset. */

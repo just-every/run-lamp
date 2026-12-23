@@ -37,7 +37,9 @@ export async function agentClient(source, label) {
     });
     const result = await response.json();
     if (result.error === 'import_authority_required') throw new Error('import_authority_required: this installation does not accept an agent import. '
-      + 'It needs a connected Business, which turns the import door on. Otherwise the Owner signs in, opens Move in, chooses ' + label + ' and gives it these same files.');
+      + 'It accepts one once its Owner has linked it to a Business. Otherwise the Owner signs in, opens Move in, chooses ' + label + ' and gives it these same files.');
+    // The page's path is enough: run() withholds complete addresses.
+    if (result.error === 'imports_closed') throw new Error(`imports_closed: ${result.details.message} ${result.details.next.replaceAll(origin, '')}`);
     if (!response.ok) throw new Error(result.error ?? `${label} ${action} returned HTTP ${response.status}.`);
     return result;
   });

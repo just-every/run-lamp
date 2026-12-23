@@ -58,7 +58,7 @@ export function ImportDoorSetting() {
       <input type="checkbox" checked={settings?.enabled ?? false} disabled={resource.loading || Boolean(resource.error) || !settings?.configured} onChange={event => void save(event.target.checked)} />
       Allow Business imports
     </label>
-    <small className="field-note">Allow imports included with a Business plan. Changes take effect immediately.</small>
+    <small className="field-note">Linking Lamp to your Business opens this. Turn it off, or on again, here or on the <a href="/agents">Agents page</a>. Changes take effect immediately.</small>
     {resource.loading && <p role="status">Checking Business import availability…</p>}
     {!resource.loading && settings && !settings.configured && <p>Business imports are not set up for this installation.</p>}
     {settings && settings.keys.length > 0 && <>

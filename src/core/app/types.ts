@@ -18,7 +18,8 @@ export interface AppBindings {
   RER_OWNER_CLAIM_INSTALLATION_ID?: string;
   /** The app origin RER's door trust names; absent means Lamp's own origin. */
   RER_OWNER_CLAIM_APP_ORIGIN?: string;
-  /** `on` only on installs RER provisions for a Business plan: the first owner claim opens the import door. */
+  /** `off` closes imports for everyone but the owner. `on` opens the door at the first owner claim without a Business
+   * link; a linked installation needs neither, because the link opens it. */
   RER_IMPORT_DOOR?: string;
   SETUP_TOKEN?: string;
   SESSION_SECRET?: string;

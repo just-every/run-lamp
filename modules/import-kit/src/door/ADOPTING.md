@@ -163,7 +163,10 @@ Owner history and undo must include jobs from either authority.
      return createImportOperatorHandler({...runtime(env), ...source, namespace: name})(request);
    }
    ```
-4. **Settings and grants.** The door is off until a settings row enables it;
+4. **Settings and grants.** In an app linked to a Business the signed link opens
+   the door and the owner turns it off on the Agents page: pass
+   `setting: env.RER_IMPORT_DOOR` and `appName` to `createImportDoorHandler`
+   (see the README). Without a link the door is off until a settings row enables it;
    the owner's settings action writes it with
    `writeImportDoorSettings(db, installationId, {enabled}, ownerPredicate)`.
    This flag controls Business grants, not the owner's own imports.

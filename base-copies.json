@@ -638,7 +638,9 @@
         "modules/agent-door/pages.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
         "modules/agent-door/person-doors.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
         "modules/agent-door/registry.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
-        "modules/agent-door/types.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
+        "modules/agent-door/types.ts": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/README.md": "a904d8243623c85c76292fe6cf0ad7653e72ee59",
+        "modules/agent-door/ADOPTING.md": "a904d8243623c85c76292fe6cf0ad7653e72ee59"
       },
       "acknowledged": {
         "modules/agent-door/operator-people.ts": {
@@ -671,6 +673,14 @@
         },
         "modules/agent-door/types.ts": {
           "sha256": "37148dbfacff4e4ac1b06ec974db75ac7ccb566b9a203aaeb7278243ae23dcd6",
+          "mode": "100644"
+        },
+        "modules/agent-door/README.md": {
+          "sha256": "dbadf8a02ab7a727b1316cff36b5da9ca630f879350662c3b3399f9f38b482be",
+          "mode": "100644"
+        },
+        "modules/agent-door/ADOPTING.md": {
+          "sha256": "a202f9574305af73f30e9b110cfe585c12da158663da7d1e448f860cb78cfcd9",
           "mode": "100644"
         }
       }
@@ -2977,7 +2987,9 @@
         "modules/import-kit/src/door/types.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/admission.ts": "3637852064bf6ddadd15418518964d99d615cc46",
         "modules/import-kit/src/door/handler.ts": "3637852064bf6ddadd15418518964d99d615cc46",
-        "modules/import-kit/src/door/index.ts": "3637852064bf6ddadd15418518964d99d615cc46"
+        "modules/import-kit/src/door/index.ts": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/README.md": "3637852064bf6ddadd15418518964d99d615cc46",
+        "modules/import-kit/src/door/ADOPTING.md": "3637852064bf6ddadd15418518964d99d615cc46"
       },
       "acknowledged": {
         "modules/import-kit/src/door/authority.ts": {
@@ -3010,6 +3022,14 @@
         },
         "modules/import-kit/src/door/index.ts": {
           "sha256": "53c35cc3901d6ecf93853e7164944133be8057790b78b29cfa4a514a90c713ba",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/README.md": {
+          "sha256": "b00da6268b59b14b374d08bfa5f77ab14bb6b92d65862ab1016f15deb5896844",
+          "mode": "100644"
+        },
+        "modules/import-kit/src/door/ADOPTING.md": {
+          "sha256": "d7fdebe16ea41bbbf19beb41c86a693fbe7a6e69b50bb5d978914b7ffc98bdb3",
           "mode": "100644"
         }
       }

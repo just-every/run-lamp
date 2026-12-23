@@ -1584,6 +1584,24 @@ or second-host scenario must be separated before that family can be scoped.
 Keep the corresponding seed contract clauses partial until independently proved;
 a subset declaration never promotes contract statuses.
 
+## Imports in an app linked to a Business
+
+Supply `imports: { setting: env.RER_IMPORT_DOOR, key }`, where `key` is the import door's permanent key,
+and mark every tool that brings records in from outside with `imports: true` or a test of its arguments.
+Do not mark a tool that reads, undoes or cancels an earlier import. The signed link opens imports; the
+owner turns them off, and on again, on the Agents page. A marked call is refused with `imports_closed`
+while they are closed, before anybody is asked and again before an approved call runs.
+
+| State | Import | Status and undo |
+| --- | --- | --- |
+| Link in force | open | open |
+| Owner turned imports off | refused | open |
+| Paused | refused | open to the signed door and the owner |
+| Link ended | refused; the owner can turn them on for the app's own agents | the owner, and the app's own agents once turned on |
+| `RER_IMPORT_DOOR=off` | refused | the owner |
+
+An app without a link shows no switch and keeps its own rule.
+
 ## Installer-issued agent grants
 
 The agent that installs a seed can give itself the seed's own scoped grant for a job, with no person's

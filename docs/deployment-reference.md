@@ -162,7 +162,7 @@ rer install
 rer deploy --version-only --environment production --env-file <input file>
 ```
 
-It refuses before any write unless the serving Worker is the one this checkout's `.rer/deploy/<environment>.json` recorded, on its recorded D1, with the app and page hostnames the input file names. It then journals the update, applies the release's migrations to that D1, uploads a version with the installed `RER_IMPORT_DOOR` and inherited secrets, activates exactly that version and records it. Both hostnames' `/health` must name the new version. A run that stops is settled by the next run of the same command: an activation that landed is recorded, otherwise the update starts again from the version that still serves.
+It refuses before any write unless the serving Worker is the one this checkout's `.rer/deploy/<environment>.json` recorded, on its recorded D1, with the app and page hostnames the input file names. It then journals the update, applies the release's migrations to that D1, uploads a version with the installed `RER_IMPORT_DOOR` and inherited secrets, activates exactly that version and records it. A Worker without that setting stays without it, and imports follow the [Business link](moving-in.md#let-your-agent-bring-it-in). Both hostnames' `/health` must name the new version. A run that stops is settled by the next run of the same command: an activation that landed is recorded, otherwise the update starts again from the version that still serves.
 
 To serve the previous version again, on the same D1, run from the same checkout before switching its source back:
 

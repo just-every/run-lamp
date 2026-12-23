@@ -125,6 +125,14 @@ namespace while it reads; a retry then erases it too.
 Later imports start a new namespace, or a new baseline after `undo`.
 Enablement, key revocations and grant replay protection survive.
 
+In an app linked to a Business (a `bs_settings` document in force) the signed link opens the
+grant door, and `../../../owner-claim/import-switch.mjs` decides whether it is open. The owner's
+off, a pause, an ended link and the `setting` option (`RER_IMPORT_DOOR`) at `off` close it: the
+holder of a valid grant then reads 403 `imports_closed` with `details` that say who can open it
+(`message`) and where (`next`). `status`, `reconcile`, `undo` and `cancel` stay open after the
+owner's off and during a pause. Pass `setting` and `appName` to `createImportDoorHandler`.
+The rest of this section is about an app without a link.
+
 The grant door starts disabled and returns 404 until explicitly enabled. From the
 seed's server-only owner control, call
 `writeImportDoorSettings(database, installationId, { enabled, revokedKids? },

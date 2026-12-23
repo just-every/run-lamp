@@ -168,8 +168,10 @@ bytes. Base's own tests stay in Base; Lamp carries the tests of its adoption.
 The move-in uses Base's import kit (`modules/import-kit`) and Slack and Teams
 channels use Base's integrations core and Slack notifier (`modules/integrations`),
 both recorded copies at the same pin. The import door (`modules/import-kit/src/door/`)
-is one verbatim recorded copy with no local changes: Lamp's undo policy reaches it
-through Base's `reversalPolicy: 'preserve-conflicts'` option, and migration
+is a recorded copy whose local changes `base-copies.json` names: it asks the import
+switch (`modules/owner-claim/import-switch.mjs`) whether the Business link, the owner,
+a pause or `RER_IMPORT_DOOR=off` closes imports. The Agents page and the agent door ask
+the same switch. Lamp's undo policy reaches the door through Base's `reversalPolicy: 'preserve-conflicts'` option, and migration
 `0041_import_door_archives.sql` applies Base's `importDoorArchiveMigration` for the
 door's `archive` and `restore-check` grant actions.
 
@@ -186,8 +188,9 @@ exercises it through the Worker.
 
 `POST /api/rer/source-capture` (`src/core/features/statuspage-import/rer-source-capture.ts`)
 is Run Edit Run's signed read of a public Sorry page for its managed runner: an RER
-grant of action `source-capture`, refused for a revoked key, 404 `import_door_off`
-while Business imports are off. It reads the page with `fetchSorryPublicResponses`
+grant of action `source-capture`, refused for a revoked key, 403 `imports_closed`
+while a linked installation's imports are closed and 404 `import_door_off` while they
+are closed without a link. It reads the page with `fetchSorryPublicResponses`
 (bounded by an overall abort and a byte budget), checks the bundle with the door's
 own `readDoorExport`, writes nothing and answers codes only. Reader failures are
 `SorryReadError` kinds; the route maps by kind, never by message. Managed hosting

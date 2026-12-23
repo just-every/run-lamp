@@ -181,8 +181,9 @@ Keep files and subscriber details out of MCP, approvals, history and logs.
 * With \`lamp:sorry-review\`, call \`lamp.subscribers.review_sorry_inactive\`
   with the completed \`upload_id\` and a fresh UUID \`idempotency_key\`.
   Optionally set \`max_records\` to a fixed whole number from 1 to 5,000.
-  Keep Business imports enabled through review. Standard and sensitive
-  policy apply. If held, a person must approve. Retry unchanged with the
+  Keep imports open through review and staging: the owner's switch is on the
+  Agents page under **Records coming in**. While it is off, both tools answer
+  \`imports_closed\`. Standard and sensitive policy apply. If held, a person must approve. Retry unchanged with the
   same agent, sponsor, client, consent and ceiling. Check \`original\` for
   source, inactive, all-component, selected, suppressed, duplicate,
   unsupported and unresolved counts and reasons.
@@ -205,7 +206,7 @@ Each step requires separate consent and a current owner or admin sponsor.
 Use the designated MCP client throughout a delegated batch. Existing
 Lamp and import grants give no review access. Stop and revocation end
 agent access. The upload door has independent authorization. Stop its
-issuer and disable Business imports to close it.
+issuer and turn imports off on the Agents page to close it.
 
 ### Policy limits on existing installations
 

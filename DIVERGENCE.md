@@ -2505,3 +2505,13 @@ withdrawals for a matching channel and destination owned by the same source
 page. The prior import identity and native revision govern that replacement.
 The same agent, under the same checks, brings in saved Sorry responses with
 `scripts/move-in-sorry.mjs`. It cannot review or undo a private preference batch.
+
+## Imports open with the Business link (MOVE-001, MOVE-013, AGENT-008)
+
+The signed Business link opens imports, and the owner turns them off, or on again, on the
+Agents page. `modules/owner-claim/import-switch.mjs` holds the one rule for the signed door,
+the rer agent, the agent door's marked tools and the owner check. Lamp differs from Base in
+where the owner's choice is kept: reserved rows of `ik_door_settings` beside the door's key row,
+without a migration. The key row stays first and carries the choice as well, so an earlier Lamp
+release that is put back reads the same on or off. `modules/agent-door/import-switch.ts` is Lamp's
+own file until the recorded Base copy brings one. A person's own Move in is outside this switch.
