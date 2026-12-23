@@ -1,0 +1,29 @@
+{
+"move_in": [
+  {"id":"qms000000001","outcome":"imported","state":"active","reason":"Carried as subscribed with the same scope. Import sends nothing."}
+],
+"operator": [
+  {"id":"e001","did":"published"},
+  {"id":"e002","did":"published"}
+],
+"notices": [
+  {"at":"2026-10-05T09:12:00+02:00","during":"e001","about":"qmi000000001","kind":"Investigating","to":{"email":["qms000000001"]}},
+  {"at":"2026-10-05T10:02:00+02:00","during":"the minute job","about":"no subscriber notice","subject":"Lamp update due at Oct 5, 2026, 10:12 UTC+02:00: INC-1","to":{"email":["owner"]}},
+  {"at":"2026-10-05T10:13:00+02:00","during":"the minute job","about":"no subscriber notice","subject":"Lamp incident is overdue for an update: INC-1","to":{"email":["owner"]}},
+  {"at":"2026-10-05T10:22:00+02:00","during":"the minute job","about":"no subscriber notice","subject":"Lamp communication escalation: INC-1","to":{"email":["edda.lohse@example.com","jonas.wirth@example.com","owner"]}},
+  {"at":"2026-10-05T10:25:00+02:00","during":"e002","about":"qmi000000001","kind":"Resolved","to":{"email":["qms000000001"]}}
+],
+"stored": {
+"subscribers": [
+  {"channel":"email","state":"active","count":1}
+],
+"notices_by_outcome": [
+  {"channel":"email","outcome":"queued","count":2}
+],
+"texts_waiting": [],
+"incidents": [
+  {"id":"qmi000000001","title":"Web app is slow","lifecycle":"Resolved","opened_at":"2026-10-05T07:12:00.000Z","resolved_at":"2026-10-05T08:25:00.000Z"}
+],
+"maintenance": []
+}
+}

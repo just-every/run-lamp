@@ -1,0 +1,10 @@
+{
+"answers": [
+  {"file":"incidents.missing-fields.json","status":400,"answer":{"error":"incidents.json: not an unchanged Statuspage incidents response (invalid JSON or an undocumented shape)."}},
+  {"file":"incidents.no-time-zone.json","status":400,"answer":{"error":"incidents.json: not an unchanged Statuspage incidents response (invalid JSON or an undocumented shape)."}},
+  {"file":"incidents.repeated-row-changed.json","status":400,"answer":{"error":"incidents.json: conflicting copies of incident qmi000000023 in incidents.json and incidents.json. Save a consistent snapshot before importing."}},
+  {"file":"incidents.repeated-row.json","status":200,"read":{"page":{"read":1,"imported":0,"merged":1,"skipped":0},"component":{"read":7,"imported":7,"merged":0,"skipped":0},"incident":{"read":3,"imported":2,"merged":1,"skipped":0}}},
+  {"file":"subscribers.missing-columns.csv","status":400,"answer":{"error":"Expected the CSV from Statuspage’s Export subscribers action."}},
+  {"file":"subscribers.repeated-row.csv","status":200,"read":{"page":{"read":1,"imported":0,"merged":1,"skipped":0},"component":{"read":7,"imported":7,"merged":0,"skipped":0},"subscriber":{"read":2,"imported":1,"merged":1,"skipped":0}}}
+]
+}

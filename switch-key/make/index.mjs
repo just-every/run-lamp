@@ -52,6 +52,7 @@ const small = neutral({
 });
 await save('two-events/', { 'neutral.json': pretty(small) });
 await save('two-events/statuspage/', statuspageResponses(small));
+await save('../setup/two-events-first-day/', statuspageResponses({ ...small, events: [] }));
 
 await save('broken/', brokenFiles(statuspageResponses(month)));
 console.log(`${month.events.length} events, ${month.events.filter(event => event.told?.length).length} of them told somebody; ${month.subscribers.length} subscribers`);

@@ -2,7 +2,7 @@
   "note": "Quillmere Rota's own Lamp on the first day. Everything not named here is Lamp's default.",
   "channels": { "email": "connected", "webhook": "on, as in every deployed Lamp", "sms": "no Twilio account connected", "chat": "none", "social": "none" },
   "people": [
-    { "email": "synthetic-lamp-owner@example.test", "name": "Owner (created by the local harness)", "role": "owner" },
+    { "name": "Owner (Lamp's local test account)", "role": "owner" },
     { "email": "jonas.wirth@example.com", "name": "Jonas Wirth, engineer", "role": "admin" },
     { "email": "edda.lohse@example.com", "name": "Edda Lohse, support", "role": "communicator" }
   ],
