@@ -30,12 +30,12 @@ const kept = (item: DryRunCase) => total(told(item, "old").map(({ channel, count
 function judge(item: ReplayedCase, number: number): DryRunCase {
   const worse: string[] = [], improved: string[] = [];
   const unknown = item.components.filter(component => !component.known).map(component => component.name);
-  if (item.refused) worse.push(`Lamp would have refused ${item.visible ? "part of " : ""}this: ${item.refused}`);
+  if (item.refused) worse.push(`Lamp would have refused ${item.visible ? "part of " : ""}this: ${item.refused}${item.components.length ? "" : " For a notice about everything, attach every component."}`);
   if (unknown.length) worse.push(`Lamp has no component named ${named(unknown)}.`);
   if (!item.refused && !item.visible) worse.push(`Lamp’s page would have shown nothing${item.components.length ? ", because it hides every component this names" : ""}.`);
   const unanswered = item.refused ? [] : item.rows.filter(row => row.old && !row.lamp);
   const progress = unanswered.filter(({ old }) => old!.status === "Update").length, other = unanswered.filter(({ old }) => old!.status !== "Update");
-  if (progress) worse.push(`Lamp has no progress update for maintenance under way, so ${plural(progress, "update")} would not have appeared.`);
+  if (progress) worse.push(`Lamp has no progress update for maintenance under way, so ${plural(progress, "update")} would not have appeared. Extending the work with new wording does tell people.`);
   if (other.length) worse.push(`Lamp would have published nothing for: ${other.map(({ old }) => old!.status).join(", ")}.`);
   const lost = item.rows.filter(row => row.lamp && row.missed.length);
   if (lost.length && item.visible) {
@@ -47,7 +47,7 @@ function judge(item: ReplayedCase, number: number): DryRunCase {
     .toSorted((left, right) => total(right.extra) - total(left.extra)).at(0);
   // Telling people more than the old page chose to is not an improvement.
   const quiet = widerWhere(false), wider = widerWhere(true);
-  if (quiet) worse.push(`${quiet.old!.status}: the old page chose to tell nobody. Lamp would still have told ${list(quiet.extra)}, who follow component changes.`);
+  if (quiet) worse.push(`${quiet.old!.status}: the old page chose to tell nobody. Lamp announces planned work it shows, so it would have told ${list(quiet.extra)}.`);
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
   if (item.rows.some(row => !row.old && row.lamp?.status === "Reminder")) improved.push("Lamp would have sent a reminder the day before.");
   const started = item.rows.find(row => (row.lamp ?? row.old)!.status === "Started"), finished = item.rows.find(row => (row.lamp ?? row.old)!.status === "Completed");
@@ -58,7 +58,7 @@ function judge(item: ReplayedCase, number: number): DryRunCase {
     else if (late < -1) worse.push(`Lamp would have announced the start at the planned time, ${lengthText(-late)} after the old page.`);
   }
   if (finished?.lamp && finished.old && minutesBetween(finished.lamp.at, finished.old.at) > 1) {
-    worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend the work in Lamp if it overruns.`);
+    worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend work that overruns, or turn Auto-complete off and complete it yourself.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
   const better: Better = worse.length ? "old" : improved.length ? "new" : "same";
   const { startsAt: _startsAt, ...kept } = item;
