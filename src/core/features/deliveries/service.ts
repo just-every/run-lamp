@@ -481,7 +481,8 @@ export function createDeliveriesService(
       const reclaimBefore = new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString();
       const { claimed, delivery } = await repository.claimAndGetDelivery(deliveryId, claimAt, reclaimBefore);
       if (!claimed) return;
-      if (!delivery || delivery.subscriberState !== "active") {
+      // A withdrawn statement that is still waiting must not arrive after its correction.
+      if (!delivery || delivery.subscriberState !== "active" || delivery.correctionSupersedes) {
         if (delivery) await repository.markOutcome(delivery.id, "suppressed", nowIso(), nowIso());
         await repository.releaseDeliveryClaim(deliveryId);
         return;

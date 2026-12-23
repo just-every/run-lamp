@@ -286,6 +286,9 @@ webhook and remove/re-add the channel if its private URL was revoked or exposed.
 
 Use the delivery log to review queued, delivered, bounced, complained,
 suppressed or failed notifications and filter by channel, outcome or update.
+When a notice is still waiting, for example during a mail provider outage, and
+you publish a correction of it, subscribers who are sent the correction no longer
+get the waiting notice; it is listed as suppressed.
 
 For email, queued can mean the provider has already accepted the message. The
 provider-accepted timestamp records that API response; it does not prove recipient

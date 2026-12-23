@@ -52,6 +52,8 @@ export interface DispatchableDelivery {
   incidentId: string | null;
   incidentImpact: IncidentImpact | null;
   isFirstIncidentUpdate: number;
+  /** A published correction of this update is addressed to the same subscriber. */
+  correctionSupersedes: number;
   mailPayloadJson: string | null;
   incidentReference: string | null;
   incidentTitle: string | null;
@@ -130,6 +132,8 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
           COALESCE(s.webhook_format,'lamp') AS webhookFormat,COALESCE(i.id,reportIncident.id) AS statuspageIncidentId,
           d.incident_update_id AS incidentUpdateId, d.incident_report_id AS incidentReportId, d.maintenance_id AS maintenanceId,
           d.incident_impact AS incidentImpact, i.id AS incidentId, CASE WHEN u.id IS NOT NULL AND u.id = (SELECT first_update.id FROM incident_updates first_update WHERE first_update.incident_id = i.id ORDER BY first_update.published_at ASC, first_update.id ASC LIMIT 1) THEN 1 ELSE 0 END AS isFirstIncidentUpdate,
+          EXISTS(SELECT 1 FROM incident_updates correction JOIN notification_deliveries corrected ON corrected.incident_update_id = correction.id AND corrected.subscriber_id = d.subscriber_id
+            WHERE correction.incident_id = i.id AND correction.corrects_update_id = u.id) AS correctionSupersedes,
           COALESCE(i.reference, reportIncident.reference) AS incidentReference, COALESCE(i.title, reportIncident.title) AS incidentTitle, u.lifecycle, u.affected_audience AS affectedAudience,
           u.customer_impact AS customerImpact, u.what_still_works AS whatStillWorks, u.details, u.next_update_at AS nextUpdateAt, u.component_changes_json AS componentChangesJson,
           report.summary AS reportSummary, report.timeline AS reportTimeline, report.cause AS reportCause, report.remediation AS reportRemediation,

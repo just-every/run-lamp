@@ -194,6 +194,35 @@ export async function mailOutageRecoveryFlow(t) {
     assert.deepEqual(accepted.map(row => row.idempotencyKey).sort(), expectedKeys, 'publication, receipt and dispatch replay remain silent');
     assert.deepEqual(rejected.map(row => row.idempotencyKey).sort(), expectedKeys);
 
+    // A wrong update waits through another outage and is corrected meanwhile.
+    providerAvailable = false;
+    accepted.length = 0;
+    const follow = async (at, customerImpact, correctsUpdateId) => {
+      await advance(at);
+      const draft = await api(incidentPath + '/draft', { method: 'PUT', body: JSON.stringify({ ...wording, customerImpact }) });
+      assert.equal(draft.status, 200, draft.text);
+      const revision = async () => { const { incident } = (await api(incidentPath)).body; return incident.draft.id + ':' + incident.updates.length; };
+      if (correctsUpdateId) {
+        const marked = await api(incidentPath + '/draft/correction', { method: 'POST', headers: { 'If-Match': await revision() }, body: JSON.stringify({ updateId: correctsUpdateId }) });
+        assert.equal(marked.status, 200, marked.text);
+      }
+      const sent = await api(incidentPath + '/publish', { method: 'POST', headers: { 'If-Match': await revision() }, body: JSON.stringify({ channels: ['email'] }) });
+      assert.equal(sent.status, 200, sent.text);
+      return sent.body.update.id;
+    };
+    const rows = async id => (await api('/api/app/deliveries?incidentUpdateId=' + id)).body.deliveries;
+    const wrong = await follow(replayAt + 60_000, 'New records may be lost.');
+    await eventuallySubscriber(() => rows(wrong), list => list.length === 3 && list.every(row => row.latestError === rejection), 'the wrong update waits for the provider');
+    providerAvailable = true;
+    const right = await follow(replayAt + 120_000, 'Correction: no records are lost.', wrong);
+    await eventuallySubscriber(() => accepted, list => list.length === 3, 'the correction reaches everyone');
+    await advance(replayAt + 7_200_000);
+    await cron(replayAt + 7_200_000);
+    assert.deepEqual((await rows(wrong)).map(row => row.outcome), ['suppressed', 'suppressed', 'suppressed'], 'a corrected update that still waits is withheld');
+    assert.equal((await rows(right)).length, 3);
+    assert.equal(accepted.length, 3, 'nobody hears the withdrawn wording after its correction');
+    assert.ok(accepted.every(row => JSON.parse(row.wireBody).text.includes('no records are lost')));
+
     t.diagnostic('PROBE NOTIFY-009 1: native publish during Resend HTTP 429 -> HTTP 200, exact committed public wording and two selected queued email identities, zero provider acceptances.');
     t.diagnostic('PROBE NOTIFY-009 3: controlled native Cron and Queue at durable eligibility -> two original envelopes accepted once, signed receipts marked both delivered, controls and replays silent.');
   } finally {
