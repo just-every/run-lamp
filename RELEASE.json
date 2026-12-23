@@ -1,12 +1,70 @@
 {
-  "version": "1.11.116",
-  "previousVersion": "1.11.115",
-  "date": "2026-12-23",
-  "publicReleaseNotes": "Once Lamp is linked to your Business, your agent can load your records and your subscriber list by itself. An update no longer touches your addresses or your DNS.\n\n- **Link, and your agent can bring everything in.** There is no setting to add where Lamp is deployed and no second yes in Lamp. It works the same on a workers.dev address and on your own domain. Loading a subscriber list sends nobody an email, and you can undo it.\n- **You can turn it off.** Your Agents page has a new part, Records coming in, with one button. While it is off, Lamp refuses imports and tells your agent who can turn them on and where. An earlier import can still be undone. Pausing your agents, or ending the link, stops imports too. Your own Move in always works.\n- **An update leaves your addresses alone.** Updating a Lamp on your own domain could replace the DNS record of your status page when it was a Cloudflare route and the deploy key could not read DNS. An update now reads what serves your addresses, says so and leaves it as it is. If the key cannot read it, the update still goes through and says that.\n- **Going back works.** Lamp refused to put the previous version back after a version-only update on a Lamp with secrets. It now puts it back.\n- **Uptime's test counts as a success.** Send test in Uptime shows as accepted there and as Test received in Lamp. It opens no draft.\n- **Clearer answer for planned work.** When a field is missing, Lamp names it.",
-  "contractChanges": {},
+  "version": "1.11.117",
+  "previousVersion": "1.11.116",
+  "date": "2026-12-24",
+  "publicReleaseNotes": "A company on Instatus, Statuspage or Better Stack can move its status page, its history and its subscribers with its agent, and run both pages side by side until it is sure. People who left the old service hear nothing more from Lamp.\n\n- **People who left stay left.** Copy the old list again whenever you like. Whoever left there since the last copy is stopped here too, and whoever came back is subscribed again. The dry run names for you who joined, who left, and who differs between the two lists. Your agent gets the numbers, not the addresses.\n- **Send nothing while the old page speaks.** Settings → Notifications has a new switch, Send nothing to subscribers. While it is on, no email, text, webhook, chat message or social post goes out and nobody can subscribe. Turning it off never sends what waited. It is off until somebody turns it on. Notices to you and your team go on.\n- **One message each.** Somebody who follows both your page and an incident at the same address gets each update once.\n- **Your agent brings in saved Instatus and Better Stack exports.** It could do that for Statuspage and Sorry already. Copying a list writes to nobody.\n- **See the new page before its name moves.** Lamp shows you the whole public page while the address still leads to the old one, and says so.\n- **Planned work that is over in fact can be closed quietly,** without a late notice to anybody.\n- **Alarm addresses stay when the page moves.** They now use the hostname you sign in on. An address you copied earlier keeps working while the page's hostname leads to Lamp.\n- **The guide covers the way there and the way back** for Instatus, Statuspage and Better Stack, with who to tell by hand.\n- **What your agent asks reaches you.** When an agent has to wait for your yes, it now gets what it needs to put the question in front of you in your Business. Open Lamp from the Business once and you can answer there, also in a Lamp without email.\n- **Let an agent you run in.** Under Settings → Team you can make a key for an agent such as Claude Code or Codex, choose what it may do, and stop it on the same page.\n- **An older backup no longer brings deleted people back** when you name your newest backup beside it.",
+  "contractChanges": {
+    "MAINT-004": {
+      "change": "changed",
+      "summary": "Work that is over in fact can be closed without telling anybody.",
+      "was": "Closing such work told its subscribers, however late.",
+      "now": "Once the planned end has passed, a publishing operator can close it silently. Pages show it completed, nobody gets a notice, and its automatic start cannot be turned on again without new dates."
+    },
+    "NOTIFY-001": {
+      "change": "changed",
+      "summary": "One switch sends nothing to subscribers.",
+      "was": "Every publication reached subscribers unless the operator took each channel out by hand.",
+      "now": "While an owner or admin has Send nothing to subscribers on, nothing goes to a subscriber, a customer channel or a social account and nobody can subscribe. Operator alerts go on. What waited is never sent."
+    },
+    "INTAKE-006": {
+      "change": "changed",
+      "summary": "An alarm address is on the app's hostname.",
+      "was": "Lamp showed a source's address on the status page's hostname, so it ended when that hostname moved away.",
+      "now": "Lamp shows it on the hostname operators sign in on. The page hostname answers the same path while it leads to Lamp."
+    },
+    "SETUP-001": {
+      "change": "changed",
+      "summary": "Overview no longer calls the page live while another page answers at its address.",
+      "was": "Overview could call the page live although its public address still led to the old service.",
+      "now": "Overview says that the page is ready and the address leads elsewhere. Signed-in people can read the whole public page on the app hostname."
+    },
+    "MOVE-001": {
+      "change": "changed",
+      "summary": "An agent brings in saved Instatus and Better Stack responses, and the dry run names who joined and left.",
+      "was": "An agent could move Statuspage and Sorry only, and a later copy did not say how the two lists differ.",
+      "now": "An agent can also move Instatus and Better Stack from saved responses, never with a source credential. A later copy lists for the owner who joined, who left and who differs. The agent gets four counts."
+    },
+    "MOVE-003": {
+      "change": "changed",
+      "summary": "A record you deleted no longer blocks the next copy.",
+      "was": "A record kept by an undo stopped every later copy of its source, also after its deletion.",
+      "now": "It stops a copy only while it exists. After its deletion the next copy brings it in once as a new record, and the deleted one stays deleted."
+    }
+  },
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0111_business_open.sql",
+      "buyerSteps": "Apply with the application migrations. It adds an empty table for one-time openings from your Business. No stored row changes."
+    },
+    {
+      "id": "0112_agent_review_version.sql",
+      "buyerSteps": "Apply with the application migrations. It adds a version number, 0, to earlier agent reviews."
+    },
+    {
+      "id": "0113_agent_saved_authority.sql",
+      "buyerSteps": "Apply with the application migrations. It closes agent requests that still wait for a yes, because they do not say whose access they came with. The agent asks again. Records and subscribers do not change."
+    },
+    {
+      "id": "0114_agent_standing_approvals.sql",
+      "buyerSteps": "Apply with the application migrations. It adds an empty table. Lamp gives no lasting yes in this release."
+    },
+    {
+      "id": "0115_agent_installer_grants.sql",
+      "buyerSteps": "Apply with the application migrations. It adds an empty table for keys of an installing agent. Lamp makes none."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "There is no migration, backfill, setting or new grant. Keep rer 0.2.251, bindings, stores, migration ledgers, the lockfile and the `.rer/deploy` folder of the checkout that deployed Lamp.\n\nFirst note the Worker version that `/health` on the app host names: it is the way back. Then bring this release into that checkout and run:\n\n```sh\nrer install\nrer deploy --version-only --environment production --env-file <input file>\n```\n\nThis changes the Worker version and nothing else. It works from v1.11.114 and v1.11.115, on a Cloudflare route, on a custom domain and with a key that has no rights on routes or DNS. The standard `rer deploy` also leaves installed addresses alone. It writes one only when you change `LAMP_APP_HOST` or `LAMP_PAGE_HOST`, or newly set `LAMP_PAGE_HOST_ROUTE_ZONE`.\n\nA Lamp that is linked to its Business accepts imports from the Business and its agent as soon as this version serves, unless the owner had turned them off. An owner who does not want that opens the Agents page and turns off Records coming in.\n\nIf `RER_IMPORT_DOOR=off` is set on the Worker, it stays, and imports stay closed. An earlier deploy may have written it without anybody asking. The deploy says so. To open imports, set `RER_IMPORT_DOOR=on` in the input file and run the standard `rer deploy`. If Lamp then says that the owner turned imports off, the owner turns them on once on the Agents page.\n\nA route or custom domain you removed yourself is not brought back. Add it to the Worker in Cloudflare under Domains & Routes.\n\nThe update writes to no customer.\n\n### Putting back\n\n```sh\nrer deploy --put-back <previous version ID> --environment production --env-file <input file>\n```\n\nRun it from the same checkout, before you switch its source back. Only the code changes. Imported records and subscribers stay, and no email is caused by going back.\n\nv1.11.115 again needs `RER_IMPORT_DOOR=on` or the owner's yes in Settings before an agent can import. If the owner used the new button, v1.11.115 follows that choice. A standard deploy with v1.11.115 can replace the page's DNS record again, so go back with the command above."
+  "agentUpdateInstructions": "This release adds five migrations, `0111` to `0115`. They only add to the store: no subscriber, incident or setting changes, and no customer is written to. The rer pin moves to 0.2.282 and the lockfile with it. There is no new setting. Keep the `.rer/deploy` folder of the checkout that deployed Lamp, and keep the Business pairing lines in the input file.\n\nFirst note the Worker version that `/health` on the app host names: it is the way back. Then bring this release into that checkout and run:\n\n```sh\nrer install\nrer deploy --version-only --environment production --env-file <input file>\n```\n\nThis applies the migrations and changes the Worker version. It works from v1.11.116, on a Cloudflare route, on a custom domain and with a key that has no rights on routes or DNS. The standard `rer deploy --environment production --env-file <input file>` does the same and also leaves installed addresses alone.\n\nWhat you notice after the update:\n\n- An agent's request that was waiting for a yes is closed. The agent asks again.\n- To say yes to an agent, make a key for one or turn imports on, open Lamp from your Business once, or sign out and sign in again by email. A session from before the update, from setup or from `rer signin` can still read, pause agents and take access away.\n- Slack, Teams, webhooks and email go on as before. Send nothing to subscribers is off.\n\n### Putting back\n\n**First look at Settings → Notifications. If Send nothing to subscribers is on, v1.11.116 does not know it: it sends the next news to everybody, and what is still waiting can go out as well.** Turn the switch off first, which settles what waited, and publish nothing until you are sure.\n\n```sh\nrer deploy --put-back <previous version ID> --environment production --env-file <input file>\n```\n\nRun it from the same checkout, before you switch its source back. Only the code changes. The added tables stay and v1.11.116 works with them. Imported records and subscribers stay, and no email is caused by going back. An agent key made in this version does nothing in v1.11.116."
 }
