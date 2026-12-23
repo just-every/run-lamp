@@ -1,5 +1,5 @@
 import { noScriptSubscribeLink, subscribeHoneypot } from "../../subscribers/public-subscribe-markup";
-import { emailSubscriptionsUnavailable } from "../../subscribers/public-subscription-channels";
+import { emailSubscriptionsUnavailable, updatesPaused } from "../../subscribers/public-subscription-channels";
 import { componentStateLabel } from "../../../shared/component-state-label";
 import { maintenanceNoticeBody } from "../record-markup";
 import { maintenanceTimeRange } from "../format";
@@ -51,6 +51,7 @@ export function tagline(model: PublicSnapshotModel) {
  *  management page every confirmation links to (SUB-004). */
 export function subscribeForm(model: PublicSnapshotModel, id: string, className = "", placeholder = "Your email address") {
   if (model.prelaunch) return "";
+  if (model.subscriptionChannels.paused) return `<p>${updatesPaused}</p>`;
   if (!model.subscriptionChannels.email) return emailSubscriptionsUnavailable;
   return `<form class="tpl-subscribe${className ? ` ${className}` : ""}" method="post" action="/subscribe" data-subscribe-check><label class="sr-only" for="${id}">Email address</label><input id="${id}" name="email" type="email" autocomplete="email" required placeholder="${placeholder}"><button type="submit">Subscribe</button>${subscribeHoneypot}</form>${noScriptSubscribeLink("subscribe", "Subscribe by email")}`;
 }

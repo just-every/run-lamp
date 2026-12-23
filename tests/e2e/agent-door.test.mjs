@@ -32,7 +32,7 @@ const catalogue = [
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.maintenance.schedule', 'lamp.maintenance.start',
   'lamp.moving.dry_run',
-  'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
+  'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.silence', 'lamp.subscribers.silence.set', 'lamp.subscribers.stage_sorry_inactive',
 ];
 
 async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
@@ -118,7 +118,7 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
     'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.uptime', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
-    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.moving.dry_run', 'lamp.subscribers.changes', 'lamp.subscribers.counts',
+    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.moving.dry_run', 'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.silence',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
   assert.equal(counts.result.isError, false, errorCode(counts));
@@ -331,6 +331,7 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
   assert.deepEqual(mapped.result.structuredContent, privateLookup.result.structuredContent,
     'publishing changes public visibility without changing the mapping');
   await customerNames(j, manager, access, list);
+  await asksForSilence(j, manager, access);
   await comparePublishedHistory(j, manager, foreignManager, foreignAccess, [monitorTool, monitorArgs]);
   for (const company of [j, other]) {
     assert.deepEqual([company.messages, company.webhookRequests, company.channelRequests], [[], [], []]);
@@ -419,6 +420,23 @@ async function customerNames(j, manager, access, list) {
     await eventually(shown, names => names.includes(name), `${name} reaches the page`);
   }
   assert.ok(!(await shown()).includes('Orders'));
+}
+
+// NOTIFY-001: the agent reads the switch that keeps Lamp silent, and only the owner's approval changes it.
+async function asksForSilence(j, manager, access) {
+  const read = async () => (await manager.tool('lamp.subscribers.silence', {}, access)).result.structuredContent;
+  assert.deepEqual(await read(), { silent: false, since: null, waiting: 0 });
+  for (const [silent, first] of [[true, 'Send nothing to subscribers on any channel until you turn this off'], [false, 'Send to subscribers again, from the next notice on']]) {
+    const args = { silent, idempotency_key: randomUUID() };
+    const held = await manager.tool('lamp.subscribers.silence.set', args, access);
+    assert.equal(held.decision?.disposition, 'approval', errorCode(held));
+    const { summary } = (await manager.personJson('/agents/api/approvals/' + held.result._meta[APPROVAL].id)).approval;
+    assert.equal(summary.items[0], first);
+    assert.equal((await read()).silent, !silent, 'nothing changes before the owner approves');
+    assert.equal((await manager.decideApproval(held)).body.approval?.state, 'executed');
+    assert.equal((await read()).silent, silent);
+    assert.equal((await j.json('/api/app/subscriber-silence')).silent, silent, 'the owner sees the same switch');
+  }
 }
 
 async function approvedPreferences(t) {

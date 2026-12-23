@@ -62,7 +62,7 @@ export function createAuditLogRepository(db: D1Database) {
         WHEN 'channel' THEN (SELECT name FROM delivery_channel_destinations WHERE id=a.entity_id AND removed_at IS NULL)
         WHEN 'social-account' THEN (SELECT name FROM social_accounts WHERE id=a.entity_id AND removed_at IS NULL)
         WHEN 'settings' THEN CASE a.entity_id WHEN 'sms' THEN 'SMS settings' WHEN 'prelaunch' THEN 'Prelaunch settings'
-          WHEN 'incident-follow' THEN 'Incident subscription settings' ELSE 'Settings' END
+          WHEN 'subscriber-silence' THEN 'Send nothing to subscribers' WHEN 'incident-follow' THEN 'Incident subscription settings' ELSE 'Settings' END
         WHEN 'page-logo' THEN 'Page logo'
         WHEN 'operator-access' THEN 'Operator access'
         WHEN 'sign-in' THEN CASE a.entity_id WHEN 'google' THEN 'Google sign-in' WHEN 'okta' THEN 'Okta sign-in' ELSE 'Sign-in settings' END

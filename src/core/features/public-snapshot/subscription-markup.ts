@@ -1,7 +1,7 @@
 import { noScriptSubscribeLink, subscribeHoneypot } from "../subscribers/public-subscribe-markup";
 import { publicComponentOrder } from "../../shared/component-order";
 import { renderPreferenceFields } from "../subscribers/preferences";
-import { emailSubscriptionsUnavailable } from "../subscribers/public-subscription-channels";
+import { emailSubscriptionsUnavailable, updatesPaused } from "../subscribers/public-subscription-channels";
 import { escapeHtml } from "./format";
 import type { PublicSnapshotModel } from "./renderer";
 
@@ -9,6 +9,7 @@ import type { PublicSnapshotModel } from "./renderer";
 export function subscriptionMarkup(model: PublicSnapshotModel, includeEmail = true) {
   if (model.prelaunch) return "";
   const channels = model.subscriptionChannels;
+  if (channels.paused) return includeEmail ? `<section id="subscribe" class="subscribe"><p>${updatesPaused}</p></section>` : "";
   const hasAlternatives = channels.sms || channels.slack || channels.teams;
   if (!includeEmail && !hasAlternatives) return "";
   const components = model.visibleComponents;

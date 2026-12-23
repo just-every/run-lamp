@@ -9,6 +9,7 @@ import { EmailBrandingSettings } from "./email-branding-settings";
 import { SmsSettings, type SmsSettingsResponse } from "./sms-settings";
 import { IncidentFollowSettings } from "./incident-follow-settings";
 import { PrelaunchSettings } from "./prelaunch-settings";
+import { SubscriberSilenceSettings } from "../../subscriber-silence/ui/subscriber-silence-settings";
 import { MaintenanceAutomationCard } from "../../maintenance/ui/automation-default-card";
 
 export function NotificationSettingsTab({ settings, live, identityEditable, update, needsConfirm, confirm, onTrafficPhase }: {
@@ -41,6 +42,7 @@ export function NotificationSettingsTab({ settings, live, identityEditable, upda
       <p>For texts, set <code>TWILIO_ACCOUNT_SID</code> and <code>TWILIO_AUTH_TOKEN</code>, plus <code>TWILIO_FROM_NUMBER</code> or <code>TWILIO_MESSAGING_SERVICE</code>, in your private deployment inputs, then redeploy.</p>
       <p><a href="/docs/subscribers-and-notifications#connect-email-delivery">Email and text setup guide</a></p>
     </details>
+    <SubscriberSilenceSettings />
     <PrelaunchSettings />
     <IncidentFollowSettings />
     <EmailBrandingSettings value={settings.emailBranding} onChange={(value, immediate) => update("emailBranding", value, immediate)} identityEditable={identityEditable} />

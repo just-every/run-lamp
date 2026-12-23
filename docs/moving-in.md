@@ -508,10 +508,9 @@ and end, even with the windows' notices off.
 3. Enter in Statuspage, with notifications off, the incident updates and the windows
    published on Lamp since the move. Turn its reminder, start and completion notices
    back on for every window still to come.
-4. Stop Lamp from speaking. It still sends the reminder, start and completion of every
-   window it knows, and anybody who posts there by habit reaches your subscribers. Hide
-   every component (**Internal**): a window or an incident whose components are all
-   hidden notifies nobody.
+4. In Lamp, turn on **Settings → Notifications → Send nothing to subscribers**. Without
+   it Lamp still sends the reminder, start and completion of every window it knows, and
+   anybody who posts there by habit reaches your subscribers.
 5. Point the hostname back. Links in mail that Lamp sent stop working at that moment,
    `/unsubscribe/…`, `/incidents/INC-…` and `/maintenance/SCH-…` among them. Tell the
    people who answer your customers to remove anybody who asks.
@@ -519,8 +518,9 @@ and end, even with the windows' notices off.
    two files.
 
 To come to Lamp again, follow the switch above once more: the import adds who joined
-at Statuspage and deactivates who left there. It cannot compare the export with its
-last one when somebody it brought was deleted in Lamp since ([Common workflow](#common-workflow)).
+at Statuspage and deactivates who left there. Turn **Send nothing to subscribers** off
+just before you point the hostname at Lamp: what waited is never sent. The import cannot
+compare the export with its last one when somebody it brought was deleted in Lamp since ([Common workflow](#common-workflow)).
 
 ## Sorry
 
@@ -1177,15 +1177,17 @@ want to return.
 3. Turn on automatic reports there and read the setting back. Then move the DNS and
    take Lamp's alert addresses out of Better Stack. The connections and rules can stay
    in Lamp: they work again with the same addresses if you return.
+   Turn on **Settings → Notifications → Send nothing to subscribers** in Lamp, so that
+   neither planned work nor somebody posting there by habit reaches anybody.
 4. When the former DNS has run out, compare the subscribers once more: people can
-   still sign off in Lamp until then. With no alerts arriving and no planned work left,
-   Lamp sends nothing by itself. Cancelling planned work would send a notice.
+   still sign off in Lamp until then.
 
 Do not delete the subscribers in Lamp if you may come back: an import refuses an
 export that still holds someone deleted here
 (see [From setup, without a key](#from-setup-without-a-key)).
 
-To come to Lamp a second time, follow the switch above again. The import adds who
+To come to Lamp a second time, follow the switch above again, and turn **Send nothing to
+subscribers** and **Pre-launch** off just before you move the DNS. The import adds who
 joined on Better Stack, deactivates who left there and mails nobody. Who left in Lamp
 stays off. A fault that both services recorded now appears twice: delete one of the
 two incidents.
@@ -1324,12 +1326,11 @@ account exists and is paid. Nothing travels back by itself:
    notification off: who joined and left, and incidents published since the move.
    **Subscribers** and the page data download show the names; an agent reads totals only.
 2. Download your page data in **Settings → Export and restore**.
-3. For each upcoming window, open **Change dates** in Lamp, turn off **Auto-start**
-   and **Auto-complete maintenance** and save. That tells nobody, and Lamp then stays
-   silent about it. Do not cancel the window: cancelling notifies subscribers. Leave
-   the switches off once its time has passed: turned on again, Lamp announces a
-   late start and end to every subscriber.
-4. Turn on **Pre-launch** in Settings → Notifications, so nobody new joins in Lamp.
+3. Turn on **Settings → Notifications → Send nothing to subscribers** in Lamp. Nobody
+   new can join there, and neither planned work nor somebody posting there by habit
+   reaches anybody. Your windows can stay as they are: they start and end in silence.
+4. Take Lamp's alert addresses out of your monitoring tools, or leave them: an alarm
+   there tells only you.
 5. At Instatus, turn the windows' start and end notices on again.
 6. Point the hostname back and publish only at Instatus from then on. Repeat at
    Instatus who joined or left in Lamp in the last hours.
@@ -1346,12 +1347,12 @@ Follow the switch-over order again, with these differences:
   or they stand twice.
 - A **Native edit conflict** in the dry run is no loss: that record was changed in
   Lamp since the last import, so Lamp keeps its own version. Expect it for components
-  that had incidents in Lamp and for windows whose switches you turned off. Such a
-  window stays **Scheduled** even when the work is long done.
+  that had incidents in Lamp and for windows that started, ended or were changed there.
 - The import deactivates people it once brought in who have since left at Instatus.
   Someone who signed up in Lamp directly and left at Instatus stays subscribed:
   remove them in **Subscribers**.
-- Turn **Pre-launch** off before you point the hostname at Lamp.
+- Turn **Send nothing to subscribers** off just before you point the hostname at Lamp.
+  What waited is never sent; the next notice reaches everybody.
 
 ## Business import door
 

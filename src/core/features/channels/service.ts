@@ -3,6 +3,7 @@ import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { publicDispatchAllowed } from "../deliveries/agent-dispatch";
 import { formatTime } from "../public-snapshot/format";
 import { createChatSubscriptionRepository } from "../subscribers/chat.repository";
+import { subscribersSilent } from "../subscriber-silence/repository";
 import { createChatEventRepository } from "./subscriber-events.repository";
 import { parsePublishedComponentChanges } from "../../shared/incident-component-changes";
 import { DeliveryService } from "../../../../modules/integrations/core/delivery.ts";
@@ -139,7 +140,8 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
       if (options.effectsPaused || options.unavailable) return;
       const origin = await options.publicOrigin();
       await repository.markQueued();
-      for (const post of await repository.pending(limit)) {
+      const silent = await subscribersSilent(db);
+      for (const post of silent ? [] : await repository.pending(limit)) {
         const data: ChannelPostData = { incidentImpact: post.incidentImpact, reference: post.reference, title: post.title, lifecycle: post.lifecycle, customerImpact: post.customerImpact, affectedAudience: post.affectedAudience, whatStillWorks: post.whatStillWorks, details: post.details, nextUpdateAt: post.nextUpdateAt, timezone: post.timezone, componentChanges: parsePublishedComponentChanges(post.componentChangesJson), url: new URL(`/incidents/${encodeURIComponent(post.reference)}`, origin).href };
         try {
           await delivery.enqueue(post.kind === "slack"
@@ -150,7 +152,7 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
           console.error(`Lamp could not queue channel post ${post.id}.`);
         }
       }
-      for(const event of await chatEvents.pending(limit)){
+      for(const event of silent ? [] : await chatEvents.pending(limit)){
         const fields=event.kind==='component'
           ? [`${event.componentName}: ${event.previousState} → ${event.newState}`,`Changed: ${formatTime(event.changedAt!,event.timezone)} (${event.changedAt})`,`Claimant: ${event.claimantKind}`]
           : [`${event.reference}: ${event.title}`,`Status: ${event.state}`,`Maintenance: ${event.noticeKind}`,event.noticeBody ?? '',`Published: ${formatTime(event.publishedAt!,event.timezone)} (${event.publishedAt})`];
@@ -162,6 +164,7 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
       // Re-evaluate subscriber authority after every terminal receipt, before a
       // later queued message can send to the same now-failing destination.
       for(const id of await repository.due(Date.now(),limit)){
+        if(!await repository.mayLeave(id))continue;
         result.push(await delivery.dispatch(id));
         await chatSubscribers.deactivateFailing(nowIso());
       }

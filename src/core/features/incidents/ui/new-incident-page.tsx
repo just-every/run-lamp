@@ -16,6 +16,7 @@ import { OptionPanel, UpdateOptions, type OptionGroup } from "./update-options";
 import { useNewIncident } from "./use-new-incident";
 import { useAppData } from "../../../app/client/ui/api";
 import type { ComponentsService } from "../../components";
+import { SubscriberSilenceNotice } from "../../subscriber-silence/ui/subscriber-silence-notice";
 
 /** The new-incident screen: what is happening, who is affected, the next update and Publish, beside the preview.
  * Its starting status and everything else sit behind the + (Update options).
@@ -65,6 +66,7 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
       {onClose ? null : <Link className="back-link" to="/app/incidents">← Incidents</Link>}
       <div className="incident-title-row"><h1>New incident</h1>{onClose ? <Button type="button" variant="secondary" onClick={onClose}>Close</Button> : null}</div>
     </header>
+    <SubscriberSilenceNotice />
     <div className="incident-compose">
       <section className="composer-panel" aria-label="New incident" inert={publishing}>
         <form ref={composer} className="impact-form" onSubmit={(event) => event.preventDefault()}>

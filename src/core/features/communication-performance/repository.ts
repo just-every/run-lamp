@@ -72,7 +72,7 @@ export function createCommunicationPerformanceRepository(db: D1Database): Commun
           SUM(outcome = 'suppressed') AS suppressed,SUM(outcome = 'failed') AS failed,SUM(uncertainFailure) AS uncertainFailures,MIN(acceptedAt) AS firstProviderAcceptedAt
           FROM scopes GROUP BY scopeId,channel`).bind(...parameters, scope.measuredAt, scope.measuredAt),
         db.prepare(`${cohort}, facts AS MATERIALIZED (${["channel_posts", "subscriber_channel_posts"].map(posts => `
-          SELECT p.incident_update_id AS updateId,u.incident_id AS incidentId,d.kind,COALESCE(x.state,'queued') AS state
+          SELECT p.incident_update_id AS updateId,u.incident_id AS incidentId,d.kind,COALESCE(x.state,CASE WHEN p.enqueued_at IS NULL THEN 'queued' ELSE 'rejected' END) AS state
           FROM cohort i CROSS JOIN ${updateTable} u ON u.incident_id = i.id CROSS JOIN ${posts} p ON p.incident_update_id = u.id
           JOIN delivery_channel_destinations d ON d.id = p.destination_id
           LEFT JOIN integration_deliveries x ON x.namespace = 'lamp-channels' AND x.id = p.id WHERE julianday(p.queued_at) <= julianday(?)`).join(" UNION ALL ")}

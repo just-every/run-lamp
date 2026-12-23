@@ -1,4 +1,5 @@
 import { createUlid, nowIso } from "../../shared/ids";
+import { withheldDeliverySql } from "../subscriber-silence/repository";
 import type { SocialNetwork } from "./networks";
 
 export interface SocialAccount { id:string; network:SocialNetwork; name:string; prefix:string; host:string; identifier:string; sealedCredential:string; createdAt:string }
@@ -48,7 +49,7 @@ export function createSocialRepository(db:D1Database) {
         AND NOT EXISTS(SELECT 1 FROM social_posts earlier LEFT JOIN integration_deliveries d ON d.namespace='lamp-social' AND d.id=earlier.id
           WHERE p.incident_id IS NOT NULL AND earlier.incident_id=p.incident_id AND earlier.account_id=p.account_id
           AND (earlier.queued_at<p.queued_at OR (earlier.queued_at=p.queued_at AND earlier.id<p.id))
-          AND earlier.post_id IS NULL AND (d.state IS NULL OR d.state IN ('queued','sending','uncertain')))
+          AND earlier.post_id IS NULL AND ((d.state IS NULL AND earlier.enqueued_at IS NULL) OR d.state IN ('queued','sending','uncertain')))
         ORDER BY p.queued_at,p.id LIMIT ?`).bind(limit).all<SocialPost>()).results;
     },
     async post(id:string) { return db.prepare(`SELECT ${postColumns} FROM social_posts p WHERE p.id=?`).bind(id).first<SocialPost>(); },
@@ -65,10 +66,10 @@ export function createSocialRepository(db:D1Database) {
     },
     async log(limit=100) {
       const rows=(await db.prepare(`SELECT p.id,p.event_id AS eventId,p.account_id AS accountId,a.name AS account,a.network,p.reference,p.text,p.queued_at AS queuedAt,COALESCE(p.delivered_at,CASE WHEN d.state IN ('rejected','uncertain') THEN strftime('%Y-%m-%dT%H:%M:%fZ',(SELECT MAX(finished_at) FROM integration_attempts a WHERE a.namespace='lamp-social' AND a.delivery_id=p.id)/1000.0,'unixepoch') END) AS outcomeAt,p.post_id AS postId,p.post_cid AS postCid,COALESCE(d.attempts,0) AS attempts,
-        CASE WHEN p.post_id IS NOT NULL THEN 'delivered' WHEN d.state IN ('rejected','uncertain') THEN 'failed' ELSE 'queued' END AS state
+        CASE WHEN p.post_id IS NOT NULL THEN 'delivered' WHEN (d.id IS NULL AND p.enqueued_at IS NOT NULL) OR (d.state='rejected' AND ${withheldDeliverySql("d")}) THEN 'not sent' WHEN d.state IN ('rejected','uncertain') THEN 'failed' ELSE 'queued' END AS state
         FROM social_posts p JOIN social_accounts a ON a.id=p.account_id LEFT JOIN integration_deliveries d ON d.namespace='lamp-social' AND d.id=p.id ORDER BY p.queued_at DESC,p.id DESC LIMIT ?`).bind(limit).all<{id:string;eventId:string;accountId:string;account:string;network:SocialNetwork;reference:string;text:string|null;queuedAt:string;outcomeAt:string|null;postId:string|null;postCid:string|null;attempts:number;state:string}>()).results;
       return Promise.all(rows.map(async row=>({...row,attemptLog:(await db.prepare("SELECT number,started_at AS startedAt,finished_at AS finishedAt,outcome FROM integration_attempts WHERE namespace='lamp-social' AND delivery_id=? ORDER BY number").bind(row.id).all()).results})));
     },
-    async failed() { return (await db.prepare("SELECT p.id FROM social_posts p JOIN integration_deliveries d ON d.id=p.id AND d.namespace='lamp-social' WHERE p.post_id IS NULL AND d.state IN ('rejected','uncertain')").all<{id:string}>()).results; },
+    async failed() { return (await db.prepare(`SELECT p.id FROM social_posts p JOIN integration_deliveries d ON d.id=p.id AND d.namespace='lamp-social' WHERE p.post_id IS NULL AND d.state IN ('rejected','uncertain') AND NOT ${withheldDeliverySql("d")}`).all<{id:string}>()).results; },
   };
 }

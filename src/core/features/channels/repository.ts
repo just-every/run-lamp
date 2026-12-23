@@ -1,5 +1,6 @@
 import { beforePublicationPolicy, operatorEvent } from "../deliveries/agent-dispatch";
 import { incidentThresholdSql } from "../deliveries/subscriber-eligibility";
+import { subscribersSilentSql, withheldDeliverySql } from "../subscriber-silence/repository";
 import { createUlid } from "../../shared/ids";
 import type { IncidentImpact } from "../../shared/incident-impact";
 import type { IncidentLifecycle } from "../../shared/domain";
@@ -14,6 +15,14 @@ export const operatorChannelDelivery = (delivery: string) => `(json_extract(${de
 const suppressionId = (delivery: string) => `'publication-policy:' || ${delivery}.id`;
 export const channelPublicationSuppressed = (delivery: string) =>
   `EXISTS(SELECT 1 FROM integration_resolutions r WHERE r.namespace=${delivery}.namespace AND r.id=${suppressionId(delivery)})`;
+
+/** While the owner sends nothing to subscribers only the owner's own alerts leave for Slack and Teams. */
+const mayLeave = `(NOT ${subscribersSilentSql} OR json_extract(i.envelope,'$.event') IS 'operator.alert')`;
+
+/** A post (p, with its delivery x if it ever got one) that waited for the switch and was settled unsent. */
+export const withheldPostSql = `((x.id IS NULL AND EXISTS(SELECT 1 FROM channel_posts q WHERE q.id=p.id AND q.enqueued_at IS NOT NULL
+    UNION ALL SELECT 1 FROM subscriber_channel_posts q WHERE q.id=p.id AND q.enqueued_at IS NOT NULL))
+  OR (x.state='rejected' AND ${withheldDeliverySql("x")}))`;
 
 /** Slack and Teams channels a page posts its incident updates to, and the
  * posts each published update committed to them. */
@@ -93,9 +102,13 @@ export function createChannelRepository(db: D1Database) {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid delivery batch limit");
       const rows = await db.prepare(`SELECT i.id FROM integration_deliveries i WHERE i.namespace='lamp-channels'
         AND i.state='queued' AND i.next_at<=? AND i.attempts<i.max_attempts
-        AND (${beforePublicationPolicy} OR ${operatorChannelDelivery("i")})
+        AND (${beforePublicationPolicy} OR ${operatorChannelDelivery("i")}) AND ${mayLeave}
         ORDER BY i.next_at,i.id LIMIT ?`).bind(now,limit).all<{id:string}>();
       return rows.results.map(row => row.id);
+    },
+    /** Asked again right before each send, so turning the switch on stops the rest of a running batch. */
+    async mayLeave(id: string) {
+      return await db.prepare(`SELECT 1 AS may FROM integration_deliveries i WHERE i.namespace='lamp-channels' AND i.id=? AND ${mayLeave}`).bind(id).first<number>("may") === 1;
     },
     /** Only posts whose durable delivery is not queued yet; sent posts never re-enter the minute scan. */
     async pending(limit: number): Promise<PendingPost[]> {
@@ -107,7 +120,8 @@ export function createChannelRepository(db: D1Database) {
         ORDER BY p.queued_at, p.id LIMIT ?`).bind(limit).all<PendingPost>()).results;
     },
     async log(limit: number) {
-      return (await db.prepare(`SELECT p.id, d.name AS channel, d.kind, i.reference, p.queued_at AS queuedAt, coalesce(x.state, 'queued') AS state, x.attempts
+      return (await db.prepare(`SELECT p.id, d.name AS channel, d.kind, i.reference, p.queued_at AS queuedAt,
+        CASE WHEN ${withheldPostSql} THEN 'not sent' ELSE coalesce(x.state, 'queued') END AS state, x.attempts
         FROM delivery_channel_posts p JOIN delivery_channel_destinations d ON d.id = p.destination_id JOIN incident_updates u ON u.id = p.incident_update_id JOIN incidents i ON i.id = u.incident_id
         LEFT JOIN integration_deliveries x ON x.namespace = 'lamp-channels' AND x.id = p.id ORDER BY p.queued_at DESC LIMIT ?`).bind(limit).all()).results;
     },

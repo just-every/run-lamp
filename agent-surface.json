@@ -421,6 +421,33 @@
       "description": "Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Null is unknown, never zero."
     },
     {
+      "name": "lamp.subscribers.silence",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "AGENT-008"
+      ],
+      "description": "Read the switch “Send nothing to subscribers”: whether it is on, since when, and how many messages wait. Check it before you post on a page whose company uses another status page."
+    },
+    {
+      "name": "lamp.subscribers.silence.set",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "AGENT-008"
+      ],
+      "description": "Ask the owner to turn “Send nothing to subscribers” on or off. While it is on, no email, webhook, text, Slack, Teams or social message leaves for a subscriber, nobody can subscribe, and the public page says so. The owner’s own alerts go on. Turning it off sends nothing that waited: never_sent says how many messages will never go."
+    },
+    {
       "name": "lamp.subscribers.preflight_sorry_inactive",
       "scope": "lamp:sorry-preflight",
       "readOnly": true,
@@ -1047,6 +1074,54 @@
           "class": "standard"
         }
       ]
+    },
+    {
+      "id": "silence-on",
+      "tool": "lamp.subscribers.silence.set",
+      "args": {
+        "silent": true
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "settings",
+        "id": "subscriber-silence"
+      }
+    },
+    {
+      "id": "silence",
+      "tool": "lamp.subscribers.silence",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "silence-off",
+      "tool": "lamp.subscribers.silence.set",
+      "args": {
+        "silent": false
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ],
+      "target": {
+        "kind": "settings",
+        "id": "subscriber-silence"
+      }
     },
     {
       "id": "draft-to-discard",

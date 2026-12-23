@@ -14,6 +14,7 @@ import { SubscriberImportExport } from "./subscriber-import-export";
 import { WebhookFormatLabel } from "./webhook-format";
 import { SubscribersViews } from "./subscribers-views";
 import { subscriberDestinationLabel } from "./destination-label";
+import { SubscriberSilenceNotice } from "../../subscriber-silence/ui/subscriber-silence-notice";
 
 type SubscribersResponse = { localMail: boolean; confirmationEmailAvailable: boolean; smsAvailable: boolean; capacity:SubscriberCapacity[]; subscribers: Awaited<ReturnType<SubscribersService["list"]>>; limit: number; offset: number; hasMore: boolean };
 
@@ -37,6 +38,7 @@ export function SubscribersPage() {
   if (!data) return null;
   return <div className="page-stack">
     <section className="page-title-row"><div><h1>Subscribers</h1><p>People and services that get your updates.</p></div><SubscribersViews /></section>
+    <SubscriberSilenceNotice />
     <section className="data-card" aria-label="Subscriber capacity"><h2>Capacity</h2><dl className="context-facts subscriber-capacity">{data.capacity.map(item=><div key={item.channel}><dt>{item.channel === "all" ? "All channels" : item.channel === "slack-and-teams" ? "Slack and Teams together" : item.channel === "slack" ? "Slack" : item.channel === "teams" ? "Teams" : item.channel === "email" ? "Email" : item.channel === "sms" ? "SMS" : "Webhooks"}</dt><dd>{item.count.toLocaleString()} / {item.limit.toLocaleString()}{item.count>=item.limit ? " · Full" : ""}</dd></div>)}</dl><p>Pending and active subscriptions count. Email, SMS, webhooks, Slack and Teams share the all-channel limit; Slack and Teams also share their channel limit.</p></section>
     {mutationError && <FormError>{mutationError}</FormError>}
     <AddSubscriber key={`${data.confirmationEmailAvailable}-${data.smsAvailable}`} onChanged={refresh}

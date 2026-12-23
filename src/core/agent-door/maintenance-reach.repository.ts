@@ -30,6 +30,7 @@ const countsSql = `
     SELECT x.event_id, s.channel, i.state IS 'accepted',
       CASE WHEN i.state='accepted' THEN 'accepted' WHEN i.state='uncertain' THEN 'uncertain'
         WHEN i.state='rejected' THEN CASE WHEN ${channelPublicationSuppressed("i")} THEN 'suppressed' ELSE 'failed' END
+        WHEN i.id IS NULL AND x.enqueued_at IS NOT NULL THEN 'suppressed'
         WHEN s.state<>'active' OR NOT (${beforePublicationPolicy} OR ${operatorEvent("'maintenance-notice'", "x.event_id")})
           THEN 'suppressed'
         ELSE 'pending' END

@@ -1,5 +1,6 @@
 import { RETRY_DELAYS_MS } from "./retry-policy";
 import { staleSmsReasonSql } from "../sms/freshness";
+import { subscribersSilent, subscribersSilentSql } from "../subscriber-silence/repository";
 import { incidentResolutionAcceptanceStatements, incidentResolutionReceiptStatements } from "../subscribers/incident-lifecycle.repository";
 import { incidentDispatchAllowedSql, incidentFinalDeliverySql } from "./subscriber-eligibility";
 import type { ComponentState } from "../../shared/domain";
@@ -103,6 +104,8 @@ export interface DeliveryRepository {
   freezeMailPayload(deliveryId: string, payloadJson: string): Promise<string>;
   ensureNotificationTokens(subscriberId: string, candidates: NotificationTokenCandidates, now: string): Promise<{ manage: string; unsubscribe: string } | null>;
   listOutbox(limit: number, now: string, include: { operatorAlerts: boolean }): Promise<Array<typeof notificationOutbox.$inferSelect>>;
+  /** The owner's switch "Send nothing to subscribers". */
+  subscribersSilent(): Promise<boolean>;
   heldAlerts: HeldAlertsRepository;
   claimOutbox(id: string, now: string, reclaimBefore: string): Promise<boolean>;
   completeOutbox(id: string, now: string): Promise<void>;
@@ -183,7 +186,8 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
     WHERE a.delivery_id=d.id AND (a.provider_message_id IS NOT NULL OR a.local_capture_id IS NOT NULL))`;
 
   function claimStatements(deliveryId: string, now: string, reclaimBefore: string) {
-    return updateStatements(`SET dispatch_locked_at = ? WHERE id = ? AND outcome = 'queued'
+    // Checked with the claim itself, so turning the switch on stops a send that is already running.
+    return updateStatements(`SET dispatch_locked_at = ? WHERE id = ? AND outcome = 'queued' AND NOT ${subscribersSilentSql}
       AND (dispatch_locked_at IS NULL OR dispatch_locked_at < ?)
       AND ${retryDeadlineSql("d")} <= ?
       AND NOT EXISTS (SELECT 1 FROM notification_attempt_records a WHERE a.delivery_id=d.id
@@ -354,8 +358,11 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
     },
     async listOutbox(limit, now, include) {
       return database.select().from(notificationOutbox).where(and(isNull(notificationOutbox.completedAt), isNull(notificationOutbox.failedAt), lte(notificationOutbox.availableAt, now),
-        include.operatorAlerts ? undefined : ne(notificationOutbox.kind, "operator-alert"))).orderBy(asc(notificationOutbox.availableAt)).limit(limit).all();
+        include.operatorAlerts ? undefined : ne(notificationOutbox.kind, "operator-alert"),
+        // While the owner sends nothing to subscribers their notices wait; the owner's own alerts do not.
+        sql.raw(`(notification_outbox.kind <> 'delivery-dispatch' OR NOT ${subscribersSilentSql})`))).orderBy(asc(notificationOutbox.availableAt)).limit(limit).all();
     },
+    subscribersSilent: () => subscribersSilent(binding),
     heldAlerts: createHeldAlertsRepository(binding),
     async claimOutbox(id, now, reclaimBefore) {
       const result = await binding.prepare(`UPDATE notification_outbox SET locked_at = ?, updated_at = ?

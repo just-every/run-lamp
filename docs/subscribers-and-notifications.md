@@ -121,6 +121,31 @@ in object storage, not in the database, so it is not part of a page export:
 after restoring an export into a new installation, set it again if the page is
 not yet live.
 
+## Send nothing to subscribers
+
+Turn on **Settings → Notifications → Send nothing to subscribers** (an owner or
+admin can) when your customers follow another status page, for example after going
+back to the one you came from. While it is on:
+
+- nothing leaves for a subscriber: no email, webhook, text, Slack or Teams message,
+  and no post on a social account. An update somebody publishes here by habit is on
+  the page only, and the screens where updates are written say so;
+- planned work sends no reminder, start or completion notice either;
+- the public page says that it isn't sending updates, shows no form, and nobody can
+  be added or invited. Confirm, manage and unsubscribe links go on working, and an
+  import still brings people in, because it mails nobody;
+- operators' own notices go on: due updates, escalations and alerts to a channel
+  marked for operators.
+
+Turning it off never sends what waited. Lamp says how many messages those are before
+and after. The next notice reaches everybody again; if subscribers missed something
+they still need, publish an update.
+
+An agent reads the switch with `lamp.subscribers.silence` and asks for a change with
+`lamp.subscribers.silence.set`, which the owner approves. The operator API is `GET`
+and `PATCH /api/app/subscriber-silence` (`{"silent": true}`). The switch is off on
+every installation until somebody turns it on.
+
 ## Follow one incident
 
 Open an incident's permanent page and use **Get updates on this incident**.

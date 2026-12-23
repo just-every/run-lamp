@@ -1,3 +1,6 @@
+import { withheldPostSql } from "../../channels/repository";
+import { subscribersSilentSql } from "../../subscriber-silence/repository";
+
 /** Slack/Teams have a separate durable integration delivery store. */
 export const channelFollowUpsSql = `
 SELECT 'channel-notification:' || p.id AS id,'channel-notification' AS kind,
@@ -14,4 +17,6 @@ FROM delivery_channel_posts p JOIN delivery_channel_destinations d ON d.id=p.des
 JOIN incident_updates u ON u.id=p.incident_update_id JOIN incidents i ON i.id=u.incident_id
 LEFT JOIN oa_operators o ON o.id=d.created_by_operator_id AND o.status='active'
 LEFT JOIN integration_deliveries x ON x.namespace='lamp-channels' AND x.id=p.id
-WHERE d.removed_at IS NULL AND i.deleted_at IS NULL AND (x.id IS NULL OR x.state<>'accepted')`;
+WHERE d.removed_at IS NULL AND i.deleted_at IS NULL AND (x.id IS NULL OR x.state<>'accepted')
+  -- What the owner's switch holds back is no unfinished work, nor what it settled.
+  AND NOT (${subscribersSilentSql} AND COALESCE(x.state,'queued')='queued') AND NOT ${withheldPostSql}`;

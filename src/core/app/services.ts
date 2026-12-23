@@ -39,6 +39,8 @@ import { createMaintenanceRepository, createMaintenanceService } from "../featur
 import { createOverviewRepository } from "../features/overview/repository";
 import { createLiveStatusService } from "../features/overview/live-status";
 import { readPrelaunch } from "../features/prelaunch/store";
+import { subscribersSilent } from "../features/subscriber-silence/repository";
+import { createSubscriberSilenceService } from "../features/subscriber-silence/service";
 import { createWebsiteRepository, createWebsiteService, websiteReader, statusPageReader, statusFeedCapture } from "../features/website";
 import { notificationOrigin } from "./mail";
 import { outboundUnavailable } from "./hosting";
@@ -288,7 +290,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     isLoopbackHostname(new URL(bindings.LAMP_LOCAL_ORIGIN).hostname));
   const overview = createOverviewService(components, incidents, maintenance, createLiveStatusService(createOverviewRepository(bindings.DB), pageSettings, {
     preview: bindings.RER_PREVIEW_OWNER_SIGNIN === '/auth/owner-signin',
-    prelaunch: () => readPrelaunch(blobs),
+    subscribeWithheld: async () => await readPrelaunch(blobs) || await subscribersSilent(bindings.DB),
     // An operator request reads the page host at its own scheme and port, as
     // the Settings link to the public page does; Cron uses the deployment's.
     publicOrigin: async () => {
@@ -332,6 +334,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
   const chatDesk = createChatDeskService(bindings, incidents, components, async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { blockedTerms: settings.wordingBlockedTerms, friendlyLength: settings.wordingFriendlyLength }; });
   return {
     statusPages, scopedSnapshots, mailConfiguration, dependencies, alertRules, social, trafficStorage, trafficAlerts, sms, metrics, teamsSubscriptions, chatDesk, auth, signInAuth, signIn, operators, availabilityReports, communicationPerformance, incidentImpact, pageSettings, pageExport, components, componentCatalogue, incidents, maintenance, subscribers, deliveries, reports, intake, briefs, ai, overview, website, updateReminders, publicSnapshots, statuspageImport, channels,
+    subscriberSilence: createSubscriberSilenceService(bindings.DB, () => publicSnapshots.rebuild(true)),
     dryRuns: createDryRunService(bindings, blobs, () => authOrigin(bindings), channelConfigured) };
 }
 

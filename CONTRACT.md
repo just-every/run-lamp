@@ -801,6 +801,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 2. Scheduled maintenance notifies according to MAINT-005.
 3. A component change outside incident or maintenance notifies nobody unless the subscriber opted into NOTIFY-017.
 4. Resolved published again with the same text is refused, says so to the caller and notifies nobody; after a reopening the next resolution notifies. New text a person publishes on a resolved incident is a later update; an agent’s reaches subscribers only as a linked correction.
+5. While an owner or admin has “Send nothing to subscribers” on, nothing goes to a subscriber, a customer channel or a social account, and nobody can subscribe. The public page and the posting screens say so, and alerts to operators go on. Turning it off states how many messages waited, and none of them is ever sent.
 
 #### NOTIFY-002 — Delivery time
 

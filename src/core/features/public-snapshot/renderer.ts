@@ -165,7 +165,7 @@ function footerResources(model: PublicSnapshotModel) {
 
 function pageShell(title: string, body: string, model: ReturnType<typeof toPublicModel>, slots: LampServerSlots, current: "root" | "history" | "other", signIn?: string) {
   const { settings, overall } = model;
-  const masthead = publicMasthead(publicBrand(settings), current === "root" ? "status" : current === "history" ? "history" : undefined, !model.prelaunch);
+  const masthead = publicMasthead(publicBrand(settings), current === "root" ? "status" : current === "history" ? "history" : undefined, !model.prelaunch && !model.subscriptionChannels.paused);
   const website = model.websiteUrl ? new URL(model.websiteUrl) : null;
   const websiteLink = website ? `<a href="${escapeHtml(website.href)}">← ${escapeHtml(website.hostname)}</a>` : "";
   const meta = `<p class="page-meta">${websiteLink}<span class="host" data-timezone-label data-timezone="${escapeHtml(settings.timezone)}">Times shown in ${escapeHtml(pageZoneName(settings.timezone))}</span></p>`;

@@ -27,6 +27,7 @@ import { webhookReceiverDeadlineFlow } from './helpers/webhook-receiver-deadline
 import { subscriberFailuresFlow } from './helpers/subscriber-failures-flow.mjs';
 import { assertDeliveryInventory } from './helpers/delivery-log-flow.mjs';
 import { prelaunchFlow } from './helpers/prelaunch-flow.mjs';
+import { subscriberSilenceFlow } from './helpers/subscriber-silence-flow.mjs';
 
 // Consent, publication, delivery and erasure are exercised through the ordinary
 // operator/public HTTP doors and captured provider transports. No repository or
@@ -67,6 +68,7 @@ test('Scoped incident subscriptions — native and Statuspage API consent, priva
 test('NOTIFY-002 — Every eligible capacity recipient reaches provider acceptance within five minutes', { timeout: 360_000 }, emailCapacityFlow);
 test('Failing subscriber destinations deactivate with reasons, alert the webhook contact and suppress queued and future notifications', { timeout: 300_000 }, t => subscriberFailuresFlow(t, assertDeliveryInventory));
 
+test('NOTIFY-001 — An owner sends nothing to subscribers on any channel, keeps their own alerts, and never sends what waited', { timeout: 300_000 }, subscriberSilenceFlow);
 test('SUB-024 — A page that has not launched offers no subscription, sends nothing to strangers and stays out of search', { timeout: 300_000 }, prelaunchFlow);
 
 test('SUB-001 — Public subscribe screens mail before sending a confirmation', { timeout: 120_000 }, subscribeBotcheckFlow);

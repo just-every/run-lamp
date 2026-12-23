@@ -7,11 +7,14 @@ export type PublicSubscriptionChannels = {
   webhook: boolean;
   slack: boolean;
   teams: boolean;
+  /** The owner's switch "Send nothing to subscribers" is on: no channel is offered and the page says so. */
+  paused?: true;
 };
 
 export const noPublicSubscriptionChannels: PublicSubscriptionChannels = {
   email: false, lampEmail: false, sms: false, webhook: false, slack: false, teams: false,
 };
 
+export const updatesPaused = "This page isn’t sending updates to subscribers at the moment.";
 export const emailUpdatesOff = "Email updates aren’t switched on for this page.";
 export const emailSubscriptionsUnavailable = `<p>${emailUpdatesOff}</p>`;

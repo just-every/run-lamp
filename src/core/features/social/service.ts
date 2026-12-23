@@ -3,6 +3,7 @@ import { D1SqlDatabase } from "../../../../modules/integrations/core/database.ts
 import { IntegrationsRepository } from "../../../../modules/integrations/core/repository.ts";
 import type { DeliveryProtocol, TrustedTransport } from "../../../../modules/integrations/core/types.ts";
 import { createUlid, nowIso } from "../../shared/ids";
+import { subscribersSilent } from "../subscriber-silence/repository";
 import { createSocialRepository, type SocialAccount } from "./repository";
 import { SocialAuthenticationError, socialOrigin, prepareSocialPost, prepareSocialRequest, extractSocialReceipt, classifySocialResponse, type SocialNetwork } from "./networks";
 import { renderSocialPost } from "./messages";
@@ -71,7 +72,7 @@ export function createSocialService(db:D1Database,options:{webhookSecret?:string
     maintenanceStatements:repository.maintenanceStatements,
     log:repository.log,
     async dispatchPending(limit=100) {
-      if(options.effectsPaused||options.unavailable)return;
+      if(options.effectsPaused||options.unavailable||await subscribersSilent(db))return;
       const origin=await options.publicOrigin();
       await repository.markQueued();
       for(const pending of await repository.pending(limit)) {

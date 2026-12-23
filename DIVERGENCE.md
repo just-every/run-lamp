@@ -1,5 +1,23 @@
 # DIVERGENCE.md
 
+## One switch keeps Lamp silent — 2026-12-23 08:10:00 UTC
+
+A company that had gone back to its former status page kept Lamp running. Somebody
+posted there by habit, and 382 mails whose links no longer worked left in four
+minutes. Nothing in Lamp could prevent it: pre-launch closes the forms and hides the
+page from search, and people who had already subscribed still hear everything.
+
+NOTIFY-001 now gives an owner or admin one switch, "Send nothing to subscribers". It
+is a row in the installation's own database, so each sender checks it in the same
+statement that claims a message, and no migration is needed. It covers email,
+webhooks, texts, Slack, Teams and social accounts, and the confirmation that a new
+subscription would send. Operators' own notices go on, because a silent page still
+has people running it.
+
+What waits is settled as not sent when the switch goes off. Sending it then would
+tell subscribers old news all at once, which is the harm the switch exists to
+prevent. The owner sees the number before and after.
+
 ## Followers hear each change once, in time — 2026-12-23 01:00:00 UTC
 
 A month of invented events showed where followers heard too little, too much or

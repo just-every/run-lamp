@@ -17,6 +17,7 @@ import { windowInstant } from "./window-time";
 import { staleTitleWarning } from "../../../shared/maintenance-title";
 import { MaintenanceAutomationSwitches } from "./automation-switches";
 import { TextCustomers } from "../../sms/ui/text-customers";
+import { SubscriberSilenceNotice } from "../../subscriber-silence/ui/subscriber-silence-notice";
 import { ScheduledNoticePreviewPanel } from "./scheduled-notice-preview";
 
 type MaintenanceResponse = { automation: { autoStart: boolean; autoComplete: boolean }; maintenance: Awaited<ReturnType<MaintenanceService["list"]>>; reminderChannels: MaintenanceReminderChannel[] };
@@ -75,6 +76,7 @@ export function MaintenancePage() {
   };
   return <div className="page-stack">
     <section className="page-title-row"><div><h1>Maintenance</h1><p>Schedule planned work.</p></div></section>
+    <SubscriberSilenceNotice />
     {error ? <FormError>{error}</FormError> : null}
     <div className="maintenance-workspace">
       <section className="data-card maintenance-record-card">

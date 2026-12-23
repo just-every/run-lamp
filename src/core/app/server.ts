@@ -3,6 +3,8 @@ import { registerDependencyRoutes } from "../features/dependencies/routes";
 import { registerAlertRuleRoutes } from "../features/intake/rule-routes";
 import { registerPrelaunchGate, registerPrelaunchRoutes } from "../features/prelaunch";
 import { readPrelaunch } from "../features/prelaunch/store";
+import { subscribersSilent } from "../features/subscriber-silence/repository";
+import { registerSubscriberSilenceGate, registerSubscriberSilenceRoutes } from "../features/subscriber-silence/routes";
 import { registerIncidentFollowSettingsRoutes } from "../features/subscribers/incident-follow-settings.routes";
 import { registerTrafficAlertRoutes } from "../features/traffic-alerts/routes";
 import { registerSmsRoutes } from "../features/sms/routes";
@@ -91,8 +93,9 @@ function createAppRouter(
   const publicWriteLimiter = createPublicWriteRateLimiter(bindings.DB);
   // Before every route that subscribes someone or sends a message.
   registerPrelaunchGate(app, snapshotBlobs, bindings.DB);
-  // Subscriber link pages must open whatever the setting does; an unreadable one only hides their Subscribe link.
-  const linkPagesPrelaunch = () => readPrelaunch(snapshotBlobs).catch(() => true);
+  registerSubscriberSilenceGate(app, bindings.DB);
+  // Subscriber link pages must open whatever the settings do; an unreadable one only hides their Subscribe link.
+  const linkPagesPrelaunch = async () => await readPrelaunch(snapshotBlobs).catch(() => true) || await subscribersSilent(bindings.DB);
   registerSlackSubscriptionRoutes(app,createSlackSubscriptionsService(bindings.DB,{
     clientId:bindings.SLACK_CLIENT_ID,clientSecret:bindings.SLACK_CLIENT_SECRET,signingSecret:bindings.SLACK_SIGNING_SECRET,
     webhookSecret:bindings.WEBHOOK_SIGNING_SECRET,tokenSecret:bindings.SUBSCRIBER_TOKEN_SECRET,pageBrand:()=>services.subscribers.getPageBrand(),limitsChanged:()=>services.subscribers.checkLimits(),
@@ -105,6 +108,7 @@ function createAppRouter(
   registerHealthRoutes(app, healthService, bindings);
   registerSetupRoutes(app, services);
   app.use("/api/app/*", requireOperator(services.auth, request => authorizedReads.get(request)), refuseClosedAgentImports(bindings));
+  registerSubscriberSilenceRoutes(app, services.subscriberSilence);
   registerManagementApiRoutes(app, createManagementApiService(bindings.DB, services.auth), services.metrics, publicWriteLimiter, services.components, {incidents:{
     request:async(input,origin,operatorId,authority)=>{const result=await services.subscribers.requestIncidentSubscription(input,publicPageOrigin(origin,bindings.LAMP_PAGE_HOST),authority,operatorId);return {subscriberId:result.subscriberId,created:result.created};},
     list:(id,limit=100,offset=0)=>services.subscribers.listIncident(id,limit,offset),

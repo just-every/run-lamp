@@ -462,7 +462,7 @@ export function createDeliveriesService(
       }
     },
     async dispatchEvent(eventId, origin, source) {
-      if (options.effectsPaused) return null;
+      if (options.effectsPaused || await repository.subscribersSilent()) return null;
       let firstFailure: unknown = null;
       for (const deliveryId of await repository.listQueuedDeliveryIdsForEvent(eventId)) {
         try { await this.dispatchDelivery(deliveryId, origin, source); }

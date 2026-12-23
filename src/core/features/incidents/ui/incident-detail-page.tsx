@@ -27,6 +27,7 @@ import { SuggestionSources, type AppliedSuggestion, type SuggestedFieldName } fr
 import type { CheckedSuggestion } from "../../ai/service";
 import { useIncidentVisit } from "./use-incident-visit";
 import { blankDraft, draftFromIncident, normalizeResolvedDraft } from "../draft";
+import { SubscriberSilenceNotice } from "../../subscriber-silence/ui/subscriber-silence-notice";
 import { IncidentHeader } from "./incident-header";
 import { PreparedDraft } from "./prepared-draft";
 import { IncidentTimeline } from "./incident-record";
@@ -414,6 +415,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
 
   return <div className="incident-page">
     <IncidentHeader incident={incident} />
+    <SubscriberSilenceNotice />
     {publishedUpdate && incident.updates.some(update => update.id === publishedUpdate.receipt.updateId) ? <PublishedIncidentPreview key={publishedUpdate.receipt.updateId} incident={incident} publication={publishedUpdate} publicOrigin={publicPageOrigin} pages={pages.data?.pages} /> : null}
     {incident.updates.length ? <UntoldTextCustomers incidentId={incident.id} updateIds={incident.updates.map(update => update.id)} /> : null}
     {incident.updates.length ? <button type="button" className="next-draft-toggle" aria-expanded={draftOpen} aria-controls={`draft-editor ${draftActionsId} draft-preview`} onClick={() => setDraftOpen(open => !open)}>Next update (draft)</button> : null}

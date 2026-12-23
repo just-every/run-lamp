@@ -495,6 +495,17 @@ not a second join. An import counts as joins on the day it ran.
 - `no_confirmation_record` joined and took effect without a dated
   confirmation, for example an import or a page whose mail relay holds consent.
 
+## Is Lamp silent?
+
+A company whose customers follow another status page can turn on **Send nothing
+to subscribers**. Read it with `lamp.subscribers.silence` before you post. While
+`silent` is true a notice you publish is on the page and reaches nobody.
+
+`lamp.subscribers.silence.set` with `{"silent": true}` or `{"silent": false}`
+asks the owner to change it. An owner or admin must sponsor the grant. Turning it
+off sends nothing that waited, and `never_sent` says how many messages that is. If
+subscribers still need that news, publish a new update afterwards.
+
 ## Drafts and publication
 
 A private draft opens in the owner console and sends no notifications. Use
@@ -780,6 +791,8 @@ includes them from then on, so changing that work then needs a person.
 - `lamp.maintenance.complete` — Complete maintenance in progress once the work has ended, tell customers and release its components. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.counts` — Read aggregate counts by channel and subscription state. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.changes` — Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Null is unknown, never zero. Scope `lamp:read`. Policy classes standard.
+- `lamp.subscribers.silence` — Read the switch “Send nothing to subscribers”: whether it is on, since when, and how many messages wait. Check it before you post on a page whose company uses another status page. Scope `lamp:read`. Policy classes standard.
+- `lamp.subscribers.silence.set` — Ask the owner to turn “Send nothing to subscribers” on or off. While it is on, no email, webhook, text, Slack, Teams or social message leaves for a subscriber, nobody can subscribe, and the public page says so. The owner’s own alerts go on. Turning it off sends nothing that waited: never_sent says how many messages will never go. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.preflight_sorry_inactive` — Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required. Scope `lamp:sorry-preflight`. Policy classes sensitive.
 - `lamp.subscribers.reconcile_sorry_inactive` — Read one original inactive Sorry batch by batch_id. Returns aggregate selections, reasons, evidence and reversal counts. Owner or admin sponsorship required. Scope `lamp:sorry-reconcile`. Policy classes sensitive.
 - `lamp.subscribers.review_sorry_inactive` — Review one private Sorry upload for inactive staging. Supply upload_id and a fresh UUID idempotency_key. Optional max_records reserves 1 to 5000 source subscribers (default 5000). Larger batches are refused in full. Returns batch_id, reviewed_fingerprint and aggregate counts. Requires Business imports enabled and owner or admin sponsorship. Scope `lamp:sorry-review`. Policy classes standard, sensitive.

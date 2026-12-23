@@ -502,6 +502,17 @@ not a second join. An import counts as joins on the day it ran.
 - \`no_confirmation_record\` joined and took effect without a dated
   confirmation, for example an import or a page whose mail relay holds consent.
 
+## Is Lamp silent?
+
+A company whose customers follow another status page can turn on **Send nothing
+to subscribers**. Read it with \`lamp.subscribers.silence\` before you post. While
+\`silent\` is true a notice you publish is on the page and reaches nobody.
+
+\`lamp.subscribers.silence.set\` with \`{"silent": true}\` or \`{"silent": false}\`
+asks the owner to change it. An owner or admin must sponsor the grant. Turning it
+off sends nothing that waited, and \`never_sent\` says how many messages that is. If
+subscribers still need that news, publish a new update afterwards.
+
 ## Drafts and publication
 
 A private draft opens in the owner console and sends no notifications. Use

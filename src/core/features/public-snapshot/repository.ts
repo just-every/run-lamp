@@ -3,6 +3,7 @@ import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from ".
 import { publicPeakImpactSql } from "./public-impact";
 import { publicWithdrawals } from "./withdrawals";
 import { createRelayReadinessRepository } from "../subscribers/relay-readiness.repository";
+import { subscribersSilent } from "../subscriber-silence/repository";
 import { loadArchiveSource, publicIncident, publicMaintenance, publicMaintenanceColumns, scopedRecord } from "./archive.repository";
 import { projectIncidentUpdateWording } from "../statuspage-import/imported-update.repository";
 import type { createStatusPageRepository } from "../page-settings/status-page.repository";
@@ -135,7 +136,8 @@ export function createSnapshotRepository(
 ): SnapshotRepository {
   const { mailFromAddress, relayGated, ...channels } = configuration;
   /** relayTakes: with MAIL_RECIPIENTS=subscribers, the relay takes this Business's subscribers (its domain is proved). */
-  function subscriptionChannels(settings: PublicSnapshotSource["settings"], relayTakes = false): PublicSubscriptionChannels {
+  function subscriptionChannels(settings: PublicSnapshotSource["settings"], relayTakes = false, silent = false): PublicSubscriptionChannels {
+    if (silent) return { ...noPublicSubscriptionChannels, paused: true };
     const from = Boolean(settings.mailFromAddress ?? mailFromAddress);
     const email = channels.email && from && (!relayGated || relayTakes), lampEmail = channels.lampEmail && from;
     // Webhook deliveries still require the subscriber to confirm in Lamp's own email.
@@ -283,7 +285,7 @@ export function createSnapshotRepository(
         D1Result<{ at: string | null }>,
       ]>;
       const [[componentRows, standingClaims, incidentClaims, maintenanceClaims, history, corrections, attachedComponents, updates, maintenanceRows, attachedMaintenanceComponents],
-        [reports, maintenanceNotices, importedMaintenanceUpdates, reliability, oldestRecord], website, incidentFollow, dependencies, importedPublicRecords, importedNamespaces, carriedSubscriberNamespaces, publicApiIds, metrics, relayTakes] = await Promise.all([
+        [reports, maintenanceNotices, importedMaintenanceUpdates, reliability, oldestRecord], website, incidentFollow, dependencies, importedPublicRecords, importedNamespaces, carriedSubscriberNamespaces, publicApiIds, metrics, relayTakes, silent] = await Promise.all([
         sourceRows,
         supplementalRows,
         createWebsiteRepository(binding).get(),
@@ -296,6 +298,7 @@ export function createSnapshotRepository(
         scope ? {} : loadPublicApiIds(binding, readPlans),
         loadMetrics(),
         relayGated ? createRelayReadinessRepository(binding).proved() : false,
+        subscribersSilent(binding),
       ]);
       // An old address keeps working for as long as its record is public, not only while it is in the recent window.
       const importedIds = JSON.stringify(importedPublicRecords.map(record => record.targetId));
@@ -306,7 +309,7 @@ export function createSnapshotRepository(
         bounded: true,
         protectedPage: scope?.path,
         websiteUrl: website?.url ?? null,
-        subscriptionChannels: subscriptionChannels(settings, relayTakes),
+        subscriptionChannels: subscriptionChannels(settings, relayTakes, silent),
         incidentIncludeReport: incidentFollow.includeReport,
         publicOrigin,
         publicApiIds, incidentImpacts: Object.fromEntries(incidentRowsWithImpact.flatMap(({ id, peakImpact }) => peakImpact === null ? [] : [[id, peakImpact]])),

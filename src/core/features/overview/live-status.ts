@@ -52,8 +52,8 @@ export function createLiveStatusService(repository: OverviewRepository, settings
   preview?: boolean;
   publicOrigin: () => Promise<string>;
   publishedAt: () => Promise<string | null>;
-  /** A page that has not launched offers no subscribe form; that is not a failure. */
-  prelaunch: () => Promise<boolean>;
+  /** A page that has not launched, or sends nothing to subscribers, offers no subscribe form; that is not a failure. */
+  subscribeWithheld: () => Promise<boolean>;
   sender: SenderCheckOptions;
   pageWorker?: Pick<Fetcher, 'fetch'>;
   fetcher?: typeof fetch;
@@ -77,7 +77,7 @@ export function createLiveStatusService(repository: OverviewRepository, settings
         if (!response.bodyUsed) await response.body?.cancel();
       } else {
         page = { through, ok: true, reason: null };
-        if (subscribeExpected && !await options.prelaunch()) {
+        if (subscribeExpected && !await options.subscribeWithheld()) {
           // Inspect the actual rendered form.
           const forms = (await response.text()).match(/<form\b[^>]*>[\s\S]*?<\/form>/gi) ?? [];
           const found = forms.some(form => /\baction=["']\/subscribe["']/i.test(form) && /\bmethod=["']post["']/i.test(form) && /<input\b[^>]*\bname=["']email["']/i.test(form) && /<button\b/i.test(form));
@@ -139,7 +139,7 @@ export function createLiveStatusService(repository: OverviewRepository, settings
       if (stale && publishedAt) { await runChecks(); stored = await storedPageChecks(origin); }
       await checkSenderIfDue();
       const page = stored ? { ...stored.page, checkedAt: stored.checkedAt } : null;
-      const subscribe = stored?.subscribe && subscribeExpected && !await options.prelaunch() ? { ...stored.subscribe, checkedAt: stored.checkedAt } : null;
+      const subscribe = stored?.subscribe && subscribeExpected && !await options.subscribeWithheld() ? { ...stored.subscribe, checkedAt: stored.checkedAt } : null;
       return { preview: options.preview === true, publicOrigin: origin, publishedAt, page, subscribe, sender: await sender(),
         senderVerificationManaged: !options.sender.local && options.sender.provider === 'rer' && options.sender.mail.configured };
     },

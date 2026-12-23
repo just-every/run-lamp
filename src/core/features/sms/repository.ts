@@ -2,6 +2,7 @@ import { beforePublicationPolicy, operatorEvent } from "../deliveries/agent-disp
 import { componentIdChunks } from "../deliveries/publication";
 import { finishIncidentSubscriptionStatements } from "../subscribers/incident-lifecycle.repository";
 import { createUlid } from "../../shared/ids";
+import { subscribersSilentSql } from "../subscriber-silence/repository";
 import { eventPreferenceSql, incidentThresholdSql, ordinarySubscriptionSql, incidentFollowRecipientSql, incidentFinalDeliverySql, incidentDispatchAllowedSql } from "../deliveries/subscriber-eligibility";
 import type { SubscriberPreferences } from "../subscribers/preferences";
 export interface SmsDelivery { id:string;subscriberId:string;destination:string;eventId:string;kind:"incident-update"|"maintenance-notice"|"incident-report";incidentUpdateId:string|null;outcome:string;providerMessageId:string|null;queuedAt:string;outcomeAt:string|null;subscriberState:string;reference:string|null;title:string|null;wording:string|null;body:string|null;noticeKind:string|null;maintenanceReference:string|null;reportSummary:string|null;reportTimeline:string|null;reportCause:string|null;reportRemediation:string|null }
@@ -126,7 +127,7 @@ export function createSmsRepository(db:D1Database) {
       const allowed=`(${publication} AND EXISTS(SELECT 1 FROM subscriber_directory s WHERE s.id=sms_deliveries.subscriber_id AND ${recipient}))`;
       const result=await db.batch([
         db.prepare(`UPDATE sms_deliveries SET outcome='suppressed',outcome_at=? WHERE id=? AND outcome='queued' AND NOT ${allowed}`).bind(now,id),
-        db.prepare(`UPDATE sms_deliveries SET outcome='sending',outcome_at=? WHERE id=? AND outcome='queued' AND ${allowed} RETURNING id`).bind(now,id),
+        db.prepare(`UPDATE sms_deliveries SET outcome='sending',outcome_at=? WHERE id=? AND outcome='queued' AND NOT ${subscribersSilentSql} AND ${allowed} RETURNING id`).bind(now,id),
       ]);
       return result[1].results.length===1;
     },

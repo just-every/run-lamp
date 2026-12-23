@@ -1,6 +1,6 @@
 import { noScriptSubscribeLink, subscribeHoneypot } from "./public-subscribe-markup";
 import { escapeHtml } from "../public-snapshot/format";
-import type { PublicSubscriptionChannels } from "./public-subscription-channels";
+import { updatesPaused, type PublicSubscriptionChannels } from "./public-subscription-channels";
 
 /** Each channel has its own native form, so choosing one never needs script. */
 /** Where this page cannot follow one incident on its own, it sends the reader to the page's own Subscribe, which
@@ -11,6 +11,7 @@ function pageSubscribe(channels: PublicSubscriptionChannels, pageName: string, r
 }
 
 export function incidentFollowMarkup(incident: { id: string; reference: string }, channels: PublicSubscriptionChannels, includeReport: boolean, pageName: string, resolved = false) {
+  if (channels.paused) return `<section id="incident-follow" class="subscribe incident-follow"><p>${updatesPaused}</p></section>`;
   const fields = (channel: string) => `<input type="hidden" name="incidentId" value="${escapeHtml(incident.id)}"><input type="hidden" name="channel" value="${channel}">`;
   const report=`<div class="subscribe-components"><input type="hidden" name="includeReport" value="0"><label><input type="checkbox" name="includeReport" value="1"${includeReport?' checked':''}> Include the post-incident report</label></div>`;
   const email = channels.lampEmail ? `<form method="post" action="/subscribe/incident" data-subscribe-check>${fields("email")}<label for="incident-follow-email">Email address</label><div class="subscribe-row"><input id="incident-follow-email" name="email" type="email" autocomplete="email" required><button type="submit">Get incident updates</button></div>${report}${subscribeHoneypot}</form>${noScriptSubscribeLink("incident-follow", "Get incident updates")}` : "";

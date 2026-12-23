@@ -4,6 +4,7 @@ import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { createSubscriberRepository } from "../subscribers/repository";
 import { SubscriberTokenCodec } from "../subscribers/tokens";
 import { defaultPreferences,type SubscriberPreferences } from "../subscribers/preferences";
+import { subscribersSilent } from "../subscriber-silence/repository";
 import { createSmsRepository } from "./repository";
 import { validateSmsPhone } from "./phone";
 import { assertSmsWithinTwoSegments, renderSmsMessage } from "./message";
@@ -132,7 +133,7 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
       }
     },
     async dispatchPending() {
-      if(!configured())return;
+      if(!configured()||await subscribersSilent(db))return;
       const now=Date.now();
       await repository.suppressStale(new Date(now-SMS_MAX_AGE_MS).toISOString(),new Date(now).toISOString());
       const pending=await repository.deliveries(undefined,100,true);
