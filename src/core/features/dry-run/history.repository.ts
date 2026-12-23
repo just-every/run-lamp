@@ -1,3 +1,4 @@
+import type { ComponentState } from "../../shared/domain";
 import type { IncidentClaimState } from "../../shared/incident-component-changes";
 import { ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 import { byOwner } from "./by-owner";
@@ -6,6 +7,7 @@ import { dryRunLimits, type DryRunInput, type OldEvent } from "./schema";
 /** Subscribers who chose the same things, counted. `follows` is null for the whole page. Without `since` and `until` they were there throughout. */
 export interface AudienceGroup { channel: string; count: number; since?: string; until?: string; follows: string[] | null; eventKinds: string; minimumImpact: string | null; webhookFormat: string }
 export interface CopiedTable { name: string; columns: string[]; rows: Array<Array<string | number | null>> }
+export interface PublishingRule { componentId: string; state: ComponentState }
 export interface LampCopy { schema: string[]; tables: CopiedTable[]; timezone: string }
 
 /** Settings and names the live rules read. Nothing here holds a subscriber, an operator or a secret. */
@@ -41,6 +43,10 @@ export function createDryRunHistoryRepository(db: D1Database) {
         .bind(dryRunLimits.groups + 1).all<Omit<AudienceGroup, "follows"> & { follows: string | null }>();
       if (results.length > dryRunLimits.groups) throw new Error("dry_run_subscribers_required");
       return results.map(row => ({ ...row, follows: row.follows === null ? null : row.follows.split(",").filter(Boolean) }));
+    },
+    /** The alert rules that tell people by themselves. A history of notices cannot show when they would have. */
+    async publishingRules(): Promise<PublishingRule[]> {
+      return (await db.prepare("SELECT component_id AS componentId, state FROM alert_rules WHERE mode = 'claim-and-publish' AND degradation_reason IS NULL").all<PublishingRule>()).results;
     },
     /** What an import kept of the old page's notices in this period. */
     async imported({ from, to }: DryRunInput["period"]): Promise<OldEvent[]> {

@@ -1,7 +1,7 @@
 import { lampServerExtensions } from "../../../ext/index.server";
 import { createServerExtensionMount } from "../../app/extensions/server";
 import { noticeStatements } from "../../app/notice-statements";
-import type { ComponentState, IncidentLifecycle } from "../../shared/domain";
+import { COMPONENT_STATE_SEVERITY, type ComponentState, type IncidentLifecycle } from "../../shared/domain";
 import type { IncidentClaimState } from "../../shared/incident-component-changes";
 import { createUlid } from "../../shared/ids";
 import { createChannelRepository } from "../channels/repository";
@@ -16,13 +16,13 @@ import { createSmsRepository } from "../sms/repository";
 import { createSocialRepository } from "../social/repository";
 import { planSubscriberCapacity, type SubscriberChannel } from "../subscribers/limits";
 import { byOwner } from "./by-owner";
-import type { AudienceGroup, LampCopy } from "./history.repository";
+import type { AudienceGroup, LampCopy, PublishingRule } from "./history.repository";
 import { lampChannels, type ChannelCount, type DryRunInput, type DryRunRow, type LampSide, type OldEvent, type OldSide, type OldUpdate } from "./schema";
 import { scratchDatabase } from "./scratch-database";
 import { createScratchRepository, openScratch, type ReplayedNotice } from "./scratch.repository";
 
 export interface ReplayInput {
-  copy: LampCopy; audience: AudienceGroup[]; events: OldEvent[]; period: DryRunInput["period"];
+  copy: LampCopy; rules: PublishingRule[]; audience: AudienceGroup[]; events: OldEvent[]; period: DryRunInput["period"];
   /** Channels this installation has no account or secret for. The live rules queue for them and nothing leaves. */
   disconnected: SubscriberChannel[];
 }
@@ -32,6 +32,8 @@ export interface ReplayedCase {
   /** The last window's start, and when the start last moved. `windowLost`: the history no longer says from when. */
   startsAt?: string; movedAt?: string; windowLost: boolean;
   wiped: Array<{ component: string; state: ComponentState; title: string }>;
+  /** Components in at least the trouble that an alert rule here publishes by itself. */
+  watched: string[];
   /** When the old page closed an incident without a word. Lamp has no way to. */
   closedAt?: string;
   /** When the updates went out that the live rules keep quiet: those dated back, and every one of an incident whose first was. */
@@ -83,7 +85,7 @@ function refusal(cause: unknown) {
 
 /** Publish the old page's notices through Lamp's own services, against a copy
  * that holds no address, secret or way out. Nothing here receives a live binding. */
-export async function replay(storage: DurableObjectStorage, { copy, audience, events, period, disconnected }: ReplayInput): Promise<Replay> {
+export async function replay(storage: DurableObjectStorage, { copy, rules, audience, events, period, disconnected }: ReplayInput): Promise<Replay> {
   openScratch(storage, copy);
   const db = scratchDatabase(storage), scratch = createScratchRepository(db);
   const timeline = events.flatMap(event => event.updates.map(update => ({ event, update }))).sort((a, b) => a.update.at.localeCompare(b.update.at));
@@ -265,6 +267,17 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     const other = events.find(event => event !== attempt.event && (event.kind === "maintenance") === (kept === "Under maintenance") && attempts.get(event)!.keys.has(component.id) && goingOn(event, at));
     return other ? [{ component: component.name, state: kept, title: other.title }] : [];
   }));
+  const severity = (state: ComponentState) => COMPONENT_STATE_SEVERITY.indexOf(state);
+  /** A rule waits while its component is in announced maintenance, so trouble that began and ended inside the work never sets it off. */
+  const held = (component: string, updates: OldUpdate[]) => [...attempts.values()].some(({ event, keys, shown }) => {
+    const started = shown.find(({ notice }) => notice.status === "Started")?.notice.at, over = shown.find(({ notice }) => notice.status === "Completed")?.notice.at;
+    return event.kind === "maintenance" && keys.has(component) && started !== undefined && updates.every(({ at }) => at >= started && (!over || at <= over));
+  });
+  const watched = (event: OldEvent) => event.kind === "maintenance" ? [] : [...new Set([...event.components, ...event.updates.flatMap(({ components }) => components ?? [])].flatMap(({ name, state }) => {
+    const component = find(name);
+    return component && state && rules.some(rule => rule.componentId === component.id && severity(state) <= severity(rule.state))
+      && !(event.updates.some(({ status }) => status === "Resolved") && held(component.id, event.updates.filter(({ status }) => status !== "Report"))) ? [component.name] : [];
+  }))];
   const cases = inPeriod.map((attempt): ReplayedCase => {
     const { event, refused } = attempt, updates = event.updates.toSorted((a, b) => a.at.localeCompare(b.at));
     // A reminder names the start, so only a new start makes the next one a different reminder. A new end alone does not.
@@ -287,7 +300,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       datedBack: updates.filter(update => update.status !== "Report" && (isDatedBack(update) || isDatedBack(updates[0]))).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
-      wiped: wiped(attempt), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost,
+      wiped: wiped(attempt), watched: watched(event), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost,
       tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
