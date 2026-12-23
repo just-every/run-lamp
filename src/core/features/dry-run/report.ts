@@ -1,6 +1,6 @@
 import { lengthText, publicTime } from "../public-snapshot/format";
 import type { Replay, ReplayedCase } from "./replay";
-import type { Better, ChannelCount, DryRunAnswer, DryRunCase, DryRunInput, DryRunRow } from "./schema";
+import type { Better, ChannelCount, DryRunAnswer, DryRunCase, DryRunInput, DryRunRow, Verdict } from "./schema";
 
 const minute = 60_000;
 const channelNames: Record<string, string> = { email: "email", sms: "SMS", webhook: "webhook", slack: "Slack", teams: "Teams" };
@@ -27,8 +27,8 @@ const told = (item: DryRunCase, side: "old" | "lamp") => widest(item.rows, side 
 /** How many of the people the old page told about this event Lamp would have told about it too. */
 const kept = (item: DryRunCase) => total(told(item, "old").map(({ channel, count }) => ({ channel, count: Math.min(count, told(item, "lamp").find(row => row.channel === channel)?.count ?? 0) })));
 
-function judge(item: ReplayedCase, number: number, disconnected: string[]): DryRunCase {
-  const worse: string[] = [], improved: string[] = [];
+function judge(item: ReplayedCase, position: number, disconnected: string[]): DryRunCase {
+  const worse: string[] = [], unsure: string[] = [], improved: string[] = [];
   const unknown = item.components.filter(component => !component.known).map(component => component.name);
   if (item.refused) worse.push(`Lamp would have refused ${item.visible ? "part of " : ""}this: ${item.refused}`);
   if (unknown.length) worse.push(`Lamp has no component named ${named(unknown)}.`);
@@ -64,9 +64,12 @@ function judge(item: ReplayedCase, number: number, disconnected: string[]): DryR
   if (finished?.lamp && finished.old && minutesBetween(finished.lamp.at, finished.old.at) > 1) {
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend the work in Lamp if it overruns.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
-  const better: Better = worse.length ? "old" : improved.length ? "new" : "same";
-  const { startsAt: _startsAt, datedBack: _datedBack, ...kept } = item;
-  return { ...kept, number, better, notes: [...worse, ...improved] };
+  for (const { status, characters, limit } of item.tooLong) {
+    unsure.push(`${status}: the message had ${number(characters)} characters and Lamp takes ${number(limit)}. A person would have had to shorten it first. Nobody can tell how late that makes it or what would be left out.`);
+  }
+  const better: Verdict = worse.length ? "old" : unsure.length ? "unknown" : improved.length ? "new" : "same";
+  const { startsAt: _startsAt, datedBack: _datedBack, tooLong: _tooLong, ...kept } = item;
+  return { ...kept, number: position, better, notes: [...worse, ...unsure, ...improved] };
 }
 
 function sideText(item: DryRunCase, side: "old" | "lamp", timezone: string) {
@@ -88,19 +91,20 @@ function measure(label: string, old: number, lamp: number, prefer: "higher" | "l
 export function compare(replayed: Replay, options: { period: DryRunInput["period"]; ranAt: string; timezone: string; page: string; imported: boolean; smsCountries?: string }): { answer: DryRunAnswer; cases: DryRunCase[] } {
   const cases = replayed.cases.map((item, index) => judge(item, index + 1, replayed.disconnected.map(({ channel }) => channel)));
   const unconnected = replayed.disconnected.map(({ channel, count }) => `Lamp has no working ${channelNames[channel]} connection here, so ${plural(count, "subscriber")} would hear nothing on it. `).join("");
-  const won = (side: Better) => cases.filter(item => item.better === side);
+  const won = <Side extends Verdict>(side: Side) => cases.filter((item): item is DryRunCase & { better: Side } => item.better === side);
+  const untold = won("unknown");
   const sum = (value: (item: DryRunCase) => number) => cases.reduce((amount, item) => amount + value(item), 0);
   const notices = (item: DryRunCase, side: "old" | "lamp") => side === "lamp" && !item.visible ? 0 : item.rows.filter(row => row[side]).length;
   const shown = cases.filter(item => item.visible).length, planned = cases.filter(item => item.kind === "maintenance");
   const reminded = (side: "old" | "lamp") => planned.filter(item => item.rows.some(row => row[side]?.status === "Reminder")).length;
-  const ordered = [...won("old").toSorted((a, b) => Number(b.refused !== null) - Number(a.refused !== null) || missed(b) - missed(a)), ...won("new"), ...won("same")];
+  const ordered: Array<DryRunCase & { better: Better }> = [...won("old").toSorted((a, b) => Number(b.refused !== null) - Number(a.refused !== null) || missed(b) - missed(a)), ...won("new"), ...won("same")];
   // The worst cases come first, and a few of the others keep the list from hiding what went well.
-  const losses = won("old").length, picked = [...ordered.slice(0, Math.min(losses, Math.max(9, 12 - (cases.length - losses)))), ...ordered.slice(losses)].slice(0, 12);
+  const losses = won("old").length, picked = [...ordered.slice(0, Math.min(losses, Math.max(9, 12 - (ordered.length - losses)))), ...ordered.slice(losses)].slice(0, 12);
   const oldTold = sum(item => total(told(item, "old")));
   return { cases, answer: {
     basis: "replay", period: options.period, ran_at: options.ranAt, cases: cases.length,
     headline: cases.length
-      ? `${unconnected}${replayed.unshown ? `${plural(replayed.unshown, "subscriber")} would hear nothing at all, because Lamp has or shows none of the components they chose. ` : ""}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.`
+      ? `${unconnected}${replayed.unshown ? `${plural(replayed.unshown, "subscriber")} would hear nothing at all, because Lamp has or shows none of the components they chose. ` : ""}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.${untold.length ? ` Nobody can tell for ${number(untold.length)}: ${named(untold.map(({ title }) => `“${title}”`))}.` : ""}`
       : "The old page published nothing in this period, so there is nothing to compare.",
     measures: cases.length ? [
       measure("Events shown on the page", cases.length, shown, "higher"),

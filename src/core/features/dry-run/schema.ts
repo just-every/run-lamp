@@ -25,6 +25,7 @@ const update = z.strictObject({
   starts_at: instant.optional().describe("Rescheduled only: the new start."),
   ends_at: instant.optional().describe("Rescheduled only: the new end."),
   shown_at: instant.optional().describe("Incidents only: the earlier time the old page put on this update, when it was dated back."),
+  characters: z.number().int().min(0).max(100_000).optional().describe("How long the message was, never its words. Lamp refuses longer ones than its fields hold."),
   notified: z.boolean().default(true).describe("False when the old page published it without telling subscribers."),
   reached: reached.optional().describe("How many people the old page told, by channel, if you know. Without it Lamp estimates it from the subscriber groups."),
 });
@@ -71,8 +72,11 @@ export type DryRunInput = z.output<typeof dryRunInput>;
 export type OldEvent = z.output<typeof event>;
 export type OldUpdate = z.output<typeof update>;
 export type Better = z.infer<typeof better>;
+export type Verdict = z.infer<typeof verdict>;
 
 const better = z.enum(["old", "new", "same"]);
+/** Lamp's own cases can also end with nobody able to tell. The shared answer has no such word, so its headline names them. */
+const verdict = z.enum([...better.options, "unknown"]);
 const measure = z.strictObject({ label: z.string(), old: z.string(), new: z.string(), better: better.nullable() });
 const example = z.strictObject({
   at: z.string(), title: z.string(), old: z.string(), new: z.string(), better, note: z.string().optional(), url: z.string().optional(),
@@ -106,7 +110,7 @@ export const dryRunCase = z.strictObject({
   components: z.array(z.strictObject({ name: z.string(), known: z.boolean() })),
   visible: z.boolean(), refused: z.string().nullable(),
   rows: z.array(z.strictObject({ old: oldSide.nullable(), lamp: lampSide.nullable(), missed: z.array(count), extra: z.array(count) })),
-  better, notes: z.array(z.string()),
+  better: verdict, notes: z.array(z.string()),
 });
 export type DryRunCase = z.infer<typeof dryRunCase>;
 export type DryRunRow = DryRunCase["rows"][number];
