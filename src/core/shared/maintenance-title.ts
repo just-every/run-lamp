@@ -33,6 +33,8 @@ export function staleTitleTimes(title: string, window: { startsAt: string; endsA
   }
   for (const match of title.matchAll(DATE)) {
     const [, , isoMonth, isoDay, dayBefore, monthAfter, monthBefore, dayAfter] = match;
+    // "Step 2 may slow logins" is no date.
+    if (monthAfter === "may" || monthBefore === "may") continue;
     const name = (monthAfter ?? monthBefore)?.slice(0, 3).toLowerCase();
     const month = name ? MONTHS.findIndex(entry => entry.startsWith(name)) + 1 : Number(isoMonth);
     check(match, edges.some(edge => edge.day === `${month}-${Number(isoDay ?? dayBefore ?? dayAfter)}`));
