@@ -98,8 +98,9 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
     if (serving) trustChange = unpaired(version) === unpaired(serving) ? undefined : unpaired(version) ? "removed" : "applied";
     const door = version.bindings.find(row => row.name === importDoor);
     const held = door?.text;
+    // A Worker without the setting follows its Business link, so an update that asks for "off" needs the standard deploy.
     if ((door && (door.type !== "plain_text" || (held !== "on" && held !== "off")))
-      || (config.importDoor !== undefined && config.importDoor !== (held ?? "off"))
+      || (config.importDoor !== undefined && config.importDoor !== (putBack ? held ?? "off" : held))
       || (serving && held !== versionText(serving, importDoor))) throw wrongPairing(version, [importDoor]);
     return held;
   };

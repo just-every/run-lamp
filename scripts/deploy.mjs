@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { deploymentConfig, firstRunReviewQuery, mailEnvironmentNames, parseArgs, resourceNames, writeGeneratedWrangler } from "./ops-config.mjs";
 import { checkInheritedInputs, ignoredOidcSecretNotice, keptSecrets, replacedSecrets, withDeploymentSecrets } from "./deployment-secrets.mjs";
-import { withPageCheckBinding, withPublicWorkerConfig } from "./native-public-worker.mjs";
+import { withImportDoor, withPageCheckBinding, withPublicWorkerConfig } from "./native-public-worker.mjs";
 import { readOperations } from "./operations.mjs";
 import { dryRunInputFailure, realDeployInputFailure, realDeployNotice } from "./deploy-preflight.mjs";
 import { buildGeneratedWorker, run } from "./deploy-build.mjs";
@@ -19,7 +19,7 @@ import { readFirstRunState } from './installer/first-run-publication.mjs';
 import { claimDeploymentOwner } from './installer/deploy-owner.mjs';
 import { awaitPageHostSnapshot } from './page-host-readiness.mjs';
 import { inZonePageRoute } from './page-host-zone.mjs';
-import { importDoor, pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
+import { pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { ownerPairingVars } from './owner-claim-config.mjs';
 import { deriveWorkersDevHosts, derivedHostsNotice, requiredHostInputs, withDryRunHosts } from './workers-dev-hosts.mjs';
 import { readArchive } from './archive-validation.mjs';
@@ -130,8 +130,8 @@ async function main() {
     const ignored = ignoredOidcSecretNotice(config, kept);
     if (ignored) console.log(ignored);
     await withDeploymentSecrets(config, kept, file => ownership.upload(false, identity, door => {
-      const doorOverride = door === config.importDoor ? [] : ['--var', `${importDoor}:${door}`];
-      run("pnpm", ["exec", "wrangler", "deploy", "--config", builtConfig, "--secrets-file", file, ...doorOverride, ...identityVars(identity)], wranglerOptions);
+      const deploy = path => run("pnpm", ["exec", "wrangler", "deploy", "--config", path, "--secrets-file", file, ...identityVars(identity)], wranglerOptions);
+      return door === config.importDoor ? deploy(builtConfig) : withImportDoor(builtConfig, door, deploy);
     }, { requestedDoor: config.importDoor, preserveDoor }));
   }
   // A new workers.dev Worker can answer 404 for a few seconds after its first upload.

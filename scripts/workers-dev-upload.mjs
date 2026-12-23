@@ -6,15 +6,20 @@ import { importDoor } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-
 import { run } from './deploy-build.mjs';
 import { identityVars } from './deployment-identity.mjs';
 import { withDeploymentSecrets } from './deployment-secrets.mjs';
-import { withWorkerConfig } from './native-public-worker.mjs';
+import { withImportDoor, withWorkerConfig } from './native-public-worker.mjs';
 
 // Wrangler turns secrets.required into strict inherit directives only for
 // names not bound by another input. Never supply a secret file on a code update.
-export async function uploadWorkersDev({ path, worker, prior, replace, config, door, identity, options }) {
+export async function uploadWorkersDev({ path, door, ...upload }) {
+  return door === upload.config.importDoor ? uploadBuilt({ path, ...upload })
+    : withImportDoor(path, door, file => uploadBuilt({ path: file, ...upload }));
+}
+
+async function uploadBuilt({ path, worker, prior, replace, config, identity, options }) {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-upload-'));
   const output = join(directory, 'result.jsonl');
   try {
-    const vars = [...identityVars(identity), ...(door === config.importDoor ? [] : ['--var', `${importDoor}:${door}`])];
+    const vars = identityVars(identity);
     const deploy = (file, secrets) => run('pnpm', ['exec', 'wrangler', 'deploy', '--config', file,
       ...(secrets ? ['--secrets-file', secrets] : []), ...vars],
       { env: { ...process.env, ...options.env, WRANGLER_OUTPUT_FILE_PATH: output } });

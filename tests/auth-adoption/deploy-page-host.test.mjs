@@ -10,7 +10,7 @@ import { unstable_readConfig } from 'wrangler';
 import { accentColor, deploymentConfig, renderWranglerToml, resourceNames } from '../../scripts/ops-config.mjs';
 import { readOperations } from '../../scripts/operations.mjs';
 import { dryRunInputFailure, realDeployInputFailure } from '../../scripts/deploy-preflight.mjs';
-import { withPageCheckBinding, withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
+import { withImportDoor, withPageCheckBinding, withPublicWorkerConfig } from '../../scripts/native-public-worker.mjs';
 import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
@@ -722,6 +722,17 @@ test('Native deploy retry and removal adopt a marked Worker after the provider q
         const reopened = { source: 'synthetic-owner-input', fingerprint: hex() };
         await ownership.upload(false, reopened, async door => publish(reopened, door), { requestedDoor: 'on' });
         assert.equal(installedDoor(), 'on');
+        const bare = { source: 'synthetic-without-setting', fingerprint: hex() };
+        await ownership.upload(false, bare, async () => publish(bare), { requestedDoor: 'on' });
+        const update = { source: 'synthetic-saved-input', fingerprint: hex() };
+        await ownership.upload(false, update, async door => publish(update, door), { requestedDoor: 'on', preserveDoor: true });
+        assert.equal(installedDoor(), undefined, 'a Worker without the setting stays without it: its Business link decides');
+        const built = join(fixture.directory, 'built.json');
+        await writeFile(built, JSON.stringify({ name: names.worker, vars: { LAMP_APP_HOST: 'app.example.test', RER_IMPORT_DOOR: 'on' } }));
+        for (const door of [undefined, 'off']) {
+          const { vars } = await withImportDoor(built, door, async path => JSON.parse(await readFile(path, 'utf8')));
+          assert.deepEqual(vars, { LAMP_APP_HOST: 'app.example.test', ...(door && { RER_IMPORT_DOOR: door }) });
+        }
       }
       const result = await fixture.run();
       assert.equal(result.code, 0, result.output);

@@ -103,7 +103,8 @@ export function deploymentOwnership(config, env = process.env) {
           if (preserveDoor && live) {
             const held = live.settings.bindings.find(({ name }) => name === importDoor);
             if (held) door = held.type === 'plain_text' && held.text === 'on' ? 'on' : 'off';
-            else if (door === 'on') door = 'off';
+            // A Worker without the setting stays without it: its Business link and its owner decide.
+            else if (door === 'on') door = undefined;
           }
           if (prior === undefined) return action(door);
           return verifiedUpload({ api, worker, state, live, prior, action: () => action(door), receipt });

@@ -1,5 +1,6 @@
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { importDoor } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 
 // Both native workers.dev endpoints run the same verified host dispatcher. The
 // page Worker shares storage and the app Worker's snapshot object, never its
@@ -26,6 +27,14 @@ export async function withPageCheckBinding(builtPath, names, action) {
     ...config,
     services: [...(config.services ?? []), { binding: 'PUBLIC_PAGE_WORKER', service: names.publicWorker }],
   }), action);
+}
+
+/** The same Worker with this RER_IMPORT_DOOR, or without one when `door` is undefined. */
+export async function withImportDoor(builtPath, door, action) {
+  return withWorkerConfig(builtPath, 'wrangler.door.json', config => {
+    const { [importDoor]: _, ...vars } = config.vars ?? {};
+    return { ...config, vars: door === undefined ? vars : { ...vars, [importDoor]: door } };
+  }, action);
 }
 
 export async function withWorkerConfig(builtPath, filename, configure, action) {
