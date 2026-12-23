@@ -59,7 +59,9 @@ export const subscriberGroup = z.strictObject({
   channel: channel.describe("email, sms, webhook, slack, teams, or the old page's own name for another channel."),
   count: people.min(1),
   components: z.array(name).min(1).max(100).optional().describe("Only these components. Left out, the group follows everything."),
-});
+  since: instant.optional().describe("When they subscribed, if that was within the period. Left out, they were there all along."),
+  until: instant.optional().describe("When they left, if that was within the period."),
+}).refine(({ since, until }) => !since || !until || since < until, "A group leaves after it subscribes.");
 
 export const dryRunInput = z.strictObject({
   period: z.strictObject({ from: instant, to: instant })

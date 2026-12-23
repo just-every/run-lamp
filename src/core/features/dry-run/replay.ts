@@ -114,12 +114,12 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const { refused: overLimit } = planSubscriberCapacity({ total: 0, email: 0, webhook: 0, slack: 0, teams: 0, sms: 0 }, wanted);
   const placed = new Map<AudienceGroup, number>();
   for (const row of wanted) if (!overLimit.has(row)) placed.set(row.group, (placed.get(row.group) ?? 0) + 1);
-  const moved = new Map<string, AudienceGroup>();
-  for (const group of placed.keys()) {
-    const id = createUlid();
-    moved.set(id, group);
-    await scratch.addSubscriber(id, group, [...new Set((group.follows ?? []).flatMap(name => find(name)?.id ?? []))], before);
-  }
+  const moved = new Map([...placed.keys()].map(group => [createUlid(), group]));
+  const comings = [...moved].flatMap(([id, group]) => [
+    { at: group.since ?? before, change: () => scratch.addSubscriber(id, group, [...new Set((group.follows ?? []).flatMap(name => find(name)?.id ?? []))], group.since ?? before) },
+    ...(group.until ? [{ at: group.until, change: () => scratch.removeSubscriber(id, group.until!) }] : []),
+  ]).sort((a, b) => a.at.localeCompare(b.at));
+  const present = ({ since, until }: AudienceGroup, at: string) => (!since || since <= at) && (!until || until > at);
   const follows = new Map(audience.map(group => [group, group.follows && new Set(group.follows.map(key))]));
 
   const attempts = new Map(events.map((event): [OldEvent, Attempt] => {
@@ -142,12 +142,15 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   };
   let lastTimer = before;
   const runTimers = async (until: string) => {
+    const comeAndGo = async (upTo: string) => { while (comings.length && comings[0].at <= upTo) await comings.shift()!.change(); };
     for (let at = await scratch.nextTimer(lastTimer, until); at; at = await scratch.nextTimer(lastTimer, until)) {
+      await comeAndGo(at);
       moveTo(at);
       await maintenance.runDue(at);
       lastTimer = at;
       await collect();
     }
+    await comeAndGo(until);
     lastTimer = until;
   };
 
@@ -221,7 +224,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   /** The old page tells the followers of the components named up to this update. A component that joins later brings its followers from then on. */
   const oldTold = ({ event }: Attempt, update: OldUpdate): Told => {
     const named = new Set([...event.components, ...event.updates.filter(({ at }) => at <= update.at).flatMap(row => row.components ?? [])].map(({ name }) => key(name)));
-    return new Map(audience.filter(group => { const chosen = follows.get(group); return !chosen || [...chosen].some(name => named.has(name)); }).map(group => [group, group.count]));
+    return new Map(audience.filter(group => { const chosen = follows.get(group); return present(group, update.at) && (!chosen || [...chosen].some(name => named.has(name))); }).map(group => [group, group.count]));
   };
   const oldSide = (attempt: Attempt, update: OldUpdate): OldSide => ({
     at: update.at, status: update.status, notified: update.notified, estimated: update.notified && !update.reached,
@@ -268,12 +271,13 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       rows: rows.sort((a, b) => (a.old ?? a.lamp)!.at.localeCompare((b.old ?? b.lamp)!.at)),
     };
   }).sort((a, b) => a.at.localeCompare(b.at));
-  const connected = [...placed].filter(([group]) => !silent(group.channel)), sum = (rows: Array<[AudienceGroup, number]>) => rows.reduce((total, [, count]) => total + count, 0);
+  // Who each page could reach is who is still there when the period ends.
+  const staying = [...placed].filter(([group]) => present(group, period.to)), connected = staying.filter(([group]) => !silent(group.channel)), sum =(rows: Array<[AudienceGroup, number]>) => rows.reduce((total, [, count]) => total + count, 0);
   const unshown = sum(connected.filter(([{ follows }]) => follows && !follows.some(name => find(name)?.internal === false)));
   return {
     unshown,
     cases, outside: events.length - cases.length, estimated: cases.some(item => item.rows.some(({ old }) => old?.estimated)),
-    oldAudience: audience.reduce((total, group) => total + group.count, 0), lampAudience: sum(connected) - unshown,
-    disconnected: perChannel([...placed].filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),
+    oldAudience: audience.filter(group => present(group, period.to)).reduce((total, group) => total + group.count, 0), lampAudience: sum(connected) - unshown,
+    disconnected: perChannel(staying.filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),
   };
 }

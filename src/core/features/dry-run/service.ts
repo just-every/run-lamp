@@ -17,9 +17,9 @@ export interface DryRunService {
 }
 
 function suppliedAudience(groups: NonNullable<DryRunInput["subscribers"]>): AudienceGroup[] {
-  return groups.map(({ channel, count, components }) => {
+  return groups.map(({ channel, count, components, since, until }) => {
     const { eventKinds, minimumImpact } = defaultPreferences(channel);
-    return { channel, count, follows: components ?? null, eventKinds: JSON.stringify(eventKinds), minimumImpact, webhookFormat: "lamp" };
+    return { channel, count, since, until, follows: components ?? null, eventKinds: JSON.stringify(eventKinds), minimumImpact, webhookFormat: "lamp" };
   });
 }
 

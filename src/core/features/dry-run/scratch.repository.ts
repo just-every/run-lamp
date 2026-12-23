@@ -44,6 +44,9 @@ export function createScratchRepository(db: D1Database) {
         ...(group.channel === "sms" ? [db.prepare("INSERT INTO sms_subscriptions (subscriber_id) VALUES (?)").bind(id)] : []),
       ]);
     },
+    async removeSubscriber(id: string, at: string) {
+      await db.prepare("UPDATE subscribers SET state = 'deactivated', deactivation_reason = 'left', deactivated_at = ?, updated_at = ? WHERE id = ?").bind(at, at, id).run();
+    },
     /** When the scheduled trigger next has maintenance work: the day-before reminder, the start or the end. */
     async nextTimer(after: string, until: string) {
       const { results } = await db.prepare("SELECT state, starts_at AS startsAt, ends_at AS endsAt FROM maintenance WHERE state IN ('Scheduled','In progress')")
