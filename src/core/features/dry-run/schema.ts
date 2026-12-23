@@ -37,6 +37,8 @@ const event = z.strictObject({
     .describe("Component names, or Lamp component IDs. An incident also gives each one's first state."),
   starts_at: instant.optional().describe("Maintenance only: the planned start."),
   ends_at: instant.optional().describe("Maintenance only: the planned end."),
+  auto_start: z.boolean().optional().describe("Maintenance only: whether it started by itself at the planned time. Left out, Lamp's own default counts."),
+  auto_complete: z.boolean().optional().describe("Maintenance only: whether it completed by itself at the planned end. Left out, Lamp's own default counts."),
   updates: z.array(update).min(1).max(100),
 }).superRefine((row, context) => {
   const incident = row.kind === "incident";

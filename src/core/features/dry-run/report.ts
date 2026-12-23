@@ -56,8 +56,8 @@ function judge(item: ReplayedCase, position: number, disconnected: string[]): Dr
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
   if (item.rows.some(row => !row.old && row.lamp?.status === "Reminder")) improved.push("Lamp would have sent a reminder the day before.");
   const started = item.rows.find(row => (row.lamp ?? row.old)!.status === "Started"), finished = item.rows.find(row => (row.lamp ?? row.old)!.status === "Completed");
-  if (started?.lamp && item.startsAt) {
-    const late = started.old && minutesBetween(item.startsAt, started.old.at);
+  if (started?.lamp) {
+    const late = started.old && minutesBetween(started.lamp.at, started.old.at);
     if (late === null) improved.push("Lamp would have announced the start. The old page did not.");
     else if (late > 1) improved.push(`Lamp would have announced the start at the planned time. The old page did ${lengthText(late)} later.`);
     else if (late < -1) worse.push(`Lamp would have announced the start at the planned time, ${lengthText(-late)} after the old page.`);

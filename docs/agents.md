@@ -94,6 +94,9 @@ What a history often holds, and how to give it:
 - **A long message.** Give its length as `characters`, never the text. Lamp
   refuses what its fields cannot hold, and nobody can tell what a person would
   have cut.
+- **Maintenance that a person started or completed.** Give `auto_start` or
+  `auto_complete` as false. Lamp has the same two switches for each window.
+  Left out, Lamp's default starts and completes the work at the planned times.
 
 Tell the owner the `headline`, the cases where the old page did better, the
 ones where nobody can tell and everything in `not_compared`. The headline
