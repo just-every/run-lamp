@@ -1,22 +1,25 @@
-# Lamp 1.11.113
+# Lamp 1.11.114
 
-Lamp no longer emails you that customers may be seeing a problem because two people opened a page. A minute now counts as a traffic spike only when it is above your multiple of the usual level and also has at least 30 requests.
+Your agent can now show you what Lamp would have done with your old status page's history before you switch, and Lamp tells your customers about changes it used to miss.
 
-- **If you get these emails today.** On a quiet page the usual level can be well under one request a minute, so two requests were enough. They now send nothing. A real flood still emails once, on a quiet page or a busy one, and on a quiet page a rise that keeps climbing emails when it reaches 30 requests in a minute.
-- **Where to change the number.** Settings → Notifications → Traffic alerts → **Fewest requests in a minute**, from 1 to 100000. Your saved multiple is kept.
-- **The recovery check uses the same minimum.** A few requests no longer hold back a resolution, including a scheduled one.
-- **The email says what was counted.** It gives the minute, the number of requests and the usual level, and claims no cause: Lamp counts requests, not people.
-
-A minute under the minimum is not a spike, however far above usual it is. If a smaller number would be a real problem for your page, lower it. If you raise it, the recovery check also reads anything under it as no spike.
+- **See it before you switch.** Open Settings, Move in, and read each past event beside what the old page did: what it showed, when, and how many people it told. Nothing is published and nobody is told.
+- **Your agent can bring in a saved copy of a Sorry page.** That includes the people who follow it by email, with their choices. A copy loaded after the public import keeps the steps of your past updates. Text, Slack and Teams followers have to subscribe again.
+- **Text message customers.** Your agent cannot send paid texts. Lamp now says how many text customers a notice left out, and one button texts them.
+- **Planned work.** People are reminded again when work moves after its reminder, and about work you brought from your old page. Everyone who follows moved work hears about it, not only those told earlier. Each text starts with what happened to the work.
+- **Incidents.** A backdated entry no longer silences later updates. When you resolve an alert rule's incident, the rule leaves it alone.
+- **Fewer wrong notices.** An alert rule waits while its component is in announced maintenance. An update you send to nobody no longer reaches webhooks. A text that has waited an hour is not sent.
+- **New email to your team.** If an alert rule changes your page without telling customers, Lamp emails your operators once per incident and component.
 
 ### Updating an existing installation
 
-There is nothing to set up: no migration, backfill or new grant. Keep rer 0.2.251, bindings, stores, migration ledgers and the lockfile.
+Apply migration 0110 with the application migrations. There is no backfill, setting or new grant. Keep rer 0.2.251, bindings, stores, migration ledgers and the lockfile.
 
-The update itself sends no email. A page that one of the old alerts left marked as spiking clears after one quiet minute, one with no more than your multiple of the usual requests. A larger rise that starts before that minute counts as the same spike and is not emailed, as before.
+If Twilio is connected, or once it is, the next scheduled run marks texts that have waited more than an hour as not sent, with the reason in the delivery log. Planned work imported earlier gets its day-before reminder from now on, so expect subscribers to hear about it. If an alert rule only claims a component's state, tell the operators that Lamp now emails them once per incident and component.
+
+An agent can load a saved Sorry copy where a connected Business has turned on the import door; docs/moving-in.md gives the command. Only an owner or admin can still review a private preference batch in Lamp.
+
+If the company is moving from another status page, run the dry run described in docs/agents.md and give the owner its page, /app/dry-run.
 
 ### Putting back
 
-Restore signed v1.11.112 on the same installation and stores. Only the code changes, and no stored data changes shape. Reload any Settings page that was left open.
-
-v1.11.112 ignores the minimum, so a few requests to a quiet page email operators and hold a recovery back again. Your saved minimum stays stored until someone saves the traffic multiple in v1.11.112. After that, updating again starts from 30.
+Restore signed v1.11.113 on the same installation and stores, and leave migration 0110 applied. The earlier code checks for a reminder before it writes one, so it runs on the new index. Do not recreate the old index: a window with two reminders would refuse it.
