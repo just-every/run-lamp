@@ -82,6 +82,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   for (const { component, state, title } of item.wiped) {
     improved.push(`The old page showed ${component} as Operational while “${title}” was still open. Lamp would have kept it at ${state}.`);
   }
+  if (item.watched.length) unsure.push(`An alert rule here publishes trouble on ${named(item.watched)} by itself. This history holds no monitoring record, so nobody can tell whether Lamp would have told people sooner, or twice.`);
   for (const { status, characters, limit } of item.tooLong) {
     unsure.push(`${status}: the message had ${number(characters)} characters and Lamp takes ${number(limit)}. A person would have had to shorten it first. Nobody can tell how late that makes it or what would be left out.`);
   }
@@ -139,7 +140,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
       better: item.better, ...(item.notes.length ? { note: fitted(item.notes.join(" "), longest.side) } : {}), url: `${options.page}#case-${item.number}`,
     })),
     not_compared: [
-      "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted.",
+      "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted or published, during maintenance included.",
       `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times." : ""}`,
       `Arrival is not tested. Counts are the people Lamp would have sent to on the channels connected here today, with every subscriber moved and SMS agreed.${options.smsCountries ? ` Lamp here texts numbers in ${options.smsCountries} only, and a move leaves other numbers behind.` : ""}`,
       "The wording of notices, and people who read the page or its feeds without subscribing, are not compared.",

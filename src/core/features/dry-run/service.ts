@@ -31,11 +31,11 @@ export function createDryRunService(bindings: Pick<AppBindings, "DB" | "MOVE_IN_
     async run({ period, events, subscribers }) {
       const worker = bindings.MOVE_IN_WORKER;
       if (!worker) throw new Error("dry_run_unavailable");
-      const [copy, audience, old] = await Promise.all([
-        history.copy(), subscribers ? suppliedAudience(subscribers) : history.audience(), events ?? history.imported(period),
+      const [copy, rules, audience, old] = await Promise.all([
+        history.copy(), history.publishingRules(), subscribers ? suppliedAudience(subscribers) : history.audience(), events ?? history.imported(period),
       ]);
       if (old.length > dryRunLimits.events || old.reduce((total, event) => total + event.updates.length, 0) > dryRunLimits.updates) throw new Error("dry_run_period_too_long");
-      const replayed = await worker.get(worker.newUniqueId()).dryRun({ copy, audience, events: old, period, disconnected: lampChannels.filter(channel => !channelConfigured(channel)) });
+      const replayed = await worker.get(worker.newUniqueId()).dryRun({ copy, rules, audience, events: old, period, disconnected: lampChannels.filter(channel => !channelConfigured(channel)) });
       const id = createUlid(), page = `${appOrigin()}/app/dry-run?run=${id}`;
       const { answer, cases } = compare(replayed, {
         period, ranAt: nowIso(), timezone: copy.timezone, imported: !events, page,
