@@ -16,6 +16,11 @@ type RuleMode = RuleView["mode"];
 type Fields = { name: string; mode: RuleMode; state: ComponentState | ""; templateId: string; firingDelaySeconds: number; recoveryHoldSeconds: number };
 const defaults = (): Fields => ({ name: "", mode: "draft", state: "", templateId: "", firingDelaySeconds: 120, recoveryHoldSeconds: 300 });
 const modeLabel = (mode: RuleMode) => mode === "claim-and-publish" ? "Claim and publish" : mode === "claim" ? "Claim" : "Draft";
+/** A tool connected once per component gives several sources of nearly the same name; the component tells them apart. */
+function sourceLabel(source: Source, components: ComponentOption[]) {
+  const component = components.find(row => row.id === source.componentId);
+  return component ? `${source.name} · ${component.name}` : source.name;
+}
 
 export function AlertRulesSettings() {
   const sources = useAppData<{ sources: Source[] }>("/api/app/intake/sources");
@@ -100,7 +105,7 @@ export function AlertRules({ sources, components }: { sources: Source[]; compone
       <span className="tool-row-actions"><Button type="button" variant="secondary" className="table-action" aria-label={`Edit rule ${rule.name}`} disabled={busy} onClick={() => selectPair(rule.sourceId, rule.componentId)}>Edit</Button></span>
     </li>)}</ul> : null}
     <div className="tool-fields">
-      <label className="form-label">Source<select aria-label="Rule source" disabled={busy || !rules.data} value={sourceId} onChange={event => selectPair(event.target.value, componentId)}><option value="">Choose a source</option>{sources.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>
+      <label className="form-label">Source<select aria-label="Rule source" disabled={busy || !rules.data} value={sourceId} onChange={event => selectPair(event.target.value, componentId)}><option value="">Choose a source</option>{sources.map(source => <option key={source.id} value={source.id}>{sourceLabel(source, components)}</option>)}</select></label>
       <label className="form-label">Component<select aria-label="Rule component" disabled={busy || !rules.data} value={componentId} onChange={event => selectPair(sourceId, event.target.value)}><option value="">Choose a component</option>{components.map(component => <option key={component.id} value={component.id}>{component.name}</option>)}</select></label>
     </div>
     {sourceId && componentId ? <form className="tool-fields" onSubmit={save} aria-label="Alert rule settings">
