@@ -1,0 +1,5 @@
+[
+{"id":"qms000000017","skip_confirmation_notification":false,"mode":"email","email":"gasthof.peters@example.com","endpoint":null,"phone_number":null,"phone_country":null,"display_phone_number":null,"obfuscated_channel_name":null,"workspace_name":null,"quarantined_at":null,"purge_at":null,"components":[],"page_access_user_id":null,"created_at":"2026-03-02T09:00:00.000Z"},
+{"id":"qms000000018","skip_confirmation_notification":false,"mode":"email","email":"laden.osterkamp@example.com","endpoint":null,"phone_number":null,"phone_country":null,"display_phone_number":null,"obfuscated_channel_name":null,"workspace_name":null,"quarantined_at":null,"purge_at":null,"components":["qmc000000001"],"page_access_user_id":null,"created_at":"2026-03-02T09:00:00.000Z"},
+{"id":"qms000000024","skip_confirmation_notification":false,"mode":"email","email":"frueher.weg@example.com","endpoint":null,"phone_number":null,"phone_country":null,"display_phone_number":null,"obfuscated_channel_name":null,"workspace_name":null,"quarantined_at":null,"purge_at":null,"components":[],"page_access_user_id":null,"created_at":"2026-03-02T09:00:00.000Z"}
+]

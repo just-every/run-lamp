@@ -1,0 +1,44 @@
+{
+  "note": "Quillmere Rota's own Lamp on the first day. Everything not named here is Lamp's default.",
+  "channels": { "email": "connected", "webhook": "on, as in every deployed Lamp", "sms": "no Twilio account connected", "chat": "none", "social": "none" },
+  "people": [
+    { "email": "synthetic-lamp-owner@example.test", "name": "Owner (created by the local harness)", "role": "owner" },
+    { "email": "jonas.wirth@example.com", "name": "Jonas Wirth, engineer", "role": "admin" },
+    { "email": "edda.lohse@example.com", "name": "Edda Lohse, support", "role": "communicator" }
+  ],
+  "rota": "Lamp has no rota. The person who opens an incident is its communication owner and gets its reminders; after ten more minutes every operator does.",
+  "components": {
+    "removed": ["qmc000000006"],
+    "internal": ["qmc000000007"],
+    "renamed_when_the_old_service_renames": false
+  },
+  "checks": [
+    {
+      "monitor": "qmc000000003", "name": "API check", "preset": "pingdom",
+      "rule": { "name": "API down", "mode": "claim-and-publish", "state": "Major outage", "firingDelaySeconds": 120, "recoveryHoldSeconds": 300 },
+      "template": {
+        "name": "API down", "lifecycle": "Investigating", "affectedAudience": "Everyone using the Public API", "customerImpact": "Our monitoring reports that the Public API does not answer.",
+        "whatStillWorks": "", "details": "", "nextUpdateOffsetMinutes": 60, "channels": ["email", "webhook"],
+        "resolvedUpdate": { "affectedAudience": "Everyone using the Public API", "customerImpact": "Our monitoring reports that the Public API answers again.", "whatStillWorks": "", "details": "" }
+      }
+    }
+  ],
+  "operator_choices": {
+    "note": "Lamp asks for things the old service never recorded. These are the answers a careful person gave.",
+    "next_update_minutes": 60,
+    "publish_channels": ["email", "webhook"],
+    "affected_audience": "Everyone using <the affected components>",
+    "shortened": {
+      "qmi000000011": {
+        "customerImpact": "Some shifts appear twice in the web app. The second copy is only a display error. It is not saved, sent to calendars or counted in payroll.",
+        "details": "Please do not delete either copy: that also deletes the real shift. If you have already deleted one, write to us with the employee's name, the day and the start time."
+      }
+    },
+    "closed_later": {
+      "incident": "qmi000000010", "at": "2026-10-20T09:00:00+02:00", "notify": false,
+      "why": "The old service closed this incident without a word. In Lamp somebody has to write the last update; they do it the next morning, silently.",
+      "body": "Push messages arrive on time."
+    },
+    "continues_automatic_incident": ["qmi000000013"]
+  }
+}

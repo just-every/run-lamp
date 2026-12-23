@@ -1,0 +1,15 @@
+{
+  "page": {"id":"qmrpage00002","name":"Quillmere Labs","time_zone":"Europe/Berlin"},
+  "from": "2026-10-05T08:00:00+02:00",
+  "to": "2026-11-04T09:00:00+01:00",
+  "components": [
+    {"id":"qmc000000001","name":"Web app"}
+  ],
+  "subscribers": [
+    {"id":"qms000000001","channel":"email","address":"backstube.birkenhof@example.com","components":[]}
+  ],
+  "events": [
+    {"id":"e001","kind":"incident.update","at":"2026-10-05T09:12:00+02:00","incident":"qmi000000001","status":"investigating","body":"Pages take up to ten seconds to open. We are looking into it.","components":{"qmc000000001":"degraded_performance"},"notify":true,"title":"Web app is slow","told":["qms000000001"]},
+    {"id":"e002","kind":"incident.update","at":"2026-10-05T10:25:00+02:00","incident":"qmi000000001","status":"resolved","body":"The index is in place and pages open normally.","components":{"qmc000000001":"operational"},"notify":true,"told":["qms000000001"]}
+  ]
+}
