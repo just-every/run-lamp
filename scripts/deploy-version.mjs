@@ -66,7 +66,6 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
   const flag = putBack ? "--put-back" : "--version-only";
   if (flags.get("version-only") && putBack) throw new Error("Use --version-only and --put-back on separate runs.");
   if (flags.get("restore-from")) throw new Error(`${flag} keeps the installation's data; a restore needs a fresh environment.`);
-  if (config.hosting === "workers-dev") throw new Error(`${flag} keeps a custom-domain installation's routes. A workers.dev installation updates with the standard rer deploy.`);
   if (replacedSecrets().length) throw new Error(`${flag} keeps the secrets the Worker holds. Rotate them with the standard rer deploy.`);
   const names = resourceNames(config.environment, config.resourcePrefix, config.pageWorker);
   const ownership = deploymentOwnership(config);

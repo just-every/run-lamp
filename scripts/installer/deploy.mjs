@@ -43,7 +43,7 @@ export function lampDeploy() {
    const args = ['run', 'deploy:cloudflare', '--', '--environment', environment, '--result-file', resultFile, ...(options.dryRun ? ['--dry-run'] : [])];
    if (Object.hasOwn(fill, importDoor)) args.push('--import-door-source', 'saved');
    // An existing installation changes only its serving version (scripts/deploy-version.mjs).
-   const existing = options.dryRun ? [] : [
+   const existing = [
     ...(options.versionOnly ? ['--version-only'] : []),
     ...(options.putBack ? ['--put-back', options.putBack] : []),
    ];

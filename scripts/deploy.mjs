@@ -22,7 +22,7 @@ import { inZonePageRoute } from './page-host-zone.mjs';
 import { answersAsLamp, plannedAddresses } from './installed-addresses.mjs';
 import { pairedBindings } from '@runeditrun/rer/internal/modules/deploy-kit/pairing-inputs.mjs';
 import { importDoorNotice, ownerPairingVars } from './owner-claim-config.mjs';
-import { deriveWorkersDevHosts, derivedHostsNotice, requiredHostInputs, withDryRunHosts } from './workers-dev-hosts.mjs';
+import { deriveWorkersDevHosts, derivedHostsNotice, inPlaceFailure, requiredHostInputs, withDryRunHosts } from './workers-dev-hosts.mjs';
 import { readArchive } from './archive-validation.mjs';
 import { setupPlan } from './setup-plan.mjs';
 
@@ -31,6 +31,8 @@ async function main() {
   // Setup, the build check, the Worker uploads, version-only and put-back, and the first-run read all start Wrangler.
   routeManagedCloudflare();
   const environment = flags.get("environment") ?? "production";
+  const inPlace = inPlaceFailure(process.env, flags, environment);
+  if (inPlace) throw new Error(inPlace);
   const { descriptor } = await readOperations(process.cwd());
   // Custom domains need both hosts; in workers-dev mode a blank host is derived below.
   descriptor.requiredEnvironment = [...new Set([...descriptor.requiredEnvironment, ...requiredHostInputs(process.env), ...mailEnvironmentNames(process.env)])];

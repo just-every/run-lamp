@@ -55,7 +55,7 @@ test('disposable demo opens signed in, mocks effects and leaves owner state inta
       const browserErrors=[];
       page.on('pageerror',error=>browserErrors.push(error.message));
       page.on('response',response=>{if(response.status()>=400)browserErrors.push(response.status()+' '+new URL(response.url()).pathname);});
-      await page.goto((await readFile(join(root, '.rer/local/open-url'), 'utf8')).trim());
+      await page.goto(/^RER_OPEN (.+)$/m.exec(output)[1]);
       await page.waitForURL(url => url.pathname === '/app');
       await page.locator('[data-rer-name]').waitFor();
       assert.equal(new URL(page.url()).pathname, '/app');

@@ -439,7 +439,7 @@ test("DOCS-001 PAGE-020 — the built single Worker preserves public docs, Hono 
   assert.equal((await request("/docs/not-a-page", appHost, { headers: { "Sec-Fetch-Mode": "navigate" } })).status, 404, "an unlisted docs address is a real 404");
   await appHostPrelaunchProof({ request, appRequest, appHost });
   const mailEventsOnAppHost = await request("/api/intake/mail-events", appHost, { method: "POST", body: "[]" });
-  assert.equal(mailEventsOnAppHost.status, 404, "mail events belong only on the page host");
+  assert.equal(mailEventsOnAppHost.status, 503, "mail events reach the same receiver on the app host, which stays when the page moves");
   // RER's cutover check of a status hostname reads /health there: the page host answers it like the app host.
   const appHealth = await request("/health", appHost);
   assert.equal(appHealth.status, 200);

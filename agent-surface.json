@@ -113,7 +113,7 @@
         "COMP-005",
         "AGENT-008"
       ],
-      "description": "Rename or describe a component, or set internal to false to show it on the public page, at its current revision. Fields left out stay as they are and nobody is notified. Owner or admin only."
+      "description": "Change what customers read about one component, at the revision from lamp.components.list. Set internal to false to show a hidden component on the public page. Fields left out stay as they are. Its monitors, history and subscribers are kept, and nobody is notified. Owner or admin only."
     },
     {
       "name": "lamp.components.set",
@@ -129,7 +129,7 @@
         "COMP-005",
         "COMP-006"
       ],
-      "description": "Set or clear a standing component claim at its current revision. Public component changes can reach subscribers."
+      "description": "Set or clear the operator's standing claim without replacing incident and maintenance claims."
     },
     {
       "name": "lamp.components.uptime",
@@ -143,7 +143,7 @@
         "UPTIME-002",
         "UPTIME-012"
       ],
-      "description": "Read one component’s uptime and downtime for a period, its 90-day figure and each stretch it was shown as not working, with its cause."
+      "description": "Read one component’s uptime and downtime for a period, the trailing 90-day figure and each stretch it was shown as anything but Operational, with its cause. minutes is how long the state was shown. counted_minutes is how much of that counts as downtime."
     },
     {
       "name": "lamp.incidents.draft",
@@ -157,7 +157,7 @@
         "UPDATE-005",
         "AGENT-008"
       ],
-      "description": "Create a private incident with a saved update, or prepare a new draft on an existing incident. Set components to state how bad each one is, or that it is back. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published. Set corrects_update_id to link a correction to the published update it corrects."
+      "description": "Prepare the first notice or a later update in the operator console. For an existing incident, supply its ID and current revision. Set components to say how bad each one is, or that it is back. States are published with the notice and last until another update changes them or the incident is resolved. Set opened_at on a new incident when you know when the problem began. A title replaces the public title of an incident that was never published, including one an alert opened. To correct a published update, set corrects_update_id. Publishing an active notice requires an affected audience and a next update time."
     },
     {
       "name": "lamp.incidents.drafts",
@@ -170,7 +170,7 @@
         "INTAKE-002",
         "AGENT-008"
       ],
-      "description": "Find the draft an alert opened, or a draft you saved, with the ID and revision to draft or publish it. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed."
+      "description": "Find the draft an alert opened, or a draft you saved, with the ID and revision that lamp.incidents.draft needs. Check this before drafting a new incident, because publishing the alert's own draft keeps the incident linked to its monitor. Newest first, up to 50, with the total. An alert's title and other operators' drafts are not listed."
     },
     {
       "name": "lamp.incidents.inspect",
@@ -183,7 +183,7 @@
         "INTAKE-002",
         "AGENT-008"
       ],
-      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. When a saved draft is waiting, pending_draft says whose it is and whether you may replace it."
+      "description": "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. For an intake, open_public_incidents lists any notices already open on its components. If one covers the same problem, update it instead of declaring a second notice. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. When a saved draft is waiting, revision is null and pending_draft says whose it is and whether you may replace it."
     },
     {
       "name": "lamp.incidents.list",
@@ -233,7 +233,7 @@
         "INCIDENT-012",
         "AGENT-008"
       ],
-      "description": "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. A draft that an alert opened is refused with the reason."
+      "description": "Discard your own unpublished, unscheduled incident at its current revision without notifying anyone. A draft that an alert opened cannot be discarded here. It closes by itself when the alert recovers."
     },
     {
       "name": "lamp.incidents.declare",
@@ -249,7 +249,7 @@
         "UPDATE-008",
         "AGENT-008"
       ],
-      "description": "Publish the saved first update and its component states to the public status page. The answer says so if every component is hidden and customers cannot see it."
+      "description": "Publish a saved first incident notice, with its component states, on the public status page. The answer says so if every component is hidden and customers cannot see it."
     },
     {
       "name": "lamp.incidents.update",
@@ -265,7 +265,7 @@
         "UPDATE-008",
         "AGENT-008"
       ],
-      "description": "Publish the saved non-resolution update and its component states to an existing public incident. A state lasts until an update changes it or the incident is resolved."
+      "description": "Publish the saved non-resolution draft and its component states for a public incident. A published state lasts until an update changes it or the incident is resolved, even after a linked monitor recovers."
     },
     {
       "name": "lamp.incidents.resolve",
@@ -282,7 +282,7 @@
         "AGENT-008",
         "AGENT-004"
       ],
-      "description": "Publish the saved resolution after Lamp checks recovery. Linked monitors must have been recovered for five minutes."
+      "description": "Publish the saved resolution draft after Lamp's recovery check passes. Every linked monitor must have been recovered for five minutes. Until then the refusal gives can_close_at."
     },
     {
       "name": "lamp.maintenance.list",
@@ -308,7 +308,7 @@
         "MAINT-001",
         "AGENT-008"
       ],
-      "description": "Read aggregate outcomes per channel for every public notice of one maintenance window. Committed is how many subscriptions the notice was meant for. Only delivered counts confirmed delivery. Null is unknown, never zero."
+      "description": "Read aggregate outcomes per channel for every public notice of one maintenance window: planned, moved, extended, reminder, started, completed or cancelled. Committed is how many subscriptions the notice was meant for. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Null is unknown, never zero. Slack and Teams confirm no delivery."
     },
     {
       "name": "lamp.maintenance.schedule",
@@ -324,7 +324,7 @@
         "MAINT-005",
         "MAINT-009"
       ],
-      "description": "Publish a maintenance window with customer wording and its optional automatic transitions."
+      "description": "Publish a maintenance window and queue notices to subscribers by email, webhook, Slack and Teams. The company's own connected Slack or Teams channel receives incident updates only, so planned work must be posted there by hand."
     },
     {
       "name": "lamp.moving.dry_run",
@@ -337,7 +337,7 @@
         "MOVE-002",
         "AGENT-008"
       ],
-      "description": "Replay the old status page's notices through Lamp's live rules without publishing or telling anyone, and compare what each would have shown and how many people each would have reached."
+      "description": "See what Lamp would have shown, when, on which components, and how many people each update would have reached by channel, beside what the old status page did. Give the period, and the old page’s events and subscriber counts where Lamp has not imported them. Use Lamp’s component names. It publishes nothing, tells nobody and changes no live record or figure. The answer says where the old page did better, and each example links to its case in Lamp. Owner or admin sponsorship is required."
     },
     {
       "name": "lamp.maintenance.cancel",
@@ -350,7 +350,7 @@
       "clauses": [
         "MAINT-006"
       ],
-      "description": "Cancel a window at its current revision and issue the native cancellation notice."
+      "description": "Cancel a scheduled revision and notify its existing audience. A window with paid SMS recipients requires an operator."
     },
     {
       "name": "lamp.maintenance.start",
@@ -365,7 +365,7 @@
         "MAINT-005",
         "MAINT-013"
       ],
-      "description": "Start scheduled maintenance once the work has really begun, also before its planned start, and tell customers once."
+      "description": "Start scheduled maintenance now, when the work has really begun, also before its planned start. Lamp tells customers once that it is in progress and shows its components as Under maintenance. The automatic start and any reminder then stay away. The planned end does not move. A window with paid SMS recipients requires an operator."
     },
     {
       "name": "lamp.maintenance.extend",
@@ -379,7 +379,7 @@
         "MAINT-004",
         "MAINT-006"
       ],
-      "description": "Move the end of maintenance in progress to a later time and tell the customers already notified about it."
+      "description": "Move the end of maintenance that has started to a later time and tell everyone already notified about it. If the title names the old time, send a new title in the same call. Extend before the current end: with automatic completion on, Lamp otherwise tells customers at that time that the work is completed. A window with paid SMS recipients requires an operator."
     },
     {
       "name": "lamp.maintenance.complete",
@@ -393,7 +393,7 @@
         "MAINT-004",
         "MAINT-005"
       ],
-      "description": "Complete maintenance in progress once the work has ended, tell customers and release its components."
+      "description": "Finish maintenance that is in progress once the work has really ended. Lamp tells customers that it is completed and releases its components. A window with paid SMS recipients requires an operator."
     },
     {
       "name": "lamp.subscribers.counts",
@@ -405,7 +405,7 @@
       "clauses": [
         "HIST-007"
       ],
-      "description": "Read aggregate counts by channel and subscription state."
+      "description": "Read aggregate subscriber counts by channel and consent state."
     },
     {
       "name": "lamp.subscribers.changes",
@@ -418,7 +418,7 @@
         "HIST-007",
         "AGENT-008"
       ],
-      "description": "Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Null is unknown, never zero."
+      "description": "Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Opening + joined - left = closing. Totals count pending and active subscriptions. Null is unknown, never zero. For the current split by state use lamp.subscribers.counts."
     },
     {
       "name": "lamp.subscribers.silence",

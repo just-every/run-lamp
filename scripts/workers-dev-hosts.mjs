@@ -9,9 +9,22 @@ const hostInputs = ['LAMP_APP_HOST', 'LAMP_PAGE_HOST'];
 const blank = (env, name) => typeof env[name] !== 'string' || !env[name].trim();
 const option = value => value?.trim() || undefined;
 
-// A dry run makes no provider request, so it compiles against a placeholder
-// subdomain. The compiled configuration is discarded; nothing is deployed with it.
-const dryRunSubdomain = 'subdomain';
+// A dry run makes no provider request. A linked Lamp's pairing already names its app address, so the dry run reads the
+// subdomain there; without one it compiles against a placeholder. The compiled configuration is discarded.
+const placeholder = 'subdomain';
+function dryRunSubdomain(env, environment) {
+  const { worker } = resourceNames(environment, option(env.LAMP_RESOURCE_PREFIX), option(env.LAMP_PAGE_WORKER));
+  const [prefix, suffix] = [`https://${worker}.`, '.workers.dev'], origin = env.RER_OWNER_CLAIM_APP_ORIGIN?.trim() ?? '';
+  const subdomain = origin.startsWith(prefix) && origin.endsWith(suffix) ? origin.slice(prefix.length, -suffix.length) : '';
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain) ? subdomain : placeholder;
+}
+
+/** `--version-only` and `--put-back` change one Worker, and a workers.dev installation has two. A dry run refuses it like the deploy. */
+export function inPlaceFailure(env, flags, environment) {
+  const flag = ['version-only', 'put-back'].find(name => flags.get(name));
+  if (!flag || env.LAMP_HOSTING?.trim() !== 'workers-dev') return null;
+  return `--${flag} is for a Lamp on your own domain. On workers.dev, run rer deploy --environment ${environment} --env-file <your input file> without it. To go back there, run the same command from the earlier release's source. Nothing was changed.`;
+}
 
 /** The host inputs this deploy derives itself: the blank ones, in workers-dev mode only. */
 export function derivedHostInputs(env) {
@@ -32,17 +45,19 @@ export function requiredHostInputs(env) {
 export function derivedHostsNotice(env, environment) {
   const derived = derivedHostInputs(env);
   if (!derived.length) return null;
-  const hosts = workersDevHosts(env, environment, '<subdomain>');
+  const subdomain = dryRunSubdomain(env, environment), known = subdomain !== placeholder;
+  const hosts = workersDevHosts(env, environment, known ? subdomain : '<subdomain>');
   return [
     `${derived.join(' and ')} will be derived by the real deploy from your Cloudflare account's workers.dev subdomain:`,
     ...derived.map(name => `  ${name}=${hosts[name]}`),
-    `This dry run makes no Cloudflare request, so it compiles with ${dryRunSubdomain} in place of <subdomain>.`,
+    known ? `This dry run makes no Cloudflare request. It took ${subdomain} from RER_OWNER_CLAIM_APP_ORIGIN.`
+      : `This dry run makes no Cloudflare request, so it compiles with ${placeholder} in place of <subdomain>.`,
   ].join('\n');
 }
 
 /** Fills each derived host with its placeholder-subdomain form, for a local build or input check. */
 export function withDryRunHosts(env, environment) {
-  const hosts = workersDevHosts(env, environment, dryRunSubdomain);
+  const hosts = workersDevHosts(env, environment, dryRunSubdomain(env, environment));
   for (const name of derivedHostInputs(env)) env[name] = hosts[name];
 }
 
