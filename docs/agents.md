@@ -23,9 +23,11 @@ shown once and is stopped on the same page. The page also shows when it was
 last used and what it did last.
 
 The key works under the same policy, approvals, Pause and record as every
-other agent. A linked Lamp uses the policy of its Business. Without a link the
-owner sets the rules on `/agents`. Until a rule covers an action, Lamp answers
-`policy_unset` and does nothing.
+other agent. A linked Lamp uses the policy of its Business. In a Lamp without a
+link, a **Look and work** key may publish to your customers at once: nobody is
+asked first unless you set a rule. The key page names every action that goes
+through unasked. To be asked, open **Agents → Agent policy** and choose approval under
+**Sending outside the company**, or make a **Look only** key.
 
 ## From a new page to its first notice
 

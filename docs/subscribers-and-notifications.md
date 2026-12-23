@@ -142,7 +142,7 @@ and after. The next notice reaches everybody again; if subscribers missed someth
 they still need, publish an update.
 
 An agent reads the switch with `lamp.subscribers.silence` and asks for a change with
-`lamp.subscribers.silence.set`, which the owner approves. The operator API is `GET`
+`lamp.subscribers.silence.set`; your agent policy decides whether you are asked first. The operator API is `GET`
 and `PATCH /api/app/subscriber-silence` (`{"silent": true}`). The switch is off on
 every installation until somebody turns it on.
 
