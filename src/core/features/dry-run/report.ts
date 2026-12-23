@@ -45,6 +45,7 @@ function judge(item: ReplayedCase, number: number, disconnected: string[]): DryR
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
     worse.push(`${most.lamp!.status}: the old page told more people, ${list(most.missed)}.${without.length ? ` Lamp has no ${named(without)} channel.` : ""}`);
+    if (item.datedBack && lost.some(row => !row.lamp!.reached.length)) worse.push(`Lamp tells nobody about an update that is dated back, nor about any later update of that incident. Here nobody would have heard: ${lost.filter(row => !row.lamp!.reached.length).map(row => row.lamp!.status).join(", ")}.`);
   }
   const widerWhere = (notified: boolean) => item.rows.filter(row => row.old?.notified === notified && row.extra.length)
     .toSorted((left, right) => total(right.extra) - total(left.extra)).at(0);
@@ -64,7 +65,7 @@ function judge(item: ReplayedCase, number: number, disconnected: string[]): DryR
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend the work in Lamp if it overruns.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
   const better: Better = worse.length ? "old" : improved.length ? "new" : "same";
-  const { startsAt: _startsAt, ...kept } = item;
+  const { startsAt: _startsAt, datedBack: _datedBack, ...kept } = item;
   return { ...kept, number, better, notes: [...worse, ...improved] };
 }
 

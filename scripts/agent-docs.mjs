@@ -92,6 +92,12 @@ Maintenance gives \`starts_at\` and \`ends_at\`. Its updates are \`Scheduled\`,
 \`Cancelled\`. Set \`notified\` to false on an update the old page published
 quietly.
 
+What a history often holds, and how to give it:
+
+- **An update dated back in time.** Give \`at\` as the moment it was published
+  and \`shown_at\` as the earlier time the page put on it. Lamp keeps such an
+  update quiet, and every later update of that incident.
+
 Tell the owner the \`headline\`, the cases where the old page did better and
 everything in \`not_compared\`. The answer's \`url\` opens the page in Lamp
 that lists every event, and each example's \`url\` opens its own case there. The

@@ -27,6 +27,8 @@ export interface ReplayInput {
 export interface ReplayedCase {
   title: string; kind: OldEvent["kind"]; at: string; components: Array<{ name: string; known: boolean }>;
   visible: boolean; refused: string | null; rows: DryRunRow[]; startsAt?: string;
+  /** An update was dated back. The live rules then keep it and everything after it quiet. */
+  datedBack: boolean;
 }
 export interface Replay {
   cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean;
@@ -157,7 +159,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     }
     const expectedVersion = `${draft.id}:${attempt.published}`;
     await incidents.review(attempt.id, reviewer, expectedVersion);
-    await incidents.publish(attempt.id, author, { channels: update.notified ? ["email", "webhook", "chat", "sms"] : [], expectedVersion });
+    await incidents.publish(attempt.id, author, { channels: update.notified ? ["email", "webhook", "chat", "sms"] : [], expectedVersion, publishedAt: update.shown_at });
     attempt.published += 1;
   };
   const publishMaintenance = async (attempt: Attempt, update: OldUpdate) => {
@@ -235,6 +237,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
     rows.push(...[...free].filter(({ notice }) => notice.at < period.to).map(shown => row(attempt, null, shown)));
     return {
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
+      datedBack: updates.some(update => update.shown_at && update.shown_at < update.at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
