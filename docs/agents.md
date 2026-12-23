@@ -59,7 +59,8 @@ must sponsor the grant.
   its updates falls in the period.
 - `events`: the old page's incidents and maintenance, at most 100 with 500
   updates. Use Lamp's component names and states. Leave it out to use the
-  history Lamp imported.
+  history Lamp imported. An import does not keep reminders, moves or which
+  notices were quiet, so give the old page's own export where you have it.
 - `subscribers`: counts by channel, with the components each group chose. Send
   no addresses. Name a channel Lamp does not have by its own name, and its
   people count as not reached. Leave it out to use Lamp's active subscribers.
