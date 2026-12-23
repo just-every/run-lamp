@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { ComponentsService } from "../features/components/service";
 import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
@@ -8,7 +8,7 @@ import { drafts, type OperatorRole } from "../features/operators/permissions";
 import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
 import { incidentProgress, openPublicIncidents, pendingDraft, publishedHistory } from "./incident-history.repository";
 import { readInput, revision, schema } from "./incident-inputs";
-import { withReadEffect } from "./read-effect";
+import { refusal } from "./refusals";
 
 const cursor = z.strictObject({ incident_id: ulidSchema, published_at: z.iso.datetime(), update_id: ulidSchema });
 const listCursor = cursor.extend({ window: historyWindow.optional() });
@@ -36,7 +36,7 @@ const listedIncident = incident.extend({
 
 export function incidentHistoryTool(components: ComponentsService, publicOrigin: string): ToolDefinition {
   const pages = new WeakMap<Record<string, unknown>, Awaited<ReturnType<typeof publishedHistory>>>();
-  return withReadEffect({
+  return {
     name: "lamp.incidents.list", title: "List published incident history",
     description: "Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20).",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["AGENT-008"], untrusted: true,
@@ -53,10 +53,10 @@ export function incidentHistoryTool(components: ComponentsService, publicOrigin:
     async run(args, ctx) {
       requireOperatorAction(ctx, "GET", "incidents");
       const result = pages.get(args);
-      if (!result) throw new ToolRefusal("read_plan_missing");
+      if (!result) throw refusal("read_plan_missing");
       return { result };
     },
-  });
+  };
 }
 
 const inspect = z.strictObject({ cursor: cursor.optional(), limit: pageLimit, id: ulidSchema });
@@ -74,7 +74,7 @@ const progress = incident.omit({ title: true, components: true }).extend({
 });
 
 export function incidentInspectTool(components: ComponentsService): ToolDefinition {
-  return withReadEffect({
+  return {
     name: "lamp.incidents.inspect", title: "Follow an incident from alert to resolution",
     description: "Read an untouched alert intake for its author or follow one public incident by ID. Use revision to draft, and updates[].id for reach. For an intake, open_public_incidents lists any notices already open on its components. If one covers the same problem, update it instead of declaring a second notice. Pass next_cursor as cursor until null. Only drafting roles can inspect their own untouched intake or obtain a revision. When a saved draft is waiting, revision is null and pending_draft says whose it is and whether you may replace it.",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["INTAKE-002", "AGENT-008"], untrusted: true,
@@ -89,14 +89,14 @@ export function incidentInspectTool(components: ComponentsService): ToolDefiniti
     async run(args, ctx) {
       requireOperatorAction(ctx, "GET", "incidents");
       const { id, limit, cursor } = readInput(inspect, args);
-      if (cursor && cursor.incident_id !== id) throw new ToolRefusal("invalid_arguments");
+      if (cursor && cursor.incident_id !== id) throw refusal("invalid_arguments");
       const current = await incidentProgress(ctx.db, id, ctx.person.id);
       const drafting = drafts(ctx.person.role as OperatorRole);
       if (!drafting) {
-        if (!current || current.state === "intake") throw new ToolRefusal("native_permission_required");
+        if (!current || current.state === "intake") throw refusal("native_permission_required");
         current.revision = null;
       }
-      if (!current) throw new ToolRefusal("incident_not_found");
+      if (!current) throw refusal("incident_not_found");
       if (current.state === "intake") {
         const open = await openPublicIncidents(ctx.db, id);
         return { result: { ...current, updates: [], next_cursor: null, ...(open.length && { open_public_incidents: open }) } };
@@ -105,5 +105,5 @@ export function incidentInspectTool(components: ComponentsService): ToolDefiniti
       const draft = drafting && current.revision === null ? await pendingDraft(ctx.db, id, ctx.person.id) : null;
       return { result: { ...current, updates: page.incidents[0]?.updates ?? [], next_cursor: page.next_cursor, ...(draft && { pending_draft: draft }) } };
     },
-  });
+  };
 }

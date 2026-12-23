@@ -1,7 +1,10 @@
 import { importRefusal, importState, turnImports, type ImportState } from '../owner-claim/import-switch.mjs'
 import { error, json, ToolRefusal } from './errors.ts'
+import { asksForOpen } from './person-proof.ts'
 import type { Runtime, ToolDefinition } from './types.ts'
 
+// The switch for records that agents bring into a paired app. The signed Business link opens it and the owner can close
+// it on Agents (modules/owner-claim/import-switch.mjs holds the rule). Company policy still decides each import.
 const state = (rt: Runtime): Promise<ImportState | null> => rt.options.trust && rt.options.imports
   ? importState(rt.options.db, { setting: rt.options.imports.setting }) : Promise.resolve(null)
 
@@ -10,25 +13,24 @@ const state = (rt: Runtime): Promise<ImportState | null> => rt.options.trust && 
 export function guardImports(rt: Runtime, tool: ToolDefinition): ToolDefinition {
   const mark = tool.imports
   if (!mark) return tool
-  return {
-    ...tool,
-    async classify(args, ctx, completed) {
-      if (!completed && (mark === true || mark(args))) {
-        const now = await state(rt)
-        if (now !== null && now !== 'open') {
-          const { code, message, next } = importRefusal(now, { app: rt.options.name, origin: rt.options.origin })
-          throw new ToolRefusal(code, message, { message, next })
-        }
+  return { ...tool, async classify(args, ctx, completed) {
+    if (!completed && (mark === true || mark(args))) {
+      const now = await state(rt)
+      if (now !== null && now !== 'open') {
+        const { code, message, next } = importRefusal(now, { app: rt.options.name, origin: rt.options.origin })
+        throw new ToolRefusal(code, message, { next })
       }
-      return tool.classify(args, ctx, completed)
-    },
-  }
+    }
+    return tool.classify(args, ctx, completed)
+  } }
 }
 
-/** POST /agents/api/imports/on and /off. The caller has checked that this person is the owner. */
+/** POST /agents/api/imports/on and /off. The caller has checked that this person is the owner. Letting records in again is a
+ * decision, as resuming agents is, and shows who takes it while the Business can open the app. Turning it off needs nothing. */
 export async function importsDoor(rt: Runtime, request: Request, choice: string): Promise<Response> {
   if (!rt.options.imports || await state(rt) === null || !['on', 'off'].includes(choice)) return error('not_found', 404)
   if (request.method !== 'POST') return error('method_not_allowed', 405)
+  if (choice === 'on' && await asksForOpen(rt, request)) return error('person_proof_required', 403)
   await turnImports(rt.options.db, choice === 'on', rt.options.imports.key)
   return json({ imports: await state(rt) })
 }

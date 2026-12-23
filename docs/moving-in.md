@@ -830,7 +830,7 @@ The response is private and marked `no-store`. The check uses the saved import
 settings and does not open the Business import door or repair the import.
 
 For a delegated check, explicitly grant [the Business agent](agents.md#preserve-sorry-preferences)
-`lamp:sorry-preflight` under the first catalogue's sensitive policy.
+`lamp:sorry-preflight` under the company's sensitive policy.
 Only a current native owner or admin can sponsor it. The tool takes `{}`
 and returns the same result. Ordinary read, import, stage and known-batch
 reconciliation grants cannot inspect this history. Neither route fetches
@@ -879,7 +879,7 @@ differ from it.
 
 Use the same installation and private stores as the completed public import.
 Keep the existing bindings, migrations through `ext/0007_sorry_preferences.sql`,
-and first-catalogue policy. There is no new migration, signer or default grant.
+and company policy. There is no new migration, signer or default grant.
 Imports must be open: Lamp is linked to the Business and the owner has not
 turned them off on the **Agents** page. That switch also controls the general
 import door. If the owner wants it off, use the native procedure below.

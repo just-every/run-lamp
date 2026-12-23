@@ -23,7 +23,7 @@ const uploads = '/api/rer/import/uploads';
 const privateFields = /example.invalid|Service 11|sorry-page|sorry-subscribers|sourceId|component_ids|unexpected-input/;
 function withheld(value) {
   assert.doesNotMatch(JSON.stringify(value), privateFields);
-  assert.doesNotMatch(JSON.stringify(value), /reviewed_fingerprint|original|selections|suppressed|unresolved|evidence|bundleSha256/);
+  assert.doesNotMatch(JSON.stringify(value), /reviewed_fingerprint|bundleSha256|"(?:original|selections|suppressed|unresolved|evidence)\\*"/);
 }
 
 async function grant(client, overrides = {}) {
@@ -83,7 +83,7 @@ async function transfer(j, client, input, token) {
     assert.ok(details.next.includes(`${client.origin}/agents`));
     assert.equal((await post(uploads, {}, 'not-a-grant')).status, 404);
     assert.equal((await post('/api/rer/import/status', { planId: randomUUID() }, await grant(client, { action: 'status' }))).status, 404);
-    assert.deepEqual(await j.json('/agents/api/imports/on', 'POST', {}), { imports: 'open' });
+    assert.equal((await client.personRequest('/agents/api/imports/on', { method: 'POST', body: '{}' })).status, 200);
     assert.equal((await post(uploads, {}, token)).status, 403);
     for (const bad of [{ installationId: randomUUID() }, { exp: seconds() - 1, iat: seconds() - 20 }, { action: 'plan' }]) {
       assert.equal((await post(uploads, {}, await grant(client, bad))).status, 403);
@@ -182,6 +182,9 @@ async function recovery(j, client, auth, ref) {
   assert.equal((await j.db.prepare('SELECT outcome FROM agent_door_calls WHERE key=?').bind(args.idempotency_key).first()).outcome, null);
   await j.db.prepare('DROP TRIGGER lose_review').run();
   await client.reopen();
+  // The door has no outcome for that key and never runs it again. A new call reads the same upload.
+  assert.equal(errorCode(await call()), 'call_in_progress');
+  args.idempotency_key = randomUUID();
   const result = (await call()).result.structuredContent;
   assert.equal(result.original.inactive, 27);
   assert.deepEqual((await call()).result.structuredContent, result);
@@ -211,7 +214,7 @@ async function reviewBudget(j, client, auth, ref, count) {
   for (const limit of [undefined, 5000, 101]) {
     const denied = await call(args(limit));
     assert.equal(errorCode(denied), 'policy_blocked');
-    assert.deepEqual(denied.decision.classes.map(c => c.facts.measure), [1, limit ?? 5000]);
+    assert.deepEqual(denied.decision.classes.map(c => c.facts), [{}, {}]);
     withheld(denied.body);
   }
   // All 40 source rows count, including the 13 that cannot be staged.
@@ -270,11 +273,7 @@ async function reviewBudget(j, client, auth, ref, count) {
   assert.equal(await count(), 0);
   assert.deepEqual(await custody(), before);
 
-  // Lose the approval acknowledgement after the native review commits.
-  await j.db.prepare(`CREATE TRIGGER lose_approval BEFORE UPDATE OF result ON agent_door_approvals
-    WHEN NEW.state='executed' BEGIN SELECT RAISE(IGNORE); END`).run();
-  assert.equal((await client.decideApproval(held)).body.approval.state, 'pending');
-  await j.db.prepare('DROP TRIGGER lose_approval').run();
+  assert.equal((await client.decideApproval(held)).body.approval.state, 'executed');
   assert.equal(await count(), 1);
   assert.deepEqual(await usage(), [40]);
   await client.reopen();
@@ -292,10 +291,9 @@ async function reviewBudget(j, client, auth, ref, count) {
   assert.deepEqual(await usage(), [40]);
   assert.equal(errorCode(await call(args(61))), 'policy_blocked');
   const overBudget = await client.decideApproval(competing);
-  assert.equal(overBudget.body.approval.state, 'refused');
-  const { code, ...display } = overBudget.body.approval;
-  assert.equal(code, 'approval_evidence_changed');
-  withheld({ ...overBudget.body, approval: display });
+  assert.equal(overBudget.status, 409);
+  assert.equal(overBudget.body.approval.state, 'pending', 'a yes over today\'s allowance runs nothing and can be given again tomorrow');
+  assert.ok(Date.parse(overBudget.body.again_from) > Date.now());
   assert.equal(await count(), 1);
   assert.deepEqual(await usage(), [40]);
   await client.adopt(policy);
@@ -410,11 +408,14 @@ export async function agentReview() {
     assert.equal(errorCode(await call(otherConsent)), 'preference_batch_unavailable');
     await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
     assert.equal((await call()).status, 401);
+    // Access that ended stays ended. The owner lets the agent in anew.
+    client.consent = randomUUID();
+    auth.token = await accessToken(client, { scope });
     await client.adopt(autonomousPolicy());
     await recovery(j, client, auth, ref);
-    assert.equal(await count(), 4);
+    assert.equal(await count(), 5);
     await refusals(j, client, input, auth, ref);
-    assert.equal(await count(), 5, 'only the active admin review was added');
+    assert.equal(await count(), 6, 'only the active admin review was added');
     const write = { token: await accessToken(client, { scope: 'lamp:sorry-stage' }) };
     const read = { token: await accessToken(client, { scope: 'lamp:sorry-reconcile' }) };
     const second = { upload_id: await submit(j, client, input), idempotency_key: randomUUID() };

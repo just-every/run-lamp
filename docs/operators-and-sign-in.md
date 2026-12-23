@@ -55,6 +55,22 @@ Take a new backup after a handover. Restoring an earlier archive restores
 the previous Owner address and linked identities from that archive. Business
 grants must then name that restored address.
 
+## Open Lamp from your Business
+
+When Lamp is linked to your Business, open it from there. You arrive signed in
+as the owner, without a mail, and can answer what an agent asks at once. This
+also works in a Lamp without mail. The link in the Business works once.
+
+A session that began at setup, with `rer signin` or before the update to
+1.11.117 can read requests, pause agents and take access away. To say yes,
+open Lamp from the Business once, or sign out and sign in again by mail.
+
+## Let an agent you run in
+
+Open **Settings → Team** and choose **Let an agent in**. Make a key, give it to
+an agent such as Claude Code or Codex, and stop it on the same page. See
+[An agent the owner runs](agents.md#an-agent-the-owner-runs).
+
 ## Terminal entry for the hosted owner
 
 With the checkout's pinned `@runeditrun/rer`, the hosted owner can enter without

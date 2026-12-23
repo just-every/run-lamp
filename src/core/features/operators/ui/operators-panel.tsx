@@ -102,6 +102,11 @@ export function OperatorsPanel({ owner }: { owner?: StoredOperator }) {
 
   return <div className="page-stack">
     {owner && <OwnerProfileCard key={owner.id} owner={owner} onSaved={() => { active.refresh(); void router.invalidate(); }} />}
+    {owner && <section className="data-card" aria-labelledby="own-agent-title">
+      <h2 id="own-agent-title">Agents you run</h2>
+      <p>Let an agent such as Claude Code or Codex work in Lamp with its own key. It follows the same rules as every other agent, and you can stop it at any time.</p>
+      <a className="text-link" href="/agents/keys">Let an agent in</a>
+    </section>}
     <section className="data-card operators-card" aria-labelledby="operators-title">
     <div>
       <h2 id="operators-title">Operators</h2>

@@ -7,11 +7,13 @@ import { assertPlatformLedger, platformLedger } from "./platform-ledger.mjs";
 // Provider callbacks can attest an owner mailbox. Start those exchanges on
 // the destination too, while keeping established provider sessions and pins.
 export const localMailStateTables = ["oa_local_mail_authority", "oa_owner_mailboxes", "oa_oidc_transactions"];
+// One-time opens from the Business and the keys of the owner's own agents admit somebody to this installation alone.
+const localAccessTables = ["oa_business_opens", "agent_door_installer_grants"];
 
 export function isRerBookkeepingTable(name) {
   const normalized = name.toLowerCase();
   // Older portability schemas also have bookkeeping without the leading underscore.
-  return localMailStateTables.includes(normalized) || normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
+  return localMailStateTables.includes(normalized) || localAccessTables.includes(normalized) || normalized === "status_page_snapshot_work" || normalized === "oa_local_passkeys" || normalized === "oa_local_passkey_challenges"
     || normalized === "agent_door_effect_head" || normalized === "agent_door_receiver_qualifications" || normalized === "oa_owner_email_changes" || normalized === "agent_door_replay_aliases"
     || normalized.startsWith("_rer_") || normalized.startsWith("rer_portability_");
 }

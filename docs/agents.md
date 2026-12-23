@@ -2,12 +2,30 @@
 
 Connect the Business agent to `/mcp` on the operator host. The endpoint
 uses Business access tokens scoped to Lamp. Connect the company
-and deliver its signed policy before asking an agent to act. The live MCP
-catalogue reports the input and output schemas for each available tool.
+and deliver its signed policy before asking an agent to act. An owner can
+also let an agent they run in [with a key](#an-agent-the-owner-runs), without
+a Business. The live MCP catalogue reports the input and output schemas for
+each available tool.
+
+Every refusal says in `message` what happened and in `next` what moves the
+work on. `code` and the other fields stay the same for programs.
 
 With only `lamp:read`, call `lamp.components.list` with `{}` once. Match
 each component's `group_id` to `groups[].id`. Ungrouped components have
 null `group_id` and `group_name`. The catalogue includes internal components.
+
+## An agent the owner runs
+
+On `/agents/keys` the owner makes a key for an agent such as Claude Code or
+Codex and gives it to that agent. **Look only** opens `lamp:read`. **Look and
+work** adds `lamp:draft` and `lamp:publish`. A key lasts at most 90 days, is
+shown once and is stopped on the same page. The page also shows when it was
+last used and what it did last.
+
+The key works under the same policy, approvals, Pause and record as every
+other agent. A linked Lamp uses the policy of its Business. Without a link the
+owner sets the rules on `/agents`. Until a rule covers an action, Lamp answers
+`policy_unset` and does nothing.
 
 ## From a new page to its first notice
 
@@ -153,8 +171,8 @@ misnamed or of the wrong kind, or a time has no offset.
 ## Preserve Sorry preferences
 
 Before collecting private files, ask a current Lamp owner or admin to
-sponsor a signed Business grant with only `lamp:sorry-preflight`. In the
-first catalogue, check `tools/list` for
+sponsor a signed Business grant with only `lamp:sorry-preflight`. Check
+`tools/list` for
 `lamp.subscribers.preflight_sorry_inactive` and call it with `{}` on
 the installation holding the public import. Sensitive policy applies.
 Keep page IDs, batch references, saved responses and subscriber data
@@ -166,7 +184,7 @@ Management parity stays `unknown` in every case. The result cannot establish
 list access or consent. If approval is required, resume with `{}` and the
 returned `requestState`. Both approval and resume read current evidence.
 A refusal says nothing about the import. Revocation, a lost role or Stop
-can end access. The second catalogue does not offer this check.
+can end access.
 
 Use the [private Business upload](moving-in.md#private-business-upload-and-delegated-review)
 or ask a manager for a [native review](moving-in.md#review-and-stage-separately).
@@ -648,13 +666,11 @@ the owner from a week after a serious incident resolves while its report is owed
 update or resolving stops the first three. To see how many subscribers
 exist before you choose other channels, call `lamp.subscribers.counts`.
 
-The first catalogue applies the company’s standard policy to drafts
+Lamp applies the company’s standard policy to drafts
 and both external and live rules to publication. Review records a
 completed action for follow-up. Approval holds it before execution.
 Stop if access ends or policy changes. Do not resubmit a held decision
-as a new action. The second catalogue permits only qualified operations.
-It cannot authorize page publication or replacing the only copy of
-private wording. Keep the draft for a permitted native action.
+as a new action.
 
 ### When maintenance begins early
 
@@ -732,10 +748,17 @@ deletes a component in **Components**. Mail already sent cannot be recalled.
 
 ### While an approval waits
 
-Signed Business policy can hold a customer-visible action. Follow the returned
-approval link and sign in to review the exact request. It also waits on the
-Overview of everyone who may read it. Times there are on the status page's
-clock. Approving it carries out the request, so do not call the tool again.
+Signed Business policy can hold a customer-visible action. When the owner of
+the Business must answer, the held answer carries `business_request`: a tool
+of the Business and its arguments. Call that tool once with those arguments,
+unchanged, and the request appears on the owner's Today.
+
+The person who answers follows the approval link to the exact request. The
+owner of a linked Lamp opens it from the Business first, or signs in again. A
+session from setup, from `rer signin` or from before the update to 1.11.117
+can read the request, pause agents and take access away, but cannot say yes.
+The request also waits on the Overview of everyone who may read it. Times
+there are on the status page's clock. Approving it carries out the request, so do not call the tool again.
 Repeating the same call with the same key only returns the receipt.
 
 People may subscribe or leave meanwhile. The approval names the most

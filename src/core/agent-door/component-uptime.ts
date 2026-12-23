@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { AvailabilityReportService } from "../features/availability-reports";
 import { COMPONENT_STATES } from "../shared/domain.ts";
 import { parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { checkedWindow, historyWindow } from "./history-window";
 import { schema } from "./incident-inputs";
-import { withReadEffect } from "./read-effect.ts";
+import { refusal } from "./refusals";
 
 const STATE_LIMIT = 200;
 const input = z.strictObject({ window: historyWindow.describe("One component. UTC from inclusive to exclusive, at most 31 days. Use Z and up to millisecond precision.") });
@@ -25,7 +25,7 @@ const output = z.strictObject({
 
 export function componentUptimeTool(reports: AvailabilityReportService): ToolDefinition {
   const allow = (ctx: ToolContext) => requireOperatorAction(ctx, "GET", "availability-report");
-  return withReadEffect({
+  return {
     name: "lamp.components.uptime", title: "Read a component\u2019s uptime",
     description: "Read one component\u2019s uptime and downtime for a period, the trailing 90-day figure and each stretch it was shown as anything but Operational, with its cause. minutes is how long the state was shown. counted_minutes is how much of that counts as downtime.",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["UPTIME-001", "UPTIME-002", "UPTIME-012"], untrusted: true,
@@ -41,7 +41,7 @@ export function componentUptimeTool(reports: AvailabilityReportService): ToolDef
       allow(ctx);
       const window = checkedWindow(parseInput(input, args).window)!;
       const read = await reports.window({ component: window.component_id, from: window.from, to: window.to });
-      if (!read) throw new ToolRefusal("component_not_found");
+      if (!read) throw refusal("component_not_found");
       return { result: {
         window, observed_until: read.observedUntil, uptime: read.uptime, downtime_minutes: read.downtimeMinutes, tracking_since: read.trackingSince,
         last_90_days: { uptime: read.last90Days.uptime, whole_days: read.last90Days.coverageDays },
@@ -51,5 +51,5 @@ export function componentUptimeTool(reports: AvailabilityReportService): ToolDef
         evidence_limit: "Based on what the page reported. An incident counts from its recorded start: the time its author or an alert gave, or else its first publication. A state ends when a published update changes it, so a problem that ended sooner is not seen here. Every customer counts the same, so a problem for a few counts like one for all. A person can correct the record.",
       } };
     },
-  });
+  };
 }

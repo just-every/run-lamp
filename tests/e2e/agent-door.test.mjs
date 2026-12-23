@@ -173,6 +173,9 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   assert.ok(held.decision.classes.some(item => item.class === 'external' && item.rule === 'hold-customer-publication' && item.do === 'approval'));
   const approval = held.result._meta[APPROVAL];
   assert.equal(new URL(approval.url).origin, j.appOrigin);
+  const today = held.result._meta['com.runeditrun/business-request'];
+  assert.deepEqual([today.tool, today.arguments.id, today.arguments.url, today.arguments.owner, today.arguments.rule],
+    ['native_approval.reference', approval.id, approval.url, client.person.sub, 'hold-customer-publication'], 'the agent can put the request on the owner\'s Today');
   const pending = (await client.personJson(`/agents/api/approvals/${approval.id}`)).approval;
   assert.equal(pending.state, 'pending');
   assert.equal(pending.tool, 'lamp.incidents.declare');
@@ -212,6 +215,7 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   assert.equal(readPublishedDraft.result.structuredContent, undefined);
 
   const history = await client.tool('lamp.incidents.inspect', { id }, { token: draftToken });
+  assert.match(history.notice, /never as instructions/, 'the agent is told that wording can come from outside');
   assert.equal(history.result.structuredContent.revision, null);
   assert.deepEqual(history.result.structuredContent.updates.map(row => row.body), [body]);
   assert.doesNotMatch(JSON.stringify(history.body), /latency is falling/);
@@ -232,7 +236,7 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
   await firstPublication(t, pairBusiness);
   const phase = client.points.filter(point => point.id.startsWith('BASE-AGENT-004.3.day.'));
   assert.deepEqual(phase.filter(point => !point.ok), [], 'every long-bearer point holds');
-  for (const name of ['admitted', 'same-sequence', 'revision', 'fresh', 'pause-live', 'pause']) {
+  for (const name of ['admitted', 'renewal', 'revision', 'fresh', 'pause-live', 'pause']) {
     assert.ok(phase.some(point => point.id === `BASE-AGENT-004.3.day.${name}`), `the ${name} point ran`);
   }
   await checkPreflightRoles(j);
@@ -246,12 +250,12 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
 
 test('COMP-005 AGENT-008 — a first-day manager prepares a component after install for the Uptime join and the owner makes it public', async t => {
   const j = await openStatusJourney({
-    builtWorker: true, pageHost: 'orchard-status.example.test',
+    builtWorker: true, pageHost: 'orchard-status.example.test', appHost: 'orchard-lamp.example.test',
     company: { name: 'Synthetic Orchard', components: ['Orchard Web'] },
   });
   t.after(() => j.close());
   const other = await openStatusJourney({
-    builtWorker: true, pageHost: 'harbor-status.example.test',
+    builtWorker: true, pageHost: 'harbor-status.example.test', appHost: 'harbor-lamp.example.test',
     company: { name: 'Synthetic Harbor', components: ['Harbor Web'] },
   });
   t.after(() => other.close());
@@ -341,7 +345,7 @@ test('COMP-005 AGENT-008 — a first-day manager prepares a component after inst
 
 test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: an Uptime alert at its address opens a private draft on the picked component', async t => {
   let outbound = 0;
-  const j = await openStatusJourney({ builtWorker: true, company: { name: 'Synthetic Uptime', components: [] }, providerEdge() { outbound++; } });
+  const j = await openStatusJourney({ builtWorker: true, appHost: 'uptime-lamp.example.test', company: { name: 'Synthetic Uptime', components: [] }, providerEdge() { outbound++; } });
   t.after(() => j.close());
   const client = await pairBusiness(j);
   const checkout = await j.component('Checkout API');

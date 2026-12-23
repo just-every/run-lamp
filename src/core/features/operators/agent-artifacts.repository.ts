@@ -53,11 +53,15 @@ export const operatorAgentArtifacts: AgentArtifactMap = { artifacts: [
     WHERE id IN (SELECT decision_id FROM selected) OR json_extract(row,'$.decision_id') IN (SELECT decision_id FROM selected)
       OR json_extract(row,'$.replay_of') IN (SELECT decision_id FROM selected))`) },
   { table: "agent_door_approvals", columns: ["id", "state", "saved", "approvals", "result", "version"], match: match(`json_extract(saved,'$.decision_id') IN (${decisions}) OR ${approvals}`) },
-  { table: "agent_door_reviews", columns: ["id", "state", "saved", "marked_by", "marked_at"], match: match(`json_extract(saved,'$.decision_id') IN (${decisions}) OR ${reviews}`) },
+  { table: "agent_door_reviews", columns: ["id", "state", "saved", "marked_by", "marked_at", "version"], match: match(`json_extract(saved,'$.decision_id') IN (${decisions}) OR ${reviews}`) },
   { table: "agent_door_events", columns: ["sequence", "id", "uri", "event"], match: match(`${mentions("agent_door_events", ["uri", "event"])} OR json_extract(event,'$.decision_id') IN (${decisions})`) },
   { table: "agent_door_usage", columns: ["decision_id", "at", "seed", "specialist", "agent", "classes"], match: match(`decision_id IN (${decisions}) OR ${mentions("agent_door_usage", ["classes"])}`) },
   { table: "agent_door_relay", columns: ["sequence", "decision_id", "business"], unrelated: "Decision IDs and installation Business ID only. The pull projection reads current audit evidence." },
   { table: "agent_door_retired_refs", columns: ["digest", "marker"], unrelated: "Value-free policy retirement survives restore." },
+  { table: "agent_door_installer_grants", columns: ["id", "token_hash", "request_jti", "kid", "agent", "agent_name", "job", "scopes", "sponsor", "issued_at", "expires_at", "revoked_at", "revoked_by", "revoked_person"],
+    unrelated: "Native operator erasure removes the keys the operator made in its own transaction." },
+  { table: "agent_door_standing_approvals", columns: ["id", "business", "installation", "owner", "native_owner", "surface", "rule", "classes", "granted_at", "granted_by_approval", "revoked_at", "revoked_by"],
+    unrelated: "Policy retirement removes a lasting yes the operator gave or took back." },
   { table: "agent_door_replay_aliases", columns: ["agent", "alias", "call_id", "tombstone"], unrelated: "Installation-private replay associations expire with their calls." },
 ] };
 

@@ -1,7 +1,8 @@
-import { ToolRefusal, type ToolContext } from "../../../modules/agent-door/index.ts";
+import type { ToolContext } from "../../../modules/agent-door/index.ts";
 import type { RecoveryCheck } from "../features/brief/recovery-check";
 import { allowsOperatorRequest, type OperatorRole } from "../features/operators/permissions";
 import { incidentUptimeMonitors } from "./uptime-monitors.repository";
+import { refusal } from "./refusals";
 
 const listed = 50;
 
@@ -22,9 +23,9 @@ export async function recoveryRefusal(ctx: ToolContext, incidentId: string, reco
   const role = ctx.person.role as OperatorRole;
   const reads = ctx.scopes.includes("lamp:read") &&
     ["incidents", "intake/sources"].every(path => allowsOperatorRequest(role, "GET", `/api/app/${path}`));
-  if (!reads) return new ToolRefusal("incident_recovery_required", undefined, details);
+  if (!reads) return refusal("incident_recovery_required", details);
   const monitors = await incidentUptimeMonitors(ctx.db, incidentId);
-  return new ToolRefusal("incident_recovery_required", undefined, {
+  return refusal("incident_recovery_required", {
     ...details,
     waiting_total: pending.length,
     waiting: pending.slice(0, listed).map(item => {

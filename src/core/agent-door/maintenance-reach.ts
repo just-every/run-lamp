@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolDefinition } from "../../../modules/agent-door/index.ts";
 import { MAINTENANCE_STATES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
 import { requireOperatorAction, standard } from "./catalogue-schema";
 import { readInput, schema } from "./incident-inputs";
 import { maintenanceReach, REACH_CHANNELS } from "./maintenance-reach.repository";
-import { withReadEffect } from "./read-effect";
+import { refusal } from "./refusals";
 
 const input = z.strictObject({ id: ulidSchema });
 const count = z.number().int().nonnegative().nullable();
@@ -22,7 +22,7 @@ const output = z.strictObject({
   })),
 });
 
-export const maintenanceReachTool: ToolDefinition = withReadEffect({
+export const maintenanceReachTool: ToolDefinition = {
   name: "lamp.maintenance.reach", title: "Read subscriber reach for maintenance notices",
   description: "Read aggregate outcomes per channel for every public notice of one maintenance window: planned, moved, extended, reminder, started, completed or cancelled. Committed is how many subscriptions the notice was meant for. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Null is unknown, never zero. Slack and Teams confirm no delivery.",
   scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["NOTIFY-015", "MAINT-001", "AGENT-008"],
@@ -37,7 +37,7 @@ export const maintenanceReachTool: ToolDefinition = withReadEffect({
   async run(args, ctx) {
     requireOperatorAction(ctx, "GET", "maintenance");
     const result = await maintenanceReach(ctx.db, readInput(input, args).id);
-    if (!result) throw new ToolRefusal("not_found");
+    if (!result) throw refusal("not_found");
     return { result };
   },
-});
+};

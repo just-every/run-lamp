@@ -1,4 +1,4 @@
-import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { createApp } from "../app/server";
 import { RecoveryCheckError } from "../features/brief/recovery-check";
 import { agentPublicationRecipientLimit, hasPaidIncidentFollower, textCustomersLeftOut, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
@@ -14,6 +14,7 @@ import { pageClock } from "./page-clock";
 import { componentStateLabel } from "../shared/component-state-label";
 
 import { privateIncidentTools } from "./private-incident";
+import { refusal } from "./refusals";
 
 const publications = [
   { action: "declare", title: "Declare an incident", description: "Publish a saved first incident notice, with its component states, on the public status page. The answer says so if every component is hidden and customers cannot see it." },
@@ -22,7 +23,7 @@ const publications = [
 ] as const;
 
 /** Followers hear the end once. The agent learns that, and which act fits what it wants to say. */
-const alreadyResolved = (repeated: RepeatedResolutionError) => new ToolRefusal("incident_already_resolved", undefined, {
+const alreadyResolved = (repeated: RepeatedResolutionError) => refusal("incident_already_resolved", {
   reason: "This incident has already ended, and followers hear that once. Nothing was published and nobody was written to again. To put a published update right, save new wording with corrects_update_id. To add new wording to the page alone, publish it with channels page_only. If the problem is back, publish Investigating, and its next end does reach followers. Any other message to them after the end is a person's to send.",
   resolved_at: repeated.resolvedAt,
 });
@@ -33,18 +34,18 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
     async function load(args: Record<string, unknown>, author: string) {
       const input = readInput(publicationInput, args);
       const incident = await incidents.get(input.id);
-      if (incident && untouchedPreparation(incident.draft)) throw new ToolRefusal("incident_draft_required");
-      if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
+      if (incident && untouchedPreparation(incident.draft)) throw refusal("incident_draft_required");
+      if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw refusal("incident_not_found");
       const draft = incident.draft;
-      if (!draft) throw new ToolRefusal("incident_draft_required");
-      if (draft.agentPreparation || incidentRevision(incident) !== input.revision) throw new ToolRefusal("revision_conflict");
-      if (draft.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
+      if (!draft) throw refusal("incident_draft_required");
+      if (draft.agentPreparation || incidentRevision(incident) !== input.revision) throw refusal("revision_conflict");
+      if (draft.scheduledPublishAt) throw refusal("incident_schedule_requires_operator");
       const first = incident.updates.length === 0;
       if ((action === "declare") !== first || (action === "resolve") !== (draft.lifecycle === "Resolved")) {
-        throw new ToolRefusal("incident_lifecycle_conflict");
+        throw refusal("incident_lifecycle_conflict");
       }
       if (incident.pagePaths.some(path => path !== "public") || (!first && incident.publicHidden)) {
-        throw new ToolRefusal("native_permission_required");
+        throw refusal("native_permission_required");
       }
       return { input, incident, draft };
     }
@@ -76,8 +77,8 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           ...draft.componentChanges.map(component => component.componentId),
         ]);
         // The publisher refuses these after approval; the answer is already known here.
-        if (await hasPaidIncidentFollower(ctx.db, incident.id)) throw new ToolRefusal("paid_notification_requires_operator");
-        if (!draft.affectedAudience.trim() || !draft.customerImpact.trim()) throw new ToolRefusal("incident_draft_incomplete");
+        if (await hasPaidIncidentFollower(ctx.db, incident.id)) throw refusal("paid_notification_requires_operator");
+        if (!draft.affectedAudience.trim() || !draft.customerImpact.trim()) throw refusal("incident_draft_incomplete");
         // Native selection still runs in the publication batch. Zero makes
         // an incident follow, component delivery or responder post abort it.
         const recipientLimit = input.channels === "page_only" ? 0
@@ -99,7 +100,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
       async summary(args, ctx) {
         allowIncidentOperation(ctx.person, true);
         const plan = plans.get(args);
-        if (!plan) throw new ToolRefusal("approval_evidence_changed");
+        if (!plan) throw refusal("approval_evidence_changed");
         const { input, incident, draft, recipientLimit, start, hidden } = plan;
         const claims = incidentClaims(incident, draft);
         const time = await pageClock(runtime.services.pageSettings);
@@ -115,7 +116,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
       async run(args, ctx) {
         allowIncidentOperation(ctx.person, true);
         const plan = plans.get(args);
-        if (!plan) throw new ToolRefusal("approval_evidence_changed");
+        if (!plan) throw refusal("approval_evidence_changed");
         const { input, incident, draft, recipientLimit, hidden } = plan;
         try {
           const committed = await incidents.publishForApp(incident.id, ctx.person.id, {
@@ -132,7 +133,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
               recipientLimit,
             },
           });
-          if (!committed) throw new ToolRefusal("revision_conflict");
+          if (!committed) throw refusal("revision_conflict");
           execution.waitUntil(incidents.finishPublication(committed.update, true, true).catch(() => {
             console.error("Lamp could not finish incident publication. Scheduled work will retry.");
           }));
@@ -143,15 +144,15 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
             ...(textCustomers ? { text_customers_not_told: textCustomers, text_customers_note: textCustomersNote } : {}) } };
         } catch (error) {
           if (error instanceof AgentPublicationDeliveryError) {
-            throw new ToolRefusal(input.channels === "page_only" && error.code === "publication_audience_changed"
+            throw refusal(input.channels === "page_only" && error.code === "publication_audience_changed"
               ? "publication_delivery_unsupported" : error.code);
           }
-          if (error instanceof IncidentPublicationAuthorityError) throw new ToolRefusal("native_permission_required");
-          if (error instanceof IncidentReviewRequiredError) throw new ToolRefusal("incident_review_required");
+          if (error instanceof IncidentPublicationAuthorityError) throw refusal("native_permission_required");
+          if (error instanceof IncidentReviewRequiredError) throw refusal("incident_review_required");
           if (error instanceof RepeatedResolutionError) throw alreadyResolved(error);
-          if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
+          if (error instanceof DraftConflictError) throw refusal("revision_conflict");
           if (error instanceof RecoveryCheckError) throw await recoveryRefusal(ctx, incident.id, error.recovery);
-          if (error instanceof InvalidIncidentUpdateError) throw new ToolRefusal("incident_draft_incomplete");
+          if (error instanceof InvalidIncidentUpdateError) throw refusal("incident_draft_incomplete");
           throw error;
         }
       },

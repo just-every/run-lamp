@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { ToolRefusal, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { JsonSchemaObject, ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import { StandingClaimRevisionConflict, type ComponentsService, type ComponentView } from "../features/components/service.ts";
 import { COMPONENT_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids.ts";
 import { componentCreateSchema } from "../shared/schemas.ts";
 import { audienceCeiling, audienceSummary, currentNoticeRecipients } from "./audience.repository.ts";
 import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
-import { withReadEffect } from "./read-effect.ts";
+import { refusal } from "./refusals";
 
 const state = z.enum(COMPONENT_STATES);
 const prepareInput = componentCreateSchema.pick({ name: true }).extend({
@@ -43,11 +43,11 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
   const requireChange = (ctx: ToolContext) => requireOperatorAction(ctx, "PUT", "components/component/standing-claim");
   const resolved = async (id: string) => {
     const item = await components.get(id);
-    if (!item) throw new ToolRefusal("not_found");
+    if (!item) throw refusal("not_found");
     return item;
   };
   return [
-    withReadEffect({
+    {
       name: "lamp.components.list", title: "List components", description: "Read component groups, order, visibility, states, standing claims and revisions.",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["COMP-001", "COMP-002", "COMP-005", "COMP-006"],
       inputSchema: emptyInput, outputSchema: z.toJSONSchema(z.strictObject({ components: z.array(listedComponent), groups: z.array(group) })), untrusted: true,
@@ -56,7 +56,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         const revisions = await components.standingClaimRevisions();
         const listed = (await components.list()).map(item => {
           const revision = revisions.get(item.id);
-          if (revision === undefined) throw new ToolRefusal("revision_conflict");
+          if (revision === undefined) throw refusal("revision_conflict");
           return { ...record(item, revision), group_id: item.groupId, group_name: item.groupName,
             display_order: item.displayOrder, page_order: item.pageOrder };
         });
@@ -67,10 +67,10 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
       async run(args, ctx) {
         requireOperatorAction(ctx, "GET", "components");
         const listed = lists.get(args);
-        if (!listed) throw new ToolRefusal("read_plan_missing");
+        if (!listed) throw refusal("read_plan_missing");
         return { result: listed };
       },
-    }),
+    },
     {
       name: "lamp.components.prepare", title: "Prepare a hidden component",
       description: "Create a hidden component for a discovered service and return its ID for Uptime monitor mapping. Show it later with lamp.components.edit. Owner or admin sponsorship is required. Use the same idempotency key when retrying.",
@@ -93,7 +93,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
           name, description: description ?? "", groupId: null, internal: true, displayOrder, note: "",
         }, ctx.person.id);
         const revision = (await components.standingClaimRevisions(created.id)).get(created.id);
-        if (revision === undefined) throw new ToolRefusal("not_found");
+        if (revision === undefined) throw refusal("not_found");
         return { result: { id: created.id, name: created.name, internal: created.internal, revision, note: hiddenNote } };
       },
     },
@@ -110,7 +110,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         requireEdit(ctx);
         if (completed) return [...completed];
         const { id, revision, internal } = parseInput(edit, args);
-        if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw new ToolRefusal("revision_conflict");
+        if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw refusal("revision_conflict");
         const item = await resolved(id);
         edits.set(args, item);
         return item.internal && internal !== false ? [standard] : customerVisibleClasses(0);
@@ -119,7 +119,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         requireEdit(ctx);
         const { id, name, description, internal } = parseInput(edit, args);
         const item = edits.get(args);
-        if (!item) throw new ToolRefusal("publication_plan_missing");
+        if (!item) throw refusal("publication_plan_missing");
         const shown = !(internal ?? item.internal);
         return {
           target: { id, name: item.name },
@@ -139,14 +139,14 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         requireEdit(ctx);
         const { id, revision, name, description, internal } = parseInput(edit, args);
         const item = edits.get(args);
-        if (!item) throw new ToolRefusal("publication_plan_missing");
+        if (!item) throw refusal("publication_plan_missing");
         const updated = await components.update(id, {
           groupId: item.groupId, note: item.note, name: name ?? item.name,
           description: description ?? item.description, internal: internal ?? item.internal,
         }, { revision, operatorId: ctx.person.id });
-        if (!updated) throw new ToolRefusal("revision_conflict");
+        if (!updated) throw refusal("revision_conflict");
         const current = (await components.standingClaimRevisions(id)).get(id);
-        if (current === undefined) throw new ToolRefusal("not_found");
+        if (current === undefined) throw refusal("not_found");
         return { result: record(updated, current) };
       },
     },
@@ -162,7 +162,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         requireChange(ctx);
         if (completed) return [...completed];
         const { id, revision } = parseInput(change, args);
-        if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw new ToolRefusal("revision_conflict");
+        if ((await components.standingClaimRevisions(id)).get(id) !== revision) throw refusal("revision_conflict");
         const item = await resolved(id);
         const recipientLimit = item.internal ? 0 : audienceCeiling(await currentNoticeRecipients(ctx.db, [id], "components"));
         plans.set(args, { item, recipientLimit });
@@ -172,7 +172,7 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         requireChange(ctx);
         const { id, state } = parseInput(change, args);
         const plan = plans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         return {
           target: { id, name: plan.item.name }, items: [state ?? "Clear the standing claim"],
           recipients: plan.item.internal ? [] : ["Public status page", audienceSummary(plan.recipientLimit)],
@@ -182,16 +182,16 @@ export function componentTools(components: ComponentsService): ToolDefinition[] 
         requireChange(ctx);
         const { id, state, revision } = parseInput(change, args);
         const plan = plans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         try {
           const updated = await components.setStandingClaim(id, state, ctx.person.id, { revision, recipientLimit: plan.recipientLimit });
-          if (!updated) throw new ToolRefusal("not_found");
+          if (!updated) throw refusal("not_found");
           const current = (await components.standingClaimRevisions(id)).get(id);
-          if (current === undefined) throw new ToolRefusal("not_found");
+          if (current === undefined) throw refusal("not_found");
           return { result: record(updated, current) };
         } catch (cause) {
-          if (cause instanceof StandingClaimRevisionConflict) throw new ToolRefusal("revision_conflict");
-          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
+          if (cause instanceof StandingClaimRevisionConflict) throw refusal("revision_conflict");
+          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw refusal("recipient_scope_changed");
           throw cause;
         }
       },

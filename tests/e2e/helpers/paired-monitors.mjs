@@ -65,7 +65,7 @@ export async function beforeFirstAlert(j, client, read, checkout, firstSourceId)
     assert.deepEqual(Object.keys(result).sort(), ['component_id', 'evidence_limit', 'mappings']);
     assert.match(result.evidence_limit, /current.*stale.*historical routing.*observation.*impact.*delivery/i);
     assert.doesNotMatch(JSON.stringify(answer.body), /private source|standby|retired|address|credential|secret|token|\/api\/intake|payload|@example/i);
-    assert.deepEqual(JSON.parse(answer.result.content[0].text), result);
+    assert.deepEqual(JSON.parse(answer.result.content[0].text), { _notice: answer.notice, ...result });
     return result.mappings;
   };
   assert.deepEqual(await lookup(checkout.id), [

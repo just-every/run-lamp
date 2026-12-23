@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { ToolRefusal, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { JsonSchemaObject, ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { SubscriberSilence } from "../features/subscriber-silence/repository";
 import type { SubscriberSilenceService } from "../features/subscriber-silence/service";
 import { customerVisibleClasses, emptyInput, parseInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
-import { withReadEffect } from "./read-effect.ts";
+import { refusal } from "./refusals";
 
 const waiting = z.number().int().nonnegative();
 const state = z.strictObject({
@@ -18,7 +18,7 @@ export function subscriberSilenceTools(silence: SubscriberSilenceService): ToolD
   const before = new WeakMap<Record<string, unknown>, SubscriberSilence>();
   const requireChange = (ctx: ToolContext) => requireOperatorAction(ctx, "PATCH", "subscriber-silence");
   return [
-    withReadEffect({
+    {
       name: "lamp.subscribers.silence", title: "Read whether Lamp sends to subscribers",
       description: "Read the switch “Send nothing to subscribers”: whether it is on, since when, and how many messages wait. Check it before you post on a page whose company uses another status page.",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["NOTIFY-001", "AGENT-008"],
@@ -31,7 +31,7 @@ export function subscriberSilenceTools(silence: SubscriberSilenceService): ToolD
         requireOperatorAction(ctx, "GET", "subscriber-silence");
         return { result: await silence.read() };
       },
-    }),
+    },
     {
       name: "lamp.subscribers.silence.set", title: "Send nothing to subscribers, or send again",
       description: "Ask the owner to turn “Send nothing to subscribers” on or off. While it is on, no email, webhook, text, Slack, Teams or social message leaves for a subscriber, nobody can subscribe, and the public page says so. The owner’s own alerts go on. Turning it off sends nothing that waited: never_sent says how many messages will never go.",
@@ -53,7 +53,7 @@ export function subscriberSilenceTools(silence: SubscriberSilenceService): ToolD
         requireChange(ctx);
         const { silent } = parseInput(input, args);
         const current = before.get(args);
-        if (!current) throw new ToolRefusal("publication_plan_missing");
+        if (!current) throw refusal("publication_plan_missing");
         return {
           target: { id: "subscriber-silence", name: "Send nothing to subscribers" },
           items: silent
@@ -65,7 +65,7 @@ export function subscriberSilenceTools(silence: SubscriberSilenceService): ToolD
       async run(args, ctx) {
         requireChange(ctx);
         const changed = await silence.set(parseInput(input, args).silent, ctx.person.id);
-        if (!changed) throw new ToolRefusal("native_permission_required");
+        if (!changed) throw refusal("native_permission_required");
         const { neverSent, ...current } = changed;
         return { result: { ...current, never_sent: neverSent } };
       },

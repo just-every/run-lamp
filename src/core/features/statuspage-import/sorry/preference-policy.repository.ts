@@ -28,11 +28,11 @@ export async function checkReservation(db: D1Database, limits: Reservation, actu
         AND json_extract(row,'$.outcome')='running' ORDER BY sequence DESC LIMIT 1`).bind(ctx.agent.id, ctx.operationId)
     : db.prepare(`${select} WHERE id=?`).bind(ctx.operationId);
   const admission = await query.first<{ evidence: string; revision: number }>();
-  requireEvidence(admission?.evidence && admission.revision === ctx.decidedPolicy?.revision);
-  const { document, classes, usage, seed } = JSON.parse(admission.evidence) as Evidence;
+  requireEvidence(admission?.evidence);
+  const { document, classes, usage } = JSON.parse(admission.evidence) as Evidence;
   const check = (measured: typeof classes) => decide({
     document, revision: admission.revision,
-    call: { seed: seed ?? ctx.seed, specialist: ctx.agent.specialist ?? null, agent: ctx.agent.id, classes: measured },
+    call: { seed: ctx.seed, specialist: ctx.agent.specialist ?? null, agent: ctx.agent.id, classes: measured },
     usageToday: (rule, cls) => usage[`${rule.id}:${cls}`] ?? 0,
   });
   const reserved = check(classes);

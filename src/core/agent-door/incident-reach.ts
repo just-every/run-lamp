@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { CommunicationPerformanceService } from "../features/communication-performance";
 import { ulidSchema } from "../shared/ids";
 import { requireOperatorAction, standard } from "./catalogue-schema";
 import { readInput, schema } from "./incident-inputs";
-import { withReadEffect } from "./read-effect";
+import { refusal } from "./refusals";
 
 const input = z.strictObject({ id: ulidSchema, update_id: ulidSchema });
 const count = z.number().int().nonnegative().nullable();
@@ -15,7 +15,7 @@ const channel = z.strictObject({
 });
 
 export function incidentReachTool(performance: CommunicationPerformanceService): ToolDefinition {
-  return withReadEffect({
+  return {
     name: "lamp.incidents.reach", title: "Read subscriber reach for an update",
     description: "Read aggregate email and webhook outcomes for one public incident update. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery.",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["NOTIFY-015", "AGENT-008"],
@@ -29,12 +29,12 @@ export function incidentReachTool(performance: CommunicationPerformanceService):
       const { id, update_id } = readInput(input, args);
       requireOperatorAction(ctx, "GET", `incidents/${id}/reach`);
       const channels = await performance.publicUpdateReach(id, update_id);
-      if (!channels) throw new ToolRefusal("incident_not_found");
+      if (!channels) throw refusal("incident_not_found");
       return { result: { id, update_id, channels: channels.map(row => ({
         channel: row.channel, coverage: row.coverage, committed: row.committed, provider_accepted: row.providerAccepted,
         delivered: row.delivered, failed: row.failed, uncertain: row.uncertain, pending: row.queued,
         bounced: row.bounced, complained: row.complained, suppressed: row.suppressed,
       })) } };
     },
-  });
+  };
 }

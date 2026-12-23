@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ToolRefusal, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { JsonSchemaObject, ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import { MaintenancePublisherChanged, MaintenanceRevisionConflict, maintenanceRevision, type MaintenanceService, type MaintenanceView } from "../features/maintenance/service.ts";
 import { hasPaidMaintenanceRecipients, wasAnnouncedAtSource } from "../features/maintenance/notice-policy.repository.ts";
 import type { ComponentsService } from "../features/components/service.ts";
@@ -11,7 +11,7 @@ import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./his
 import { schema } from "./incident-inputs";
 import { maintenanceHistory } from "./maintenance-history.repository";
 import type { PageClock } from "./page-clock";
-import { withReadEffect } from "./read-effect.ts";
+import { refusal } from "./refusals";
 
 const textCustomersNote = "These text message customers hear nothing about this work: a text costs money and only a person can send one. Tell your operator now. In Lamp, under Maintenance, one button on this work texts them its latest notice and includes them from then on.";
 const wording = z.string().trim().min(1).max(250);
@@ -76,7 +76,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
   const requireCancel = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "maintenance/window/cancel");
   const resolved = async (id: string) => {
     const window = await maintenance.get(id);
-    if (!window) throw new ToolRefusal("not_found");
+    if (!window) throw refusal("not_found");
     return window;
   };
   /** Who a change to this window reaches: everyone Lamp told about it, or for imported work it has not spoken about, those who choose its components. */
@@ -117,12 +117,12 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         const window = await resolved(parsed.id);
         if (window.state !== (tool.scheduled ? "Scheduled" : "In progress")) {
           const now = `This maintenance is ${window.state.toLowerCase()}${window.completedAt ? ` since ${window.completedAt}` : ""}.`;
-          if (tool.scheduled) throw new ToolRefusal("maintenance_not_scheduled", undefined, { reason: `${now} Only scheduled maintenance can be started, once.` });
-          throw new ToolRefusal("maintenance_not_in_progress", undefined, { reason: `${now} Only maintenance in progress can be extended or completed.` });
+          if (tool.scheduled) throw refusal("maintenance_not_scheduled", { reason: `${now} Only scheduled maintenance can be started, once.` });
+          throw refusal("maintenance_not_in_progress", { reason: `${now} Only maintenance in progress can be extended or completed.` });
         }
-        if (maintenanceRevision(window) !== parsed.revision) throw new ToolRefusal("revision_conflict");
+        if (maintenanceRevision(window) !== parsed.revision) throw refusal("revision_conflict");
         tool.check?.(window, parsed);
-        if (!window.publicHidden && window.smsNotifications && await tool.paid(ctx, window)) throw new ToolRefusal("paid_channel_requires_operator");
+        if (!window.publicHidden && window.smsNotifications && await tool.paid(ctx, window)) throw refusal("paid_channel_requires_operator");
         const { limit, audience, componentNotices = 0 } = window.publicHidden ? { limit: 0, audience: "" } : await tool.recipients(ctx, window);
         runningPlans.set(args, { window, recipientLimit: limit, audience });
         return customerVisibleClasses(limit + componentNotices, !window.publicHidden);
@@ -130,7 +130,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       async summary(args, ctx) {
         allow(ctx);
         const plan = runningPlans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         const { window, recipientLimit, audience } = plan;
         return { target: { id: window.id, name: window.title }, items: [window.reference, ...await tool.items(window, parseInput(input, args), await clock())],
           recipients: window.publicHidden ? ["Protected status page"] : ["Public status page", `${audienceSummary(recipientLimit, audience)}, SMS excluded`] };
@@ -138,14 +138,14 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       async run(args, ctx) {
         allow(ctx);
         const plan = runningPlans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         try {
           const window = await tool.change(parseInput(input, args), ctx, plan);
-          if (!window) throw new ToolRefusal("not_found");
+          if (!window) throw refusal("not_found");
           return { result: { ...record(window), ...await tool.answer?.(window) } };
         } catch (cause) {
-          if (cause instanceof MaintenanceRevisionConflict) throw new ToolRefusal("revision_conflict");
-          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
+          if (cause instanceof MaintenanceRevisionConflict) throw refusal("revision_conflict");
+          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw refusal("recipient_scope_changed");
           throw cause;
         }
       },
@@ -153,7 +153,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
   }
   const refresh = () => waitUntil(maintenance.refreshPublic().catch(() => console.error("Lamp could not refresh the maintenance snapshot. Scheduled work will retry it.")));
   return [
-    withReadEffect({
+    {
       name: "lamp.maintenance.list", title: "List maintenance windows", description: "Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20).",
       scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["MAINT-001"],
       inputSchema: schema(listInput), outputSchema: { type: "object", ...z.toJSONSchema(listOutput) }, untrusted: true,
@@ -169,10 +169,10 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       async run(args, ctx) {
         requireRead(ctx);
         const listed = lists.get(args);
-        if (!listed) throw new ToolRefusal("read_plan_missing");
+        if (!listed) throw refusal("read_plan_missing");
         return { result: listed };
       },
-    }),
+    },
     {
       name: "lamp.maintenance.schedule", title: "Schedule maintenance", description: "Publish a maintenance window and queue notices to subscribers by email, webhook, Slack and Teams. The company's own connected Slack or Teams channel receives incident updates only, so planned work must be posted there by hand.",
       scope: "lamp:publish", readOnly: false, classes: ["external", "live"], clauses: ["MAINT-001", "MAINT-002", "MAINT-005", "MAINT-009"],
@@ -182,7 +182,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         if (completed) return [...completed];
         const input = parseInput(schedule, args);
         const available = await Promise.all(input.component_ids.map(id => components.get(id)));
-        if (available.some(component => !component)) throw new ToolRefusal("component_not_found");
+        if (available.some(component => !component)) throw refusal("component_not_found");
         const defaults = await maintenance.getAutomationDefault();
         const recipientLimit = audienceCeiling(await currentNoticeRecipients(ctx.db, input.component_ids, "maintenance"));
         schedulePlans.set(args, { affected: available.map(component => component!.name), recipientLimit, autoStart: input.auto_start ?? defaults.autoStart, autoComplete: input.auto_complete ?? defaults.autoComplete });
@@ -192,7 +192,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         requireSchedule(ctx);
         const input = parseInput(schedule, args);
         const plan = schedulePlans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         const time = await clock();
         return {
           target: { name: input.title },
@@ -206,7 +206,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         requireSchedule(ctx);
         const input = parseInput(schedule, args);
         const plan = schedulePlans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         try {
           const window = await maintenance.create({
             title: input.title, affectedAudience: input.affected_audience, customerImpact: input.customer_impact,
@@ -216,8 +216,8 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
           refresh();
           return { result: record(window) };
         } catch (cause) {
-          if (cause instanceof MaintenancePublisherChanged) throw new ToolRefusal("native_permission_required");
-          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
+          if (cause instanceof MaintenancePublisherChanged) throw refusal("native_permission_required");
+          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw refusal("recipient_scope_changed");
           throw cause;
         }
       },
@@ -235,9 +235,9 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         if (completed) return [...completed];
         const { id, revision } = parseInput(cancel, args);
         const window = await resolved(id);
-        if (maintenanceRevision(window) !== revision) throw new ToolRefusal("revision_conflict");
-        if (window.state !== "Scheduled") throw new ToolRefusal("maintenance_not_scheduled");
-        if (!window.publicHidden && window.smsNotifications && await hasPaidMaintenanceRecipients(ctx.db, id)) throw new ToolRefusal("paid_channel_requires_operator");
+        if (maintenanceRevision(window) !== revision) throw refusal("revision_conflict");
+        if (window.state !== "Scheduled") throw refusal("maintenance_not_scheduled");
+        if (!window.publicHidden && window.smsNotifications && await hasPaidMaintenanceRecipients(ctx.db, id)) throw refusal("paid_channel_requires_operator");
         const { limit: recipientLimit, audience } = window.publicHidden ? { limit: 0, audience: "" } : await earlierAudience(ctx, window);
         cancelPlans.set(args, { window, recipientLimit, audience });
         return customerVisibleClasses(recipientLimit, !window.publicHidden);
@@ -246,7 +246,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         requireCancel(ctx);
         const { id, reason } = parseInput(cancel, args);
         const plan = cancelPlans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         const { window, recipientLimit, audience } = plan;
         const recipients = window.publicHidden ? ["Protected status page"] : ["Public status page", `${audienceSummary(recipientLimit, audience)}, SMS excluded`];
         return { target: { id, name: window.title }, items: [window.reference, ...(reason ? [reason] : [])], recipients };
@@ -255,15 +255,15 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         requireCancel(ctx);
         const { id, revision, reason } = parseInput(cancel, args);
         const plan = cancelPlans.get(args);
-        if (!plan) throw new ToolRefusal("publication_plan_missing");
+        if (!plan) throw refusal("publication_plan_missing");
         try {
           const window = await maintenance.cancel(id, ctx.person.id, reason, { expectedRevision: revision, recipientLimit: plan.recipientLimit });
-          if (!window) throw new ToolRefusal("not_found");
+          if (!window) throw refusal("not_found");
           refresh();
           return { result: record(window) };
         } catch (cause) {
-          if (cause instanceof MaintenanceRevisionConflict) throw new ToolRefusal("revision_conflict");
-          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw new ToolRefusal("recipient_scope_changed");
+          if (cause instanceof MaintenanceRevisionConflict) throw refusal("revision_conflict");
+          if (cause instanceof Error && /malformed JSON/i.test(cause.message)) throw refusal("recipient_scope_changed");
           throw cause;
         }
       },
@@ -288,7 +288,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         const end = Date.parse(input.ends_at), current = Date.parse(window.endsAt);
         const retitled = input.title !== undefined && input.title !== window.title;
         if (end <= Date.now() || end < current || (end === current && !retitled)) {
-          throw new ToolRefusal("maintenance_end_not_later", undefined, { reason: `Choose an end later than now and than the current end, ${window.endsAt}. To correct only the title, send the current end with a new title. To finish early, use lamp.maintenance.complete.` });
+          throw refusal("maintenance_end_not_later", { reason: `Choose an end later than now and than the current end, ${window.endsAt}. To correct only the title, send the current end with a new title. To finish early, use lamp.maintenance.complete.` });
         }
       },
       paid: (ctx, window) => hasPaidMaintenanceRecipients(ctx.db, window.id),

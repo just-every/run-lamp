@@ -31,12 +31,14 @@ function publicInput() {
 
 // Include the text alternative, error fields, approval display and event data.
 function withheld(value) {
-  assert.doesNotMatch(JSON.stringify(value), /ready_for_input|\b(?:groups|components|reason|parity)\b|synthetic-page-id|Retained service|unexpected-input/);
+  assert.doesNotMatch(JSON.stringify(value), /ready_for_input|\b(?:groups|components|parity)\b|synthetic-page-id|Retained service|unexpected-input/);
 }
 function refused(answer, expected) {
   assert.equal(answer.result?.structuredContent, undefined);
   withheld(answer.body);
-  for (const item of answer.decision?.classes ?? []) assert.deepEqual(item.facts, facts);
+  // The door names what is wrong with an argument. Every other refusal gives no reason that tells of the import.
+  if (expected !== 'invalid_arguments') assert.doesNotMatch(JSON.stringify(answer.body), /\breason\b/);
+  for (const item of answer.decision?.classes ?? []) assert.deepEqual(item.facts, {}, 'an agent learns no measure from a refusal');
   if (typeof expected === 'number') assert.equal(answer.status, expected);
   else assert.equal(errorCode(answer), expected);
 }
@@ -47,6 +49,7 @@ function matches(answer, expected) {
   assert.deepEqual(answer.result.content, [{ type: 'text', text: JSON.stringify(expected) }]);
   assert.deepEqual(answer.decision.classes.map(row => row.facts), [facts]);
   withheld(answer.result._meta);
+  assert.doesNotMatch(JSON.stringify(answer.result._meta), /\breason\b/);
 }
 
 async function inventory(db) {
@@ -206,7 +209,7 @@ async function verifyPolicy(j, client, auth, call) {
   await client.adopt(hold);
   const held = await call();
   assert.equal(held.result.resultType, 'input_required');
-  assert.deepEqual(held.decision.classes.map(row => row.facts), [facts]);
+  assert.deepEqual(held.decision.classes.map(row => row.facts), [{}]);
   withheld(held.body);
   const resume = { requestState: held.result.requestState };
   const id = held.result._meta[APPROVAL].id;
@@ -222,8 +225,9 @@ async function verifyPolicy(j, client, auth, call) {
   const stored = await j.db.prepare('SELECT result FROM agent_door_approvals WHERE id=?').bind(id).first();
   assert.deepEqual(JSON.parse(stored.result).result, blocked('binding'));
   matches(await call(resume), blocked('binding'));
+  // The yes was for that answer. A different one needs a new yes, or the agent's own call where policy allows it.
   await setBinding('lamp');
-  matches(await call(resume), ready);
+  refused(await call(resume), 'approval_evidence_changed');
   await setBinding('elsewhere');
   matches(await call(resume), blocked('binding'));
   await client.adopt(sensitive({ do: 'blocked' }));
@@ -238,8 +242,8 @@ async function verifyPolicy(j, client, auth, call) {
   refused(await call({ requestState: awaiting.result.requestState }), 401);
   refused(await call(resume), 401);
   assert.equal((await client.mcp('tools/list', {}, auth)).status, 401);
-  assert.equal((await client.personJson('/agents/api/approvals/' + awaiting.result._meta[APPROVAL].id)).approval.state, 'expired');
-  await client.adopt(autonomousPolicy(), { revoked: { agents: [client.agentId], consents: [] } });
+  assert.equal((await client.personJson('/agents/api/approvals/' + awaiting.result._meta[APPROVAL].id)).approval.state, 'refused');
+  await client.adopt(autonomousPolicy(), { revoked: { agents: [client.agentId], consents: [client.consent] } });
   refused(await call(), 401);
 
   const events = (await j.db.prepare("SELECT event FROM agent_door_events WHERE json_extract(event,'$.type') LIKE 'approval.%'").all())
@@ -251,51 +255,15 @@ async function verifyPolicy(j, client, auth, call) {
   assert.ok(audit.some(row => JSON.parse(row.row).outcome === 'refused'));
   withheld(audit);
   assert.deepEqual(await inventory(j.db), before);
+  // Access that ended stays ended. The owner lets the agent in anew.
   await client.adopt(autonomousPolicy());
+  refused(await call(), 401);
+  Object.assign(client, { agentId: randomUUID(), consent: randomUUID() });
+  auth.token = await accessToken(client, { scope });
   matches(await call(), ready);
   await client.stop();
   refused(await call(), 401);
   refused(await call(resume), 401);
-}
-
-async function secondCatalogue() {
-  const { j, move, silent, close } = await preferenceFixture();
-  try {
-    const client = await pairBusiness(j);
-    const auth = { token: await accessToken(client, { scope }) };
-    const plan = await move.plan(publicInput());
-    await move.apply(plan.planId, plan.fingerprint);
-    matches(await client.tool(name, {}, auth), ready);
-
-    // An authentic /2 adoption must close /1, including across restart.
-    const catalogue = 'rer-agent-classes/2', iat = seconds();
-    const document = { ...autonomousPolicy(), catalogue };
-    const { privateKey, kid, issuer, installationId } = client.signer;
-    const document_sha256 = hash(canonical(document));
-    const revision_signature = await signJws(privateKey, kid, 'rer-agent-policy-revision+jwt', {
-      v: 1, iss: issuer, business: client.business, revision: 2, catalogue, iat, confirmed_by: client.person.sub,
-      confirmed_at: new Date(iat * 1000).toISOString(), document_sha256,
-    });
-    const { policy } = await policyEnvelope(client, document, { seq: 2, revision: 2, catalogue, revision_signature });
-    const receipt = await j.json('/api/rer/agent-policy', 'POST', { policy });
-    assert.equal(receipt.door.effects.catalogue, catalogue);
-    assert.ok(!receipt.door.effects.surfaces.includes(name));
-    const review = 'lamp.subscribers.review_sorry_inactive';
-    assert.ok(!receipt.door.effects.surfaces.includes(review));
-    await client.reopen();
-    const current = { token: await accessToken(client, { scope, seed: 'lamp',
-      policy: { catalogue, installation_id: installationId, seq: 2, revision: 2, document_sha256 } }) };
-    for (const grant of [auth, current]) {
-      assert.deepEqual((await client.mcp('tools/list', {}, grant)).result.tools, []);
-      refused(await client.tool(name, {}, grant), 'effect_principal_unavailable');
-    }
-    const reviewGrant = { token: await accessToken(client, { scope: 'lamp:sorry-review', seed: 'lamp',
-      policy: { catalogue, installation_id: installationId, seq: 2, revision: 2, document_sha256 } }) };
-    assert.deepEqual((await client.mcp('tools/list', {}, reviewGrant)).result.tools, []);
-    refused(await client.tool(review, { upload_id: randomUUID(), idempotency_key: randomUUID(), max_records: 100 },
-      reviewGrant), 'effect_principal_unavailable');
-    await silent();
-  } finally { await close(); }
 }
 
 export async function agentPreflight() {
@@ -329,7 +297,6 @@ export async function agentPreflight() {
     assert.deepEqual(client.points.filter(point => !point.ok), []);
     await silent();
   } finally { await close(); }
-  await secondCatalogue();
 }
 
 if (import.meta.main) {

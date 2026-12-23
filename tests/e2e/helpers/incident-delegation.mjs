@@ -276,8 +276,9 @@ export async function delegatedIncident(t, pairBusiness) {
   const pending = await call('incidents.declare', page(saved));
   assert.equal(pending.decision?.disposition, 'approval');
   assert.ok(!(await j.publicText('/')).includes(title));
+  await client.adopt(blocked);
+  assert.equal((await client.decideApproval(pending)).body.approval?.state, 'refused', 'a rule that now forbids it stands above an earlier request');
   await client.adopt(heldPolicy);
-  assert.equal((await client.decideApproval(pending)).body.approval?.state, 'refused');
   assert.equal((await j.read(id)).updates.length, 0);
   const declaration = page(saved);
   const held = await call('incidents.declare', declaration);

@@ -1,17 +1,17 @@
-import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { createApp } from "../app/server";
-import { draftWording } from "./edit-draft-policy";
+import { draftWording } from "./draft-wording";
 import { DraftConflictError } from "../features/incidents/repository";
 import type { IncidentView } from "../features/incidents/service";
 import { drafts, publishes, type OperatorRole } from "../features/operators/permissions";
-import { incidentDraftPolicy, type DraftCommit } from "./new-draft-policy";
 import { draftInput, incidentResult, newComponents, readInput, schema } from "./incident-inputs";
 import { pageClock, type PageClock } from "./page-clock";
 import { componentStateLabel } from "../shared/component-state-label";
+import { refusal } from "./refusals";
 
 export function allowIncidentOperation(person: ToolContext["person"], publish = false) {
   const allowed = publish ? publishes : drafts;
-  if (!person.active || !allowed(person.role as OperatorRole)) throw new ToolRefusal("native_permission_required");
+  if (!person.active || !allowed(person.role as OperatorRole)) throw refusal("native_permission_required");
 }
 
 /** Lamp prepares a private reminder draft ten minutes before a promised update. Until a person
@@ -44,46 +44,44 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
     const incident = stored && {
       ...stored, storedDraftId: stored.draft?.id ?? "-", draft: untouchedPreparation(stored.draft) ? null : stored.draft,
     };
-    if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw new ToolRefusal("incident_not_found");
+    if (!incident || incident.draft && incident.draft.authorOperatorId !== author) throw refusal("incident_not_found");
     // A person has reviewed or scheduled Lamp's words, so only a person takes them further.
-    if (incident.draft?.agentPreparation || incidentRevision(incident) !== revision) throw new ToolRefusal("revision_conflict");
-    if (incident.draft?.scheduledPublishAt) throw new ToolRefusal("incident_schedule_requires_operator");
+    if (incident.draft?.agentPreparation || incidentRevision(incident) !== revision) throw refusal("revision_conflict");
+    if (incident.draft?.scheduledPublishAt) throw refusal("incident_schedule_requires_operator");
     return incident;
   };
   /** Check what the caller chose against the live catalogue and the incident before anything is saved. */
   const choices = async (input: ReturnType<typeof draftInput.parse>, incident: IncidentView | null) => {
     if (incident && input.title !== undefined && incident.updates.length) {
-      throw new ToolRefusal("incident_title_published", undefined, { reason: "This title is already public. Only an incident that has never been published can be renamed here." });
+      throw refusal("incident_title_published", { reason: "This title is already public. Only an incident that has never been published can be renamed here." });
     }
     if (input.opened_at && Date.parse(input.opened_at) > Date.now()) {
-      throw new ToolRefusal("invalid_arguments", undefined, { reason: "opened_at is in the future. Give the time the problem began, or leave it out." });
+      throw refusal("invalid_arguments", { reason: "opened_at is in the future. Give the time the problem began, or leave it out." });
     }
     if (input.corrects_update_id && !correctedUpdate(incident, input.corrects_update_id)) {
-      throw new ToolRefusal("corrected_update_not_found", undefined, { reason: "corrects_update_id must be a published update of this incident. lamp.incidents.list gives their IDs." });
+      throw refusal("corrected_update_not_found", { reason: "corrects_update_id must be a published update of this incident. lamp.incidents.list gives their IDs." });
     }
     const chosen = incident ? input.components ?? [] : newComponents(input);
     return Promise.all(chosen.map(async ({ id, state }) => {
       const component = await components.get(id);
-      if (!component) throw new ToolRefusal("component_not_found");
+      if (!component) throw refusal("component_not_found");
       return { id, name: component.name, state };
     }));
   };
 
-  async function run(args: Record<string, unknown>, ctx: ToolContext, commit?: DraftCommit) {
+  async function run(args: Record<string, unknown>, ctx: ToolContext) {
     allowIncidentOperation(ctx.person);
     const input = readInput(draftInput, args);
     const incident = input.id ? await existing(input.id, input.revision!, ctx.person.id) : null;
-    const wording = commit && "edit" in commit ? commit.wording : draftWording(input, incident);
+    const wording = draftWording(input, incident);
     const chosen = await choices(input, incident);
     try {
       if (incident) {
-        if (commit && !("edit" in commit)) throw new ToolRefusal("approval_evidence_changed");
-        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, `${incident.storedDraftId}:${incident.updates.length}`, undefined, commit?.edit ?? true,
+        const draft = await incidents.saveDraft(incident.id, wording, ctx.person.id, `${incident.storedDraftId}:${incident.updates.length}`, undefined, true,
           { title: input.title, correctsUpdateId: input.corrects_update_id === undefined ? incident.draft?.correctsUpdateId : input.corrects_update_id });
-        if (!draft) throw new ToolRefusal("incident_not_found");
+        if (!draft) throw refusal("incident_not_found");
         return { result: { id: incident.id, revision: `${draft.id}:${incident.updates.length}` } };
       }
-      if (commit && !("create" in commit)) throw new ToolRefusal("approval_evidence_changed");
       // The states are the new incident's own claims, not changes staged against earlier ones.
       const { componentChanges: _claims, ...update } = wording;
       const created = await incidents.create({
@@ -92,10 +90,10 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
         pagePaths: [],
         components: chosen.map(({ id, state }) => ({ componentId: id, state, relationship: "Primary" })),
         update,
-      }, ctx.person.id, true, commit?.create);
+      }, ctx.person.id, true);
       return { result: { id: created.id, revision: incidentRevision(created) } };
     } catch (error) {
-      if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
+      if (error instanceof DraftConflictError) throw refusal("revision_conflict");
       throw error;
     }
   }
@@ -140,7 +138,6 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
         ],
       };
     },
-    effectPolicy: incidentDraftPolicy(run, allowIncidentOperation, existing),
     run,
   };
 }

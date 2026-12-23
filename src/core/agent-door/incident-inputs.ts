@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { ToolRefusal, type JsonSchemaObject } from "../../../modules/agent-door/index.ts";
+import type { JsonSchemaObject } from "../../../modules/agent-door/index.ts";
 import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../shared/domain";
 import { INCIDENT_CLAIM_STATES, type IncidentClaimState } from "../shared/incident-component-changes";
 import { ulidSchema } from "../shared/ids";
+import { refusal } from "./refusals";
 
 export const revision = z.string().regex(/^(?:[0-9A-HJKMNP-TV-Z]{26}|-):\d+$/).max(42)
   .describe("The native incident revision returned by the last incident operation.");
@@ -59,7 +60,7 @@ export function schema(input: z.ZodType): JsonSchemaObject {
 
 export function readInput<Input>(input: z.ZodType<Input>, args: Record<string, unknown>): Input {
   const parsed = input.safeParse(args);
-  if (!parsed.success) throw new ToolRefusal("invalid_arguments");
+  if (!parsed.success) throw refusal("invalid_arguments");
   return parsed.data;
 }
 

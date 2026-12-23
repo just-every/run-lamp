@@ -64,6 +64,8 @@ export function createOperatorRepository(db: D1Database) {
         db.prepare('UPDATE oa_credentials SET revoked_at=COALESCE(revoked_at,?) WHERE operator_id=? AND ' + witnessed).bind(revokedAt, id, ...witness),
         db.prepare('DELETE FROM oa_owner_email_changes WHERE operator_id=? AND ' + witnessed).bind(id, ...witness),
         db.prepare('DELETE FROM oa_step_up_challenges WHERE operator_id=? AND ' + witnessed).bind(id, ...witness),
+        db.prepare('DELETE FROM oa_business_opens WHERE operator_id=? AND ' + witnessed).bind(id, ...witness),
+        db.prepare('DELETE FROM agent_door_installer_grants WHERE sponsor=? AND ' + witnessed).bind(id, ...witness),
         db.prepare('UPDATE oa_sessions SET revoked_at=COALESCE(revoked_at,?) WHERE operator_id=? AND ' + witnessed).bind(revokedAt, id, ...witness),
         db.prepare("UPDATE audit_entries SET reason=NULL,payload_json='{}',updated_at=? WHERE entity_type='operator' AND entity_id=? AND " + witnessed).bind(now, id, ...witness),
         // Base's statements are compiled from a snapshot and must only run

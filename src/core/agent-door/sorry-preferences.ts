@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CATALOGUE } from "../../../modules/agent-door/policy/catalogue";
-import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index";
+import type { ToolContext, ToolDefinition } from "../../../modules/agent-door/index";
 import { importSwitch } from "../../../modules/owner-claim/import-switch.mjs";
 import type { AppBindings } from "../app/types";
 import { createImportDoorRepository } from "../features/statuspage-import/door.repository";
@@ -11,6 +11,7 @@ import { batchInput, originalSchema, stageInput, receiptSchema, reportSchema } f
 import { preferenceRepository } from "../features/statuspage-import/sorry/preference.repository";
 import { parseInput, requireOperatorAction } from "./catalogue-schema";
 import { readInput, schema } from "./incident-inputs";
+import { refusal } from "./refusals";
 
 export const preflightName = "lamp.subscribers.preflight_sorry_inactive";
 export const preflightScope = "lamp:sorry-preflight";
@@ -45,31 +46,39 @@ const preflightResult = z.union([
 
 function manager(ctx: ToolContext) {
   requireOperatorAction(ctx, "POST", "statuspage-import");
-  if (ctx.door !== "mcp" || !ctx.consent || !ctx.clientId) throw new ToolRefusal("native_permission_required");
+  if (ctx.door !== "mcp" || !ctx.consent || !ctx.clientId) throw refusal("native_permission_required");
   return { consent: ctx.consent, client: ctx.clientId };
 }
 
-// Recheck the decision at the native transaction boundary, after reading custody.
-function authority(ctx: ToolContext, installation: string) {
+// Recheck the decision at the native transaction boundary, after reading custody. A write still runs under the policy its
+// own record says it was decided under. The door checks a read the same way before and after it.
+function authority(ctx: ToolContext, installation: string, write = false) {
   manager(ctx);
-  if (ctx.decidedPolicy?.source !== "business") throw new ToolRefusal("policy_unset");
+  const decided = write ? `AND json_extract(s.envelope,'$.revision')=(SELECT json_extract(row,'$.revision') FROM agent_door_audit
+      WHERE agent=a.id AND ? IN (id,json_extract(row,'$.decision_id')) AND json_extract(row,'$.outcome')='running' ORDER BY sequence DESC LIMIT 1)` : "";
   return {
     sql: `EXISTS(SELECT 1 FROM oa_operators o JOIN bs_settings b JOIN agent_door_state s JOIN agent_door_agents a
       WHERE o.id=? AND o.role IN ('owner','admin') AND o.status='active' AND lower(o.email)=lower(?)
       AND b.singleton=1 AND b.stopped=0 AND a.id=? AND a.sponsor=o.id AND a.revoked=0
       AND s.id=1 AND s.local_paused=0 AND json_extract(s.envelope,'$.paused')=0
-      AND json_extract(s.envelope,'$.sub')=? AND json_extract(s.envelope,'$.revision')=?
+      AND json_extract(s.envelope,'$.sub')=? ${decided}
       AND json_extract(s.envelope,'$.exp')>unixepoch() AND json_extract(s.envelope,'$.document.catalogue')=?
-      AND NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)
       AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.agents') WHERE value=a.id)
       AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=?))`,
-    params: [ctx.person.id, ctx.person.email, ctx.agent.id, installation, ctx.decidedPolicy.revision, CATALOGUE, ctx.consent],
+    params: [ctx.person.id, ctx.person.email, ctx.agent.id, installation, ...(write ? [ctx.operationId] : []), CATALOGUE, ctx.consent],
   };
+}
+
+// A repeated call gets a new operation of its own. What it asks about belongs to the operation its key first ran as.
+async function firstRun(ctx: ToolContext): Promise<ToolContext> {
+  const first = await ctx.db.prepare(`SELECT json_extract(a.row,'$.operation_id') AS id FROM agent_door_calls c
+    JOIN agent_door_audit a ON a.id=c.decision_id WHERE c.agent=? AND c.key=?`).bind(ctx.agent.id, ctx.idempotencyKey).first<string>("id");
+  return first ? { ...ctx, operationId: first } : ctx;
 }
 
 async function privateResult<T>(load: () => Promise<T>) {
   try { return await load(); }
-  catch { throw new ToolRefusal("preference_batch_unavailable"); }
+  catch { throw refusal("preference_batch_unavailable"); }
 }
 
 export function sorryPreferenceTools(bindings: AppBindings, installation: string): ToolDefinition[] {
@@ -105,9 +114,9 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     async run(args, ctx) {
       parseInput(noInput, args);
       const guard = authority(ctx, installation);
-      if (!await door.allowed(guard)) throw new ToolRefusal("native_permission_required");
+      if (!await door.allowed(guard)) throw refusal("native_permission_required");
       const result = await sorryPreflight(bindings);
-      if (!await door.allowed(guard)) throw new ToolRefusal("native_permission_required");
+      if (!await door.allowed(guard)) throw refusal("native_permission_required");
       return { result };
     },
   }, {
@@ -117,13 +126,13 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     inputSchema: schema(reviewInput), outputSchema: z.toJSONSchema(reviewOutput),
     async classify(args, ctx, completed) {
       const { limits } = reviewRequest(args, ctx);
-      if (!await door.allowed(optedIn)) throw new ToolRefusal("native_permission_required");
+      if (!await door.allowed(optedIn)) throw refusal("native_permission_required");
       // The first catalogue's request digest covers arguments and client, but
       // a pending approval must also stay with the original consent.
       if (!await batches.sameReviewConsent(ctx.agent.id, ctx.idempotencyKey, limits.consent)) {
-        throw new ToolRefusal("preference_batch_unavailable");
+        throw refusal("preference_batch_unavailable");
       }
-      if (completed && !await privateResult(() => savedReview(args, ctx))) throw new ToolRefusal("preference_batch_unavailable");
+      if (completed && !await privateResult(async () => savedReview(args, await firstRun(ctx)))) throw refusal("preference_batch_unavailable");
       return [{ class: "standard", facts: { measure: 1 } }, sensitive(limits.records)];
     },
     summary(args) {
@@ -134,20 +143,17 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     },
     async run(args, ctx) {
       const { upload_id, limits } = reviewRequest(args, ctx);
-      const guard = authority(ctx, installation);
+      const guard = authority(ctx, installation, true);
       const enabled = { ...guard, sql: `(${guard.sql}) AND (${optedIn.sql})=1` };
-      if (!await door.allowed(enabled)) throw new ToolRefusal("native_permission_required");
+      if (!await door.allowed(enabled)) throw refusal("native_permission_required");
       try {
         const result = await batches.review(await door.key(bindings), upload_id, enabled, limits);
         return { result: aggregate(result) };
       } catch {
         const result = await privateResult(() => savedReview(args, ctx));
-        if (!result || !await door.allowed(enabled)) throw new ToolRefusal("preference_batch_unavailable");
+        if (!result || !await door.allowed(enabled)) throw refusal("preference_batch_unavailable");
         return { result };
       }
-    },
-    committedResult(args, ctx) {
-      return privateResult(() => savedReview(args, ctx));
     },
   }, {
     name: stageName, title: "Stage inactive Sorry preferences",
@@ -159,7 +165,7 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
       manager(ctx);
       const input = readInput(stageRequest, args);
       if (completed) {
-        if (!await privateResult(() => batches.committed(input, ctx.operationId))) throw new ToolRefusal("preference_batch_unavailable");
+        if (!await privateResult(async () => batches.committed(input, (await firstRun(ctx)).operationId))) throw refusal("preference_batch_unavailable");
         return [...completed];
       }
       // A reservation is caller-supplied or the reader ceiling. Never look up
@@ -178,7 +184,7 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
     },
     async run(args, ctx) {
       const input = readInput(stageRequest, args);
-      const native = authority(ctx, installation);
+      const native = authority(ctx, installation, true);
       const guard = { ...native, sql: `(${native.sql}) AND (${staging.sql})=1` };
       const records = input.max_records ?? sorryLimits.maxRecords;
       const limits = { client: manager(ctx).client, records, staged: input.max_staged ?? records, context: ctx };
@@ -189,12 +195,8 @@ export function sorryPreferenceTools(bindings: AppBindings, installation: string
         // Preserve the door's recoverable claim if even this probe fails.
         const result = await privateResult(() => batches.committed(input, ctx.operationId));
         if (result) return { result };
-        throw new ToolRefusal("preference_batch_unavailable");
+        throw refusal("preference_batch_unavailable");
       }
-    },
-    async committedResult(args, ctx) {
-      manager(ctx);
-      return privateResult(() => batches.committed(readInput(stageRequest, args), ctx.operationId));
     },
   }, {
     name: reconcileName, title: "Check an inactive Sorry batch",

@@ -122,9 +122,8 @@ export async function maintainMappings(j, client, source_id, early, alert, read)
   const pending = await client.tool(patch, edit(removed.revision, [picks[0]]));
   assert.equal(pending.decision?.disposition, 'approval');
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
-  const expired = await client.decideApproval(pending);
-  assert.equal(expired.status, 409);
-  assert.equal(expired.body.code, 'approval_expired');
+  const ended = await client.decideApproval(pending);
+  assert.deepEqual([ended.body.approval.state, ended.body.approval.code], ['refused', 'approval_authority_lost'], 'a yes does nothing for an agent whose access ended');
   assert.equal((await client.tool(patch, removal)).status, 401);
   assert.equal((await client.tool(list, { source_id }, read)).status, 401);
   const active = { token: await accessToken(client, { consent: randomUUID() }) };
@@ -218,7 +217,7 @@ export async function inventoryMappings(t, pairBusiness) {
       source_id, revision, total: 3, next_cursor,
       monitor_mappings: rows.map(row => ({ monitor_id: row.monitorId, component_id: row.componentId })),
     });
-    assert.deepEqual(JSON.parse(answer.result.content[0].text), content(answer));
+    assert.deepEqual(JSON.parse(answer.result.content[0].text), { _notice: answer.notice, ...content(answer) });
   }
   for (const [args, code] of [
     [{}, 'invalid_arguments'], [{ source_id: 'Private source' }, 'invalid_arguments'],

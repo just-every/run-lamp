@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolDefinition } from "../../../modules/agent-door/index.ts";
 import { requireOperatorAction, standard } from "./catalogue-schema";
 import { readInput, schema } from "./incident-inputs";
-import { withReadEffect } from "./read-effect";
 import { CHANGE_CHANNELS, LEAVE_CAUSES, subscriberChanges } from "./subscriber-changes.repository";
+import { refusal } from "./refusals";
 
 const DAY = 86_400_000;
 const day = z.iso.date();
@@ -33,7 +33,7 @@ const output = z.strictObject({
   })),
 });
 
-export const subscriberChangesTool: ToolDefinition = withReadEffect({
+export const subscriberChangesTool: ToolDefinition = {
   name: "lamp.subscribers.changes", title: "Read subscriber joins and departures",
   description: "Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Opening + joined - left = closing. Totals count pending and active subscriptions. Null is unknown, never zero. For the current split by state use lamp.subscribers.counts.",
   scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["HIST-007", "AGENT-008"],
@@ -46,7 +46,7 @@ export const subscriberChangesTool: ToolDefinition = withReadEffect({
     requireOperatorAction(ctx, "GET", "subscriber-reporting");
     const { from, to } = readInput(input, args);
     const today = new Date(ctx.now()).toISOString().slice(0, 10);
-    if (from > today) throw new ToolRefusal("invalid_arguments", undefined, { reason: `This period has not started. Today is ${today} (UTC).` });
+    if (from > today) throw refusal("invalid_arguments", { reason: `This period has not started. Today is ${today} (UTC).` });
     return { result: await subscriberChanges(ctx.db, from, to, today) };
   },
-});
+};

@@ -1,7 +1,7 @@
 export type ReferenceNamespace = "INC" | "SCH";
 export type AllocatedReference = `${ReferenceNamespace}-${number}`;
 
-export function referenceAllocationStatements(database: D1Database, namespace: ReferenceNamespace) {
+function referenceAllocationStatements(database: D1Database, namespace: ReferenceNamespace) {
   if (namespace !== "INC" && namespace !== "SCH") throw new Error("Unknown reference namespace");
   return [
     database.prepare(`

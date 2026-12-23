@@ -5,6 +5,7 @@ import { notificationOrigin, prepareAppMailBindings } from "./mail";
 import { expireHeldSorrySubscribers } from "../features/statuspage-import/held-expiry.repository";
 import { pingExternalHeartbeat } from "./external-heartbeat";
 import { expireReplayCalls } from "../../../modules/agent-door/erasure.ts";
+import { dropFinishedPayloads } from "../../../modules/agent-door/held-payload.ts";
 import type { ScheduledWork } from "./scheduled-work.repository";
 import type { AppBindings } from "./types";
 
@@ -23,6 +24,7 @@ export async function runScheduledTasks(bindings: AppBindings, scheduledAt: numb
     work.relayReadiness && services.subscribers.checkRelayReadiness(),
     work.heldExpiry && expireHeldSorrySubscribers(bindings.DB, scheduledAt),
     new Date(scheduledAt).getUTCMinutes() === 0 && expireReplayCalls({ options: { db: bindings.DB }, now: () => scheduledAt }),
+    new Date(scheduledAt).getUTCMinutes() === 0 && dropFinishedPayloads({ options: { db: bindings.DB }, now: () => scheduledAt }),
     work.restoreExpiry && services.pageExport.expireHeld(scheduledAt),
     work.incidents && services.incidents.publishDue(dueThrough),
     work.maintenance && services.maintenance.runDue(dueThrough),

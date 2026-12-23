@@ -47,7 +47,7 @@ function client(send) {
 async function fixture(extraBindings = {}) {
   let outbound = 0, ticking = false;
   const j = await openStatusJourney({
-    builtWorker: true, company: { name: 'Synthetic intake', components: [] }, extraBindings,
+    builtWorker: true, appHost: 'intake-lamp.example.test', company: { name: 'Synthetic intake', components: [] }, extraBindings,
     providerEdge(request) {
       // Cron checks its own public page. Serve only that exact GET locally.
       if (ticking && request.method === 'GET' && request.url === j.publicOrigin + '/') return j.publicResponse('/');

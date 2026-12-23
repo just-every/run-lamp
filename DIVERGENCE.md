@@ -305,7 +305,7 @@ known batch does not authorize inspecting an installation's import history.
 The first catalogue therefore requires separate Business consent for a
 single current readiness report. An approval authorizes a fresh check.
 No preflight result belongs in the policy facts or approval display.
-Existing scopes and second-catalogue qualifications stay unchanged.
+Existing scopes stay unchanged.
 
 ## Public Sorry import check — 20 December 2026 UTC
 
@@ -373,16 +373,8 @@ external action. A zero recipient limit rolls back the publication if
 native selection captures downstream work. Subscriber consent and the
 existing notification path remain in force for normal channel choices.
 
-No Base copy or qualification changed. In the second catalogue,
-`modules/agent-door/policy/effect-delivery.ts` requires the reviewed policy
-digest and a signed delivery of at most 900 seconds.
-`modules/agent-door/receiver-qualification.ts` admits only `own-tool-work`
-and `incumbent-read` in receiver claims. The issuer and receiver would
-both need qualified support for `customer-send` and `last-copy-loss`
-before Lamp could offer those effects. The publication floor in
-`migrations/core/0107_publication_policy_floor.sql` and the retention
-check in `src/core/agent-door/edit-draft-policy.ts` remain in force.
-Do not downgrade policy or recast publication as internal work.
+The publication floor in `migrations/core/0107_publication_policy_floor.sql`
+remains in force. Do not recast publication as internal work.
 `modules/agent-door/credentials.ts` still enforces the one-day maximum
 and adoption timing. Approval does not renew access.
 
@@ -2642,8 +2634,8 @@ Agents page. `modules/owner-claim/import-switch.mjs` holds the one rule for the 
 the rer agent, the agent door's marked tools and the owner check. Lamp differs from Base in
 where the owner's choice is kept: reserved rows of `ik_door_settings` beside the door's key row,
 without a migration. The key row stays first and carries the choice as well, so an earlier Lamp
-release that is put back reads the same on or off. `modules/agent-door/import-switch.ts` is Lamp's
-own file until the recorded Base copy brings one. A person's own Move in is outside this switch.
+release that is put back reads the same on or off. `modules/agent-door/import-switch.ts` is adapted
+to that. A person's own Move in is outside this switch.
 
 ## A deploy leaves an installed Lamp's addresses alone
 
@@ -2652,3 +2644,14 @@ custom domain, and Wrangler, with nobody there to confirm, takes over the DNS re
 is a plain Workers route would have changed hands in an ordinary update. Now a completed installation keeps its routes,
 custom domains and DNS records, whether or not the key can read them. Only a first deploy, a changed host or newly set
 provider-zone settings write an address (`scripts/installed-addresses.mjs`). A removed route is not brought back.
+
+## One agent door, Base's own (AGENT-008)
+
+Lamp's agent door had grown apart from Base's, with a second policy catalogue that no Business signs. A held call told
+the agent only to wait, and nothing reached the owner's Today. `modules/agent-door` is Base's door again, whole, with its
+keys for an agent the owner runs and the first yes without mail. The second catalogue went with the fork: a policy
+written in it is refused. The tables the fork used stay, so an earlier Lamp still finds them.
+
+Three files differ. `types.ts` and `import-switch.ts` keep the owner's choice about imports beside Lamp's own import
+door, as described under "Imports open with the Business link". `operator-people.ts` takes sign-in from the pinned rer
+package. Lamp's tools give their own words for a refusal in `src/core/agent-door/refusals.ts`.

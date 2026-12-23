@@ -33,7 +33,7 @@ export default {
   includeTables: operatorContinuity,
   // The default product-data policy carries agent_door_access_revocations.
   // Its scoped token IDs and expiries only deny access after restore.
-  excludeTables: ['agent_door_effect_head', 'agent_door_receiver_qualifications', 'subscriber_oauth_states', 'chat_link_codes', 'chat_previews', 'chat_requests', 'oa_sessions', 'oa_tokens', 'oa_step_up_challenges', 'oa_credentials', 'oa_dev_credentials', ...importCustody],
+  excludeTables: ['agent_door_effect_head', 'agent_door_receiver_qualifications', 'agent_door_installer_grants', 'subscriber_oauth_states', 'chat_link_codes', 'chat_previews', 'chat_requests', 'oa_sessions', 'oa_tokens', 'oa_step_up_challenges', 'oa_credentials', 'oa_dev_credentials', ...importCustody],
   requiredConfiguration: ['SETUP_TOKEN', 'SESSION_SECRET', 'SUBSCRIBER_TOKEN_SECRET', 'WEBHOOK_SIGNING_SECRET'],
   // A PagerDuty source's sealed REST key never travels, as in the hosted archive
   // (scripts/export.mjs): the column stays, so earlier archives still restore, and

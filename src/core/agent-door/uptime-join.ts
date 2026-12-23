@@ -7,6 +7,7 @@ import { freeName } from "../features/intake/ui/tools.ts";
 import { parseInput } from "./catalogue-schema.ts";
 import { mappingSource, saveMappings } from "./uptime-monitors.repository";
 import { requireSource, uptimeMappingTools } from "./uptime-mappings";
+import { refusal } from "./refusals";
 
 // The two set-up steps of Settings › Connected tools › Uptime, for the Business agent of an owner or admin (the same
 // people who may make or change an alert source in the console): make the address Uptime posts to, and pick each
@@ -27,12 +28,12 @@ type Source = Awaited<ReturnType<IntakeService["listSources"]>>[number];
 
 export function uptimeJoinTools(intake: IntakeService, components: ComponentsService): ToolDefinition[] {
   const known = async (rows: Mapping[] = []) => {
-    for (const row of rows) if (!await components.get(row.component_id)) throw new ToolRefusal("not_found", `Component ${row.component_id} is not on this page.`);
+    for (const row of rows) if (!await components.get(row.component_id)) throw refusal("not_found", { reason: `Component ${row.component_id} is not on this page.` });
     return rows.map(row => ({ monitorId: row.monitor_id, componentId: row.component_id }));
   };
   const uptimeSource = async (id: string) => {
     const source = (await intake.listSources()).find(row => row.id === id);
-    if (!source || source.preset !== "uptime") throw new ToolRefusal("not_found", "No Uptime source has that id.");
+    if (!source || source.preset !== "uptime") throw refusal("not_found", { reason: "No Uptime source has that id." });
     return source;
   };
   const view = (source: Source, ctx: ToolContext) => ({
@@ -42,7 +43,7 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
   const saved = async (work: Promise<Source>) => {
     try { return await work; } catch (cause) {
       if (cause instanceof ToolRefusal) throw cause;
-      throw new ToolRefusal("invalid_arguments", cause instanceof Error ? cause.message : "The Uptime source could not be saved.");
+      throw refusal("invalid_arguments", { reason: cause instanceof Error ? cause.message : "The Uptime source could not be saved." });
     }
   };
   return [
@@ -99,10 +100,10 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
         const source = await uptimeSource(input.source_id);
         // The legacy tool explicitly replaces the entire list, even above the form limit.
         const prior = await mappingSource(ctx.db, source.id);
-        if (!prior || prior.updatedAt !== source.updatedAt) throw new ToolRefusal("revision_conflict");
+        if (!prior || prior.updatedAt !== source.updatedAt) throw refusal("revision_conflict");
         const monitorMappings = await known(input.monitor_mappings);
         const ids = [...new Set(monitorMappings.map(row => row.componentId))];
-        if (!await saveMappings(ctx.db, ctx.person.id, prior, JSON.stringify(monitorMappings), ids)) throw new ToolRefusal("revision_conflict");
+        if (!await saveMappings(ctx.db, ctx.person.id, prior, JSON.stringify(monitorMappings), ids)) throw refusal("revision_conflict");
         return { result: view({ ...source, monitorMappings }, ctx) };
       },
     },

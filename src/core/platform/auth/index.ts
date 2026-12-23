@@ -1,4 +1,6 @@
 import { AuthError, createAuthHandler, createOperatorAuth, normalizeEmail, type AuthConfig } from '@runeditrun/rer/modules/operator-auth';
+import { businessOpenProof } from '../../../../modules/owner-claim/business-open.mjs';
+import { createImportDoorRepository } from '../../features/statuspage-import/door.repository';
 import { lampBusinessSettings } from '../../agent-door/business-settings';
 import type { AppBindings } from '../../app/types';
 import { productMailOff } from '../../app/mail';
@@ -6,6 +8,7 @@ import type { MailSender } from '../mail';
 import { createOperatorRepository } from '../../features/operators/repository';
 import { createOperatorRolesRepository } from '../../features/operators/roles.repository';
 import { OPERATOR_ROLES, type OperatorRole } from '../../features/operators/permissions';
+import { businessTrust } from './claim';
 import { authConfig } from './config';
 import { ownerProfile } from './owner-profile';
 import { baseMailSender } from './mail-sender';
@@ -17,12 +20,19 @@ export function createLampAuth(env: AppBindings, mail?: MailSender, stored?: Aut
   const repository = createOperatorRepository(env.DB);
   const config = authConfig(env, stored);
   const invitationsOff = productMailOff(env);
+  const trust = businessTrust(env);
+  // The Business signs that its owner opened Lamp from there. A signing key the owner revoked in Lamp no longer counts.
+  const signedOpen = async () => businessOpenProof({ db: env.DB, trust: trust!, doorKey: await createImportDoorRepository(env.DB).key(env) });
   const nativeAuth = (invitationRole?: OperatorRole) => createOperatorAuth({ db: env.DB, config, ...(keyFetch ? { fetch: keyFetch } : {}),
     ...(invitationRole || invitationsOff ? { hooks: { audit: event => {
       if (invitationsOff && event.action === 'operators.invite') throw new AuthError('mail_unavailable', 503);
       return invitationRole ? repository.invitationRoleStatements(event, invitationRole) : [];
     } } } : {}),
     ...(env.RER_BUSINESS_TRUST ? { businessSettings: lampBusinessSettings(env) } : {}),
+    ...(trust ? { businessOpenProof: {
+      available: async () => (await signedOpen()).available(),
+      verify: async (token, input) => (await signedOpen()).verify(token, input),
+    } } : {}),
     clientIp: request => config.local ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '',
     rolePolicy: async input => {
       if (input.actor.status !== 'active') return false;

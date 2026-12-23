@@ -1,18 +1,19 @@
 import { z } from "zod";
-import { ToolRefusal, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import { dryRunAnswer, dryRunInput } from "../features/dry-run/schema";
 import type { DryRunService } from "../features/dry-run/service";
 import { requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { schema } from "./incident-inputs";
+import { refusal } from "./refusals";
 
-const refusals = ["dry_run_unavailable", "dry_run_subscribers_required", "dry_run_period_too_long"];
+const refusals = ["dry_run_unavailable", "dry_run_subscribers_required", "dry_run_period_too_long"] as const;
 
 /** The events are long, so a refusal says which part of them is wrong. */
 function readInput(args: unknown) {
   const parsed = dryRunInput.safeParse(args);
   if (parsed.success) return parsed.data;
   const [{ path, message }] = parsed.error.issues;
-  throw new ToolRefusal("invalid_arguments", undefined, { at: path.join("."), problem: message });
+  throw refusal("invalid_arguments", { at: path.join("."), problem: message });
 }
 
 export function dryRunTool(dryRuns: Pick<DryRunService, "run">): ToolDefinition {
@@ -35,8 +36,8 @@ export function dryRunTool(dryRuns: Pick<DryRunService, "run">): ToolDefinition 
       allow(ctx);
       try { return { result: await dryRuns.run(readInput(args)) }; }
       catch (cause) {
-        if (cause instanceof Error && refusals.includes(cause.message)) throw new ToolRefusal(cause.message);
-        throw cause;
+        const code = cause instanceof Error && refusals.find(name => name === cause.message);
+        throw code ? refusal(code) : cause;
       }
     },
   };

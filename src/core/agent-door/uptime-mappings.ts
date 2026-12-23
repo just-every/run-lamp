@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { ToolRefusal, type ClassAndFacts, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
+import type { ClassAndFacts, ToolContext, ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { MonitorMapping } from "../features/intake/uptime";
 import { ulidSchema } from "../shared/ids";
 import { parseInput, requireOperatorAction, standard } from "./catalogue-schema";
-import { evidenceDigest } from "./draft-evidence";
+import { textDigest } from "./digest";
 import { schema } from "./incident-inputs";
 import { mappingSource, saveMappings, validDestinations, type MappingSource } from "./uptime-monitors.repository";
+import { refusal } from "./refusals";
 
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const cursor = z.strictObject({ revision, offset: z.number().int().positive() });
@@ -21,7 +22,7 @@ const patch = z.strictObject({
 });
 const receipt = z.strictObject({ source_id: ulidSchema, revision, total: z.number().int().nonnegative() });
 
-const version = (source: MappingSource) => evidenceDigest(JSON.stringify([source.id, source.name, source.updatedAt, source.mappings]));
+const version = (source: MappingSource) => textDigest(JSON.stringify([source.id, source.name, source.updatedAt, source.mappings]));
 export const requireSource = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "intake/sources");
 
 function listInput(args: Record<string, unknown>, ctx: ToolContext) {
@@ -31,9 +32,9 @@ function listInput(args: Record<string, unknown>, ctx: ToolContext) {
 
 async function current(db: D1Database, id: string, expected?: string) {
   const source = await mappingSource(db, id);
-  if (!source) throw new ToolRefusal("not_found", "No Uptime source has that id.");
+  if (!source) throw refusal("not_found", { reason: "No Uptime source has that id." });
   const revision = await version(source);
-  if (expected !== undefined && expected !== revision) throw new ToolRefusal("revision_conflict");
+  if (expected !== undefined && expected !== revision) throw refusal("revision_conflict");
   const rows: MonitorMapping[] = JSON.parse(source.mappings);
   return { source, revision, rows };
 }
@@ -68,7 +69,7 @@ export function uptimeMappingTools(live: ClassAndFacts[]): ToolDefinition[] {
         const { source_id, cursor, limit = 100 } = listInput(args, ctx);
         const { rows, revision } = await current(ctx.db, source_id, cursor?.revision);
         const start = cursor?.offset ?? 0;
-        if (cursor && start >= rows.length) throw new ToolRefusal("invalid_arguments");
+        if (cursor && start >= rows.length) throw refusal("invalid_arguments");
         const monitor_mappings = rows.slice(start, start + limit).map(row => ({ monitor_id: row.monitorId, component_id: row.componentId }));
         const offset = start + monitor_mappings.length;
         return { result: { source_id, revision, total: rows.length, monitor_mappings, next_cursor: offset < rows.length ? { revision, offset } : null } };
@@ -89,7 +90,7 @@ export function uptimeMappingTools(live: ClassAndFacts[]): ToolDefinition[] {
         if (completed) return [...completed];
         const input = parseInput(patch, args);
         await currentForPatch(ctx, input);
-        if (!await validDestinations(ctx.db, destinations(input))) throw new ToolRefusal("not_found", "A selected component is missing.");
+        if (!await validDestinations(ctx.db, destinations(input))) throw refusal("not_found", { reason: "A selected component is missing." });
         return live;
       },
       async summary(args, ctx) {
@@ -104,13 +105,13 @@ export function uptimeMappingTools(live: ClassAndFacts[]): ToolDefinition[] {
         const input = parseInput(patch, args);
         const { source, rows } = await currentForPatch(ctx, input);
         const byId = new Map(rows.map(row => [row.monitorId, row]));
-        if (byId.size !== rows.length) throw new ToolRefusal("ambiguous_monitor_mapping");
+        if (byId.size !== rows.length) throw refusal("ambiguous_monitor_mapping");
         for (const { monitor_id: monitorId, component_id: componentId } of input.changes) {
           if (componentId === null) byId.delete(monitorId);
           else byId.set(monitorId, { monitorId, componentId });
         }
         const saved = await saveMappings(ctx.db, ctx.person.id, source, JSON.stringify([...byId.values()]), destinations(input));
-        if (!saved) throw new ToolRefusal("revision_conflict");
+        if (!saved) throw refusal("revision_conflict");
         return { result: { source_id: saved.id, revision: await version(saved), total: byId.size } };
       },
     },

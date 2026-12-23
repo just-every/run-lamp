@@ -16,6 +16,12 @@ export function ownerClaimConfig(env: AppBindings, email?: string) {
     appOrigin:config.origin,expectedEmail:email ?? config.OWNER_EMAIL,publicKeys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS)});
 }
 
+/** What the agent door and a Business's signed Open trust. */
+export function businessTrust(env: AppBindings) {
+  const claim = ownerClaimConfig(env);
+  return claim && { issuer: claim.issuer, installationId: claim.installationId, appOrigin: claim.appOrigin, publicKeys: claim.publicKeys };
+}
+
 /** After setup, Business grants name the current account email. Before setup
  * the seed lets owner verification report that the claim is still outstanding. */
 export async function businessOwnerTrust(env: AppBindings) {

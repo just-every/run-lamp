@@ -27,7 +27,7 @@ export async function eventuallyFollowUp(read, predicate, description) {
 
 /** Disposable migrated Worker. Only the email/webhook network edges are fake;
  * Queue outage injection is the existing queue-outage.worker.ts boundary. */
-export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceiver, pageHost = "status.example.test", extraBindings = {}, providerEdge, builtWorker = false, installation, company, signInInitially = true, workerEntry = "tests/e2e/helpers/follow-ups-worker.ts" } = {}) {
+export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceiver, pageHost = "status.example.test", appHost, extraBindings = {}, providerEdge, builtWorker = false, installation, company, signInInitially = true, workerEntry = "tests/e2e/helpers/follow-ups-worker.ts" } = {}) {
   const state = await mkdtemp(join(tmpdir(), "lamp-follow-ups-"));
   const setupToken = "synthetic-lamp-setup-1".repeat(4);
   const messages = [], webhookRequests = [], channelRequests = [], mailReceipts = [];
@@ -53,8 +53,8 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       name: "lamp-follow-ups-test", modules: true, ...(built ? { script: built.outputFiles[0].text } : {}),
       port: appPort, inspectorPort: 0, compatibilityDate: "2026-09-08", compatibilityFlags: ["nodejs_compat"],
       bindings: {
-        LAMP_PAGE_HOST: pageHost, LAMP_APP_HOST: "127.0.0.1",
-        AUTH_ORIGIN: appOrigin, AUTH_LOCAL: "true", SETUP_OPERATOR_EMAIL: "synthetic-lamp-owner@example.test",
+        LAMP_PAGE_HOST: pageHost, LAMP_APP_HOST: appHost ?? "127.0.0.1",
+        AUTH_ORIGIN: appOrigin, AUTH_LOCAL: appHost ? "false" : "true", SETUP_OPERATOR_EMAIL: "synthetic-lamp-owner@example.test",
         SESSION_SECRET: "synthetic-lamp-session-1".repeat(4), SETUP_TOKEN: setupToken,
         SUBSCRIBER_TOKEN_SECRET: "synthetic-lamp-subscriber-1".repeat(4),
         WEBHOOK_SIGNING_SECRET: "synthetic-lamp-webhook-1".repeat(4),
@@ -113,6 +113,9 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       const { port, inspectorPort, resourcePersistencePath, modules: _modules, ...bindings } = native;
       return convertV4MiniflareOptions({ port, inspectorPort, resourcePersistencePath, workers: [
         { ...worker, ...bindings, bindings: { ...worker.bindings, ...bindings.bindings } }, ...externalWorkers,
+        // Cloudflare hands the Worker the host somebody asked for. Miniflare hands it its own, so this stands before an app host.
+        ...(appHost ? [{ name: "synthetic-edge", modules: true, compatibilityDate: "2026-09-08", routes: [`${appHost}/*`], serviceBindings: { LAMP: bindings.name },
+          script: "export default { fetch(request, env) { const headers = new Headers(request.headers); headers.set('Host', new URL(request.url).host); if (/form-urlencoded/.test(headers.get('Content-Type'))) headers.set('Sec-Fetch-Mode', 'navigate'); return env.LAMP.fetch(new Request(request, { headers })); } }" }] : []),
       ] });
     };
     const startRuntime = (bindingOverrides, firstPort) => startMiniflare({
@@ -120,7 +123,7 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       firstPort,
       create(port) {
         appPort = port;
-        appOrigin = `http://127.0.0.1:${port}`;
+        appOrigin = appHost ? `https://${appHost}` : `http://127.0.0.1:${port}`;
         return new Miniflare(miniflareOptions(bindingOverrides));
       },
     });
@@ -169,7 +172,7 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       if (fresh) sessions.delete(email);
       if (sessions.has(email)) { cookie = sessions.get(email); return; }
       const anonymous = async (path, value) => raw(path, { method: "POST", headers: { "Content-Type": "application/json", Origin: appOrigin }, body: JSON.stringify(value) });
-      let ownerMail = messages.find(message => message.to.includes(email) && /invited/i.test(message.subject) && !consumedSignInMessages.has(message));
+      let ownerMail = messages.find(message => message.to.includes(email) && /invite/i.test(message.subject) && !consumedSignInMessages.has(message));
       if (!ownerMail) {
         const before = messages.length;
         const linkRequest = await anonymous("/auth/magic-link", { email });

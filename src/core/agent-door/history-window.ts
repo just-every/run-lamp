@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ToolRefusal } from "../../../modules/agent-door/index.ts";
 import { COMPONENT_STATES } from "../shared/domain";
 import { ulidSchema } from "../shared/ids";
+import { refusal } from "./refusals";
 
 const utc = z.iso.datetime().max(24).regex(/T\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/);
 export const historyWindow = z.strictObject({
@@ -21,12 +21,12 @@ export const coverage = z.strictObject({
 export function checkedWindow(window?: HistoryWindow, cursor?: { window?: HistoryWindow }) {
   const normalize = (value: HistoryWindow) => {
     const from = Date.parse(value.from), to = Date.parse(value.to);
-    if (!(to > from && to - from <= 31 * 86400_000)) throw new ToolRefusal("invalid_arguments");
+    if (!(to > from && to - from <= 31 * 86400_000)) throw refusal("invalid_arguments");
     return { component_id: value.component_id, from: new Date(from).toISOString(), to: new Date(to).toISOString() };
   };
   const scope = window && normalize(window);
   if (cursor && JSON.stringify(scope) !== JSON.stringify(cursor.window && normalize(cursor.window))) {
-    throw new ToolRefusal("invalid_arguments");
+    throw refusal("invalid_arguments");
   }
   return scope;
 }

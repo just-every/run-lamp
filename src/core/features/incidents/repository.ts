@@ -24,9 +24,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { createDatabase } from "../../platform/db/client";
 import type { ComponentState } from "../../shared/domain";
-import type { EffectGuard } from "../../../../modules/agent-door/effect-types.ts";
-import { requireGuard } from "../../agent-door/draft-evidence";
-import { allocateReference, peekReference, referenceAllocationStatements } from "../../shared/references/repository";
+import { allocateReference, peekReference } from "../../shared/references/repository";
 import type { ComponentClaimEventInput, ComponentStateHistoryInput } from "../components";
 import {
   incidentComponents,
@@ -106,7 +104,6 @@ export interface PrivateIncidentDraft {
 }
 
 export interface DraftDiscardCondition {
-  effectGuard?: EffectGuard;
   id: string;
   updatedAt: string;
 }
@@ -139,15 +136,15 @@ export interface IncidentRepository {
   enteredAsHistory(incidentId: string): Promise<boolean>;
   listInternalNotes(incidentId: string): Promise<Array<typeof incidentInternalNotes.$inferSelect>>;
   addInternalNote(input: typeof incidentInternalNotes.$inferInsert): Promise<void>;
-  create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[], agentDraft?: boolean, preparation?: {reference:string;guard:EffectGuard;componentSnapshot:string}): Promise<string>;
+  create(input: Omit<typeof incidents.$inferInsert, "reference">, components: Array<typeof incidentComponents.$inferInsert>, draft: typeof incidentDrafts.$inferInsert, pagePaths: string[], agentDraft?: boolean): Promise<string>;
   nextReference(): Promise<string>;
-  upsertDraft(input: typeof incidentDrafts.$inferInsert & { correctsUpdateId?: string | null }, expectedVersion: string, agentDraft?: boolean | EffectGuard, title?: string): Promise<void>;
+  upsertDraft(input: typeof incidentDrafts.$inferInsert & { correctsUpdateId?: string | null }, expectedVersion: string, agentDraft?: boolean, title?: string): Promise<void>;
   scheduleDraft(incidentId: string, scheduledPublishAt: string | null, channels: Array<UpdateChannel>, updatedAt: string, expectedVersion: string, replacementDraftId: string, pagePaths: string[]): Promise<boolean>;
   reviewDraft(incidentId: string, reviewerOperatorId: string, reviewedAt: string, expectedVersion: string): Promise<boolean>;
   setDraftCorrection(incidentId: string, correctsUpdateId: string, updatedAt: string, expectedVersion: string): Promise<boolean>;
   listDueScheduledDrafts(now: string): Promise<PublishingDraft[]>;
   publishDraft(input: IncidentPublishRecord, recipientStatements: D1PreparedStatement[], observeGeneration: boolean): Promise<number | null>;
-  findPrivateDraft(incidentId: string, operatorId: string, guard?: EffectGuard): Promise<PrivateIncidentDraft | null>;
+  findPrivateDraft(incidentId: string, operatorId: string): Promise<PrivateIncidentDraft | null>;
   softDelete(incidentId: string, reason: string, operatorId: string, deletedAt: string, auditId: string, claimEvents: ComponentClaimEventInput[], discard?: DraftDiscardCondition): Promise<boolean>;
   listTemplates(): Promise<Array<IncidentTemplateRecord & { components: IncidentTemplateComponentRecord[] }>>;
   saveTemplate(input: IncidentTemplateRecord, components: IncidentTemplateComponentRecord[]): Promise<void>;
@@ -274,14 +271,9 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
     async addInternalNote(input) {
       await database.insert(incidentInternalNotes).values(input);
     },
-    async create(input, attached, draft, pagePaths, agentDraft, preparation) {
-      const reference = preparation?.reference ?? await allocateReference(binding, "INC");
+    async create(input, attached, draft, pagePaths, agentDraft) {
+      const reference = await allocateReference(binding, "INC");
       await binding.batch([
-        ...(preparation ? [
-          requireGuard(binding, preparation.guard),
-          ...referenceAllocationStatements(binding, "INC"),
-          requireGuard(binding, {sql: "EXISTS(SELECT 1 FROM reference_counters WHERE namespace='INC' AND 'INC-'||last_number=?) AND changes()=1",values:[reference]}),
-        ] : []),
         ...(agentDraft ? [binding.prepare(`SELECT CASE WHEN ${activeDrafter} THEN 1 ELSE json('Draft authority changed') END`).bind(draft.authorOperatorId)] : []),
         binding.prepare(`INSERT INTO incidents (id,reference,title,lifecycle,opened_at,resolved_at,created_by_operator_id,deleted_at,deletion_reason,created_at,updated_at,public_hidden) VALUES (?,?,?,'Investigating',?,NULL,?,NULL,NULL,?,?,?)`).bind(input.id, reference, input.title, input.openedAt, input.createdByOperatorId, input.createdAt, input.updatedAt, Number(input.publicHidden ?? false)),
         ...assignIncidentPages(binding, input.id, pagePaths),
@@ -293,7 +285,6 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
     nextReference: () => peekReference(binding, "INC"),
     async upsertDraft(input, expectedVersion, agentDraft, title) {
       const [draftId, count] = expectedVersion.split(":");
-      const guard = typeof agentDraft === "object" ? agentDraft : undefined;
       const mutation = binding.prepare(`INSERT INTO incident_drafts (id,incident_id,lifecycle,affected_audience,customer_impact,what_still_works,details,next_update_at,author_operator_id,created_at,updated_at,component_changes_json,corrects_update_id)
         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE
         COALESCE((SELECT id FROM incident_drafts WHERE incident_id = ?), '-') = ?
@@ -301,9 +292,8 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
         AND EXISTS (SELECT 1 FROM incidents WHERE id = ? AND deleted_at IS NULL)
         ${agentDraft ? `AND ${activeDrafter}
           AND NOT EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id=? AND (scheduled_publish_at IS NOT NULL OR ((author_operator_id IS NOT ? OR ${preparationSql("incident_drafts")}) AND NOT ${untouchedPreparationSql("incident_drafts")})))` : ""}
-        ${guard ? `AND (${guard.sql})` : ""}
         ON CONFLICT(incident_id) DO UPDATE SET id=excluded.id,lifecycle=excluded.lifecycle,affected_audience=excluded.affected_audience,customer_impact=excluded.customer_impact,what_still_works=excluded.what_still_works,details=excluded.details,next_update_at=excluded.next_update_at,author_operator_id=excluded.author_operator_id,updated_at=excluded.updated_at,scheduled_publish_at=NULL,scheduled_channels_json=NULL,reviewed_by_operator_id=NULL,reviewed_at=NULL,corrects_update_id=excluded.corrects_update_id,component_changes_json=excluded.component_changes_json RETURNING id`)
-        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.correctsUpdateId ?? null,input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId,input.authorOperatorId] : []),...(guard?.values ?? []));
+        .bind(input.id,input.incidentId,input.lifecycle,input.affectedAudience,input.customerImpact,input.whatStillWorks,input.details,input.nextUpdateAt,input.authorOperatorId,input.createdAt,input.updatedAt,JSON.stringify(input.componentChanges ?? []),input.correctsUpdateId ?? null,input.incidentId,draftId,input.incidentId,Number(count),input.incidentId,...(agentDraft ? [input.authorOperatorId,input.incidentId,input.authorOperatorId] : []));
       const [result] = await binding.batch([
         mutation,
         binding.prepare(`UPDATE incident_agent_draft_preparations SET active=0 WHERE incident_id=? AND changes()=1`).bind(input.incidentId),
@@ -341,25 +331,25 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
         throw cause;
       }
     },
-    async findPrivateDraft(incidentId, operatorId, guard) {
+    async findPrivateDraft(incidentId, operatorId) {
       return binding.prepare(`SELECT i.id AS incidentId, i.title, d.id, d.updated_at AS updatedAt,
         d.customer_impact AS customerImpact, d.lifecycle, d.next_update_at AS nextUpdateAt
         FROM incidents i JOIN incident_drafts d ON d.incident_id = i.id
         WHERE i.id = ? AND i.deleted_at IS NULL AND i.public_hidden = 1
           AND i.created_by_operator_id = ? AND d.author_operator_id = ? AND d.scheduled_publish_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id = i.id)
-          AND ${activeDrafter} ${guard ? `AND (${guard.sql})` : ""}`)
-        .bind(incidentId, operatorId, operatorId, operatorId, ...(guard?.values ?? [])).first<PrivateIncidentDraft>();
+          AND ${activeDrafter}`)
+        .bind(incidentId, operatorId, operatorId, operatorId).first<PrivateIncidentDraft>();
     },
     async softDelete(incidentId, reason, operatorId, deletedAt, auditId, claimEvents, discard) {
       const draftGuard = `AND public_hidden = 1 AND created_by_operator_id = ?
         AND NOT EXISTS (SELECT 1 FROM incident_updates WHERE incident_id = incidents.id)
         AND EXISTS (SELECT 1 FROM incident_drafts WHERE incident_id = incidents.id AND id = ?
           AND updated_at = ? AND author_operator_id = ? AND scheduled_publish_at IS NULL)
-        AND ${activePublishingOperatorSql} ${discard?.effectGuard ? `AND (${discard.effectGuard.sql})` : ""}`;
+        AND ${activePublishingOperatorSql}`;
       const mutation = binding.prepare(`UPDATE incidents SET deleted_at = ?, deletion_reason = ?, updated_at = ?
         WHERE id = ? AND deleted_at IS NULL ${discard ? draftGuard : ""}`)
-        .bind(deletedAt, reason, deletedAt, incidentId, ...(discard ? [operatorId, discard.id, discard.updatedAt, operatorId, operatorId, ...(discard.effectGuard?.values ?? [])] : []));
+        .bind(deletedAt, reason, deletedAt, incidentId, ...(discard ? [operatorId, discard.id, discard.updatedAt, operatorId, operatorId] : []));
       const audit = binding.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, reason, payload_json, created_at, updated_at)
         SELECT ?, 'incident', ?, 'deleted', ?, ?, '{}', ?, ? WHERE changes() = 1`).bind(auditId, incidentId, operatorId, reason, deletedAt, deletedAt);
       const releases = claimEvents.map((event) => binding.prepare(`INSERT INTO component_claim_events (id, component_id, cause_type, cause_id, state, changed_at, created_at, updated_at)

@@ -1,21 +1,17 @@
 import { CORE_CAPABILITIES, createAgentDoor } from '../../../modules/agent-door/index.ts';
-import { rpcError } from '../../../modules/agent-door/wire.ts';
 import { notificationOrigin } from '../app/mail.ts';
 import type { createApp } from '../app/server.ts';
 import type { AppBindings } from '../app/types.ts';
 import { newDoorKey } from '../features/statuspage-import/door.repository.ts';
 import { drafts, publishes, managesTeam, OPERATOR_ROLES } from '../features/operators/permissions.ts';
-import { ownerClaimConfig } from '../platform/auth/claim.ts';
+import { businessTrust } from '../platform/auth/claim.ts';
 import { authOrigin } from '../platform/auth/config.ts';
 import { agentSponsorErased } from '../features/operators/agent-artifacts.repository.ts';
 import { lampBusinessSettings } from './business-settings.ts';
 import { catalogueTools } from './catalogue.ts';
 import { incidentTools } from './incidents.ts';
 import { businessSettingsPath } from './paths.ts';
-import { lampEffectAuthority } from './effect-authority.ts';
 import { lampAgentPeople } from './people.ts';
-import { boundedPolicyRequest } from './policy-request.ts';
-import { lampReceiverQualification } from './receiver-qualification.ts';
 import { sorryPreferenceTools, preflightScope, reviewScope, stageScope, reconcileScope } from './sorry-preferences';
 import { preflightRequest, maxBodyBytes } from './preflight-request';
 import { uptimeJoinTools } from './uptime-join.ts';
@@ -26,31 +22,21 @@ export async function lampAgentResponse(
   const url = new URL(request.url);
   const origin = authOrigin(bindings);
   if (url.origin !== origin) return new Response('Not found.', { status: 404 });
-  if (url.pathname === '/mcp' && url.searchParams.has('access_token')) {
-    return rpcError(null, -32001, 'Unauthorized', 401, undefined, {
-      'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
-    });
-  }
-
   if (url.pathname === businessSettingsPath) {
     return lampBusinessSettings(bindings, runtime.services.auth().businessTeam).handle(request);
   }
 
-  const claim = ownerClaimConfig(bindings);
-  const trust = claim && {
-    issuer: claim.issuer, installationId: claim.installationId,
-    appOrigin: claim.appOrigin, publicKeys: claim.publicKeys,
-  };
+  const trust = businessTrust(bindings);
   const door = createAgentDoor({
     db: bindings.DB, origin, trust, seed: 'lamp', name: 'Lamp', specialist: 'incident-communicator',
-    limits: { maxBodyBytes }, capabilities: CORE_CAPABILITIES, scopedToolDiscovery: true, nativeApprovalRead: ["lamp.incidents.discard"],
+    limits: { maxBodyBytes }, capabilities: CORE_CAPABILITIES,
     ...(bindings.SESSION_SECRET ? { erasure: {
       secret: bindings.SESSION_SECRET,
       fenced: (_name, _args, ctx) => agentSponsorErased(bindings.DB, ctx.person.id),
     } } : {}),
-    effectAuthority: lampEffectAuthority(bindings.DB, trust),
-    receiverQualification: lampReceiverQualification(bindings),
     people: lampAgentPeople(bindings, runtime.services),
+    // The owner's own agent. Company policy still decides what it may do with either.
+    ownKeys: { look: ['lamp:read'], work: ['lamp:draft', 'lamp:publish'] },
     imports: { setting: bindings.RER_IMPORT_DOOR, key: newDoorKey(bindings) },
     tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, await notificationOrigin(bindings), work => execution.waitUntil(work)),
       ...sorryPreferenceTools(bindings, trust?.installationId ?? ''),
@@ -63,10 +49,5 @@ export async function lampAgentResponse(
       return [...requested, 'lamp:read', ...(drafts(role) ? ['lamp:draft'] : []), ...(publishes(role) ? ['lamp:publish'] : [])];
     },
   });
-  if (url.pathname === '/api/rer/agent-policy' && request.method === 'POST' && trust) {
-    const bounded = await boundedPolicyRequest(request);
-    if (!bounded) return Response.json({ code: 'policy_too_large' }, { status: 413, headers: { 'cache-control': 'no-store' } });
-    return door.handle(bounded);
-  }
   return door.handle(url.pathname === '/mcp' ? preflightRequest(request) : request);
 }
