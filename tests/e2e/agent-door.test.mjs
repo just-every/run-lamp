@@ -8,6 +8,7 @@ import { agentAudience } from './helpers/agent-audience.mjs';
 import { pairBusiness } from './helpers/pair-business.mjs';
 import { agentPreflight } from './helpers/sorry-agent-preflight.mjs';
 import { agentReview } from './helpers/sorry-agent-review.mjs';
+import { linkedAgentMove } from './helpers/move-in-agent.mjs';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { accessToken, autonomousPolicy } from '../../modules/agent-door/conformance/crypto.mjs';
@@ -240,6 +241,7 @@ test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page
   await approvedPreferences(t);
   await changedPreferences(t, pairBusiness);
   await sorryPreferences(t, pairBusiness);
+  await linkedAgentMove(t);
 });
 
 test('COMP-005 AGENT-008 — a first-day manager prepares a component after install for the Uptime join and the owner makes it public', async t => {

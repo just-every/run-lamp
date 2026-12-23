@@ -4,13 +4,14 @@ import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { hashToken } from '../../../node_modules/@runeditrun/rer/modules/operator-auth/crypto.mjs';
 import { createMoveInClient } from '../../../src/core/features/statuspage-import/move-in-client.ts';
 import { notificationInventory } from '../../helpers/import-notifications.mjs';
+import { pairBusiness } from './pair-business.mjs';
 import { openStatusJourney } from './status-journey.mjs';
 
 /** A connected installation and the sign-in rer issues for its own agent. */
-export async function openMoveInAgent() {
+export async function openMoveInAgent(options = {}) {
   const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const secret = randomUUID() + randomUUID();
-  const runtime = await openStatusJourney({ signInInitially: false, extraBindings: {
+  const runtime = await openStatusJourney({ ...options, signInInitially: false, extraBindings: {
     SESSION_SECRET: secret, RER_IMPORT_DOOR: 'on', RER_OWNER_CLAIM_ISSUER: 'https://business.example.test', RER_OWNER_CLAIM_INSTALLATION_ID: randomUUID(),
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ fixture: publicKey.export({ format: 'jwk' }) }),
   } });
@@ -35,6 +36,34 @@ export async function openMoveInAgent() {
   /** rer's own record that it added this account; without it the address alone means nothing. */
   const provision = () => runtime.db.prepare("INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at) VALUES(?,'rer signin --as operator','operator:rer-added',?,?)").bind(randomUUID(), agent, now).run();
   return { runtime, agent, client, post, link, provision };
+}
+
+/** Linked by the signed link, with no setting at the deployment, the agent imports until the owner turns it off on the
+ * Agents page. Undo stays open, and the owner's on lets the agent import again. */
+export async function linkedAgentMove(t) {
+  const { runtime, client, provision } = await openMoveInAgent({ builtWorker: true });
+  t.after(() => runtime.close());
+  await provision();
+  await runtime.signIn();
+  const business = await pairBusiness(runtime);
+  await business.reopen({ RER_IMPORT_DOOR: '' });
+  const input = { source: 'statuspage', files: ['page', 'page-access-groups', 'components', 'subscribers'].map(name => (
+    { name: `${name}.json`, text: readFileSync(`tests/fixtures/statuspage/small/${name}.json`, 'utf8') })) };
+  const move = client('statuspage'), quiet = await notificationInventory(runtime);
+  const count = async () => (await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n;
+  const first = await move.plan(input);
+  assert.equal((await move.apply(first.planId, first.fingerprint)).state, 'completed');
+  const carried = await count();
+  assert.ok(carried > 0);
+  await runtime.json('/agents/api/imports/off', 'POST', {});
+  await assert.rejects(move.plan(input), /imports_closed/);
+  assert.equal((await move.undo(first.planId)).state, 'undone');
+  assert.equal(await count(), 0);
+  await runtime.json('/agents/api/imports/on', 'POST', {});
+  const again = await move.plan(input);
+  assert.equal((await move.apply(again.planId, again.fingerprint)).state, 'completed');
+  assert.equal(await count(), carried);
+  assert.deepEqual(await notificationInventory(runtime), quiet, 'nobody hears of the imports');
 }
 
 /** The agent brings the followers of a saved Sorry copy onto the page its public
