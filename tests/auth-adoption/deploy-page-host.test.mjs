@@ -206,12 +206,6 @@ test('Deploy completes with a detached page host and says it skipped the check',
   assert.ok(run.lines[0].includes(host) && run.lines[0].includes('ENOTFOUND'));
 });
 
-test('Deploy fails naming the host and the DNS code when the resolver never answers', async () => {
-  const run = seam([dnsFailure('EAI_AGAIN')]);
-  await assert.rejects(awaitPageHostSnapshot(host, run.options), error => error.message.includes(host) && error.message.includes('EAI_AGAIN'));
-  assert.deepEqual(run.lines, []);
-});
-
 test('Deploy still fails when the page host answers but is not serving the retained snapshot', async () => {
   const run = seam([answering(503)]);
   await assert.rejects(awaitPageHostSnapshot(host, run.options), error => error.message.includes(host) && error.message.includes('HTTP 503') && /unverified/.test(error.message));

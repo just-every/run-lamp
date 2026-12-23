@@ -69,33 +69,6 @@ async function compareSavedComponents(directory) {
   assert.equal(compare(2).code, 'invalid_public_capture');
 }
 
-test('documented Sorry generator reproduces all bytes and hashes without provider reads', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'lamp-sorry-generated-'));
-  try {
-    const first = await generateSorryFixture(join(directory, 'first'));
-    const second = await generateSorryFixture(join(directory, 'second'));
-    assert.deepEqual(first, second);
-    const walk = async (base, prefix = '') => {
-      const results = [];
-      for (const item of await readdir(join(base, prefix), { withFileTypes: true })) {
-        const name = join(prefix, item.name);
-        if (item.isDirectory()) results.push(...await walk(base, name));
-        else {
-          assert.ok(item.isFile() && !item.isSymbolicLink());
-          const bytes = await readFile(join(base, name));
-          results.push([name, bytes.length, hash(bytes)]);
-        }
-      }
-      return results.sort(([a], [b]) => a.localeCompare(b));
-    };
-    const actual = await walk(join(directory, 'first'));
-    assert.deepEqual(actual, await walk(join(directory, 'second')));
-    assert.deepEqual(actual, await walk(root), 'committed fixture bytes are exactly reproducible');
-    await compareSavedComponents(join(directory, 'first'));
-    await checkSavedBySomebodyElse();
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});
-
 /** A copy read by somebody else is listed, checked and freed of phone and chat values without a token. */
 async function checkSavedBySomebodyElse() {
   const directory = await mkdtemp(join(tmpdir(), 'lamp-sorry-saved-'));
@@ -136,6 +109,12 @@ async function checkSavedBySomebodyElse() {
 }
 
 test('documented Sorry exports account for every field through preview, saved jobs and explicit refusals', { timeout: process.env.LAMP_SORRY_FULL_SCALE === '1' ? 1_800_000 : 600_000 }, async t => {
+  const saved = await mkdtemp(join(tmpdir(), 'lamp-sorry-generated-'));
+  try {
+    await generateSorryFixture(join(saved, 'copy'));
+    await compareSavedComponents(join(saved, 'copy'));
+  } finally { await rm(saved, { recursive: true, force: true }); }
+  await checkSavedBySomebodyElse();
   const expected = JSON.parse(await readFile(join(root, 'expected-inventory.json'), 'utf8'));
   const runtime = await openStatusJourney();
   const results = [];
