@@ -370,17 +370,21 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     /** The dry-run report of a door plan, from the plan the owner reviews. A
      * plan whose import already finished reads as already imported. */
     async planReport(plan: ImportPlan, jobId: string | null, actor: MoveInActor, authority?: D1Sql, previousJobId?: string | null, agent = false) {
+      const compare = async (applied: boolean) => {
+        const changes = await subscriberChanges(db, plan, applied);
+        return changes ? { subscriberChangeCounts: countChanges(changes), ...(agent ? {} : { subscriberChanges: changes }) } : {};
+      };
       if (jobId) {
         const current = await result(jobId, actor, authority);
-        if (current.job.state === "completed") return { report: { ...current.report, state: "already imported" }, jobId };
+        // Nothing changed there. The owner still needs to know who joined or left here, most of all on the way back.
+        if (current.job.state === "completed") return { report: { ...current.report, state: "already imported", ...await compare(true) }, jobId };
       }
       const report = reportFromPlan(plan);
       if (previousJobId && report.subscriberReconciliation) {
         report.subscriberReconciliation = await readSubscriberReconciliation(db, previousJobId, moveInPlan(plan), true);
       }
       reconcileCutover(report);
-      const changes = previousJobId ? await subscriberChanges(db, plan) : null;
-      if (changes) Object.assign(report, { subscriberChangeCounts: countChanges(changes), ...(agent ? {} : { subscriberChanges: changes }) });
+      if (previousJobId) Object.assign(report, await compare(false));
       await assertAuthority(importContext(db, actor, "statuspage", actor.operator.id, authority));
       return { report };
     },

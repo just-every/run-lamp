@@ -224,7 +224,9 @@ The dry run of a later copy from Statuspage, Instatus or Better Stack starts wit
 - who is subscribed in Lamp but not there, and the components they chose: they stay on
   here, so add them there with the same choice if you go back.
 
-A Statuspage upload can leave people out, so its lists name only people it holds. The
+When nothing changed at the old service, the dry run says **Already imported** and
+still shows who joined or left in Lamp. A Statuspage upload can leave people out, so
+its lists name only people it holds. The
 agent gets the four numbers (`sinceLastImport`) and no address.
 
 **Undo** under
@@ -232,7 +234,11 @@ agent gets the four numbers (`sinceLastImport`) and no address.
 when their expected values are still present. Rows changed since import and
 confirmed subscribers stay, with their reason shown. Aliases stay for surviving
 imported incidents or maintenance and are removed when the imported target is
-removed. Undo sends no mail.
+removed. Undo sends no mail. A subscriber who was already sent an update from Lamp
+stays subscribed: before you go back, turn on **Send nothing to subscribers** or delete
+them under Subscribers. Undoing a later copy also subscribes again whoever that
+copy stopped because they had left the old service. Run the copy again before you
+publish news, so that they hear nothing.
 
 Moving from another Lamp page? Download your page data from **Settings → Export and restore** there and
 restore the file on the new page; see [Backups and recovery](backups-and-recovery.md#export-your-page-data-from-the-app).

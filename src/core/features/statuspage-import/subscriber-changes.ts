@@ -29,8 +29,9 @@ function personThere(namespace: string, raw: unknown, artifact: string): Person 
 }
 
 /** Compare the reviewed upload with the subscriptions as they are now. Read when the owner asks and never saved: a
- * list kept with the plan would outlive somebody's erasure. */
-export async function subscriberChanges(db: D1Database, reviewed: ImportPlan): Promise<SubscriberChanges | null> {
+ * list kept with the plan would outlive somebody's erasure. Once the plan is `applied`, what it would change here is
+ * done, and whoever differs since then did so in Lamp. */
+export async function subscriberChanges(db: D1Database, reviewed: ImportPlan, applied = false): Promise<SubscriberChanges | null> {
   const plan = moveInPlan(reviewed), pageId = statuspageSourcePage(plan.entries);
   if (!pageId || !["statuspage", "instatus", "betterstack"].includes(plan.namespace)) return null;
   const here = await subscriptionsHere(db), byId = new Map(here.map(row => [row.id, row]));
@@ -58,13 +59,13 @@ export async function subscriberChanges(db: D1Database, reviewed: ImportPlan): P
       ?? (person && !follows ? byAddress.get(`${person.mode}:${person.address}`) : undefined);
     if (row && settled.has(row.id)) continue;
     if (row) settled.add(row.id);
-    if (planned?.state === "deactivated") {
+    if (planned?.state === "deactivated" && !applied) {
       if (row && row.state !== "deactivated") changes.left.push({ address: row.address, ...note(row.incident, person?.subscribed ? "Lamp can't carry this subscription any more" : null) });
     } else if (person?.subscribed) {
-      if (planned?.state === "active" && row?.state !== "active") changes.joined.push({ address: person.address, ...note(row?.incident, row ? "came back" : null) });
+      if (planned?.state === "active" && row?.state !== "active" && !applied) changes.joined.push({ address: person.address, ...note(row?.incident, row ? "came back" : null) });
       else if (row?.state === "deactivated") changes.leftHere.push({ address: person.address, ...note(row.incident, row.reason) });
       // An unchanged record whose subscription is no longer here at all.
-      else if (!row && !planned && !entry.rejection && accounting.some(item => item.kind === "subscriber" && item.outcome === "imported")) changes.leftHere.push({ address: person.address, note: "deleted in Lamp" });
+      else if (!row && (!planned || applied) && !entry.rejection && accounting.some(item => item.kind === "subscriber" && item.outcome === "imported")) changes.leftHere.push({ address: person.address, note: "deleted in Lamp" });
     } else if (row?.state === "active") onlyHere(row);
   }
   // Instatus and Better Stack hand over everybody, so whoever is missing is not subscribed there. A Statuspage

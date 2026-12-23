@@ -255,7 +255,7 @@ function statuspageChildCounts(plan: ImportPlan) {
   return counts;
 }
 
-export interface MoveInReport { /** A catch-up's dry run only: how the two lists differ. The names are the owner's alone. */ subscriberChangeCounts?: SubscriberChangeCounts; subscriberChanges?: SubscriberChanges; subscriberReconciliation?: SubscriberReconciliation; childCounts?: ReturnType<typeof statuspageChildCounts>; subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
+export interface MoveInReport { /** For an upload of a source imported before: how the two lists differ. The names are the owner's alone. */ subscriberChangeCounts?: SubscriberChangeCounts; subscriberChanges?: SubscriberChanges; subscriberReconciliation?: SubscriberReconciliation; childCounts?: ReturnType<typeof statuspageChildCounts>; subscriberChannels: SubscriberChannelCount[]; limits:string[]; state: string; asOf: string; fingerprint: string; counts: Counts; items: Accounting[]; fieldLedger?: SorryField[]; /** How source rows arrive as native records (Sorry parents shown as groups). */ reconciliation?: RowReconciliation; cutover: CutoverPreview; unavailableAddresses: string[] }
 
 /** The dry-run report, rebuilt from the reviewed plan so a saved job reports exactly what it applied. */
 export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInReport {

@@ -53,6 +53,9 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
   assert.equal(looked.status, 200, JSON.stringify(looked.body));
   assert.deepEqual(ours(looked.body.report.subscriberChanges), { joined: [{ address: 'new@kund.example.com' }], left: [],
     leftHere: [{ address: stays, note: 'unsubscribed' }], onlyHere: [{ address: itself, note: `subscribed in Lamp · only ${chosen.name}` }] }, `${source}: the owner reads who differs on both sides, and what they chose here`);
+  const unchanged = await moveIn.preview(capture(returned));
+  assert.deepEqual([unchanged.body.report.state, ours(unchanged.body.report.subscriberChanges)], ['already imported', { ...nobody,
+    leftHere: [{ address: stays, note: 'unsubscribed' }], onlyHere: [{ address: itself, note: `subscribed in Lamp · only ${chosen.name}` }] }], `${source}: also when nothing changed there`);
   await db.prepare('DELETE FROM subscriber_components WHERE subscriber_id=?').bind(added.id).run();
   await db.prepare('DELETE FROM subscribers WHERE id=?').bind(added.id).run();
   await db.prepare("UPDATE subscribers SET state='active',deactivation_reason=NULL,deactivated_at=NULL WHERE id=?").bind(row.id).run();
