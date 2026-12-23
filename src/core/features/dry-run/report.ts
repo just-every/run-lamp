@@ -96,6 +96,8 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   if (finished?.lamp && finished.old && minutesBetween(finished.lamp.at, finished.old.at) > 1) {
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend work that overruns, or turn Auto-complete off and complete it yourself.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
+  if (item.endLost && imported) unsure.push("The old page wrote again while the work ran. The import does not keep whether that moved the end, and Lamp tells people during the work only of a new end.");
+  else if (item.endLost && item.completes) unsure.push("The work got a new end while it ran, and the history does not say when it was to end before. Lamp says Completed at the planned end unless a person extends the work first, so nobody can tell whether it would have said so too early.");
   for (const { component, state, title } of item.wiped) {
     improved.push(`The old page showed ${component} as Operational before “${title}” was over. Lamp would have kept it at ${state}.`);
   }

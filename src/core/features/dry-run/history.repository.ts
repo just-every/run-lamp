@@ -98,8 +98,9 @@ export function createDryRunHistoryRepository(db: D1Database) {
           updates: notices.get(id)!.map(({ at, status }) => {
             const repeated = said.has(status);
             said.add(status);
-            // A second announcement before the start may be a move. The import keeps only the final window.
-            return { at, status: repeated ? status === "scheduled" && at < startsAt ? "Rescheduled" : "Update" : maintenanceNotice[status] ?? "Update" };
+            // A second announcement before the start may be a move, and one during the work a new end. The import keeps only the final window.
+            const mayMove = status === "scheduled" ? at < startsAt : status === "in_progress" && at >= startsAt && at < endsAt;
+            return { at, status: repeated ? mayMove ? "Rescheduled" : "Update" : maintenanceNotice[status] ?? "Update" };
           }),
         });
       }

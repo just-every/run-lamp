@@ -131,6 +131,8 @@ What a history often holds, and how to give it:
   name them. If they do not, never fill them in: give the final window and leave
   the times out of every \`Rescheduled\`. Lamp reminds people again when the
   start moves, so the reminder for the final time is still compared.
+- **Work that got a new end while it ran.** That is a \`Rescheduled\` with the
+  same start, not an \`Update\`. Lamp tells people of it.
 - **Reminders.** Give each one as a \`Reminder\` at the time it went out. Many
   exports hold it as a field of the window, not as a notice.
 

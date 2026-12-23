@@ -31,6 +31,8 @@ export interface ReplayedCase {
   visible: boolean; refused: string | null; rows: DryRunRow[];
   /** The last window's start, and when the start last moved. `windowLost`: the history no longer says from when. */
   startsAt?: string; movedAt?: string; windowLost: boolean;
+  /** The work got a new end while it ran, and the history no longer says from when. `completes`: Lamp ends it at the planned time. */
+  endLost: boolean; completes: boolean;
   wiped: Array<{ component: string; state: ComponentState; title: string }>;
   /** Components in at least the trouble that an alert rule here publishes by itself. */
   watched: string[];
@@ -67,6 +69,13 @@ const wordingLimit: Record<OldEvent["kind"], number> = { incident: customerImpac
 const wasTold = ({ notified }: OldUpdate) => notified ?? true;
 const isAssumed = ({ notified, reached }: OldUpdate) => notified === undefined && !reached;
 const hour = 3_600_000;
+/** Work that got a new end while it ran, where the history no longer says when it was to end before. */
+const lostExtensions = ({ updates, starts_at }: OldEvent) => updates.filter(({ status, ends_at, at }) => status === "Rescheduled" && !ends_at && at >= starts_at!).sort((a, b) => a.at.localeCompare(b.at));
+/** The end in force before the nth of them: just after it was published, so that the work still runs then. The report says that this is not known. */
+const endBefore = (event: OldEvent, index: number) => {
+  const next = lostExtensions(event)[index], final = Date.parse(event.ends_at!);
+  return new Date(next ? Math.min(Date.parse(next.at) + hour / 60, final - 1) : final).toISOString();
+};
 const nothing = async () => {};
 
 function perChannel(entries: Iterable<[string, number]>): ChannelCount[] {
@@ -117,7 +126,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     { forMaintenanceNotice: statements.forMaintenanceNotice, textMaintenanceNotice: statements.textMaintenanceNotice, reminderChannelConfigured: channel => !silent(channel) },
     extensions.maintenanceRemindersPolicy, nothing, undefined, nothing, clock);
   const reports = createReportsService(createReportRepository(db), extensions.postmortemDuePolicy, statements, null, null, clock);
-  const { author, reviewer } = await scratch.addOperators(before);
+  const { author, reviewer } = await scratch.addOperators(before), { autoComplete: completes } = await maintenance.getAutomationDefault();
 
   const known = await components.list();
   const find = (name: string) => known.find(component => component.id === name) ?? known.find(component => component.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -204,12 +213,15 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     if (attempt.id === null) {
       attempt.id = (await maintenance.create({
         title: event.title, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, 250), customerImpact: event.title,
-        startsAt: event.starts_at!, endsAt: event.ends_at!, componentIds: claims.map(claim => claim.id),
+        startsAt: event.starts_at!, endsAt: endBefore(event, 0), componentIds: claims.map(claim => claim.id),
         autoStart: event.auto_start, autoComplete: event.auto_complete,
       }, author)).id;
     }
     const { state, autoStart, startsAt, endsAt } = (await maintenance.get(attempt.id))!;
-    if (update.status === "Rescheduled") await maintenance.reschedule(attempt.id, { startsAt: update.starts_at ?? startsAt, endsAt: update.ends_at ?? endsAt }, author);
+    if (update.status === "Rescheduled") {
+      const extension = lostExtensions(event).indexOf(update);
+      await maintenance.reschedule(attempt.id, { startsAt: update.starts_at ?? startsAt, endsAt: update.ends_at ?? (extension < 0 ? endsAt : endBefore(event, extension + 1)) }, author);
+    }
     if (update.status === "Started" && state === "Scheduled" && !autoStart) await maintenance.start(attempt.id, author);
     if (update.status === "Cancelled") await maintenance.cancel(attempt.id, author);
     if (update.status === "Completed" && state !== "Completed") {
@@ -288,7 +300,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   const cases = inPeriod.map((attempt): ReplayedCase => {
     const { event, refused } = attempt, updates = event.updates.toSorted((a, b) => a.at.localeCompare(b.at));
     // A reminder names the start, so only a new start makes the next one a different reminder. A new end alone does not.
-    const timed = updates.filter(({ status }) => status === "Rescheduled"), windowLost = timed.some(({ starts_at }) => !starts_at);
+    const extended = lostExtensions(event), timed = updates.filter(update => update.status === "Rescheduled" && !extended.includes(update)), windowLost = timed.some(({ starts_at }) => !starts_at);
     const moves = timed.filter(({ starts_at }, index) => !starts_at || starts_at !== (timed[index - 1]?.starts_at ?? event.starts_at)).map(({ at }) => at);
     const free = new Set(attempt.shown.filter(shown => ![...attempt.answers.values()].includes(shown)
       // Where the earlier window is lost, a reminder before the move would name a time nobody had announced yet.
@@ -308,7 +320,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
       datedBack: updates.filter(update => update.status !== "Report" && (isDatedBack(update) || isDatedBack(updates[0]))).map(({ at }) => at),
       assumed: updates.filter(isAssumed).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
-      wiped: wiped(attempt), watched: watched(event), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost,
+      wiped: wiped(attempt), watched: watched(event), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost, endLost: extended.length > 0, completes: event.auto_complete ?? completes,
       tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {

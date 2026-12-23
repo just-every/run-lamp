@@ -54,8 +54,8 @@ const event = z.strictObject({
   }
   if (row.closed_at && (!incident || row.updates.some(entry => entry.status === "Resolved"))) fail("closed_at is for an incident without a Resolved update.");
   const moves = row.updates.filter(entry => entry.status === "Rescheduled"), timed = moves.filter(entry => entry.starts_at && entry.ends_at);
-  if (timed.length ? timed.length < moves.length : moves.some(entry => entry.starts_at || entry.ends_at || entry.at >= row.starts_at!)) {
-    fail("Every Rescheduled gives the new start and end. If the history lost them, none does, all come before the start, and the event gives the final window.");
+  if (timed.length ? timed.length < moves.length : moves.some(entry => entry.starts_at || entry.ends_at || entry.at >= row.ends_at!)) {
+    fail("Every Rescheduled gives the new start and end. If the history lost them, none does, all come before the end, and the event gives the final window.");
   }
 });
 
