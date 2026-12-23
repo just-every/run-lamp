@@ -11,6 +11,8 @@ const total = (counts: ChannelCount[]) => counts.reduce((sum, row) => sum + row.
 /** The Business page that shows this answer takes sentences up to these lengths. Lamp's own page has them whole. */
 const longest = { title: 160, side: 240 };
 const fitted = (text: string, limit: number) => text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`;
+/** Whole notes as far as they fit, so that no note breaks off before it says what it means. Lamp's own page has the rest. */
+const fittedNotes = ([first, ...rest]: string[], limit: number) => rest.reduce((text, note) => text.length + note.length < limit ? `${text} ${note}` : text, fitted(first, limit));
 const named = (names: string[]) => names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
 const minutesBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / minute);
 
@@ -32,7 +34,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   const worse: string[] = [], unsure: string[] = [], improved: string[] = [], aside: string[] = [];
   const unknown = item.components.filter(component => !component.known).map(component => component.name);
   if (item.refused) worse.push(`Lamp would have refused ${item.visible ? "part of " : ""}this: ${item.refused}${item.components.length ? "" : " For a notice about everything, attach every component."}`);
-  if (unknown.length) worse.push(`Lamp has no component named ${named(unknown)}.`);
+  if (unknown.length) worse.push(`Lamp has no component named ${named(unknown)}. If Lamp only calls it something else, run this again with Lamp’s name.`);
   if (!item.refused && !item.visible) worse.push(`Lamp’s page would have shown nothing${item.components.length ? ", because it hides every component this names" : ""}.`);
   const unanswered = item.refused ? [] : item.rows.filter(row => row.old && !row.lamp);
   const progress = unanswered.filter(({ old }) => old!.status === "Update").length;
@@ -157,15 +159,15 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
     examples: picked.map(item => ({
       at: item.at, title: fitted(item.title, longest.title),
       old: fitted(sideText(item, "old", options.timezone), longest.side), new: fitted(sideText(item, "lamp", options.timezone), longest.side),
-      better: item.better, ...(item.notes.length ? { note: fitted(item.notes.join(" "), longest.side) } : {}), url: `${options.page}#case-${item.number}`,
+      better: item.better, ...(item.notes.length ? { note: fittedNotes(item.notes, longest.side) } : {}), url: `${options.page}#case-${item.number}`,
     })),
     not_compared: [
       "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted or published.",
-      `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times, and an import does not keep whether an update told anyone." : ""}`,
-      `Arrival is not tested. Counts are the people Lamp would have sent to when a person publishes, on the channels connected here today, with every subscriber moved and SMS agreed. A connected agent sends no texts: Lamp then names the number left out, and a person texts them.${options.smsCountries ? ` Lamp here texts numbers in ${options.smsCountries} only, and a move leaves other numbers behind.` : ""}`,
+      `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times, and an import does not keep whether an update told anyone." : ""}${replayed.outside ? ` ${plural(replayed.outside, "event")} outside the period ${replayed.outside === 1 ? "was" : "were"} replayed for overlap and not counted.` : ""}`,
+      `Arrival is not tested. Counts are the people Lamp would have sent to when a person publishes, on the channels connected here today, with every subscriber moved and SMS agreed. A connected agent sends no texts: Lamp then names the number left out, and a person texts them.${options.smsCountries ? ` ${replayed.disconnected.some(({ channel }) => channel === "sms") ? "Once SMS is connected, Lamp here texts" : "Lamp here texts"} numbers in ${options.smsCountries} only, and a move leaves other numbers behind.` : ""}`,
       "Not compared: the wording of notices, what an edited notice first said, notices the old page has deleted, and people who read the page or its feeds without subscribing.",
       ...(replayed.estimated ? [`Where the old page's own counts were not given, its reach is estimated from the subscriber groups given.${replayed.assumed ? ` For ${plural(replayed.assumed, "update")} the history does not say whether anyone was told, and ${replayed.assumed === 1 ? "it counts" : "they count"} as told.` : ""} People who left and are not in the list are missing on both sides.`] : []),
-      ...(replayed.outside ? [`${plural(replayed.outside, "event")} outside the period ${replayed.outside === 1 ? "was" : "were"} replayed for overlap and not counted.`] : []),
+      ...(untold.length ? [`${untold.slice(0, 3).map(({ title, notes }) => `Nobody can tell for “${fitted(title, longest.title)}”. ${notes[0]}`).join(" ")}${untold.length > 3 ? ` The page explains ${number(untold.length - 3)} more.` : ""}`] : []),
     ],
     url: options.page,
   } };

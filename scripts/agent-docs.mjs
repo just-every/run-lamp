@@ -111,6 +111,11 @@ What a history often holds, and how to give it:
   and \`shown_at\` as the earlier time the page put on it. Lamp sends no notice
   of such an update. Later ones go out as usual, unless the incident's first
   update was dated back: Lamp takes that incident as history and stays quiet.
+- **An update the old page kept quiet.** Lamp keeps an incident update quiet
+  too, but it cannot publish maintenance quietly.
+- **A renamed component.** Many exports give the new name to old events too.
+  Give the name Lamp has. If the answer says Lamp has no component of that name,
+  look for the old name before you call it lost.
 - **Component states.** Give every state an update set, \`Operational\` at the
   end included. Lamp then sees where two events shared a component and the old
   page showed it as fine too early.
@@ -138,7 +143,7 @@ What a history often holds, and how to give it:
 
 Tell the owner the \`headline\`, the cases where the old page did better, the
 ones where nobody can tell and everything in \`not_compared\`. The headline
-names the undecided cases and the page explains them; they are in no example.
+names the undecided cases and \`not_compared\` says why; they are in no example.
 The answer holds at most 12 examples. Its \`url\` opens the page in Lamp that
 lists every event, and each example's \`url\` opens its own case there. The
 answer's fields go into a Business switching report as they are.
