@@ -295,7 +295,12 @@ show it came back, refuses the dry run. The refusal names every such pair at onc
 Catch-up can switch between the CSV and the Management API. When Statuspage
 reports a withdrawal, Lamp matches the channel and destination to a subscriber
 already imported from that same page and stops delivery. The dry run shows the
-subscriber as held and counts identical withdrawals once. A withdrawal without
+subscriber as held and counts identical withdrawals once. Statuspage names someone
+who stopped following an open incident nowhere; they only disappear from that
+incident's `incident-subscribers-<incident id>.json`. A catch-up that includes the
+file, even as an empty list, stops them in Lamp too. Someone who left and
+subscribed again at Statuspage is subscribed in Lamp again, unless they left in
+Lamp itself. A withdrawal without
 a destination can still match the original source ID. Switching from the CSV
 to the API requires the address because the CSV has no vendor ID. Native
 subscriptions keep their own consent.
@@ -1072,8 +1077,12 @@ Only email rows with a valid source confirmation time come across, subscribed. U
 unsubscribed and unsupported channel rows are skipped with reasons. Missing
 preferences or unresolved selected resource IDs are never broadened to all
 components; an empty explicit selection means all. Existing subscriptions and
-suppressions are preserved. The endpoint does not export a complete unsubscribe
-ledger, so the dry run cannot account for rows absent from that API response.
+suppressions are preserved. The upload always holds the page's whole subscriber
+list, so on a catch-up an earlier imported subscriber the list no longer names, or
+names as unsubscribed, has left: the dry run says so and their subscription here is
+deactivated. Someone who left and subscribed again there is subscribed here again,
+unless they left in Lamp itself. Someone who subscribed on Lamp itself is not part of
+that list and stays.
 
 The source hostname stays with its owner. Cutover shows only exact supplied
 links, the `/feed.atom` feed and the unsupported `/feed.rss` and `/index.json`
@@ -1160,8 +1169,11 @@ subscriber is unapproved leaves them behind. Unconfirmed, unapproved, unsubscrib
 subscriptions are skipped with reasons. Component preferences must resolve
 and are never widened. Every upload holds the page's whole subscriber list, so on
 a catch-up an earlier imported subscriber the list no longer names, by record or
-address, has left: the dry run says so and their subscription here is deactivated.
-Someone who subscribed on Lamp itself is not part of that list and stays. Capability fields such as tokens, component automation
+address, or names as unsubscribed, has left: the dry run says so and their
+subscription here is deactivated. Someone who left and subscribed again there is
+subscribed here again, unless they left in Lamp itself. Someone who subscribed on
+Lamp itself is not part of that list and stays. Never run the import after emptying
+the list at Instatus: it would stop everybody it once brought. Capability fields such as tokens, component automation
 addresses and webhook credentials are omitted from retained source records.
 
 The summary preserves exact supplied public URLs from

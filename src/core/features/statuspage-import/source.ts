@@ -4,6 +4,7 @@ import { z } from "zod";
 import { captureIdentities, type CaptureOverlap } from "./capture-identities";
 import { readVisibility, visibilityFiles } from "./visibility";
 import { isSubscriberExport, readSubscriberExport } from "./subscriber-export";
+import { followerAddress, statuspageSubscriberAddress } from "./statuspage-subscribers";
 import { readFileSource } from "../../../../modules/import-kit/src/readers/index.ts";
 import type { SourceArtifact, SourceRecord } from "../../../../modules/import-kit/src/types.ts";
 
@@ -82,7 +83,10 @@ export interface SourceData {
    * with an empty created_at began, as far as Lamp knows, with the import. */
   publicFeed?: true;
 }
-export interface ReadSource { /** The saved list of every subscriber the page has now: whoever it no longer names has left. */ subscriberList?: SourceArtifact; overlaps?: Map<string, CaptureOverlap>; namespace?: string; accounting?: import("./rows").Accounting[]; publicAddresses?: Record<string, string[]>; sourceInfo?: { label: string; pageId: string; publicUrl: string }; records: SourceRecord[]; artifacts: SourceArtifact[]; data: SourceData; origins: Map<string, SourceArtifact> }
+/** A saved list that holds everybody who subscribes to the page now, or who follows one incident now. Whoever it does
+ * not name has left there, and so has somebody it names only as unsubscribed: readers leave those out of `people`. */
+export interface SubscriberList { artifact: SourceArtifact; incidentId?: string; people: Array<{ sourceId: string; address: string }> }
+export interface ReadSource { subscriberLists?: SubscriberList[];overlaps?: Map<string, CaptureOverlap>; namespace?: string; accounting?: import("./rows").Accounting[]; publicAddresses?: Record<string, string[]>; sourceInfo?: { label: string; pageId: string; publicUrl: string }; records: SourceRecord[]; artifacts: SourceArtifact[]; data: SourceData; origins: Map<string, SourceArtifact> }
 
 const cohortFile = /^subscribers-(active|unconfirmed|quarantined|unsubscribed)(?:-\d{1,3})?\.json$/u;
 /** Statuspage returns the same Subscriber shape for every state. Only the
@@ -215,7 +219,12 @@ export async function readSavedResponses(files: SavedFile[], expectedPageId?: st
   }
   if(data.subscribers.length>importLimits.maxSubscriberRecords)throw new Error(`Import limit: ${importLimits.maxSubscriberRecords} subscriber records.`);
   if(otherRecords>importLimits.maxOtherRecords)throw new Error(`Import limit: ${importLimits.maxOtherRecords} other source records.`);
-  return { records, artifacts, data, origins, overlaps: identities.overlaps };
+  const subscriberLists = artifacts.flatMap((artifact): SubscriberList[] => {
+    const incidentId = incidentSubscriberFile.exec(artifact.name)?.[1];
+    return incidentId ? [{ artifact, incidentId, people: data.subscribers.filter(row => row.incident_id === incidentId)
+      .map(row => ({ sourceId: `incident:${incidentId}:${row.id}`, address: followerAddress(row.mode, statuspageSubscriberAddress(row)) })) }] : [];
+  });
+  return { records, artifacts, data, origins, subscriberLists, overlaps: identities.overlaps };
 }
 
 /** The API-key path: GET only, from Statuspage's fixed API origin, following
@@ -303,7 +312,8 @@ export async function fetchSavedResponses(input: { pageId: string; apiKey: strin
       if (rows.length < perPage) break;
       if (page === maxPages) throw new Error("Statuspage incident subscribers exceed the import limit; nothing was truncated.");
     }
-    if (subscribers.length) files.push({ name: `incident-subscribers-${incidentId}.json`, text: JSON.stringify(subscribers) });
+    // An empty list is kept too: it is how the last follower's departure reads.
+    files.push({ name: `incident-subscribers-${incidentId}.json`, text: JSON.stringify(subscribers) });
     if (files.length > importLimits.files) throw new Error("Statuspage responses exceed the saved-file import limit; nothing was truncated.");
   }
   return files;

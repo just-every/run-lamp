@@ -1,6 +1,6 @@
 import { inactiveReason, type Exclusion } from "./sorry/subscribers";
 import { mergeComponentUptime, type StatuspageUptime } from "./component-uptime";
-import type { OwnedPageSubscriber } from "./ownership.repository";
+import type { OwnedPageSubscriber, SourceSubscriberHere } from "./ownership.repository";
 import { mapStatuspageSubscriber, reconcileStatuspageSubscribers } from "./statuspage-subscribers";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { mapPageSettings, type ImportedPageSettings } from "./page-settings";
@@ -11,7 +11,7 @@ import { mapTemplates } from "./templates";
 import { mostSevereState, type ComponentState, type IncidentLifecycle } from "../../shared/domain";
 import { sha256 } from "../../../../modules/import-kit/src/d1/index.ts";
 import type { NativeStatuspageUpdate } from "./imported-update.repository";
-import type { SourceData, SourceIncident, SourceSubscriber } from "./source";
+import type { SourceData, SourceIncident, SourceSubscriber, SubscriberList } from "./source";
 
 export type Row = Record<string, string | number | null>;
 export type EntityKind = "page" | "group" | "component" | "incident" | "maintenance" | "subscriber" | "template" | "update-template";
@@ -25,8 +25,10 @@ export interface Snapshot {
   page?: ImportedPageSettings;
   ownedPageSubscribers?: Map<string, OwnedPageSubscriber>;
   ownedPageSubscribersByDestination?: Map<string, OwnedPageSubscriber>;
-  /** Recipients earlier imports of the same page brought, still active here. */
-  activeSourceSubscribers?: OwnedPageSubscriber[];
+  /** Everybody earlier imports of the same page brought, whatever their state here. */
+  sourceSubscribers?: SourceSubscriberHere[];
+  /** Those of them whose record the source's complete list no longer names, by address. */
+  formerRecords?: Map<string, SourceSubscriberHere>;
   savedUptime?: Record<string, StatuspageUptime[]>;
   savedClaims?: Record<string, Claim[]>;
   smsCountries?: string[];
@@ -429,7 +431,7 @@ export function inactiveSubscriberId(pageId: string, sourceId: string) {
 
 /** Inactive intake uses the same atomic subscriber and choice target as live
  * imports, with a separate identity so a catch-up cannot switch modes. */
-export function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { id: string }>, snapshot: Pick<Snapshot, "destinations" | "countedDestinations" | "sorryHolds">, asOf: string, identify: typeof stableId, namespace: string, inactivePage?: string): Mapped {
+export function mapSubscriber(subscriber: SourceSubscriber, components: Map<string, { id: string }>, snapshot: Pick<Snapshot, "destinations" | "countedDestinations" | "sorryHolds" | "formerRecords">, asOf: string, identify: typeof stableId, namespace: string, inactivePage?: string): Mapped {
   const channels = [subscriberChannel(subscriber.mode)];
   const skip = (reason: string, exclusion?: Exclusion): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason, channels, ...(namespace === "sorry" && exclusion ? { exclusion } : {}) }] });
   if (subscriber.mode !== "email") return skip(`Lamp carries email subscribers; ${subscriber.mode} subscribers subscribe again here.`);
@@ -439,7 +441,10 @@ export function mapSubscriber(subscriber: SourceSubscriber, components: Map<stri
   // Keyed on the source record alone, so every plan of it names the same native
   // subscriber; the one this source already imported is not someone else's.
   const since = subscriber.created_at ?? "1970-01-01T00:00:00.000Z";
-  const id = inactivePage ? inactiveSubscriberId(inactivePage, subscriber.id) : identify(`subscriber:${subscriber.id}`, since);
+  // Someone who left and subscribed again has a new record there and one row here. The new record takes that row over;
+  // the door refuses it when the person changed that row in Lamp.
+  const earlier = snapshot.formerRecords?.get(email), retainedSourceId = earlier && snapshot.destinations.get(email) === earlier.id ? earlier.sourceId : undefined;
+  const id = inactivePage ? inactiveSubscriberId(inactivePage, subscriber.id) : retainedSourceId ? earlier!.id : identify(`subscriber:${subscriber.id}`, since);
   const held = snapshot.sorryHolds?.get(id)?.destination;
   if (held && held !== email) return skip("The stored inactive subscription has another address. Review the source identity.", "mismatch");
   const existing = snapshot.destinations.get(email);
@@ -450,8 +455,9 @@ export function mapSubscriber(subscriber: SourceSubscriber, components: Map<stri
   if (existing !== undefined && (existing !== id || (inactivePage && held !== email))) return skip("This address already has a subscription here.", "existing");
   snapshot.destinations.set(email, id);
   if (subscriber.components?.some((code) => !components.has(code))) return skip("A selected component is missing; preferences cannot be broadened.");
+  snapshot.formerRecords?.delete(email); // A second record of this address is a duplicate.
   const selected = subscriber.components ?? [];
-  return { kind: "subscriber", sourceId: subscriber.id, value: { tables: {
+  return { kind: "subscriber", sourceId: subscriber.id, retainedSourceId, value: { tables: {
     subscribers: [{ id, channel: "email", destination: email, contact_email: null, state: inactivePage ? "deactivated" : "active",
       selection_mode: selected.length ? "selected" : "all",
       token_hash: inactivePage ? sha256(`inactive:${id}`) : sha256(`${namespace}-import-subscriber:${subscriber.id}:${email}`),
@@ -462,14 +468,26 @@ export function mapSubscriber(subscriber: SourceSubscriber, components: Map<stri
 
 /** Someone an earlier import brought whom the source's complete list no longer names, by record or by address, left
  * there. The door checks the native revision, so a subscription changed in Lamp since is a conflict, not a change. */
-export function mapDepartures(owned: OwnedPageSubscriber[], listed: ReadonlySet<string>, addresses: ReadonlySet<string>, source: string, asOf: string): Mapped[] {
-  return owned.filter(row => !listed.has(row.sourceId) && !addresses.has(row.destination)).map(({ sourceId, sms_kind: _sms, webhook_format: _format, ...recipient }) => ({
-    kind: "subscriber", sourceId, value: { tables: {
-      subscribers: [{ ...recipient, state: "deactivated", selection_mode: "selected", deactivation_reason: `Left at ${source}`, deactivated_at: asOf, updated_at: asOf }],
-      subscriber_components: [],
-    } }, accounting: [{ kind: "subscriber", sourceId, name: "Email subscriber", outcome: "changed", subscriberState: "deactivated", channels: [subscriberChannel("email")],
-      reason: `No longer among this page's subscribers at ${source}. The subscription imported earlier is deactivated.` }],
-  }));
+export function mapDepartures(owned: SourceSubscriberHere[], lists: SubscriberList[], source: string, asOf: string): Array<Mapped & { list: SubscriberList }> {
+  const covering = new Map(lists.map(list => [list.incidentId, { list, records: new Set(list.people.map(row => row.sourceId)), addresses: new Set(list.people.map(row => row.address)) }]));
+  return owned.flatMap(row => {
+    const followed = /^incident:([^:]+):/u.exec(row.sourceId)?.[1], now = covering.get(followed);
+    const { sourceId, sms_kind, webhook_format, follow, state, deactivation_reason: _reason, ...recipient } = row;
+    // A follower's address in Lamp names Lamp's own incident first.
+    const address = followed ? row.destination.split(":").slice(2).join(":") : row.destination;
+    if (!now || state === "deactivated" || now.records.has(sourceId) || now.addresses.has(address)) return [];
+    const mode = sms_kind ? "sms" : row.channel, channel = subscriberChannel(mode);
+    return [{
+      list: now.list, kind: "subscriber" as const, sourceId, value: { tables: {
+        subscribers: [{ ...recipient, ...(sms_kind ? { sms_kind } : {}), ...(webhook_format === "lamp" ? {} : { webhook_format }),
+          state: "deactivated", selection_mode: "selected", deactivation_reason: `Left at ${source}`, deactivated_at: asOf, updated_at: asOf }],
+        subscriber_components: [],
+        ...(follow ? { incident_subscriptions: [follow] } : {}),
+        ...(sms_kind ? { sms_subscriptions: [{ subscriber_id: row.id, page_name: "", opt_in_wording: "", pending_since: "" }] } : {}),
+      } }, accounting: [{ kind: "subscriber", sourceId, name: `${followed ? "Incident " : ""}${channel} subscriber`, outcome: "changed" as const, subscriberState: "deactivated" as const, channels: [channel],
+        reason: `${followed ? `No longer follows this incident at ${source}.` : `No longer among this page's subscribers at ${source}.`} The subscription imported earlier is deactivated.` }],
+    }];
+  });
 }
 
 /** The aggregate state timeline for one new component: an Operational

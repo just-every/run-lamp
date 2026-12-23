@@ -120,11 +120,11 @@ export async function readBetterStack(files: SavedFile[], options: { publicAcces
   const publicAddresses = webhookAddresses(originals, reports, page.id);
   const host = access.custom_domain || `${access.subdomain}.betteruptime.com`;
   if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]+$/iu.test(host)) throw new Error("Better Stack status page hostname is invalid.");
-  const normalized = normalizeBetterStack(page, sections, components, reports, updates, subscribers);
+  const { people, ...normalized } = normalizeBetterStack(page, sections, components, reports, updates, subscribers);
   // Updates keep their unchanged provider resources alongside the report, without
   // masquerading as REST report attributes. Original bytes also remain retained.
   for (const record of records) if (["incident", "maintenance"].includes(record.kind)) record.payload = { report: record.payload, updates: updates.get(record.sourceId) as unknown as Json };
-  return { namespace: "betterstack", ...normalized, records, artifacts, origins, publicAddresses, sourceInfo: { label: "Better Stack", pageId: page.id, publicUrl: `https://${host}` } };
+  return { namespace: "betterstack", ...normalized, subscriberLists: [{ artifact: artifacts.find(artifact => artifact.name === "subscribers.json")!, people }], records, artifacts, origins, publicAddresses, sourceInfo: { label: "Better Stack", pageId: page.id, publicUrl: `https://${host}` } };
 }
 
 function webhookAddresses(originals: Map<string, unknown>, reports: BetterReport[], pageId: string) {

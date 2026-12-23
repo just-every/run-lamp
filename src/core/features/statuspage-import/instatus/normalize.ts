@@ -1,7 +1,7 @@
 import { canonicalJson, sha256 } from "../../../../../modules/import-kit/src/d1/index.ts";
 import type { Json, SourceRecord } from "../../../../../modules/import-kit/src/types.ts";
 import type { Accounting } from "../rows";
-import type { SavedFile, SourceData, SourceIncident } from "../source";
+import type { SavedFile, SourceData, SourceIncident, SubscriberList } from "../source";
 import { componentSchema, incidentSchema, maintenanceSchema, subscriberSchema } from "./schema";
 import { resolveInstatusGroups } from "./groups";
 import { readInstatusFiles, retainedInstatus } from "./saved";
@@ -112,13 +112,16 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     untranslated("maintenance", row);
     if (!row.end || left) accounting.push({ kind: "maintenance", sourceId: row.id, name: row.name, outcome: "changed", reason: row.end ? left : `${left ? `${left} ` : ""}End derived from start plus ${row.duration} documented minutes (${row.status === "COMPLETED" ? "completed duration" : "autoEnd planned duration"}); ${row.updates.length} updates retained silently.` });
   }
+  const people: SubscriberList["people"] = [];
   for (const raw of saved.collections.subscribers) {
     const row = subscriberSchema.parse(raw); add("subscriber", row);
+    const gone = row.unsubscribed === true || row.unsubscribedAt || row.deletedAt;
+    if (!gone) people.push({ sourceId: row.id, address: String(row.email ?? "").trim().toLowerCase() });
     const channels = [row.phone && "SMS / phone", row.webhook && "Webhook", row.webhookEmail && "webhook contact", (row.slack || row.slackTeam) && "Slack", (row.discord || row.discordTeam) && "Discord", (row.teams || row.microsoftTeamsWebhook) && "Microsoft Teams", (row.googleChat || row.googleChatWebhook || row.googleChatSpace) && "Google Chat"].filter(Boolean);
     const { rows: chosen, left } = current(row.components.map((id) => ({ id }))), components = chosen.map(({ id }) => id);
     let reason: string | undefined;
     if (channels.length || !row.email) reason = `Unsupported Instatus ${channels.join(" / ") || "non-email"} subscription; only email subscriptions can move.`;
-    else if (row.unsubscribed === true || row.unsubscribedAt || row.deletedAt) reason = "Unsubscribed or deleted at Instatus; consent was not carried.";
+    else if (gone) reason = "Unsubscribed or deleted at Instatus; consent was not carried.";
     else if (!row.confirmed) reason = "Unconfirmed at Instatus; it was not carried.";
     else if (row.approved === false) reason = "Unapproved at Instatus; it was not carried.";
     else if (!row.all && left && !components.length) reason = `${left} The subscriber chose nothing else.`;
@@ -157,5 +160,5 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (!hosts.includes(new URL(link).hostname.toLowerCase())) throw new Error("The Instatus public history does not belong to the selected page's saved domain.");
     publicAddresses[key] = [link];
   }
-  return { namespace: "instatus" as const, subscriberList: saved.artifacts.find((artifact) => artifact.name === "instatus-subscribers.json")!, data, records, artifacts: saved.artifacts, origins, accounting, publicAddresses, sourceInfo: { label: "Instatus", pageId: saved.page.id, publicUrl: saved.summary?.page.url ?? "" }, ownerPublicAccessAcknowledged: true };
+  return { namespace: "instatus" as const, subscriberLists: [{ artifact: saved.artifacts.find((artifact) => artifact.name === "instatus-subscribers.json")!, people }], data, records, artifacts: saved.artifacts, origins, accounting, publicAddresses, sourceInfo: { label: "Instatus", pageId: saved.page.id, publicUrl: saved.summary?.page.url ?? "" }, ownerPublicAccessAcknowledged: true };
 }

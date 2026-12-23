@@ -1,4 +1,5 @@
 import { sorryIntake } from "./sorry/intake.ts";
+import type { Row } from "./rows";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
 import type { ImportPlan } from "../../../../modules/import-kit/src/types";
 
@@ -41,6 +42,9 @@ export interface OwnedPageSubscriber {
   created_at: string; sms_kind: number; webhook_format: string; token_hash: string;
 }
 
+/** The same recipient with what became of them here, and the incident they follow when they follow just one. */
+export interface SourceSubscriberHere extends OwnedPageSubscriber { state: string; deactivation_reason: string | null; follow?: Row }
+
 /** Look up recipients owned by a completed import of the same source page.
  * A withdrawal can name the prior source record or its exact native address. */
 export async function ownedStatuspageSubscribers(db: D1Database, pageId: string, sourceIds: string[], targetIds: string[] = []) {
@@ -77,19 +81,23 @@ export async function ownedStatuspageSubscribers(db: D1Database, pageId: string,
   return known;
 }
 
-/** Every still-active recipient that completed imports of this same source page
- * brought here, for a source whose upload always lists all its subscribers. */
-export async function activeSourceSubscribers(db: D1Database, namespace: string, pageId: string): Promise<OwnedPageSubscriber[]> {
+/** Everybody completed imports of this same source page brought here and what became of them, for an upload that
+ * holds a complete list of who subscribes there now. */
+export async function sourceSubscribers(db: D1Database, namespace: string, pageId: string): Promise<SourceSubscriberHere[]> {
   const jobs = (await db.prepare(`SELECT j.id,j.plan_json FROM ik_jobs j JOIN ik_door_plans d ON d.job_id=j.id
     WHERE j.destination='lamp' AND j.state='completed' AND d.namespace=? AND d.complete=1`).bind(namespace).all<{ id: string; plan_json: string }>()).results;
   if (!jobs.length) return [];
   const plans = await loadPlans(jobs, db as never);
   const samePage = jobs.filter(job => statuspageSourcePage(plans.get(job.id)!.entries) === pageId).map(job => job.id);
-  return (await db.prepare(`SELECT DISTINCT json_extract(p.record_json,'$.sourceId') AS sourceId,
-      s.id,s.channel,s.destination,s.contact_email,s.created_at,s.sms_kind,s.webhook_format,s.token_hash
+  const [people, follows] = await db.batch([db.prepare(`SELECT DISTINCT json_extract(p.record_json,'$.sourceId') AS sourceId,
+      s.id,s.channel,s.destination,s.contact_email,s.created_at,s.sms_kind,s.webhook_format,s.token_hash,s.state,s.deactivation_reason
     FROM ik_provenance p JOIN subscribers s ON s.id=p.target_id
     WHERE p.job_id IN (SELECT value FROM json_each(?)) AND p.destination='lamp' AND p.target_kind='subscriber'
-      AND p.reversed=0 AND s.state='active' ORDER BY s.id`).bind(JSON.stringify(samePage)).all<OwnedPageSubscriber>()).results;
+      AND p.reversed=0 ORDER BY s.id`).bind(JSON.stringify(samePage)),
+  db.prepare(`SELECT f.* FROM incident_subscriptions f WHERE f.subscriber_id IN (SELECT target_id FROM ik_provenance
+    WHERE job_id IN (SELECT value FROM json_each(?)) AND destination='lamp' AND target_kind='subscriber' AND reversed=0)`).bind(JSON.stringify(samePage))]);
+  const followed = new Map((follows.results as Row[]).map(row => [row.subscriber_id, row]));
+  return (people.results as SourceSubscriberHere[]).map(row => followed.has(row.id) ? { ...row, follow: followed.get(row.id) } : row);
 }
 
 /** The subscriber behind the record ID that Statuspage prints in its mails' unsubscribe links.

@@ -15,6 +15,7 @@ import { postmortemTemplateImportFlow } from './helpers/postmortem-template-impo
 import { carriedSubscribersFlow } from './helpers/carried-subscribers-flow.mjs';
 import { subscriberMoveInCapacityFlow } from './helpers/subscriber-limits-flow.mjs';
 import { instatusCatchUpFlow } from './helpers/instatus-catch-up-flow.mjs';
+import { leftAndReturnedFlow } from './helpers/left-and-returned-flow.mjs';
 import { historyCatchupFlow } from './helpers/history-catchup-flow.mjs';
 
 const fixtures = source => readdirSync(`tests/fixtures/${source}/small`).map(name => ({ name, text: readFileSync(`tests/fixtures/${source}/small/${name}`, 'utf8') }));
@@ -571,6 +572,7 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
         t.diagnostic('PROBE MOVE-003 2: later Statuspage bundles naming owned records -> planned and applied as the catch-up: owned record with a new creation time listed as a conflict, unchanged records kept, corrected record replaced in place, one new component, silent, repeat stable, undo restores; reviewed new-only bundle -> one new component; other namespace stays distinct');
       }
       if (source === 'instatus') await instatusCatchUpFlow({ runtime, apply, moveIn, input });
+      if (source !== 'statuspage') await leftAndReturnedFlow({ runtime, source, apply, moveIn, input });
       const edited = incidents.find(row => row.title === sourceHistory(source, files)[0].title);
       const draft = await api(`/api/app/incidents/${edited.id}/draft`, { lifecycle: 'Resolved', affectedAudience: 'API customers', customerImpact: 'Owner correction after import', whatStillWorks: 'All services', details: 'Owner-reviewed history', nextUpdateAt: null }, { 'If-Match': `-:${edited.updates.length}` }, 'PUT');
       assert.equal(draft.status, 200, JSON.stringify(draft.body));

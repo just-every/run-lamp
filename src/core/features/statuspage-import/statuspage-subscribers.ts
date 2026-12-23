@@ -39,7 +39,13 @@ export function statuspageSubscriberAddress(source: SourceSubscriber) {
   return "";
 }
 
-const cohortOf = (source: SourceSubscriber) => source.sourceCohort === "unsubscribed" ? "unsubscribed"
+/** How a follower of one incident is addressed in Lamp, after `incident:<native incident ID>:`. */
+export function followerAddress(mode: string, address: string) {
+  const hash = btoa(String.fromCharCode(...sha256(address).match(/../gu)!.map(pair => parseInt(pair, 16)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  return `${mode}:${hash}`;
+}
+
+const cohortOf =(source: SourceSubscriber) => source.sourceCohort === "unsubscribed" ? "unsubscribed"
   : source.quarantined_at || source.purge_at || source.sourceCohort === "quarantined" ? "quarantined" : source.sourceCohort ?? "active";
 
 /** Statuspage lets one destination hold several page records. Settle the ones
@@ -119,13 +125,9 @@ export function mapStatuspageSubscriber(
   if (!contact) return suspendOrSkip(mode === "email" ? "No valid email address." : mode === "sms" ? "No unambiguous international phone number matches a supported source country." : "Missing webhook endpoint.");
   if (!address) return suspendOrSkip("A Statuspage webhook needs a public HTTPS endpoint and a valid contact email.");
   const since = source.created_at ?? "1970-01-01T00:00:00.000Z";
-  const id = !source.created_at && prior ? prior.id : identify(`subscriber:${sourceId}`, since);
-  let destination = address;
-  if (incident) {
-    const digest = sha256(address);
-    const hash = btoa(String.fromCharCode(...digest.match(/../gu)!.map(pair => parseInt(pair, 16)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-    destination = `incident:${incident.id}:${mode}:${hash}`;
-  }
+  let id = !source.created_at && prior ? prior.id : identify(`subscriber:${sourceId}`, since);
+  let destination = address, retainedSourceId: string | undefined;
+  if (incident) destination = `incident:${incident.id}:${followerAddress(mode, address)}`;
 
   const cohort = cohortOf(source);
   const state = cohort === "active" ? "active" : cohort === "unconfirmed" ? "pending" : "deactivated";
@@ -166,6 +168,13 @@ export function mapStatuspageSubscriber(
     try { validateSmsPhone(address, snapshot.smsCountries); }
     catch { return suspendOrSkip("This SMS country is disabled in Lamp. Enable the country in SMS settings and review the saved responses again."); }
   }
+  // Someone who left and subscribed again has a new record there and one row here. The new record takes that row over;
+  // the door refuses it when the person changed that row in Lamp.
+  const earlier = state === "active" && !previous && !prior ? incidentScope ? snapshot.formerRecords?.get(destination) : snapshot.ownedPageSubscribersByDestination?.get(destination) : undefined;
+  if (earlier && subscriberMode(earlier) === mode && snapshot.destinations.get(destination) === earlier.id
+      && (incidentScope || !suppliedPageSubscribers.has(earlier.sourceId) || source.standsFor?.includes(earlier.sourceId))) {
+    id = earlier.id; retainedSourceId = earlier.sourceId;
+  }
   if ((previous || snapshot.destinations.has(destination)) && snapshot.destinations.get(destination) !== id) {
     const reason = previous ? duplicate(previous.sourceId)
       : "This destination already has a subscription in the same scope.";
@@ -184,7 +193,7 @@ export function mapStatuspageSubscriber(
   if (source.standsFor) details.push(`Also stands for ${source.standsFor.join(", ")} with the same destination${state === "active" ? "; choices of the current records are combined" : ""}.`);
   if (unknownScope || missingComponents) details.push("Component choices were missing or no longer available. No whole-page selection was inferred.");
   if (source.purge_at) details.push("The source purge deadline is retained as history; Lamp does not schedule that deletion.");
-  return { kind: "subscriber", sourceId, accounting: [{ ...item, outcome: "imported", reason: details.join(" "), subscriberState: state }], value: { tables: {
+  return { kind: "subscriber", sourceId, retainedSourceId, accounting: [{ ...item, outcome: "imported", reason: details.join(" "), subscriberState: state }], value: { tables: {
     subscribers: [{ id, channel: mode === "email" ? "email" : "webhook", destination, contact_email: mode === "webhook" ? email : null,
       ...(mode === "webhook" ? { webhook_format: "statuspage" } : {}), ...(mode === "sms" ? { sms_kind: 1 } : {}),
       state, selection_mode: (selected.length || unknownScope) && !incident ? "selected" : "all", ...(incident ? { event_kinds_json: '["incidents"]', preferences_set: 1 } : {}),

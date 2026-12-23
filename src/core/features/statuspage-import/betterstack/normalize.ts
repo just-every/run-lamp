@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { subscriberChannel, type Accounting } from "../rows";
-import type { SourceData, SourceIncident } from "../source";
+import type { SourceData, SourceIncident, SubscriberList } from "../source";
 import { schemas, sourceTime, type BetterPage, type BetterReport, type BetterSubscriber, type BetterUpdate } from "./schema";
 
 const states: Record<string, string> = { operational: "operational", resolved: "operational", maintenance: "under_maintenance", degraded: "degraded_performance", downtime: "major_outage" };
@@ -11,7 +11,7 @@ function state(value: string) {
 }
 
 /** Explicit normalization only: raw REST resources remain in the reader's records. */
-export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof schemas.section>[], components: z.infer<typeof schemas.component>[], reports: BetterReport[], updates: Map<string, BetterUpdate[]>, subscribers: BetterSubscriber[]): { data: SourceData; accounting: Accounting[] } {
+export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof schemas.section>[], components: z.infer<typeof schemas.component>[], reports: BetterReport[], updates: Map<string, BetterUpdate[]>, subscribers: BetterSubscriber[]): { data: SourceData; accounting: Accounting[]; people: SubscriberList["people"] } {
   const data: SourceData = { groups: [], components: [], incidents: [], maintenance: [], subscribers: [] };
   const accounting: Accounting[] = [];
   const sectionIds = new Set(sections.map((row) => row.id));
@@ -43,8 +43,10 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
     (maintenance ? data.maintenance : data.incidents).push(normalized);
     accounting.push({ kind: maintenance ? "maintenance" : "incident", sourceId: report.id, name: a.title, outcome: "changed", reason: maintenance ? "All original maintenance messages and publication times are retained; Lamp window state is projected from start and end times, without replaying notices." : "Better Stack has no investigation lifecycle: Lamp projects Investigating for affected updates and Resolved for all-resolved updates or the final update of an ended report. Original messages and times are retained; component history follows the affected states until the report ends." });
   }
+  const people: SubscriberList["people"] = [];
   for (const row of unique(subscribers)) {
-    const a = row.attributes;
+    const a = row.attributes, gone = a.unsubscribed_at || a.unsubscribed === true || a.status === "unsubscribed";
+    if (!gone) people.push({ sourceId: row.id, address: (a.email ?? "").trim().toLowerCase() });
     let reason = "";
     const channel = a.channel ?? a.mode;
     const evidence = { ...row, ...a };
@@ -53,12 +55,12 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
     });
     if (channel !== undefined && channel !== "email") reason = `Unsupported Better Stack subscriber channel: ${String(channel)}. Only confirmed email subscriptions can move.`;
     else if (unsupportedDestination) reason = `Unsupported source destination evidence (${unsupportedDestination}); only confirmed email subscriptions can move.`;
-    else if (a.unsubscribed_at || a.unsubscribed === true || a.status === "unsubscribed") reason = "Unsubscribed at the source; it was not carried.";
+    else if (gone) reason = "Unsubscribed at the source; it was not carried.";
     else if (!a.confirmed_at || !sourceTime.safeParse(a.confirmed_at).success) reason = "Missing or invalid source confirmation; it was not carried.";
     else if (!Array.isArray(a.status_page_resource_ids)) reason = "Missing component preferences; the subscription cannot safely be broadened to all components.";
     else if (a.status_page_resource_ids.some((id) => !componentIds.has(id))) reason = "An explicitly selected displayed resource is missing; the subscription cannot safely be broadened.";
     if (reason) accounting.push({ kind: "subscriber", sourceId: row.id, name: "Email subscriber", outcome: "skipped", reason, channels: [subscriberChannel(String(channel ?? (unsupportedDestination ? unsupportedDestination.replace(/_.*$/u, "") : "email")))] });
     else data.subscribers.push({ id: row.id, mode: "email", email: a.email, components: a.status_page_resource_ids, created_at: a.created_at });
   }
-  return { data, accounting };
+  return { data, accounting, people };
 }

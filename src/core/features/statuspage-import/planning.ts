@@ -11,7 +11,7 @@ import type { ImportMapping, Json, PlanEntry, SourceBundle } from "../../../../m
 import { mapDepartures, mapSource, type Accounting, type EntityKind, type NativeValue, type Snapshot } from "./rows";
 import { entityTables } from "./rows";
 import { moveInPlan } from './door-plan';
-import { namespace, type ReadSource } from "./source";
+import { namespace, type ReadSource, type SubscriberList } from "./source";
 import { isIntentionalParentGroup, sorryRowReconciliation, type RowReconciliation } from "./reconciliation";
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Json;
@@ -39,17 +39,31 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
       addresses.set(path, identity);
     }
   }
-  const mapped = mapSource(wellFormed(read.data), snapshot, operatorId, asOf, namespace);
-  if (read.subscriberList) {
-    const people = read.records.filter(record => record.kind === "subscriber");
-    mapped.push(...mapDepartures(snapshot.activeSourceSubscribers ?? [], new Set(people.map(record => record.sourceId)),
-      new Set(people.map(record => String((record.payload as { email?: unknown }).email ?? "").trim().toLowerCase())), read.sourceInfo?.label ?? namespace, asOf));
+  const lists = read.subscriberLists ?? [], here = snapshot.sourceSubscribers ?? [];
+  const present = new Set(lists.flatMap(list => list.people.map(row => row.sourceId)));
+  snapshot.formerRecords = new Map(here.filter(row => !present.has(row.sourceId)).map(row => [row.destination, row]));
+  let mapped = mapSource(wellFormed(read.data), snapshot, operatorId, asOf, namespace);
+  // One subscription here has one entry: the record that now stands for it, or its departure, speaks for the other rows too.
+  const standing = new Map(mapped.filter(entry => entry.retainedSourceId).map(entry => [`${entry.kind}:${entry.retainedSourceId}`, entry]));
+  const departed = new Map<string, SubscriberList["artifact"]>();
+  for (const { list, ...entry } of mapDepartures(here, lists, read.sourceInfo?.label ?? "Statuspage", asOf)) {
+    const key = `${entry.kind}:${entry.sourceId}`;
+    if (standing.has(key)) continue;
+    standing.set(key, entry); departed.set(key, list.artifact);
   }
+  mapped = mapped.filter(entry => {
+    const stands = standing.get(`${entry.kind}:${entry.sourceId}`);
+    if (stands && !entry.value) stands.accounting.push(...entry.accounting);
+    return !stands || entry.value;
+  });
+  mapped.push(...[...departed.keys()].map(key => standing.get(key)!));
   const byKey = new Map(mapped.map(entry => [`${entry.kind}:${entry.sourceId}`, entry]));
   for (const item of read.accounting ?? []) {
     const key = `${item.kind}:${item.sourceId}`;
-    const entry = byKey.get(key);
-    if (entry) {
+    const entry = byKey.get(key), stands = standing.get(key);
+    if (stands && departed.has(key)) stands.accounting[0].reason = `${item.reason} The subscription imported earlier is deactivated.`;
+    else if (stands) stands.accounting.push(item);
+    else if (entry) {
       // The reader knows every channel a source row had; the native mapping knows only the one it carries.
       if (entry.accounting.some(row => row.outcome === "rejected" || row.outcome === "skipped")) {
         if (item.channels) entry.accounting = entry.accounting.map(row => ({ ...row, channels: item.channels }));
@@ -142,7 +156,7 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     if (storedKeys.has(storedKey)) throw new Error(`Multiple source records claim the same Statuspage subscription ${sourceId}. Reconcile the source records and review again.`);
     storedKeys.add(storedKey);
     // Someone who left is evidenced by the list that no longer names them.
-    const origin = read.origins.get(key) ?? read.subscriberList!;
+    const origin = read.origins.get(key) ?? departed.get(key)!;
     const uptime = entry.kind === "component" ? read.data.statuspageUptime?.[entry.sourceId] : undefined;
     const payload = json({
       raw: raw.get(key),
@@ -251,7 +265,7 @@ export function reportFromPlan(plan: ImportPlan, state = "dry run"): MoveInRepor
     // Catch-up can refuse a replacement after the source mapper described it.
     // Its final decision also applies to children owned by the refused target.
     const reason = entry.rejection?.startsWith("Native edit conflict") ? "Native edit conflict: it was changed in Lamp since the last import, so it stays as it is in Lamp." : entry.rejection;
-    if ((plan.namespace === "statuspage" || plan.namespace === "instatus" || plan.namespace === "sorry" && entry.source.kind === "subscriber") && reason) {
+    if ((plan.namespace === "statuspage" || plan.namespace === "instatus" || plan.namespace === "betterstack" || plan.namespace === "sorry" && entry.source.kind === "subscriber") && reason) {
       return items.map(item => item.outcome === "rejected" || item.outcome === "skipped" ? item
         : { ...item, outcome: "rejected" as const, reason });
     }

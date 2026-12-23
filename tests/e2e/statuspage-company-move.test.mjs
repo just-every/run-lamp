@@ -7,6 +7,7 @@ import { openMoveInAgent, sorryAgentMove } from './helpers/move-in-agent.mjs';
 import { openStatusJourney } from './helpers/status-journey.mjs';
 import { importedRecordInventory, moveInDoor, notificationInventory } from '../helpers/import-notifications.mjs';
 import { openWorkFlow } from './helpers/statuspage-open-work.mjs';
+import { followerLeavesFlow } from './helpers/statuspage-catchup-withdrawal.mjs';
 import { captureFiles, checkCompanyRecords, checkPublicCompany, nativeInventory, sourceInventory } from './helpers/statuspage-company-records.mjs';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -256,6 +257,7 @@ test('MOVE-003 — a Statuspage catch-up belongs to the original source page', a
 
 test('MOVE-002 MOVE-005 MOVE-009 MOVE-013 MAINT-006 — restored native records keep public Statuspage IDs, aliases and feeds without import custody, and a moved company’s open work reaches its carried subscribers', async t => {
   await openWorkFlow(t);
+  await followerLeavesFlow(t);
   const original = await openStatusJourney();
   t.after(() => original.close());
   const saved = await captureFiles();
