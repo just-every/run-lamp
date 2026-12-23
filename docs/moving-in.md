@@ -1369,11 +1369,13 @@ has to be removed at Instatus by hand.
 Follow the switch-over order again, with these differences:
 
 - Before the dry run, delete at Instatus the incidents you copied there from Lamp,
-  or they stand twice.
+  or they stand twice. Keep those that began at Instatus, even if you added Lamp's
+  updates to them.
 - A **Native edit conflict** in the dry run is no loss: that record was changed in
   Lamp since the last import, so Lamp keeps its own version. Expect it for components
   that had incidents in Lamp, for incidents that came from Instatus and went on in Lamp,
-  and for windows that started, ended or were changed there.
+  for windows that started, ended or were changed there, and for people who left or
+  changed their choices there.
 - Someone who left in Lamp and later subscribed at Instatus stays off. The owner's dry
   run lists them as **Subscribed at Instatus, left in Lamp**: ask them to subscribe again
   on Lamp's page.
