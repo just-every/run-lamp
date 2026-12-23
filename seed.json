@@ -834,6 +834,7 @@
       "/setup",
       "/setup/status",
       "/feed.rss",
+      "/feed",
       "/history.rss",
       "/badge.svg",
       "/badge.json",

@@ -11,8 +11,8 @@ export const sorryNoticeAlias = (path) => { const match = sorryHistoryNotice.exe
 export const isSorryMovedPath = (path) => /^\/notices\/[A-Za-z0-9_-]+$/u.test(sorryNoticeAlias(path)) || /^\/(?:subscriber|subscribers|audience)(?:\/[A-Za-z0-9_.-]+)*\/?$/u.test(path);
 export function isImportAliasPath(path) {
   if (path === "/history/" || path === "/notices" || isSorryHistoryMonthPath(path) || sorryHistoryNotice.test(path)) return true;
-  // Lamp already serves this source-compatible address as its authoritative feed.
-  if (path === "/feed.atom") return false;
+  // Lamp already serves these source-compatible addresses as its own feeds; /feed is Better Stack's public RSS address.
+  if (path === "/feed.atom" || path === "/feed") return false;
   if (Object.values(sourceFeedPaths).some((paths) => paths.includes(path))) return true;
   if (!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\/?$/u.test(path)) return false;
   const first = path.split("/")[1].toLowerCase();

@@ -480,6 +480,11 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
         const sourceWindow = parsed(files, 'status-reports.json').data.find(row => row.attributes.report_type === 'maintenance');
         const messages = files.filter(file => file.name.startsWith(`status-updates-${sourceWindow.id}`)).flatMap(file => JSON.parse(file.text).data);
         for (const message of messages) assert.ok(html.includes(message.attributes.message), 'maintenance history keeps every source message');
+        const feed = await fetch(`${publicOrigin}/feed`);
+        assert.equal(feed.status, 200);
+        assert.match(feed.headers.get('content-type'), /application\/rss\+xml/);
+        assert.equal(await feed.text(), await (await fetch(`${publicOrigin}/feed.rss`)).text(), 'readers of the old RSS address keep getting news');
+        assert.ok(result.report.cutover.readerGaps.join(' ').includes('/feed is served'));
       }
       for (const row of result.report.cutover.rows) {
         const alias = await fetch(publicOrigin + row.path, { redirect: 'manual' }); assert.equal(alias.status, 301, row.path);

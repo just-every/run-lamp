@@ -1092,9 +1092,11 @@ unless they left in Lamp itself. Someone who subscribed on Lamp itself is not pa
 that list and stays.
 
 The source hostname stays with its owner. Cutover shows only exact supplied
-links, the `/feed.atom` feed and the unsupported `/feed.rss` and `/index.json`
-readers. Update feed and API readers to Lamp's Atom feed and native
-`/api/public/status` endpoint. Source widgets need the same replacement described
+links, the feeds and the unsupported `/index.json` reader. Better Stack's public
+RSS address `/feed` answers with Lamp's RSS feed, so feed readers keep working once
+the hostname moves. Its items carry Lamp's own IDs: a reader may list earlier
+incidents once more. Update API readers to Lamp's native `/api/public/status`
+endpoint. Source widgets need the same replacement described
 above.
 
 Better Stack uses its own source namespace with the same dry run, journal,

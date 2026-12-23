@@ -305,6 +305,8 @@ export function registerPublicSnapshotRoutes(app: Hono<AppEnv>, service: PublicS
   app.get("/maintenance.ics", serve(() => "maintenance.ics"));
   app.get("/feed.atom", serve(context => feedArchiveKey("atom", context.req.query("cursor"))));
   app.get("/feed.rss", serve(context => feedArchiveKey("rss", context.req.query("cursor"))));
+  // Better Stack's public pages publish their RSS feed here; readers of a moved hostname keep asking for it.
+  app.get("/feed", serve(context => feedArchiveKey("rss", context.req.query("cursor"))));
   app.get("/history.atom", serve(context => context.req.query("cursor") ? feedArchiveKey("atom", context.req.query("cursor")) : "history.atom"));
   app.get("/history.rss", serve(context => context.req.query("cursor") ? feedArchiveKey("rss", context.req.query("cursor")) : "history.rss"));
   app.get("/badge.svg", serve(() => "badge.svg"));

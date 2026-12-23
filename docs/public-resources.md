@@ -4,7 +4,7 @@ Settings → Embeds links to your public API, feeds and badge and builds a tag f
 
 ## Feed readers and badges
 
-`/feed.atom` and `/feed.rss` contain the same incident updates and maintenance notices, newest first, for the last twelve months. `/history.atom` and `/history.rss` work on every installation, including before an import. Event identifiers survive a hostname change.
+`/feed.atom` and `/feed.rss` contain the same incident updates and maintenance notices, newest first, for the last twelve months. `/history.atom` and `/history.rss` work on every installation, including before an import. `/feed`, the address Better Stack pages use, answers with the RSS feed. Event identifiers survive a hostname change.
 
 Each component's **Feeds and badges** disclosure gives its own Atom, RSS, status badge and uptime badge URLs. These addresses use its immutable ID as a slug and survive renaming. Component feeds include only incidents and maintenance attached to that component.
 
