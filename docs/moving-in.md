@@ -488,6 +488,40 @@ Cutover lists how running Lamp differs from running Statuspage:
   together.
 - Components set to show only while degraded keep that behavior after import.
 
+### Go back to Statuspage
+
+You can go back for as long as you keep the Statuspage account and its page. Lamp
+has no command that writes to Statuspage: somebody enters there what happened on Lamp
+in the meantime. While Lamp runs your page, Statuspage still runs its own copy of your
+planned windows, and can tell webhook receivers about their components when they start
+and end, even with the windows' notices off.
+
+1. Choose a day on which no planned window starts, runs or ends. Agree from when
+   nobody posts anywhere, and who says that it is over.
+2. In Lamp, open **Subscribers → Import and export** and choose **Export subscribers
+   as CSV**. In Statuspage, remove everybody the file shows as `deactivated` and add
+   everybody `active` whom Statuspage does not have, with the same components. Its API
+   does both quietly: `skip_unsubscription_notification` and
+   `skip_confirmation_notification`. Try one address of your own first. If Statuspage
+   sends it a confirmation link all the same, every email subscriber you add must
+   press theirs before they get news.
+3. Enter in Statuspage, with notifications off, the incident updates and the windows
+   published on Lamp since the move. Turn its reminder, start and completion notices
+   back on for every window still to come.
+4. Stop Lamp from speaking. It still sends the reminder, start and completion of every
+   window it knows, and anybody who posts there by habit reaches your subscribers. Hide
+   every component (**Internal**): a window or an incident whose components are all
+   hidden notifies nobody.
+5. Point the hostname back. Links in mail that Lamp sent stop working at that moment,
+   `/unsubscribe/…`, `/incidents/INC-…` and `/maintenance/SCH-…` among them. Tell the
+   people who answer your customers to remove anybody who asks.
+6. Export the subscribers once more and bring over whoever joined or left between the
+   two files.
+
+To come to Lamp again, follow the switch above once more: the import adds who joined
+at Statuspage and deactivates who left there. It cannot compare the export with its
+last one when somebody it brought was deleted in Lamp since ([Common workflow](#common-workflow)).
+
 ## Sorry
 
 Choose **Sorry**. Use a public page's HTTPS origin for a keyless read, or upload
