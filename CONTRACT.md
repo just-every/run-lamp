@@ -1148,7 +1148,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. Preview, apply, resume, job reads and Cutover checks send no mail.
 4. Imported email subscribers arrive subscribed by default under MOVE-013. A reviewed inactive Sorry intake keeps them inactive. Neither choice sends mail.
 5. After the import, the next current-time update of an imported incident, and the first change or cancellation of an imported window, reach the active subscribers whose choices cover them. Unconfirmed, unsubscribed and deactivated subscribers receive nothing.
-6. A dry run over the old page's history publishes that history through the same incident, maintenance and recipient rules that run live, in a separate throwaway database that holds counts and no addresses. It sends nothing, and adds no incident, notice, delivery or subscriber and no figure the page counts. The saved report shows every event beside what the old page did, says where the old page did better, and is open to owners and admins only.
+6. A dry run over the old page's history publishes that history through the same incident, maintenance and recipient rules that run live, in a separate throwaway database that holds counts and no addresses. It sends nothing, and adds no incident, notice, delivery or subscriber and no figure the page counts. The saved report shows every event beside what the old page did, says where the old page did better and where the history leaves nobody able to tell, and is open to owners and admins only.
 
 #### MOVE-013 — Subscribers arrive as they were
 

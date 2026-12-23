@@ -66,7 +66,8 @@ Before you switch, your agent can
 Open **Settings → Move in → What Lamp would have done with your old page's
 history** (`/app/dry-run`) to read every event beside what the old page did:
 what each showed, when, on which components, and how many people each told by
-channel. It says where the old page did better and what it cannot compare.
+channel. It says where the old page did better, where nobody can tell from this
+history, and what it cannot compare.
 
 Nothing is published and nobody is told. This is separate from the dry run of an
 import, which shows the records an import would bring. Only owners and admins can

@@ -49,15 +49,20 @@ async function dryRunReachesNobody(j, client, token, component, beforeNotificati
   const old = name => ({ kind: 'incident', title: `Synthetic old ${name}`, components: [{ name, state: 'Major outage' }], updates: [
     { at: '2026-05-04T09:00:00Z', status: 'Investigating' }, { at: '2026-05-04T10:00:00Z', status: 'Resolved', components: [{ name, state: 'Operational' }] },
   ] });
-  const ran = await client.tool('lamp.moving.dry_run', {
-    period: { from: '2026-05-01T00:00:00Z', to: '2026-06-01T00:00:00Z' }, events: [old(component.name), old('Old name')], idempotency_key: randomUUID(),
-  }, { token });
+  const moved = { kind: 'maintenance', title: 'Synthetic moved work', components: [{ name: component.name }], starts_at: '2026-05-12T09:00:00Z', ends_at: '2026-05-12T10:00:00Z', updates: [
+    { at: '2026-05-06T09:00:00Z', status: 'Scheduled', notified: true }, { at: '2026-05-08T09:00:00Z', status: 'Rescheduled', notified: true },
+  ] };
+  const dryRun = events => client.tool('lamp.moving.dry_run', { period: { from: '2026-05-01T00:00:00Z', to: '2026-06-01T00:00:00Z' }, events, idempotency_key: randomUUID() }, { token });
+  assert.equal(errorCode(await dryRun([old(component.name), old(component.name)])), 'invalid_arguments', 'an event given twice is refused, not counted twice');
+  const ran = await dryRun([old(component.name), old('Old name'), moved]);
   assert.equal(ran.result.isError, false, errorCode(ran));
-  const { basis, cases, examples, url } = ran.result.structuredContent;
-  assert.deepEqual([basis, cases, examples.map(row => row.better)], ['replay', 2, ['old', 'same']], 'the notice Lamp cannot place counts for the old page');
+  const { basis, cases, headline, examples, not_compared, url } = ran.result.structuredContent;
+  assert.deepEqual([basis, cases, examples.map(row => row.better)], ['replay', 3, ['old', 'same']], 'the notice Lamp cannot place counts for the old page');
+  assert.match(headline, /Nobody can tell for 1: “Synthetic moved work”\./, 'a window whose first times are lost is no verdict');
+  assert.ok(not_compared.some(line => /For 4 updates the history does not say whether anyone was told/.test(line)), 'the owner reads what was assumed');
   assert.match(examples.find(row => row.title.endsWith(component.name)).new, /Told 1 by email\./, 'the live recipient rules counted the real follower');
   const { report } = await j.json(`/api/app/dry-runs/${new URL(url).searchParams.get('run')}`);
-  assert.equal(report.cases.length, 2, 'the owner can read every case');
+  assert.deepEqual(report.cases.map(row => row.better).sort(), ['old', 'same', 'unknown'], 'the owner can read every case');
   await j.tick(Date.now());
   await assertNoNewNotificationWork(j, beforeNotifications, 'a dry run');
   assert.deepEqual(await importedRecordInventory(j), records, 'a dry run changes no live record');
