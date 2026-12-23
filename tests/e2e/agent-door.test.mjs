@@ -365,12 +365,13 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   await beforeFirstAlert(j, client, read, checkout, source.source_id);
   assert.equal(outbound, priorRequests, 'monitor discovery makes no outbound requests');
   const address = new URL(`${source.address_base}/${key}`);
-  assert.equal(address.hostname, new URL(j.publicOrigin).hostname, 'the address is on the public page host');
+  assert.equal(address.origin, j.appOrigin, 'the address is on the app host, which stays when the page moves');
   assert.match(address.pathname, /^\/api\/intake\/[0-9A-Z]{26}\/[A-Za-z0-9_-]{43}$/, 'the address has the shape Uptime\'s LAMP_INTAKE_ORIGIN rule accepts');
   for (const table of ['agent_door_audit', 'agent_door_calls', 'alert_sources']) {
     assert.ok(!JSON.stringify((await j.db.prepare(`SELECT * FROM ${table}`).all()).results).includes(key), `${table} never holds the key`);
   }
-  const alert = (monitorId, incidentKey) => j.raw(new URL(address.pathname, j.publicOrigin).href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lamp-Timestamp': new Date().toISOString() },
+  // Addresses copied before are on the page host. They go on working beside the one Lamp shows now.
+  const alert = (monitorId, incidentKey, origin = j.publicOrigin) => j.raw(new URL(address.pathname, origin).href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lamp-Timestamp': new Date().toISOString() },
     body: JSON.stringify({ schemaVersion: 2, id: `${incidentKey}:trigger`, kind: 'trigger', eventType: 'uptime.incident.firing', incidentKey, state: 'firing', title: 'Down: Checkout API', monitorId, observedAt: Date.now() - 60000, probes: [] }) });
   const unpicked = await alert('other-monitor', 'uptime-other-1');
   assert.equal(unpicked.status, 400, 'an unpicked monitor opens nothing');
@@ -385,7 +386,8 @@ test('INTAKE-006 — the owner\'s Business agent joins Uptime with no sign-in: a
   assert.equal(remapped.result.isError, false, errorCode(remapped));
   await lookup('other-monitor');
   t.diagnostic('Before the first alert, both history windows were empty and two sources gave three explicit pairs. After remapping, only other-monitor remained.');
-  const now = await alert('other-monitor', 'uptime-other-2');
+  assert.equal((await j.raw(new URL(address.pathname.slice(0, -1) + '~', j.appOrigin).href, { method: 'POST', body: '{}' })).status, 401, 'the app host asks for the same key');
+  const now = await alert('other-monitor', 'uptime-other-2', j.appOrigin);
   assert.equal(now.status, 202, 'a newly picked monitor opens a draft with the same address');
   await now.body?.cancel();
   await maintainMappings(j, client, source.source_id, checkout.id, alert, read);

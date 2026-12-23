@@ -1198,6 +1198,7 @@ Core · published · **done** · Cites BASE-INPUT-001
 3. Missing or wrong credentials return 401 and record nothing.
 4. Another provider’s payload returns 400 and is recorded as invalid against the source.
 5. Firing alerts have no published update and change no public surface.
+6. Lamp shows a source's address on the app host, and the page host answers the same path. Moving the page's hostname away ends only the second.
 
 **Evidence.** `tests/e2e/channels-and-presets.test.mjs` (Connect monitors, review private alert drafts, publish and recover with durable integration evidence; delivery shard), loading `tests/e2e/helpers/preset-recovery-flow.mjs` (publicSnapshot). Acceptance 1: each fresh Datadog, UptimeRobot, Better Stack and Pingdom firing has an independently readable Investigating draft attached only to its mapped component. Acceptance 2: creation returns the generated token and subsequent listings omit it. Acceptance 3: each missing and wrong credential returns 401 with complete incident, draft, published-update, receipt and audit rows unchanged in identity order. Acceptance 4: another provider payload returns 400 and its returned receipt reads back as invalid against the exact source without an incident. Acceptance 5: every fresh firing retains zero incident updates, unchanged complete persisted publications, the settled retained-artifact inventory, generation identities and every public response byte; all private permalinks return 404. The existing unpublished and published recovery invariance assertions remain active.
 **Gap.** None.

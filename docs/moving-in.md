@@ -1150,10 +1150,10 @@ not know about each other's messages, so keep to this order:
    ([alerts from monitoring tools](alerts-from-monitoring-tools.md)) and test one
    alarm. Approve and import within 30 minutes of the dry run: agree on a time with
    whoever approves.
-2. Move the hostname's DNS to Lamp. The alert addresses under **Connected tools** use
-   the page's hostname, so they change with it. In the same minutes, copy each address
-   again and replace it in Better Stack: an alarm sent to the former address is lost
-   and the page stays green. Raise a test alarm afterwards.
+2. Move the hostname's DNS to Lamp. The alert addresses under **Connected tools** stay
+   the same: they are on the hostname you sign in on. An address on a page hostname
+   that no longer leads to Lamp loses its alarms while the page stays green, so replace
+   one copied from an earlier version. Raise a test alarm afterwards.
 3. In Better Stack, turn off automatic reports and subscriptions, and remove planned
    work that has not finished. Read each setting back. Planned work left there can
    still be announced as completed.

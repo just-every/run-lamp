@@ -24,6 +24,7 @@ function isHonoRequest(surface: LampSurface, request: Request, pathname: string)
     || pathname === "/api/app"
     || pathname.startsWith("/api/app/")
     || pathname.startsWith("/api/v1/")
+    || pathname.startsWith("/api/intake/")
     || pathname.startsWith('/api/rer/import/')
     || pathname === '/api/rer/cutover-status'
     || pathname === '/api/rer/owner-claim-status'

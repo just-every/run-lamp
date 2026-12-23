@@ -955,6 +955,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. Missing or wrong credentials return 401 and record nothing.
 4. Another provider’s payload returns 400 and is recorded as invalid against the source.
 5. Firing alerts have no published update and change no public surface.
+6. Lamp shows a source's address on the app host, and the page host answers the same path. Moving the page's hostname away ends only the second.
 
 #### INTAKE-007 — Preset recovery
 

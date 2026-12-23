@@ -1,6 +1,17 @@
 # DIVERGENCE.md
 
-## Work that is long over closes in silence — 2026-12-23 08:45:00 UTC
+## Alarms arrive on the app's hostname too — 2026-12-23 08:36:00 UTC
+
+The addresses Lamp gave to monitoring tools answered only on the status page's own
+hostname. When a company moved that hostname to another service, every alarm was lost
+and the page stayed green.
+
+INTAKE-006 now answers `/api/intake/` on both hosts and shows the app's address to the
+owner and the agent. An address on the page's hostname goes on working while that
+hostname leads to Lamp. The provider's mail receipts share the path and gain the same
+second address.
+
+## Work that is long over closes in silence — 2026-12-23 08:20:00 UTC
 
 A company that had gone back to another status page switched its planned work in Lamp
 to manual, so that only one page spoke. Afterwards the work could not be finished

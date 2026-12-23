@@ -19,7 +19,7 @@ export interface AlertSourceInput { name: string; preset?: AlertPreset; operatio
 export type AlertSourceView = Omit<AlertSourceRow, "signingSecret" | "bearerTokenHash" | "responderSealedCredentials" | "responderConnected"> & { closeAlertOnResolve: boolean; webhookConnected: boolean; responderConnection: "connected" | "reconnect" | "not-connected"; endpointPath: string; /** Shown once, when Lamp generated a preset's token. */ token?: string;
   /** In the listing only: the last delivery that arrived, and the monitors an Uptime source's own events named. */
   lastReceivedAt?: string | null; monitors?: Array<{ monitorId: string; monitorName: string; lastSeenAt: string }> };
-/** The operator API's view: `endpointUrl` is on the public page host, the only host that routes `/api/intake/*`. */
+/** The operator API's view: `endpointUrl` is on the app host. The page host answers the same path. */
 export type AlertSourceEndpointView = AlertSourceView & { endpointUrl: string };
 export interface IntakeResult { status: 200 | 202 | 400; receiptId: string; incidentId: string | null; replayed: boolean; }
 // A test that arrived has done its job: the sender reads success, though no draft opens.

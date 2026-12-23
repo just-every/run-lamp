@@ -54,7 +54,7 @@ export async function lampAgentResponse(
     imports: { setting: bindings.RER_IMPORT_DOOR, key: newDoorKey(bindings) },
     tools: [...incidentTools(runtime, execution), ...catalogueTools(runtime, await notificationOrigin(bindings), work => execution.waitUntil(work)),
       ...sorryPreferenceTools(bindings, trust?.installationId ?? ''),
-      ...uptimeJoinTools(runtime.services.intake, runtime.services.components, bindings.LAMP_PAGE_HOST)],
+      ...uptimeJoinTools(runtime.services.intake, runtime.services.components)],
     async currentScopes({ person, scopes, source }) {
       const role = OPERATOR_ROLES.find(candidate => candidate === person.role);
       if (!role) return [];

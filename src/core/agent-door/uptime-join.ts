@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { ToolRefusal, type ClassAndFacts, type JsonSchemaObject, type ToolContext, type ToolDefinition } from "../../../modules/agent-door/index.ts";
-import { publicPageOrigin } from "../app/public-origin.ts";
 import type { ComponentsService } from "../features/components/service.ts";
 import type { IntakeService } from "../features/intake/service.ts";
 import { ulidSchema } from "../shared/ids.ts";
@@ -26,7 +25,7 @@ const live: ClassAndFacts[] = [{ class: "live", facts: { measure: 1, service: "l
 type Mapping = z.infer<typeof mappings>[number];
 type Source = Awaited<ReturnType<IntakeService["listSources"]>>[number];
 
-export function uptimeJoinTools(intake: IntakeService, components: ComponentsService, pageHost: string): ToolDefinition[] {
+export function uptimeJoinTools(intake: IntakeService, components: ComponentsService): ToolDefinition[] {
   const known = async (rows: Mapping[] = []) => {
     for (const row of rows) if (!await components.get(row.component_id)) throw new ToolRefusal("not_found", `Component ${row.component_id} is not on this page.`);
     return rows.map(row => ({ monitorId: row.monitor_id, componentId: row.component_id }));
@@ -37,7 +36,7 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
     return source;
   };
   const view = (source: Source, ctx: ToolContext) => ({
-    source_id: source.id, name: source.name, address_base: `${publicPageOrigin(ctx.origin, pageHost)}${source.endpointPath}`,
+    source_id: source.id, name: source.name, address_base: `${ctx.origin}${source.endpointPath}`,
     monitor_mappings: (source.monitorMappings ?? []).map(row => ({ monitor_id: row.monitorId, component_id: row.componentId })),
   });
   const saved = async (work: Promise<Source>) => {
@@ -50,7 +49,7 @@ export function uptimeJoinTools(intake: IntakeService, components: ComponentsSer
     ...uptimeMappingTools(live),
     {
       name: "lamp.alerts.connect_uptime", title: "Connect Uptime",
-      description: "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts.",
+      description: "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. It is on the app's hostname, so it stays when the status page's hostname moves. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts.",
       scope: "lamp:publish", readOnly: false, classes: ["live"], clauses: ["INTAKE-006"],
       inputSchema: z.toJSONSchema(connect) as JsonSchemaObject, outputSchema: z.toJSONSchema(output),
       async classify(args, ctx) {

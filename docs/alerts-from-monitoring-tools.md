@@ -11,6 +11,12 @@ and **Remove**. Edits save as you make them. A key or secret changes only throug
 its own button. **Remove** asks once; the tool's address stops working and its
 alert log is erased, while its drafts stay.
 
+The address is on the hostname you sign in on, so alerts keep arriving when your
+status page's own hostname moves to another service. The same path on the status
+page's hostname works too, so an address copied from an earlier version needs no
+change while that hostname leads to Lamp. Before you move it away, replace such an
+address with the one Lamp shows now.
+
 **Recent alerts** appears once something has arrived. It lists what each tool
 sent, accepted or refused with the reason. Payloads and keys are never shown.
 
@@ -200,7 +206,7 @@ example address and `YOUR_TOKEN` with the values from Connect, or copy its compl
 request:
 
 ```sh
-curl --request POST 'https://status.example.com/api/intake/SOURCE_ID' \
+curl --request POST 'https://lamp.example.com/api/intake/SOURCE_ID' \
   --header 'Authorization: Bearer YOUR_TOKEN' \
   --header 'Content-Type: application/json' \
   --data-raw '{

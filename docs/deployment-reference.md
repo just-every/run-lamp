@@ -55,9 +55,10 @@ Optional values follow the required entries in the table.
 | `SENDGRID_WEBHOOK_PUBLIC_KEY` or `RESEND_WEBHOOK_SECRET` | Optional at deploy time, required for accepting the selected provider's signed delivery receipts. Without a key or the optional signed SendGrid relay, feedback callbacks are rejected. The delivery log shows **Accepted by SendGrid** (or **Accepted by Resend**) as the final email status available; CSV retains the transport outcome and acceptance timestamp. |
 
 With the selected key and the provider's Event Webhook configured at
-`https://<LAMP_PAGE_HOST>/api/intake/mail-events`, verified callbacks can change
+`https://<LAMP_APP_HOST>/api/intake/mail-events`, verified callbacks can change
 email outcomes to delivered, bounced or complained. A delivered receipt records
 the provider's report of delivery; it does not prove a person read the message.
+The same path on `<LAMP_PAGE_HOST>` works for as long as that hostname leads to Lamp.
 See [provider setup](../OPERATIONS.md#owner-inputs) for the events and keys.
 
 The native pipeline's required-environment list includes the generated secrets

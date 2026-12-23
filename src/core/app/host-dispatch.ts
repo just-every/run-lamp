@@ -27,7 +27,10 @@ const pageExactPaths = new Set([
   "/unsubscribe",
   publicAccessibilityReportPath,
 ]);
-const pagePathPrefixes = ["/subscribe/", "/history/", "/incidents/", "/maintenance/", "/components/", "/api/v2/", "/api/public/v1/", "/assets/", "/manage/", "/unsubscribe/", "/confirm-subscription/", "/api/intake/"];
+const pagePathPrefixes = ["/subscribe/", "/history/", "/incidents/", "/maintenance/", "/components/", "/api/v2/", "/api/public/v1/", "/assets/", "/manage/", "/unsubscribe/", "/confirm-subscription/"];
+/** What tools post to Lamp: alerts and mail receipts. Both hosts answer, because the page's hostname can leave for
+ * another status page and the app's does not. */
+const intakePathPrefix = "/api/intake/";
 // `/lamp` is the landing page's former address; server.ts redirects it to `/` for one release.
 // `/docs` and `/docs/` are the product's own docs, public and on the app host only: the page host's paths are the status
 // snapshot's. `/setup/state` and `/brand/` serve the Lobby, the app host's home page.
@@ -91,6 +94,7 @@ export function createHostDispatch(bindings: HostDispatchBindings) {
     // The page host answers the same /health as the app host: it is one Worker, and the answer holds no
     // secret (ok, the last check time, and the deployment's source, fingerprint and version ids).
     if (pathname === "/health" && requestHost === pageHost) return "page";
+    if (pathname.startsWith(intakePathPrefix)) return requestHost === pageHost ? "page" : requestHost === appHost ? "app" : null;
     if (matches(pathname, pageExactPaths, pagePathPrefixes)) {
       return requestHost === pageHost ? "page" : null;
     }

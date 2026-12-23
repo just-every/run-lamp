@@ -20,7 +20,7 @@
       "clauses": [
         "INTAKE-006"
       ],
-      "description": "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts."
+      "description": "Make the address Uptime posts its alerts to, as Settings › Connected tools › Uptime does, and optionally pick each Uptime monitor's component. The agent makes the key (32 random bytes, base64url) and keeps it; the Uptime address is address_base, a slash and the key. It is on the app's hostname, so it stays when the status page's hostname moves. Owner or admin only. Alerts open private drafts only. Find them with lamp.incidents.drafts."
     },
     {
       "name": "lamp.alerts.list_uptime_mappings",

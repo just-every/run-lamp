@@ -147,7 +147,7 @@ delivery: verify those against a received message.
 
 For SendGrid set `SENDGRID_WEBHOOK_PUBLIC_KEY` to its base64 P-256 public key and
 configure the signed Event Webhook URL as
-`https://<LAMP_PAGE_HOST>/api/intake/mail-events`, with delivered, bounce, dropped
+`https://<LAMP_APP_HOST>/api/intake/mail-events`, with delivered, bounce, dropped
 and spamreport events enabled. For Resend, set `RESEND_WEBHOOK_SECRET` and use the
 same URL. Without the selected provider's verification key or the optional signed
 SendGrid relay, this endpoint rejects callbacks. The delivery log then shows

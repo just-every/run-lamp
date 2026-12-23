@@ -1,6 +1,5 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { publicPageOrigin } from "../../app/public-origin";
 import type { AppEnv } from "../../app/types";
 import type { PublicWriteRateLimiter } from "../../platform/security/rate-limiter";
 import { monitorMappingSchema } from "./uptime";
@@ -10,14 +9,13 @@ import { AlertSourceNotFoundError, UnauthorizedAlertError, type AlertSourceEndpo
 
 const sourceSchema = z.object({ name: z.string().trim().min(1).max(120), preset: z.enum(ALERT_PRESETS).optional(), operationsApiKey: z.string().trim().min(1).max(2000).optional(), atlassianSite: z.string().url().max(500).optional(), atlassianEmail: z.string().email().max(320).optional(), closeAlertOnResolve: z.boolean().optional(), pagerDutyApiKey: z.string().trim().min(1).max(2000).optional(), pagerDutyFromEmail: z.string().email().max(320).optional(), monitorMappings: z.array(monitorMappingSchema).max(200).optional(), labelMatchers: z.array(labelMatcherSchema).max(200).optional(), componentId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).optional(), credentialKind: z.enum(["hmac-sha256", "bearer-token"]), signingSecret: z.string().min(1).optional(), bearerToken: z.string().min(1).optional(), timestampHeader: z.string().min(1).max(120).optional(), signatureHeader: z.string().min(1).max(120).optional(), deduplicationPath: z.string().max(250).default(""), titlePath: z.string().max(250).default(""), statePath: z.string().max(250).default(""), recoveredValue: z.string().min(1).max(100).optional() }).strict();
 
-// Operators read sources on the app host, but monitoring tools must post to the
-// page host: derive that origin from the configured page hostname on the server.
-function withEndpointUrl(source: AlertSourceView, requestUrl: string, publicPageHost: string): AlertSourceEndpointView {
-  return { ...source, endpointUrl: `${publicPageOrigin(requestUrl, publicPageHost)}${source.endpointPath}` };
+// Operators read sources on the app host, and tools post there too: that name stays
+// when the page's own hostname moves to another status page and back.
+function endpointView(source: AlertSourceView, requestUrl: string): AlertSourceEndpointView {
+  return { ...source, endpointUrl: `${new URL(requestUrl).origin}${source.endpointPath}` };
 }
 
-export function registerIntakeRoutes(app: Hono<AppEnv>, service: IntakeService, options: { publicPageHost: string; onUptimeTiming?: (sourceId:string,rawBody:string)=>Promise<void>; rateLimiter?: PublicWriteRateLimiter }) {
-  const endpointView = (source: AlertSourceView, requestUrl: string) => withEndpointUrl(source, requestUrl, options.publicPageHost);
+export function registerIntakeRoutes(app: Hono<AppEnv>, service: IntakeService, options: { onUptimeTiming?: (sourceId:string,rawBody:string)=>Promise<void>; rateLimiter?: PublicWriteRateLimiter }) {
   app.get("/api/app/intake/sources", async (context) => context.json({ sources: (await service.listSources()).map((source) => endpointView(source, context.req.url)) }));
   app.get("/api/app/intake/receipts", async (context) => {
     const limit = z.coerce.number().int().min(1).max(250).safeParse(context.req.query("limit") ?? "100");
