@@ -37,6 +37,8 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
       components: [...affectedIds].map((id) => ({ id })),
       incident_updates: timeline.map((row, index) => ({
         id: row.id, body: row.attributes.message, created_at: row.attributes.published_at,
+        // Better Stack gives a maintenance message no stage of its own, so none is shown: an announcement is not "In progress".
+        ...(maintenance ? { authored_status: null } : {}),
         status: maintenance ? "in_progress" : (row.attributes.affected_resources.length > 0 && row.attributes.affected_resources.every((affected) => ["resolved", "operational"].includes(affected.status.toLowerCase()))) || (Boolean(a.ends_at) && index === timeline.length - 1) ? "resolved" : "investigating",
         affected_components: row.attributes.affected_resources.map((affected) => ({ code: affected.status_page_resource_id, new_status: state(affected.status) as NonNullable<SourceIncident["incident_updates"][number]["affected_components"]>[number]["new_status"] })),
       })),

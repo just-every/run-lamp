@@ -480,6 +480,7 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
         const sourceWindow = parsed(files, 'status-reports.json').data.find(row => row.attributes.report_type === 'maintenance');
         const messages = files.filter(file => file.name.startsWith(`status-updates-${sourceWindow.id}`)).flatMap(file => JSON.parse(file.text).data);
         for (const message of messages) assert.ok(html.includes(message.attributes.message), 'maintenance history keeps every source message');
+        assert.ok(!html.includes('In progress'), 'a message whose stage Better Stack does not state gets none, so an announcement is not shown as work under way');
         const feed = await fetch(`${publicOrigin}/feed`);
         assert.equal(feed.status, 200);
         assert.match(feed.headers.get('content-type'), /application\/rss\+xml/);
