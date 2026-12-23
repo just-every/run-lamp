@@ -32,6 +32,8 @@ export interface Replay {
   cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean;
   /** Subscribers on a channel Lamp has but this installation has not connected. */
   disconnected: ChannelCount[];
+  /** Subscribers who chose only components Lamp lacks or hides. They move, and never hear anything. */
+  unshown: number;
 }
 
 interface Shown { notice: ReplayedNotice; page: ComponentState; states: Map<string, ComponentState> }
@@ -70,7 +72,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   openScratch(storage, copy);
   const db = scratchDatabase(storage), scratch = createScratchRepository(db);
   const timeline = events.flatMap(event => event.updates.map(update => ({ event, update }))).sort((a, b) => a.update.at.localeCompare(b.update.at));
-  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, disconnected: [] };
+  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, disconnected: [], unshown: 0 };
   const silent = (channel: string) => disconnected.some(name => name === channel);
 
   // Each reading moves on, as it does live, so two writes never share an instant.
@@ -242,9 +244,12 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       rows: rows.sort((a, b) => (a.old ?? a.lamp)!.at.localeCompare((b.old ?? b.lamp)!.at)),
     };
   }).sort((a, b) => a.at.localeCompare(b.at));
+  const connected = [...placed].filter(([group]) => !silent(group.channel)), sum = (rows: Array<[AudienceGroup, number]>) => rows.reduce((total, [, count]) => total + count, 0);
+  const unshown = sum(connected.filter(([{ follows }]) => follows && !follows.some(name => find(name)?.internal === false)));
   return {
+    unshown,
     cases, outside: events.length - cases.length, estimated: cases.some(item => item.rows.some(({ old }) => old?.estimated)),
-    oldAudience: audience.reduce((total, group) => total + group.count, 0), lampAudience: [...placed].reduce((total, [group, count]) => silent(group.channel) ? total : total + count, 0),
+    oldAudience: audience.reduce((total, group) => total + group.count, 0), lampAudience: sum(connected) - unshown,
     disconnected: perChannel([...placed].filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),
   };
 }
