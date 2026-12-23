@@ -310,14 +310,16 @@ subscriptions keep their own consent.
 Only one page may speak at any moment. Statuspage and Lamp do not know about each
 other's messages, so keep to this order:
 
-1. In Statuspage, turn off the reminder and the automatic start and completion
-   notices of every planned window. Post nothing there from now on.
+1. Ask the Owner to enable the SMS countries your subscribers use. Lamp skips
+   numbers from a country that is off, and a later run of the same files does not
+   add them. In Statuspage, turn off the reminder and the automatic start and
+   completion notices of every planned window. Post nothing there from now on.
 2. Take the export after that, then preview, import and read `notCarried`. The import
    sends nothing. An export taken earlier misses later updates; run a fresh one
    again, it adds only what changed.
 3. Ask the Owner for what only they can do: connect and verify the sending domain,
-   enable SMS countries, move the hostname's DNS to Lamp
-   ([custom domains](domains.md)), and point the monitoring tool at Lamp.
+   move the hostname's DNS to Lamp ([custom domains](domains.md)), and point the
+   monitoring tool at Lamp.
 4. Check the old addresses in **Settings → Cutover** and open incidents and planned
    windows on the page.
 5. Post the next incident update in Lamp. It reaches the carried subscribers, with
@@ -1196,12 +1198,12 @@ other's messages, so keep to this order:
    source. Upcoming maintenance needs an end: the API states one only for a
    window with a duration that completes by itself. Schedule a refused window
    again in Lamp after the import. That announces it once more, so ask first.
-2. In the Instatus dashboard, turn off the start and end notices of every
+2. In the Instatus dashboard, turn off the reminder, start and end notices of every
    upcoming window. The API cannot: its maintenance update has no such fields.
    Do it even if the hostname moves later: from the import on, Lamp writes to the
-   imported subscribers. Leave the reminder on: Lamp sends no day-before reminder
-   for an imported window. Until that reminder is out, add at Instatus who joins
-   in Lamp and remove who leaves in Lamp, or they miss it or get it after leaving.
+   imported subscribers, and reminds them a day before each window. Only a window
+   you bring in less than 24 hours before its start gets no reminder from Lamp: if
+   Instatus has not sent its own yet, leave that one on.
    Keep the windows' automatic start and completion on, because the
    import needs them. Post nothing at Instatus from now on.
 3. Run the dry run again, read what is skipped and refused, and import. The
