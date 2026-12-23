@@ -11,7 +11,7 @@ export function sessionAuthority(session: Session, deactivatedSelfVersion?: numb
 /** Only the reserved agent that rer provisioned in this installation. A
  * matching email alone, a dev persona or an ordinary team member confers no
  * import authority. All other app permissions keep their existing roles. */
-export function statuspageAgentAuthority(session: Session, installationId: string, owner: { id: string; version: number }) {
+export function importAgentAuthority(session: Session, installationId: string, owner: { id: string; version: number }) {
   const live = authorityForSession(session, `o.role='member' AND o.email='operator@rer.invalid' AND s.kind='native'
       AND EXISTS(SELECT 1 FROM oa_tokens t WHERE t.id=s.source_token_id AND t.operator_id=o.id AND t.kind='magic')
       AND EXISTS(SELECT 1 FROM oa_auth_audit a WHERE a.actor_id='rer signin --as operator' AND a.action='operator:rer-added' AND a.value=o.id)`);

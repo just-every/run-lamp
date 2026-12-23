@@ -8,10 +8,11 @@ import { sorryLimits } from "../src/core/features/statuspage-import/sorry/schema
 
 const numbered = (stem, page) => `sorry-${stem}${page === 1 ? "" : `-${page}`}.json`;
 
-async function answers(directory) {
+/** The files of a private directory, unread by anybody else. */
+export async function savedFiles(directory) {
   const root = await lstat(directory).catch(() => undefined);
   if (!root?.isDirectory() || root.mode & 0o077 || process.getuid && root.uid !== process.getuid()) {
-    throw new Error("--saved needs an existing directory that only you can open (chmod 700).");
+    throw new Error("The saved answers need an existing directory that only you can open (chmod 700).");
   }
   const names = await readdir(directory);
   if (names.length > sorryLimits.files) throw new Error("The directory holds more than 200 files.");
@@ -77,7 +78,7 @@ async function contents(files, pageId) {
 
 /** Lists the reads still missing, or checks the finished copy as a direct capture is checked. */
 export async function checkSaved(directory, pageId, perPage) {
-  const saved = await answers(directory), all = reads(saved, pageId, perPage);
+  const saved = await savedFiles(directory), all = reads(saved, pageId, perPage);
   const missing = all.filter(({ file }) => !saved.has(file));
   if (missing.length) return { complete: false, saved: all.length - missing.length, reads: missing };
   const known = new Map(all.map(({ file, path, query }) => [`${path}?${new URLSearchParams(Object.entries(query).sort())}`, file]));

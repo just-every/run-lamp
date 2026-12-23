@@ -1139,7 +1139,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 2. The dry run counts every component, group, incident and its updates, maintenance window, subscriber and exposed notice or update template as imported, changed, skipped or refused, with reasons, and writes no record. For Sorry, the dry run and saved job also account for every supplied field path as mapped, changed, raw-only, deleted or refused, with a reason and next action; unknown nested fields, shortened text and unsupported resource files cannot be silently ignored.
 3. Changing either the source or Lamp page after review refuses application and requires a fresh dry run.
 4. A dry run names each excess subscriber over a SUB-020 channel capacity and refuses excess rows; an over-limit apply writes nothing until a narrowed review fits.
-5. A rer agent signed in under its own identity can stage, preview, apply, replay and undo a Statuspage move under the installation’s existing approval. The import applies its reviewed fingerprint.
+5. A rer agent signed in under its own identity can stage, preview, apply, replay and undo a Statuspage or Sorry move under the installation’s existing approval. The import applies its reviewed fingerprint.
 
 #### MOVE-002 — Retroactive and silent
 

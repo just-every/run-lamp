@@ -12,7 +12,7 @@ import { stageInput } from './sorry/preference-batch';
 import { businessOwnerTrust, ownerClaimConfig } from '../../platform/auth/claim';
 import { authOrigin } from '../../platform/auth/config';
 import { readInstallationOwner } from '../../platform/auth/owner-profile.repository';
-import { sessionAuthority, statuspageAgentAuthority } from '../../platform/auth/authority';
+import { sessionAuthority, importAgentAuthority } from '../../platform/auth/authority';
 import type { AppBindings, AppEnv } from '../../app/types';
 import type { StatuspageImportService } from './service';
 import { attributedStatuspageTargets } from './targets';
@@ -231,8 +231,8 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     return c.json(result);
   });
 
-  // The native Move in door accepts the Owner or the installation's rer agent
-  // for Statuspage. Both use the same origin, reviewed bytes and lineage.
+  // The native Move in door accepts the Owner or the installation's rer agent,
+  // the agent for Statuspage and Sorry. Both use the same origin, reviewed bytes and lineage.
   app.all(`${operatorPrefix}*`,async c=> {
     const session = await auth().getSession(c.req.raw);
     if (!session) return c.json({error:'owner_required'},401);
@@ -240,9 +240,9 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const name = c.req.header('X-Import-Source') ?? '';
     const agent = session.operator.role === 'member' && session.operator.email === 'operator@rer.invalid';
     const key = await repository.key(bindings);
-    const trust = agent && name === 'statuspage' && bindings.RER_IMPORT_DOOR === 'on' ? await businessOwnerTrust(bindings) : null;
+    const trust = agent && ['statuspage', 'sorry'].includes(name) && bindings.RER_IMPORT_DOOR === 'on' ? await businessOwnerTrust(bindings) : null;
     const authority = agent
-      ? trust?.owner && statuspageAgentAuthority(session,key,trust.owner)
+      ? trust?.owner && importAgentAuthority(session,key,trust.owner)
       : sessionAuthority(session);
     if (!authority || !await repository.allowed(authority)) {
       return agent ? c.json({error:'import_authority_required'},403) : c.json({error:'owner_required'},401);
@@ -252,6 +252,8 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (!principal) return c.json({error:'owner_required'},409);
     const action = c.req.path.slice(operatorPrefix.length);
     if (name === 'sorry' && c.req.method === 'POST' && ['preferences-review', 'preferences-undo'].includes(action)) {
+      // An agent reviews a private batch with its own consent, through the agent door.
+      if (agent) return c.json({ error: 'owner_required' }, 403);
       c.header('Cache-Control', 'no-store');
       const batches = preferenceRepository(bindings.DB, ownerClaimConfig(bindings)?.installationId ?? '');
       const request = await readFirst(c.req.raw);

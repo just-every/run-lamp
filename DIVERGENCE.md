@@ -2492,7 +2492,7 @@ send only to recipients who are still operators; the subscriber's own webhook-de
 Rows an operator dismissed complete unsent. No row is deleted. A held row is marked in its payload when it is
 released, summarised or dismissed, so the step runs once per row whatever error a later send raises.
 
-## The company’s agent moves in from Statuspage (MOVE-001, MOVE-013)
+## The company’s agent moves in from Statuspage and Sorry (MOVE-001, MOVE-013)
 
 The approved installation’s rer agent uses its separate, audited native member
 account for Statuspage import. A valid current session and the installation’s
@@ -2503,3 +2503,5 @@ and component choices alongside the verified public-page responses.
 Switching between the CSV and the Management API during catch-up still carries
 withdrawals for a matching channel and destination owned by the same source
 page. The prior import identity and native revision govern that replacement.
+The same agent, under the same checks, brings in saved Sorry responses with
+`scripts/move-in-sorry.mjs`. It cannot review or undo a private preference batch.

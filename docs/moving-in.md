@@ -548,6 +548,30 @@ See the [REST API](https://docs.sorryapp.com/v1),
 [notices](https://docs.sorryapp.com/v1/notices) and
 [subscribers](https://docs.sorryapp.com/v1/subscribers) references.
 
+#### Let the agent bring it in
+
+Where a connected Business has turned on this installation's import door, the
+agent can load the saved copy with the same sign-in as [Statuspage](#statuspage).
+The owner first confirms that the page and its history are public.
+
+```sh
+rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
+  --responses /absolute/private/path/sorry-export --page-id PAGE_ID --subscribers active --history-is-public
+```
+
+Add `--preview` to stop after the dry run. `--subscribers active` keeps people
+with an enabled email subscription and their component choices. Load them when
+Lamp takes over: from then on they hear of every incident from Lamp, so stop
+Sorry's email at the same time. `--subscribers inactive` keeps them without
+delivery, and Lamp has no switch that activates them later. A page already
+moved in from its public address takes the copy as a catch-up: names you
+changed in Lamp stay, no notice is doubled, and each published update keeps
+its step. The answer counts what came across and lists under `notCarried` who
+did not. Text, Slack, Microsoft Teams and Google Chat subscribers have to
+subscribe again on the new page. Undo with `--undo PLAN_ID` and a fresh sign-in.
+
+#### What the direct capture saves
+
 After the complete bounded read succeeds, the command creates a local directory
 with mode `0700` and original response files with mode `0600`. It never writes
 the API token and refuses a response that reflects it. Responses containing
