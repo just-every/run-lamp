@@ -1169,6 +1169,36 @@ incident and maintenance paths redirect to surviving Lamp records. The source's
 to Lamp's native `/api/public/v1/` format. The source hostname
 remains outside Lamp's control.
 
+### Switch over from Instatus
+
+Only one page may speak at any moment. Instatus and Lamp do not know about each
+other's messages, so keep to this order:
+
+1. The Owner runs the dry run in **Move in**; an agent has no command for this
+   source. Upcoming maintenance needs an end: the API states one only for a
+   window with a duration that completes by itself. Schedule a refused window
+   again in Lamp after the import. That announces it once more, so ask first.
+2. In the Instatus dashboard, turn off the start and end notices of every
+   upcoming window. The API cannot: its maintenance update has no such fields.
+   Do it even if the hostname moves later: from the import on, Lamp writes to the
+   imported subscribers. Leave the reminder on: Lamp sends no day-before reminder
+   for an imported window. Until that reminder is out, add at Instatus who joins
+   in Lamp and remove who leaves in Lamp, or they miss it or get it after leaving.
+   Keep the windows' automatic start and completion on, because the
+   import needs them. Post nothing at Instatus from now on.
+3. Run the dry run again, read what is skipped and refused, and import. The
+   import sends nothing. Anything published, joined or left at Instatus after it
+   needs one more import.
+4. Point the hostname at Lamp ([custom domains](domains.md)). For as long as the
+   old answer is remembered, some visitors still join or leave at Instatus: run
+   the import once more after that time. It adds who joined and deactivates who left.
+5. Post the next incident update in Lamp. Start, end, change and cancellation
+   notices of imported windows come from Lamp from here on.
+6. Tell text, webhook, Slack, Teams and other chat subscribers separately; their
+   subscriptions do not come across. Unsubscribe links in older Instatus messages
+   lead to Instatus's own pages and stop working on the moved hostname. Keep the
+   Instatus page until nobody needs the way back.
+
 ## Business import door
 
 The door opens when the owner links Lamp to the Business with the signed link. There
