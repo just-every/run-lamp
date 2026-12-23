@@ -23,6 +23,7 @@ import { createCommunicationPerformanceRepository, createCommunicationPerformanc
 import { createIncidentImpactRepository, createIncidentImpactService } from "../features/incident-impact";
 import { isLoopbackHostname } from "../platform/development/access";
 import { brandEmail } from "../shared/email-branding";
+import { componentStateLabel } from "../shared/component-state-label";
 import { publicPageOrigin } from "./public-origin";
 import type { AppBindings } from "./types";
 import type { BlobStore } from "../platform/blobs/store";
@@ -214,6 +215,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       return signingConfigured && bindings.EFFECTS_PAUSED !== "1" && (channel === "webhook" || !channels.unavailable);
     },
     forMaintenanceNotice: statements.forMaintenanceNotice,
+    textMaintenanceNotice: statements.textMaintenanceNotice,
   }, extensions.maintenanceRemindersPolicy,
   async ({ maintenanceId, endsAt }) => deliveries.queueOperatorAlert({ eventId: `maintenance-overrun/${maintenanceId}/${endsAt}`, title: "Lamp maintenance is running longer than planned", text: `Maintenance ${maintenanceId} is still in progress more than fifteen minutes after its scheduled end.` }),
   extensions.events,
@@ -251,7 +253,12 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     text: `${reference} ${title} is owing a post-incident report. Write or waive it here: ${authOrigin(bindings)}/app/incidents/${incidentId}#post-incident-report`,
   }));
   const intakeRepository=createIntakeRepository(bindings.DB);
-  const alertRules = createAlertRuleService(createAlertRuleRepository(bindings.DB),incidents,publicSnapshots.rebuild,{repository:createRuleWorkRepository(bindings.DB),guard:createRuleGuardRepository(bindings.DB),findSource:intakeRepository.findSource});
+  const alertRules = createAlertRuleService(createAlertRuleRepository(bindings.DB),incidents,publicSnapshots.rebuild,{repository:createRuleWorkRepository(bindings.DB),guard:createRuleGuardRepository(bindings.DB),findSource:intakeRepository.findSource},
+    async ({ componentId, state, rule, incidentId }) => {
+      const component = (await components.get(componentId))?.name ?? "A component";
+      await deliveries.queueOperatorAlert({ eventId: `rule-claim/${incidentId}/${componentId}`, title: `Lamp shows ${component} as ${componentStateLabel(state)}. No customer was told`,
+        text: `The alert rule "${rule}" changed ${component} to ${componentStateLabel(state)} on your status page. It publishes no update, so nobody who follows the page has heard. If customers are affected, publish one from the draft Lamp opened: ${authOrigin(bindings)}/app/incidents/${incidentId}` });
+    });
   const intake = createIntakeService(intakeRepository, extensions.alertIntakePolicy, async (incidentId) => {
     if(await alertRules.requiresOperatorReview(incidentId))await deliveries.queueOperatorAlert({ eventId: `intake-draft/${incidentId}`, title: "Lamp alert intake created an incident draft", text: `A configured alert source created draft incident ${incidentId}; review and publish it if customer communication is needed.` });
   }, extensions.events, { webhookSecret: bindings.WEBHOOK_SIGNING_SECRET, onSourceDeleted: publicSnapshots.rebuild, onAccepted: (source,receipt,payload) => alertRules.accept(source,receipt.id,receipt.incidentId,payload,receipt.receivedAt) });

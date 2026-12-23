@@ -1,10 +1,12 @@
 import { publicIncidentSubscriptionSql } from "../subscribers/incident-visibility";
+import { textCustomersLeftOut } from "../incidents/agent-publication.repository";
 import type { ChannelFact, IncidentFact, PerformanceFacts, PostFact, SelectionFact, UpdateFact } from "./types";
 
 export interface PerformanceScope { incidentId?: string; publicUpdateId?: string; startsAt?: string; endsAt?: string; measuredAt: string }
 export interface CommunicationPerformanceRepository {
   timezone(): Promise<string>;
   read(scope: PerformanceScope): Promise<PerformanceFacts>;
+  textCustomersLeftOut(updateId: string): Promise<number>;
 }
 
 const widen = (instant: string, days: number) => new Date(Date.parse(instant) + days * 86_400_000).toISOString();
@@ -16,6 +18,7 @@ export function createCommunicationPerformanceRepository(db: D1Database): Commun
       if (!settings) throw new Error("Page settings are not configured.");
       return settings.timezone;
     },
+    textCustomersLeftOut: updateId => textCustomersLeftOut(db, updateId),
     async read(scope) {
       const parameters: string[] = [scope.measuredAt];
       const conditions = ["i.deleted_at IS NULL", "julianday(i.created_at) <= julianday(?)"];

@@ -86,6 +86,8 @@ export interface IncidentsService extends IncidentTemplateService {
   create(input: { title: string; openedAt?: string; components: Array<{ componentId: string; state: ComponentState; relationship: "Primary" | "Dependent" }>; update?: IncidentFirstUpdateInput; pagePaths?: string[] }, operatorId: string, agentDraft?: boolean, preparation?: Parameters<IncidentRepository["create"]>[5]): Promise<IncidentView>;
   publish(incidentId: string, operatorId: string, input: PublishInput): Promise<StoredIncidentUpdate | null>;
   rewordUpdate: IncidentRepository["rewordUpdate"];
+  /** A person texts the latest update to the customers an agent could not text. False once it was done or a newer update exists. */
+  textLatestUpdate(incidentId: string, updateId: string, operatorId: string): Promise<boolean>;
   finishReword(): Promise<void>;
   publishForApp(incidentId: string, operatorId: string, input: PublishInput): Promise<{ update: StoredIncidentUpdate; reference: string; targets: PublicationTarget[] } | null>;
   schedule(incidentId: string, operatorId: string, publishAt: string, channels: Array<UpdateChannel>, expectedVersion: string, pagePaths?: string[]): Promise<PublishingDraft | null>;
@@ -100,6 +102,7 @@ export interface IncidentsService extends IncidentTemplateService {
 
 export interface IncidentPublicationStatements {
   forAttachedComponents(input: { incidentId: string; attachmentIds: string[]; queuedAt: string }): Promise<D1PreparedStatement[]>;
+  textIncidentUpdate(input: { updateId: string; componentIds: string[]; queuedAt: string }): D1PreparedStatement[];
   forIncidentUpdate(input: { updateId: string; incidentId: string; componentIds: string[]; channels: Array<UpdateChannel>; queuedAt: string }): Promise<D1PreparedStatement[]>;
 }
 
@@ -456,6 +459,12 @@ export function createIncidentsService(
     },
     publish,
     rewordUpdate: repository.rewordUpdate,
+    async textLatestUpdate(incidentId, updateId, operatorId) {
+      if (!publicationStatements) throw new Error("Incident publication requires the notification transaction wiring.");
+      const at = clock(), components = await repository.listComponents(incidentId);
+      return repository.textLatestUpdate({ incidentId, updateId, operatorId, at }, publicationStatements.textIncidentUpdate({ updateId, queuedAt: at,
+        componentIds: components.flatMap(component => component.componentId ? [component.componentId] : []) }));
+    },
     finishReword: onPublicDataChanged,
     publishForApp: (incidentId, operatorId, input) => commitPublication(incidentId, operatorId, input, false, true),
     async schedule(incidentId, operatorId, publishAt, channels, expectedVersion, requestedPaths) {

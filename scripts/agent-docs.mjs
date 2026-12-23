@@ -651,8 +651,16 @@ deletes a component in **Components**. Mail already sent cannot be recalled.
 Signed Business policy can hold a customer-visible action. Follow the returned
 approval link and sign in to review the exact request. Lamp also applies its
 native publication review and recovery rules. Subscriber reporting is
-aggregate. Agent-initiated maintenance uses non-SMS delivery, and incident
-publication through MCP refuses an action that would incur an SMS send.
+aggregate.
+
+An agent cannot send a paid text message. Incident publication refuses an
+action that would send one to someone who follows that incident by SMS. In
+every other case the notice goes out without its text message customers, and
+the answer says so: \`text_customers_not_told\` is how many would have had a
+text from a person, and \`text_customers_note\` says how to include them. Tell
+your operator at once. In Lamp, one button on the incident, or beside the work
+under **Maintenance**, texts them the latest notice. For maintenance it also
+includes them from then on, so changing that work then needs a person.
 
 ## Tools
 

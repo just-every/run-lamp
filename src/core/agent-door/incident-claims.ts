@@ -24,6 +24,7 @@ export function incidentClaims(incident: Pick<IncidentView, "components">, draft
 const lasting = "Each state stays on the public page, and counts in its 90-day uptime figure, until a published update changes it or the incident is resolved. A monitor recovering does not change it. The all-time record counts the incident at its worst state until it is resolved. To change a state, pass components to lamp.incidents.draft.";
 const recovered = "These components no longer show as affected by this incident, and their 90-day uptime figures stop falling for it. The all-time record still counts the incident at its worst state until it is resolved, so resolve it once the recovery check passes.";
 export const hiddenIncidentNote = "Customers cannot see this incident: every component it affects is hidden. It appears on the public page once one of them is shown with lamp.components.edit. Showing one later notifies nobody.";
+export const textCustomersNote = "These text message customers were not told: a text costs money and only a person can send one. Tell your operator now. In Lamp, one button on this incident texts them its latest update.";
 const unaffected = "This notice claims every component as Operational, so on its own it leaves them shown as Working. To show one as affected, pass components to lamp.incidents.draft.";
 
 function claimNote(incident: Pick<IncidentView, "impact" | "updates">, lifecycle: string, claims: Array<{ state: ComponentState }>) {

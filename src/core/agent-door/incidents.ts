@@ -1,11 +1,11 @@
 import { ToolRefusal, type ToolDefinition } from "../../../modules/agent-door/index.ts";
 import type { createApp } from "../app/server";
 import { RecoveryCheckError } from "../features/brief/recovery-check";
-import { agentPublicationRecipientLimit, hasPaidIncidentFollower, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
+import { agentPublicationRecipientLimit, hasPaidIncidentFollower, textCustomersLeftOut, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
 import { DraftConflictError } from "../features/incidents/repository";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
 import { allowIncidentOperation, correctionSummary, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
-import { claimReceipt, incidentClaims, hiddenIncidentNote } from "./incident-claims";
+import { claimReceipt, incidentClaims, hiddenIncidentNote, textCustomersNote } from "./incident-claims";
 import { recoveryRefusal } from "./recovery-hold";
 import { publicationInput, publicationResult, readInput, schema } from "./incident-inputs";
 
@@ -91,7 +91,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         const claims = incidentClaims(incident, draft);
         return {
           target: { id: incident.id, name: incident.title },
-          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions"],
+          recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions", "No text messages: a person sends those from Lamp"],
           items: [draft.lifecycle, start ? `Began ${start}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
             draft.nextUpdateAt ?? "", draft.correctsUpdateId ? correctionSummary(incident, draft.correctsUpdateId) : "",
             ...claims.map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
@@ -122,9 +122,11 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           execution.waitUntil(incidents.finishPublication(committed.update, true, true).catch(() => {
             console.error("Lamp could not finish incident publication. Scheduled work will retry.");
           }));
+          const textCustomers = input.channels === "page_only" ? 0 : await textCustomersLeftOut(ctx.db, committed.update.id);
           return { result: { id: incident.id, update_id: committed.update.id, revision: `-:${incident.updates.length + 1}`,
             ...claimReceipt(ctx, incident, draft.lifecycle, incidentClaims(incident, draft)),
-            ...(hidden ? { note: hiddenIncidentNote } : {}) } };
+            ...(hidden ? { note: hiddenIncidentNote } : {}),
+            ...(textCustomers ? { text_customers_not_told: textCustomers, text_customers_note: textCustomersNote } : {}) } };
         } catch (error) {
           if (error instanceof AgentPublicationDeliveryError) {
             throw new ToolRefusal(input.channels === "page_only" && error.code === "publication_audience_changed"

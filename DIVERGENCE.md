@@ -58,6 +58,16 @@ maintenance and for its own firing delay after the work completes, as INTAKE-018
 already asks of automation email. The operators hear of the private draft
 meanwhile. A person's own incident during maintenance still reaches everyone.
 
+An agent's notice never reached text message customers, and neither the agent
+nor the owner was told. A text costs money and no setting lets an agent send
+one, so that stays with a person. Under AGENT-008 the agent's answer and Lamp
+now say how many customers a publication left out, and one button there texts
+them the latest notice.
+
+A claim rule changed the page and told nobody at all, so an outage could pass
+with a red page and no notice. Under AUTO-001 the operators now hear once per
+incident and component. Subscribers still hear nothing until someone publishes.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

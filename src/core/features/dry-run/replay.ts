@@ -75,7 +75,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const incidents = createIncidentsService(createIncidentRepository(db), components, nothing, statements, extensions.updateReviewPolicy, nothing, extensions.updateDuePolicy, { clock });
   const maintenance = createMaintenanceService(createMaintenanceRepository(db), components, nothing,
     () => Promise.reject(new Error("A dry run renders no email.")),
-    { forMaintenanceNotice: statements.forMaintenanceNotice, reminderChannelConfigured: () => true },
+    { forMaintenanceNotice: statements.forMaintenanceNotice, textMaintenanceNotice: statements.textMaintenanceNotice, reminderChannelConfigured: () => true },
     extensions.maintenanceRemindersPolicy, nothing, undefined, nothing, clock);
   const { author, reviewer } = await scratch.addOperators(before);
 

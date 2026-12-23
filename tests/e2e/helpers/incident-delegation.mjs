@@ -4,6 +4,7 @@ import { accessToken, autonomousPolicy, seconds, signJws } from '../../../module
 import { APPROVAL, errorCode } from '../../../modules/agent-door/conformance/protocol.mjs';
 import { assertNoNewNotificationWork, undoNotificationInventory } from '../../helpers/import-notifications.mjs';
 import { eventually, openStatusJourney } from './status-journey.mjs';
+import { textCustomers } from './text-customers.mjs';
 
 const write = args => ({ ...args, idempotency_key: randomUUID() });
 const page = draft => write({ ...draft, channels: 'page_only' });
@@ -297,6 +298,7 @@ export async function delegatedIncident(t, pairBusiness) {
   await afterLampPreparesReminder({ j, call, run, component_id, next_update_at });
   await dueUpdate({ j, call, run, component_id });
   await overrun({ j, call, run, component_id });
+  await textCustomers({ j, call, run, write, component_id, next_update_at });
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
   assert.equal((await call('incidents.draft', write(edit))).status, 401);
   await run('incidents.inspect', { id }, second);

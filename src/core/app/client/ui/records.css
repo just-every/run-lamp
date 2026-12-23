@@ -152,6 +152,8 @@
 .incident-subscribers-card td::before, .subscriber-table-card .incident-subscriber-row td::before { font-size: 13px; }
 .incident-subscribers-card .state-pill, .subscriber-table-card .incident-subscriber-row .state-pill { font-size: 13px; }
 
+.text-customers { display: grid; justify-items: start; gap: 8px; border-left: 3px solid var(--line); padding-left: 12px; }
+.text-customers p { margin: 0; color: var(--ink-2); }
 .maintenance-cancellation { grid-column: 1 / -1; width: 100%; }
 .maintenance-cancellation-form { display: grid; gap: 12px; min-width: 0; }
 .maintenance-cancellation-form h4, .maintenance-cancellation-form p { margin: 0; }

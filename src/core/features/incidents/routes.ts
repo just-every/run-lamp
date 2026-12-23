@@ -224,6 +224,13 @@ export function registerIncidentRoutes(app: Hono<AppEnv>, service: IncidentsServ
     return context.json({ update: result.update });
   });
 
+  app.post("/api/app/incidents/:incidentId/texts", async (context) => {
+    const incidentId = incidentIdFrom(context); const input = z.object({ updateId: ulidSchema }).strict().safeParse(await context.req.json().catch(() => null));
+    if (!incidentId.success || !input.success) return context.json({ error: "A published update from this incident is required." }, 400);
+    return await service.textLatestUpdate(incidentId.data, input.data.updateId, context.get("operator").id) ? context.json({ sent: true })
+      : context.json({ error: "Only the latest update can be texted to them, once. Refresh and try again." }, 409);
+  });
+
   app.post("/api/app/incidents/:incidentId/draft/correction", async (context) => {
     const incidentId = incidentIdFrom(context); const input = correctionSchema.safeParse(await context.req.json().catch(() => null));
     if (!incidentId.success || !input.success) return context.json({ error: "A published update from this incident is required." }, 400);

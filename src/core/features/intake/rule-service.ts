@@ -6,7 +6,7 @@ import { templateChannelsSchema, templateResolvedUpdateSchema } from "../inciden
 import { assertTemplateWordingLimits } from "../incidents/template-fields";
 import type { createAlertRuleRepository } from "./rule-repository";
 import type { AlertSourceRow } from "./repository";
-import { alertRuleSchema, type AlertRuleInput } from "./rule-schema";
+import { alertRuleSchema, type AlertRuleInput, type RuleView } from "./rule-schema";
 import { ruleEvidence } from "./rule-evidence";
 import type { createRuleWorkRepository } from "./rule-work.repository";
 
@@ -20,7 +20,9 @@ function assertAutomationTemplate(template:IncidentTemplate|null):asserts templa
   if(!templateResolvedUpdateSchema.safeParse(template.resolvedUpdate).success)throw new Error('The template needs a saved Resolved update.');
 }
 
-export function createAlertRuleService(repository:ReturnType<typeof createAlertRuleRepository>,incidents:IncidentsService,onPublicDataChanged:()=>Promise<void>, work: { repository: ReturnType<typeof createRuleWorkRepository>; guard: ReturnType<typeof createRuleGuardRepository>; findSource:(sourceId:string)=>Promise<AlertSourceRow|null> }) {
+export function createAlertRuleService(repository:ReturnType<typeof createAlertRuleRepository>,incidents:IncidentsService,onPublicDataChanged:()=>Promise<void>, work: { repository: ReturnType<typeof createRuleWorkRepository>; guard: ReturnType<typeof createRuleGuardRepository>; findSource:(sourceId:string)=>Promise<AlertSourceRow|null> },
+  /** A claim colours the page and tells no customer, so the people who can hear of it at once. */
+  onClaimed:(claim:{componentId:string;state:RuleView["state"];rule:string;incidentId:string})=>Promise<void>) {
   async function apply(source:AlertSourceRow,receiptId:string,sourceIncidentId:string|null,payload:unknown,receivedAt:string, now=Date.now()) {
       const rules=(await repository.list()).filter(rule=>rule.sourceId===source.id);
       for(const rule of rules) {
@@ -68,7 +70,10 @@ export function createAlertRuleService(repository:ReturnType<typeof createAlertR
         run ??= await repository.ensureRun(executionRule,episodeIncidentId,receiptId,nowIso(),template?.title.trim() || template?.name || rule.name);
         if(run.releasedAt)continue;
         if(executionRule.mode==='claim') {
-          if(await repository.claim(rule,run,receiptId,nowIso(),!evidence.active,source.updatedAt))await onPublicDataChanged();
+          if(await repository.claim(rule,run,receiptId,nowIso(),!evidence.active,source.updatedAt)) {
+            if(evidence.active)await onClaimed({componentId:rule.componentId,state:rule.state,rule:rule.name,incidentId:episodeIncidentId});
+            await onPublicDataChanged();
+          }
           await work.guard.complete(rule.id,episodeIncidentId,receiptId);
           continue;
         }

@@ -1,3 +1,4 @@
+import { beforePublicationPolicy } from "../deliveries/agent-dispatch.ts";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility.ts";
 
 /** An imported window without a Lamp notice was announced by the page it came
@@ -38,4 +39,16 @@ export const paidMaintenanceRecipients = `SELECT 1 FROM (SELECT ? AS id) planned
 
 export async function hasPaidMaintenanceRecipients(db: D1Database, maintenanceId: string) {
   return (await db.prepare(`${paidMaintenanceRecipients} LIMIT 1`).bind(maintenanceId).first()) !== null;
+}
+
+/** How many text message customers each window leaves out because an agent
+ * announced it, until a person includes them or the work is over. */
+export async function textCustomersLeftOut(db: D1Database, maintenanceId?: string) {
+  const { results } = await db.prepare(`SELECT planned.id, count(*) AS count FROM (
+      SELECT m.id FROM maintenance_sms_disabled agent JOIN maintenance m ON m.id = agent.maintenance_id
+      WHERE m.public_hidden = 0 AND m.state IN ('Scheduled','In progress') AND ${beforePublicationPolicy} AND (?1 IS NULL OR m.id = ?1)
+    ) planned JOIN subscriber_directory s ON s.channel = 'sms' AND s.state = 'active' AND s.destination NOT LIKE 'deleted:%'
+    WHERE ${eventPreferenceSql("maintenance")} AND ${ordinarySubscriptionSql()} AND ${choosesWindowSql} GROUP BY planned.id`)
+    .bind(maintenanceId ?? null).all<{ id: string; count: number }>();
+  return new Map(results.map(row => [row.id, row.count]));
 }

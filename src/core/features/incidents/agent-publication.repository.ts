@@ -1,4 +1,5 @@
-import { eventPreferenceSql, incidentFollowRecipientSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
+import { beforePublicationPolicy } from "../deliveries/agent-dispatch";
+import { eventPreferenceSql, incidentFollowRecipientSql, incidentThresholdSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 
 /** Count the largest possible delivery set for these channels before policy
  * runs. The native recipient statements still enforce each subscription's
@@ -42,6 +43,40 @@ export async function agentPublicationRecipientLimit(db: D1Database, incidentId:
 export async function hasPaidIncidentFollower(db: D1Database, incidentId: string) {
   return await db.prepare(`SELECT 1 FROM subscriber_directory s WHERE s.channel = 'sms' AND s.state = 'active' AND s.destination NOT LIKE 'deleted:%'
     AND ${incidentFollowRecipientSql("?1", "?2", false)} LIMIT 1`).bind(incidentId, new Date().toISOString()).first() !== null;
+}
+
+/** The text message customers who would have had this update from a person. An
+ * agent has no grant for a paid text, so its publication leaves them out. */
+export async function textCustomersLeftOut(db: D1Database, updateId: string) {
+  const chosen = `SELECT 1 FROM incident_components ic JOIN components c ON c.id = ic.component_id WHERE ic.incident_id = u.incident_id AND c.internal = 0`;
+  return (await db.prepare(`SELECT count(*) AS count FROM incident_updates u
+    JOIN audit_entries origin ON origin.id = u.id || '-audit' AND json_extract(origin.payload_json, '$.publicationOrigin') = 'agent'
+    JOIN subscriber_directory s ON s.channel = 'sms' AND s.state = 'active' AND s.destination NOT LIKE 'deleted:%' AND s.created_at <= u.created_at
+    WHERE u.id = ? AND ${beforePublicationPolicy} AND ${ordinarySubscriptionSql()} AND ${eventPreferenceSql("incidents")} AND ${incidentThresholdSql("u.incident_id")}
+      AND EXISTS (${chosen}) AND (s.selection_mode = 'all' OR EXISTS (
+        SELECT 1 FROM subscriber_components sc JOIN incident_components ic ON ic.component_id = sc.component_id
+        WHERE sc.subscriber_id = s.id AND ic.incident_id = u.incident_id))
+      AND NOT EXISTS (SELECT 1 FROM sms_deliveries d WHERE d.event_id = u.id AND d.subscriber_id = s.id)`).bind(updateId).first<{ count: number }>())!.count;
+}
+
+/** A person texts the update an agent published to the customers it left out, while it is still the latest one. */
+export async function sendTextsForUpdate(db: D1Database, input: { incidentId: string; updateId: string; operatorId: string; at: string }, texts: D1PreparedStatement[]) {
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO audit_entries (id, entity_type, entity_id, action, operator_id, payload_json, created_at, updated_at)
+        SELECT ?1 || '-texts-audit', 'incident-update', ?1, 'text-customers-included', ?2, '{}', ?3, ?3
+        WHERE ${beforePublicationPolicy} AND EXISTS (SELECT 1 FROM incidents i WHERE i.id = ?4 AND i.public_hidden = 0 AND i.deleted_at IS NULL)
+          AND ?1 = (SELECT u.id FROM incident_updates u WHERE u.incident_id = ?4 ORDER BY u.created_at DESC, u.id DESC LIMIT 1)
+          AND EXISTS (SELECT 1 FROM audit_entries origin WHERE origin.id = ?1 || '-audit' AND json_extract(origin.payload_json, '$.publicationOrigin') = 'agent')
+          AND NOT EXISTS (SELECT 1 FROM audit_entries sent WHERE sent.id = ?1 || '-texts-audit')`).bind(input.updateId, input.operatorId, input.at, input.incidentId),
+      db.prepare("SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('The incident changed') END"),
+      ...texts,
+    ]);
+    return true;
+  } catch (cause) {
+    if (cause instanceof Error && /malformed JSON/i.test(cause.message)) return false;
+    throw cause;
+  }
 }
 
 /** Check what the ordinary publisher actually captured, in its transaction.

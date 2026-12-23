@@ -34,6 +34,10 @@ from another status page gets its reminder, start and completion from Lamp.
 A text message says first what happened, for example "Maintenance rescheduled",
 because a long wording is cut to fit the text.
 
+A connected agent cannot send texts. When it schedules work, the work's row says
+how many text message customers will not hear about it. **Text these customers**
+sends them the latest notice and includes them in every later one.
+
 With email off, Lamp cannot send email notices or reminders. The maintenance
 form shows whether an active subscriber on an available non-email channel can
 receive the 24-hour reminder. If no such subscriber follows a selected

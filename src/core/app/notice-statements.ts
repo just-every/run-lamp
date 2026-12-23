@@ -18,9 +18,10 @@ export interface NoticeSources {
 /** Who each public notice is captured for. The running app and a dry run
  * compose their services with this same selection. */
 export function noticeStatements(db: D1Database, { responders, social, sms, channels }: NoticeSources, allowedIncidentChannels: ReadonlySet<DeliveryChannel>):
-IncidentPublicationStatements & Pick<MaintenanceNotificationStatements, "forMaintenanceNotice"> {
+IncidentPublicationStatements & Pick<MaintenanceNotificationStatements, "forMaintenanceNotice" | "textMaintenanceNotice"> {
   return {
     forAttachedComponents: async (input) => incidentCatchupStatements(db, input),
+    textIncidentUpdate: input => sms.publicationStatements({ ...input, eventId: input.updateId, kind: "incident-update", incidentUpdateId: input.updateId }),
     forIncidentUpdate: async (input) => [
       ...responders.publicationStatements(input),
       ...(input.channels.includes("social") ? social.publicationStatements(input) : []),
@@ -28,6 +29,7 @@ IncidentPublicationStatements & Pick<MaintenanceNotificationStatements, "forMain
       ...notificationPublicationStatements(db, { eventId: input.updateId, eventType: "incident-update", incidentUpdateId: input.updateId, componentIds: input.componentIds, channels: input.channels.filter((channel): channel is "email" | "webhook" => (channel === "email" || channel === "webhook") && allowedIncidentChannels.has(channel)), followChannels: [...allowedIncidentChannels], queuedAt: input.queuedAt }),
       ...(input.channels.includes("chat") ? channels.postStatements({ updateId: input.updateId, componentIds: input.componentIds, queuedAt: input.queuedAt }) : []),
     ],
+    textMaintenanceNotice: input => sms.publicationStatements({ ...input, kind: "maintenance-notice" }),
     forMaintenanceNotice: async (input) => [
       ...notificationPublicationStatements(db, { eventId: input.eventId, eventType: "maintenance-notice", maintenanceId: input.maintenanceId, componentIds: input.componentIds, channels: ["email", "webhook"], queuedAt: input.queuedAt, recipientScope: input.recipientScope, previousEventIds: input.previousEventIds }),
       ...channels.maintenanceStatements(input),

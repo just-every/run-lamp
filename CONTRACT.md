@@ -2383,7 +2383,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 
 **Acceptance.**
 1. Under draft, an alert changes nothing public.
-2. Under claim, firing claims the configured public state within 30 seconds and recovery releases it, with no update or subscriber notification.
+2. Under claim, firing claims the configured public state within 30 seconds and recovery releases it, with no update or subscriber notification. Lamp tells the operators once per incident and component that the page changed and no customer was told, with a link to its draft.
 3. Under claim-and-publish, the saved operator-written template supplies every required field, the firing and Resolved texts publish through UPDATE-008 and the saved NOTIFY-007 channels notify exactly once.
 4. Automatic publication names the rule and the owner who approved it, and the private timeline links the causing alert.
 5. Rule edits appear in the audit view with actor and time.
@@ -3111,6 +3111,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 19. A `lamp:read` grant whose sponsor may read availability reports can read a component's uptime for a period of at most 31 days, its 90-day figure, and each stretch it was not shown as Operational with the cause and the minutes counted. The answer states that an incident counts from its recorded start, and that a state ends only when a published update changes it.
 20. Inspecting a public incident with a saved draft waiting says whether the operator or someone else saved it, when it is scheduled and why the agent may not replace it, with the revision of a draft it may not replace. It never returns the wording or the author.
 21. With owner or admin sponsorship, a `lamp:draft` grant can run the MOVE-002 dry run for a period of at most 92 days. The agent gives the old page's events and subscriber counts, or Lamp uses the history it imported and its own active subscribers. The answer names its basis, counts, measures and examples, states what it cannot compare, and links each example to its case in Lamp.
+22. An agent sends no paid text. Where its incident publication or planned maintenance leaves out text message customers a person's notice would have reached, the answer and the incident or maintenance in Lamp say how many and how a person includes them. From Lamp, a person texts them the incident's latest update, or a planned or running window's latest notice, once. Later notices of that window then reach them too.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

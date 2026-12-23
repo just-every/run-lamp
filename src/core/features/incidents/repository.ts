@@ -1,3 +1,4 @@
+import { sendTextsForUpdate } from "./agent-publication.repository";
 import { rewordPublishedUpdate, type RewordResult } from "./published-update.repository";
 import type { PublishedUpdateWording } from "../../shared/schemas";
 import { resolvePageSelection } from "../page-settings/status-page.repository";
@@ -129,6 +130,7 @@ export interface IncidentRepository {
   loadRecoverySnapshot(incidentId: string): Promise<RecoverySnapshot | null>;
   listComponents(incidentId: string): Promise<StoredIncidentComponent[]>;
   committedUpdate(incidentId: string, updateId: string): Promise<StoredIncidentUpdate | null>;
+  textLatestUpdate(input: Parameters<typeof sendTextsForUpdate>[1], texts: D1PreparedStatement[]): Promise<boolean>;
   rewordUpdate(incidentId: string, updateId: string, expectedVersion: string, wording: PublishedUpdateWording, operatorId: string): Promise<RewordResult>;
   listUpdates(incidentId: string): Promise<StoredIncidentUpdate[]>;
   findPublishingDraft(incidentId: string): Promise<PublishingDraft | null>;
@@ -240,6 +242,7 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
     async committedUpdate(incidentId, updateId) {
       return await database.select().from(incidentUpdates).where(and(eq(incidentUpdates.id, updateId), eq(incidentUpdates.incidentId, incidentId))).get() ?? null;
     },
+    textLatestUpdate: (input, texts) => sendTextsForUpdate(binding, input, texts),
     rewordUpdate: (...args) => rewordPublishedUpdate(binding, ...args),
     async listUpdates(incidentId) {
       const updates = await database.select().from(incidentUpdates).where(eq(incidentUpdates.incidentId, incidentId)).orderBy(desc(incidentUpdates.publishedAt)).all();

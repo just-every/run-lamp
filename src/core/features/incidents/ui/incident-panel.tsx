@@ -9,6 +9,7 @@ import { IncidentBrief, briefSummary, useIncidentBrief } from "../../brief/ui/in
 import { ReachDetails, useIncidentReach } from "../../communication-performance/ui/incident-reach";
 import { IncidentImpactChoice, impactSummary, useIncidentImpact } from "../../incident-impact/ui";
 import { ReportEditor, reportSummary, useIncidentReport } from "../../reports/ui/report-editor";
+import { TextCustomers } from "../../sms/ui/text-customers";
 import { IncidentSubscribers } from "../../subscribers/ui/incident-subscribers";
 import { CommunicationOwnerControl, ownerSummary } from "./communication-owner";
 import { DeleteIncident } from "./incident-delete";
@@ -83,6 +84,8 @@ export function IncidentPanel({ incident, briefRevision, captureVisit, captureUp
     <div ref={reach.element as RefObject<HTMLDivElement>} className="panel-reach">
       {reach.data && reach.line ? <PanelRow {...row("reach")} title="Reach" glyph="mail" summary={reach.line}><ReachDetails path={reach.path} data={reach.data} error={reach.error} onRefresh={reach.refresh} /></PanelRow>
         : reach.error ? <div className="panel-note"><FormError>{reach.error}</FormError><Button variant="secondary" type="button" onClick={reach.refresh}>Refresh counts</Button></div> : null}
+      {reach.data?.textCustomersNotTold ? <TextCustomers count={reach.data.textCustomersNotTold} path={`/api/app/incidents/${incident.id}/texts`} body={{ updateId: reach.data.updates[0]?.updateId }}
+        notTold="have not heard the latest update" sent={reach.refresh} /> : null}
     </div>
     <PanelRow {...row("notes")} title="Notes" glyph="note" summary={notesSummary(incident.internalNotes.length)}><IncidentNotes incident={incident} captureUpdate={captureUpdate} onChanged={onChanged} /></PanelRow>
     <PanelRow {...row("impact")} title="Impact" glyph="chart" summary={impactSummary(impact.impact, impact.error)}><IncidentImpactChoice incidentId={incident.id} impact={impact.impact} error={impact.error} onSaved={impact.refresh} /></PanelRow>

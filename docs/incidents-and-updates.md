@@ -25,7 +25,9 @@ draft** for an incident you are not ready to publish, and on an existing
 incident **Mark draft reviewed** and **Publish as a correction…**. The note
 beside Publish says who it notifies. Those channels also decide who hears that the
 update changed a component, so an update sent to no one calls no webhook. A
-connected agent that leaves the channels empty still reaches component followers. Editing a saved template is in
+connected agent that leaves the channels empty still reaches component followers.
+An agent cannot send texts: when its update left out text message customers, the
+incident says how many, and **Text these customers** sends them that update. Editing a saved template is in
 **Settings › Templates**.
 
 An incident starts at the opening time you give, or when the alert that opened

@@ -154,6 +154,7 @@ export async function automationRulesFlow({ t }) {
     assert.equal(await publicState(target.id), "Operational");
     assert.equal((await incident(claimRun.incidentId)).updates.length, 0);
     assert.ok((await runFor(firing.body.incidentId, claimRule.id)).releasedAt);
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM notification_outbox WHERE kind='operator-alert' AND aggregate_id=?").bind(`rule-claim/${firing.body.incidentId}/${target.id}`).first()).n, 1, "operators hear once that the page changed and no customer was told");
     assert.deepEqual(await deliveries(), beforeClaimDeliveries, "claim recovery also sends no notification");
     assert.equal(subscriberMail(email).length, beforeClaimMail);
     assert.equal(fixture.webhookRequests.length, beforeClaimWebhooks);

@@ -40,6 +40,8 @@ export interface Measurement {
 }
 export interface IncidentReachResponse extends Measurement {
   incidentId: string; incident: IncidentPerformance; updates: UpdateReach[];
+  /** Text message customers the latest update left out because a connected agent published it. */
+  textCustomersNotTold: number;
 }
 export interface PerformanceResponse extends Measurement {
   month: string; startsAt: string; endsAt: string;

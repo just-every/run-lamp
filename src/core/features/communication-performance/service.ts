@@ -27,8 +27,10 @@ export function createCommunicationPerformanceService(repository: CommunicationP
       const facts = await repository.read({ incidentId, measuredAt });
       const incident = facts.incidents[0];
       if (!incident || (updateId && !facts.updates.some(update => update.updateId === updateId))) return null;
+      const latest = facts.updates.at(-1);
       return {
         incidentId, timezone, measuredAt, definitions,
+        textCustomersNotTold: latest ? await repository.textCustomersLeftOut(latest.updateId) : 0,
         incident: incidentPerformance(incident, facts, measuredAt, duePolicy),
         updates: facts.updates.filter(update => !updateId || update.updateId === updateId).map(update => ({
           ...reachSummary(facts, `update:${update.updateId}`, [update]),

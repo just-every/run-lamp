@@ -79,6 +79,8 @@ export const publicationResult = {
       id: ulidSchema.nullable(), name: z.string(), state: z.enum(COMPONENT_STATES),
     }))),
     note: { type: "string" },
+    text_customers_not_told: { type: "integer", minimum: 1 },
+    text_customers_note: { type: "string" },
   },
   required: [...incidentResult.required, "update_id"],
 };

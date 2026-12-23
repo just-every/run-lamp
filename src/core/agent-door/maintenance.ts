@@ -12,6 +12,7 @@ import { schema } from "./incident-inputs";
 import { maintenanceHistory } from "./maintenance-history.repository";
 import { withReadEffect } from "./read-effect.ts";
 
+const textCustomersNote = "These text message customers hear nothing about this work: a text costs money and only a person can send one. Tell your operator now. In Lamp, under Maintenance, one button on this work texts them its latest notice and includes them from then on.";
 const wording = z.string().trim().min(1).max(250);
 const schedule = z.strictObject({
   title: wording, affected_audience: wording, customer_impact: wording, starts_at: z.iso.datetime(), ends_at: z.iso.datetime(),
@@ -28,6 +29,8 @@ const windowSchema = z.strictObject({
   id: z.string(), reference: z.string(), title: z.string(), state: z.enum(MAINTENANCE_STATES), starts_at: z.string(), ends_at: z.string(),
   component_ids: z.array(z.string()), affected_audience: z.string().nullable(), customer_impact: z.string().nullable(),
   auto_start: z.boolean(), auto_complete: z.boolean(), sms_notifications: z.boolean(), revision: z.string(),
+  text_customers_not_told: z.number().int().positive().optional().describe("Text message customers who hear nothing about this work, because an agent announced it and only a person can send texts."),
+  text_customers_note: z.string().optional(),
 });
 
 const cursor = z.strictObject({
@@ -54,6 +57,7 @@ function record(window: MaintenanceView) {
     component_ids: componentIds(window),
     affected_audience: window.affectedAudience, customer_impact: window.customerImpact, auto_start: window.autoStart,
     auto_complete: window.autoComplete, sms_notifications: window.smsNotifications, revision: maintenanceRevision(window),
+    ...(window.textCustomersLeftOut ? { text_customers_not_told: window.textCustomersLeftOut, text_customers_note: textCustomersNote } : {}),
   };
 }
 
