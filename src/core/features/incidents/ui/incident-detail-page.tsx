@@ -32,6 +32,7 @@ import { PreparedDraft } from "./prepared-draft";
 import { IncidentTimeline } from "./incident-record";
 import { IncidentPanel } from "./incident-panel";
 import { IncidentPreview, PublishedIncidentPreview } from "./incident-preview";
+import { UntoldTextCustomers } from "../../communication-performance/ui/incident-reach";
 import { StatusChoice } from "./status-choice";
 import { NextUpdateField } from "./next-update-field";
 import { ComponentRelationships, DraftComponentChips, componentChoiceReason, relationshipSummary, useDraftRelationships, type PendingComponent } from "./affected-components";
@@ -414,6 +415,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
   return <div className="incident-page">
     <IncidentHeader incident={incident} />
     {publishedUpdate && incident.updates.some(update => update.id === publishedUpdate.receipt.updateId) ? <PublishedIncidentPreview key={publishedUpdate.receipt.updateId} incident={incident} publication={publishedUpdate} publicOrigin={publicPageOrigin} pages={pages.data?.pages} /> : null}
+    {incident.updates.length ? <UntoldTextCustomers incidentId={incident.id} updateIds={incident.updates.map(update => update.id)} /> : null}
     {incident.updates.length ? <button type="button" className="next-draft-toggle" aria-expanded={draftOpen} aria-controls={`draft-editor ${draftActionsId} draft-preview`} onClick={() => setDraftOpen(open => !open)}>Next update (draft)</button> : null}
     <div className={`incident-compose${draftOpen ? "" : " is-draft-collapsed"}`}>
       <section id="draft-editor" hidden={!draftOpen} className="composer-panel" aria-labelledby="composer-title" inert={publishState === "publishing"}>

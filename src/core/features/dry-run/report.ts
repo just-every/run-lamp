@@ -114,7 +114,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
     not_compared: [
       "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted.",
       `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times." : ""}`,
-      "Arrival is not tested. Counts are the people Lamp would have sent to, with every subscriber moved, SMS agreed and Slack and Teams connected.",
+      "Arrival is not tested. Counts are the people Lamp would have sent to when a person publishes, with every subscriber moved, SMS agreed and Slack and Teams connected. A connected agent sends no texts: Lamp then names the number left out, and a person texts them.",
       "The wording of notices, and people who read the page or its feeds without subscribing, are not compared.",
       ...(replayed.estimated ? ["Where the old page's own counts were not given, its reach is estimated from the subscriber groups and today's numbers."] : []),
       ...(replayed.outside ? [`${plural(replayed.outside, "event")} outside the period ${replayed.outside === 1 ? "was" : "were"} replayed for overlap and not counted.`] : []),

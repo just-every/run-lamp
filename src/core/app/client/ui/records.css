@@ -153,6 +153,8 @@
 .incident-subscribers-card .state-pill, .subscriber-table-card .incident-subscriber-row .state-pill { font-size: 13px; }
 
 .text-customers { display: grid; justify-items: start; gap: 8px; border-left: 3px solid var(--line); padding-left: 12px; }
+/* The place is measured before anything is known; empty, it takes no room between its neighbours. */
+.untold-customers:empty { margin-bottom: -20px; }
 .text-customers p { margin: 0; color: var(--ink-2); }
 .maintenance-cancellation { grid-column: 1 / -1; width: 100%; }
 .maintenance-cancellation-form { display: grid; gap: 12px; min-width: 0; }

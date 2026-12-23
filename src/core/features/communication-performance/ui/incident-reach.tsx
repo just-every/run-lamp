@@ -1,6 +1,8 @@
+import type { RefObject } from "react";
 import { zoneLabel } from "../../../shared/timezone-label";
 import { Button } from "../../../app/client/ui/button";
 import { FormError, useOperatorTime } from "../../../app/client/ui/states";
+import { TextCustomers } from "../../sms/ui/text-customers";
 import type { IncidentReachResponse, ReachSummary } from "../types";
 import { usePanelRead } from "./use-panel-read";
 import { ReachCounts, duration } from "./reach-counts";
@@ -28,6 +30,16 @@ export function useIncidentReach(incidentId: string, updateIds: readonly string[
   const path = `/api/app/incidents/${encodeURIComponent(incidentId)}/reach`;
   const read = usePanelRead<IncidentReachResponse>(path, [...updateIds].sort().join(","), 15_000);
   return { ...read, path, line: read.data ? sentLine(read.data.incident) : null };
+}
+
+/** Text message customers the latest update left out, above the composer: a person who opens the incident sees it first. */
+export function UntoldTextCustomers({ incidentId, updateIds }: { incidentId: string; updateIds: readonly string[] }) {
+  const path = `/api/app/incidents/${encodeURIComponent(incidentId)}`;
+  const { element, data, refresh } = usePanelRead<IncidentReachResponse>(`${path}/reach`, updateIds.join(","));
+  return <div ref={element as RefObject<HTMLDivElement>} className="untold-customers">
+    {data?.textCustomersNotTold ? <TextCustomers count={data.textCustomersNotTold} notTold="have not heard the latest update"
+      path={`${path}/texts`} body={{ updateId: data.updates[0]?.updateId }} sent={refresh} /> : null}
+  </div>;
 }
 
 /** The delivery figures behind the reach line. */
