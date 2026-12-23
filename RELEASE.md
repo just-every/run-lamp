@@ -1,25 +1,17 @@
-# Lamp 1.11.117
+# Lamp 1.11.118
 
-A company on Instatus, Statuspage or Better Stack can move its status page, its history and its subscribers with its agent, and run both pages side by side until it is sure. People who left the old service hear nothing more from Lamp.
+After an update from v1.11.116 or older to v1.11.117, a Lamp that is connected to a Business stops answering its agents about 15 minutes later. This version puts that right.
 
-- **People who left stay left.** Copy the old list again whenever you like. Whoever left there since the last copy is stopped here too, and whoever came back is subscribed again. The dry run names for you who joined, who left, and who differs between the two lists. Your agent gets the numbers, not the addresses.
-- **Send nothing while the old page speaks.** Settings → Notifications has a new switch, Send nothing to subscribers. While it is on, no email, text, webhook, chat message or social post goes out and nobody can subscribe. Turning it off never sends what waited. It is off until somebody turns it on. Notices to you and your team go on.
-- **One message each.** Somebody who follows both your page and an incident at the same address gets each update once.
-- **Your agent brings in saved Instatus and Better Stack exports.** It could do that for Statuspage and Sorry already. Copying a list writes to nobody.
-- **See the new page before its name moves.** Lamp shows you the whole public page while the address still leads to the old one, and says so.
-- **Planned work that is over in fact can be closed quietly,** without a late notice to anybody.
-- **Alarm addresses stay when the page moves.** They now use the hostname you sign in on. An address you copied earlier keeps working while the page's hostname leads to Lamp.
-- **The guide covers the way there and the way back** for Instatus, Statuspage and Better Stack, with who to tell by hand.
-- **What your agent asks reaches you.** When an agent has to wait for your yes, it now gets what it needs to put the question in front of you in your Business. Open Lamp from the Business once and you can answer there, also in a Lamp without email.
-- **Let an agent you run in.** Under Settings → Team → Operators you can make a key for an agent such as Claude Code or Codex, choose what it may do, and stop it on the same page.
-- **The dry run tells you the truth on workers.dev.** It refuses an update the real run would refuse, and it runs for a linked Lamp without the two hostnames.
-- **An older backup no longer brings deleted people back** when you name your newest backup beside it.
+- **Who is touched:** a Lamp connected to a Business and updated to v1.11.117 from v1.11.116 or older. A Lamp without a Business is not, and neither is one that started with v1.11.117.
+- **What happens there:** your Business sends Lamp your rules for agents again every few minutes, and each copy holds for at most 15 minutes. v1.11.117 took the copy an older version had stored for a different one and refused every new copy of the same rules. When the stored one ran out, Lamp refused every agent. Your status page, notices and sign-in went on.
+- **What this version does:** it takes the next copy your Business sends, and your agents work again. That is a matter of minutes, about 15 at most. You do not have to connect again, make a key or say yes to anything.
+- **What stays as strict as before:** rules that differ, a pause or an agent you stopped still need a newer decision from your Business. An altered copy of the same one is refused.
 
 ### Updating an existing installation
 
-This release adds five migrations, `0111` to `0115`. They only add to the store: no subscriber, incident or setting changes, and no customer is written to. The rer pin moves to 0.2.282 and the lockfile with it. There is no new setting. Keep the `.rer/deploy` folder of the checkout that deployed Lamp, and keep the Business pairing lines in the input file.
+From v1.11.117 there is no migration, no new setting and no new dependency. **If you are still on v1.11.116 or older, come straight to this version** and read the update section of 1.11.117 in `CHANGELOG.md` as well: its five migrations and what you notice after them apply to you. Your agents then work through the update without the break.
 
-First note the Worker version that `/health` on the app host names: it is the way back. Then bring this release into that checkout. Which command you run depends on Lamp's address.
+First note the Worker version that `/health` on the app host names: it is the way back. Then bring this release into the checkout that deployed Lamp, with its `.rer/deploy` folder and the Business pairing lines kept.
 
 **On your own domain,** as a Cloudflare route or a custom domain:
 
@@ -28,31 +20,36 @@ rer install
 rer deploy --version-only --environment production --env-file <input file>
 ```
 
-This applies the migrations and changes the Worker version. It works from v1.11.116, also with a key that has no rights on routes or DNS.
-
-**On `workers.dev`,** where Lamp runs as two Workers, use the standard deploy. It updates both:
+**On `workers.dev`,** use the standard deploy:
 
 ```sh
 rer install
 rer deploy --environment production --env-file <input file>
 ```
 
-What you notice after the update:
+To see that it worked, let an agent read something in Lamp, such as the list of components, about 15 minutes after the update.
 
-- An agent's request that was waiting for a yes is closed. The agent asks again.
-- To say yes to an agent, make a key for one or turn imports on, open Lamp from your Business once, or sign out and sign in again by email. A session from before the update, from setup or from `rer signin` can still read, pause agents and take access away.
-- Slack, Teams, webhooks and email go on as before. Send nothing to subscribers is off.
+If you cannot update a v1.11.117 whose agents have stopped, confirm a change to your rules for agents in your Business. Lamp takes the changed rules, and later copies of them.
 
 ### Putting back
 
-**First look at Settings → Notifications. If Send nothing to subscribers is on, v1.11.116 does not know it: it sends the next news to everybody, and what is still waiting can go out as well.** Turn the switch off first, which settles what waited, and publish nothing until you are sure.
-
-On your own domain:
+On your own domain, from the same checkout before you switch its source back:
 
 ```sh
 rer deploy --put-back <previous version ID> --environment production --env-file <input file>
 ```
 
-Run it from the same checkout, before you switch its source back. On `workers.dev`, switch the checkout's source back to v1.11.116 instead, and run `rer install` and the standard deploy again.
+On `workers.dev`, switch the checkout's source back instead, and run `rer install` and the standard deploy again.
 
-Only the code changes. The added tables stay and v1.11.116 works with them. Imported records and subscribers stay, and no email is caused by going back. An agent key made in this version does nothing in v1.11.116.
+**Back to v1.11.117:** agents go on working once this version has taken a copy of your rules. Before that, the fault returns.
+
+**Back to v1.11.116 or older: your agents stop again, about 15 minutes later.** Those versions refuse a copy of the same rules once v1.11.117 or this version has stored one. One of these two helps, after the older version runs:
+
+- Confirm a change to your rules for agents in your Business.
+- Or have whoever deploys Lamp run this once on Lamp's database. It takes out one note the older versions do not know and changes no rule:
+
+```sh
+pnpm exec wrangler d1 execute <name of Lamp's database> --remote --command "UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1"
+```
+
+Before you go back to v1.11.116, also read "Putting back" under 1.11.117 in `CHANGELOG.md`, about Send nothing to subscribers.
