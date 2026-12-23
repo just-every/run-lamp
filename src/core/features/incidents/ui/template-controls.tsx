@@ -12,7 +12,9 @@ type TemplateComponent = { componentId: string; state: string; relationship: "Pr
 /** UPDATE-009: fill the update from a saved template, or save this update and its components as one; nothing publishes.
  * "Use a template" and "Save as a template" each open their own panel under the Publish row. Editing a saved template
  * stays in Settings › Templates. */
-export function TemplateControls({ draft, components, onApply, captureUpdate }: {
+export function TemplateControls({ draft, title, components, onApply, captureUpdate }: {
+  /** The title typed on a new incident, kept with the template: it is what readers see when the template is used. */
+  title?: string;
   draft: Pick<IncidentDraftInput, "lifecycle" | "affectedAudience" | "customerImpact" | "whatStillWorks" | "details">;
   components: TemplateComponent[];
   /** Fills the update from the template and returns what to tell the operator, or null when the visit moved on. */
@@ -27,7 +29,7 @@ export function TemplateControls({ draft, components, onApply, captureUpdate }: 
   const save = async () => {
     const isCurrent = captureUpdate();
     try {
-      await appApi("/api/app/incident-templates", { method: "POST", body: JSON.stringify({ name, lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateOffsetMinutes: Number(offset), components }) });
+      await appApi("/api/app/incident-templates", { method: "POST", body: JSON.stringify({ name, ...(title?.trim() ? { title } : {}), lifecycle: draft.lifecycle, affectedAudience: draft.affectedAudience, customerImpact: draft.customerImpact, whatStillWorks: draft.whatStillWorks, details: draft.details, nextUpdateOffsetMinutes: Number(offset), components }) });
       if (!isCurrent()) return;
       setMessage({ panel: "save", text: "Template saved." }); setName(""); refresh();
     } catch (cause) { if (isCurrent()) setMessage({ panel: "save", text: cause instanceof Error ? cause.message : "Template could not be saved." }); }

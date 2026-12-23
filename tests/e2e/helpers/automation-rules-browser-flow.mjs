@@ -13,7 +13,7 @@ export async function automationRulesBrowserFlow({ origin, publicOrigin, cookie,
   assert.equal(made.status, 201, made.text);
   const source = made.body.source;
   const templateInput = {
-    name: "Prepared API communication", lifecycle: "Investigating", affectedAudience: "Customers using the API",
+    name: "Prepared API communication", title: "API requests are slow", lifecycle: "Investigating", affectedAudience: "Customers using the API",
     customerImpact: "API requests are delayed.", whatStillWorks: "The dashboard remains available.", details: "We are restoring API capacity.",
     nextUpdateOffsetMinutes: 60, components: [{ componentId: target.id, state: "Degraded performance", relationship: "Primary" }],
     channels: ["email"], resolvedUpdate: { affectedAudience: "Customers using the API", customerImpact: "API requests are working normally.", whatStillWorks: "The dashboard remains available.", details: "API capacity has recovered." },
@@ -102,6 +102,7 @@ export async function automationRulesBrowserFlow({ origin, publicOrigin, cookie,
     const incidents = (await api("/api/app/incidents")).body.incidents;
     const automated = incidents.find(row => row.updates.some(update => update.customerImpact === templateInput.customerImpact));
     assert.ok(automated, "saved template publishes through the native intake door");
+    assert.equal(automated.title, templateInput.title, "readers see the title saved with the template, not its internal name");
     await page.goto(`${publicOrigin}/incidents/${automated.reference}`);
     await page.getByText(templateInput.customerImpact, { exact: false }).first().waitFor();
     assert.ok(!(await page.locator("body").innerText()).includes(alert.alert_title));

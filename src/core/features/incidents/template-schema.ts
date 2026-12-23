@@ -16,6 +16,7 @@ const templateComponents = z.array(z.object({
 
 export const templateSchema = z.object({
   name: z.string().trim().min(1).max(120),
+  title: z.string().max(250).optional(),
   lifecycle: z.enum(INCIDENT_LIFECYCLES),
   affectedAudience: z.string().trim().min(1).max(250),
   customerImpact: z.string().trim().min(1).max(250),
