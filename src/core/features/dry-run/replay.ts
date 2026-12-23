@@ -128,7 +128,9 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const publishIncident = async (attempt: Attempt, update: OldUpdate) => {
     const { event, claims } = attempt, lifecycle = update.status as IncidentLifecycle;
     const wording = {
-      lifecycle, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, 250), customerImpact: event.title, whatStillWorks: "", details: "",
+      lifecycle, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, 250), customerImpact: event.title, whatStillWorks: "",
+      // The old wording is not known here. Each notice counts as its own text, as a person would have written it.
+      details: `Notice of ${update.at}`,
       nextUpdateAt: lifecycle === "Resolved" ? null : new Date(instant + hour).toISOString(),
     };
     let draft;

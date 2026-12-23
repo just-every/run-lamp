@@ -3,6 +3,7 @@ import type { createApp } from "../app/server";
 import { RecoveryCheckError } from "../features/brief/recovery-check";
 import { agentPublicationRecipientLimit, hasPaidIncidentFollower, textCustomersLeftOut, AgentPublicationDeliveryError } from "../features/incidents/agent-publication.repository";
 import { DraftConflictError } from "../features/incidents/repository";
+import { RepeatedResolutionError, repeatedResolution } from "../features/incidents/repeated-resolution";
 import { IncidentPublicationAuthorityError, IncidentReviewRequiredError, InvalidIncidentUpdateError } from "../features/incidents/service";
 import { allowIncidentOperation, correctionSummary, incidentDraftTool, incidentRevision, untouchedPreparation } from "./incident-drafts";
 import { claimReceipt, incidentClaims, hiddenIncidentNote, textCustomersNote } from "./incident-claims";
@@ -16,6 +17,12 @@ const publications = [
   { action: "update", title: "Publish an incident update", description: "Publish the saved non-resolution draft and its component states for a public incident. A published state lasts until an update changes it or the incident is resolved, even after a linked monitor recovers." },
   { action: "resolve", title: "Resolve an incident", description: "Publish the saved resolution draft after Lamp's recovery check passes. Every linked monitor must have been recovered for five minutes. Until then the refusal gives can_close_at." },
 ] as const;
+
+/** Followers hear the end once. The agent learns that, and which act fits what it wants to say. */
+const alreadyResolved = (repeated: RepeatedResolutionError) => new ToolRefusal("incident_already_resolved", undefined, {
+  reason: "This incident has already ended, and followers hear that once. Nothing was published and nobody was written to again. To put a published update right, save new wording with corrects_update_id. To add new wording to the page alone, publish it with channels page_only. If the problem is back, publish Investigating, and its next end does reach followers. Any other message to them after the end is a person's to send.",
+  resolved_at: repeated.resolvedAt,
+});
 
 export function incidentTools(runtime: ReturnType<typeof createApp>, execution: Pick<ExecutionContext, "waitUntil">): ToolDefinition[] {
   const incidents = runtime.services.incidents;
@@ -71,6 +78,8 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         // Native selection still runs in the publication batch. Zero makes
         // an incident follow, component delivery or responder post abort it.
         const recipientLimit = input.channels === "page_only" ? 0 : await agentPublicationRecipientLimit(ctx.db, incident.id, [...componentIds], input.channels ?? []);
+        const repeated = repeatedResolution(incident, draft, incident.updates, recipientLimit > 0);
+        if (repeated) throw alreadyResolved(repeated);
         const [start, visibility] = await Promise.all([
           incident.updates.length ? null : incidents.knownStart(incident.id),
           Promise.all([...componentIds].map(async id => (await runtime.services.components.get(id))?.internal ?? false)),
@@ -134,6 +143,7 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
           }
           if (error instanceof IncidentPublicationAuthorityError) throw new ToolRefusal("native_permission_required");
           if (error instanceof IncidentReviewRequiredError) throw new ToolRefusal("incident_review_required");
+          if (error instanceof RepeatedResolutionError) throw alreadyResolved(error);
           if (error instanceof DraftConflictError) throw new ToolRefusal("revision_conflict");
           if (error instanceof RecoveryCheckError) throw await recoveryRefusal(ctx, incident.id, error.recovery);
           if (error instanceof InvalidIncidentUpdateError) throw new ToolRefusal("incident_draft_incomplete");

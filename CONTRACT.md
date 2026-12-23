@@ -800,6 +800,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. An incident notifies on its first published update, each later update and resolution.
 2. Scheduled maintenance notifies according to MAINT-005.
 3. A component change outside incident or maintenance notifies nobody unless the subscriber opted into NOTIFY-017.
+4. Resolved published again with the same text is refused, says so to the caller and notifies nobody; after a reopening the next resolution notifies. New text a person publishes on a resolved incident is a later update; an agent’s reaches subscribers only as a linked correction.
 
 #### NOTIFY-002 — Delivery time
 

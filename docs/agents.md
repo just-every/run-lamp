@@ -528,6 +528,13 @@ lists each source, its Uptime monitor ID where there is one, and its state.
 Keep the draft and try again at `can_close_at` with a new idempotency key.
 Only a person can close an incident early.
 
+Followers hear the end once. Resolving an incident that is already resolved
+returns `incident_already_resolved` with `reason` and `resolved_at`,
+and writes to nobody. To put a published update right, save new wording with
+`corrects_update_id`. To add new wording to the page alone, publish it with
+`channels` set to `page_only`. If the problem is back, publish an update
+with `lifecycle` Investigating: the next end then reaches followers.
+
 ### One problem, one notice
 
 Each new failure opens its own private draft. Before you declare it, read

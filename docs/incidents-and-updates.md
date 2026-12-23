@@ -53,6 +53,11 @@ component history uses those times and subscribers are not notified about that
 incident. A backdated update added to an incident you announced as it happened
 is also silent, and subscribers still receive the updates you publish after it.
 
+Followers hear the end of an incident once. Publishing **Resolved** again with the
+same text is refused, and the message says when it was resolved. New text you
+publish on a resolved incident does go out as another update. An incident you
+reopened tells followers again when it ends.
+
 To correct an earlier publication, compose a new update, then choose
 **Update options › Publish as a correction…**, select the earlier update and
 choose **Mark as correction** before publishing. This works on resolved incidents

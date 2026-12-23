@@ -439,7 +439,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
           {findings("affectedAudience")}
           <OptionalText id={stillWorksId} name="whatStillWorks" label="What still works" value={draft.whatStillWorks} max={250} shown={shownFields.whatStillWorks} onChange={(value) => updateField("whatStillWorks", value)}>{findings("whatStillWorks")}</OptionalText>
           <OptionalText id={detailsId} name="details" label="Details" value={draft.details} max={500} shown={shownFields.details} onChange={(value) => updateField("details", value)}>{findings("details")}</OptionalText>
-          {draft.lifecycle === "Resolved" ? <p className="resolution-note" role="status">Resolving closes the incident. No next update.</p> : <NextUpdateField value={draft.nextUpdateAt} timezone={timezone} onChange={(value) => updateField("nextUpdateAt", value)} onError={(message) => setTimeErrors(current => ({ ...current, nextUpdate: message }))} />}
+          {draft.lifecycle === "Resolved" ? <p className="resolution-note" role="status">{incident.lifecycle === "Resolved" ? "Already resolved. Publishing new text here is another update to followers. To reopen the incident, choose Investigating." : "Resolving closes the incident. No next update."}</p> : <NextUpdateField value={draft.nextUpdateAt} timezone={timezone} onChange={(value) => updateField("nextUpdateAt", value)} onError={(message) => setTimeErrors(current => ({ ...current, nextUpdate: message }))} />}
           <ClientExtensionSlot id="incident.composer.fields.after.v1" context={slotContext} />
         </form>
         {draft.lifecycle === "Resolved" && <ResolutionStatuses incident={incident} draft={draft} onChanged={refresh} />}

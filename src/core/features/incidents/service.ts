@@ -16,6 +16,7 @@ import { renderIncidentUpdate, type IncidentUpdateRenderInput, type RenderedInci
 import { defaultUpdateDuePolicy, defaultUpdateReviewPolicy, type UpdateDuePolicy, type UpdateReviewPolicy } from "./policies";
 import { updateDueState } from "./reminders";
 import { DraftConflictError } from "./repository";
+import { RepeatedResolutionError, repeatedResolution } from "./repeated-resolution";
 import { checkRecovery, RecoveryCheckError, type RecoveryCheck } from "../brief/recovery-check";
 import type { DraftDiscardCondition, IncidentPublishRecord, IncidentRepository, PublishingDraft, StoredIncident, StoredIncidentComponent, StoredIncidentDraft, StoredIncidentUpdate } from "./repository";
 
@@ -185,6 +186,12 @@ export function createIncidentsService(
     }
     await onPublicDataChanged();
   };
+  // History and private incidents write to nobody, so only a live public end can repeat.
+  const refuseRepeatedResolution = async (incident: StoredIncident, draft: PublishingDraft, agentWrites = false) => {
+    if (incident.lifecycle !== "Resolved" || draft.lifecycle !== "Resolved" || await repository.enteredAsHistory(incident.id)) return;
+    const repeated = repeatedResolution(incident, draft, await repository.listUpdates(incident.id), agentWrites);
+    if (repeated) throw repeated;
+  };
   const commitPublication = async (incidentId: string, operatorId: string, input: PublishInput, scheduled: boolean, observeGeneration: boolean) => {
     if (!input.automation && !await repository.canPublish(operatorId)) throw new IncidentPublicationAuthorityError("Your role does not permit publication.");
     const [incident, draft, baselineComponents] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
@@ -202,6 +209,9 @@ export function createIncidentsService(
     if (requiresReview && !draft.reviewedAt) throw new IncidentReviewRequiredError("This update requires review by another operator.");
     if (!publicationStatements) throw new Error("Incident publication requires the notification transaction wiring.");
     const timestamp = clock();
+    const publishedAt = input.publishedAt ?? timestamp;
+    const isRetroactive = !scheduled && Boolean(input.publishedAt && new Date(input.publishedAt).getTime() < new Date(timestamp).getTime());
+    if (!isRetroactive && !selection.publicHidden) await refuseRepeatedResolution(incident, draft, Boolean(input.agentPublication?.recipientLimit));
     let recovery: IncidentPublishRecord["recovery"];
     if (draft.lifecycle === "Resolved") {
       const evidence = await repository.loadRecoverySnapshot(incidentId);
@@ -215,8 +225,6 @@ export function createIncidentsService(
       if (!result.passed && (scheduled || !reason)) throw new RecoveryCheckError(result);
       recovery = { snapshot: evidence.snapshot, result, overrideReason: !result.passed ? reason! : null };
     }
-    const publishedAt = input.publishedAt ?? timestamp;
-    const isRetroactive = !scheduled && Boolean(input.publishedAt && new Date(input.publishedAt).getTime() < new Date(timestamp).getTime());
     if (isRetroactive && !selection.publicHidden) {
       const reconstructable = await Promise.all(components.flatMap((component) => component.componentId ? [componentsService.canReconstructHistoricalState(component.componentId, publishedAt)] : []));
       if (reconstructable.some((allowed) => !allowed)) throw new Error("A retroactive update cannot reconstruct a component's state history before claim provenance was recorded.");
@@ -475,7 +483,8 @@ export function createIncidentsService(
       if (new Date(publishAt).getTime() <= Date.now()) throw new Error("Scheduled publish time must be in the future.");
       assertPublishableDraft(draft, publicationComponents(incidentId, await repository.listComponents(incidentId), draft.componentChanges, clock()));
       const replacementId = createUlid(); const updatedAt = clock();
-      const { pagePaths } = await publicationSelection(incident, draft, requestedPaths);
+      const { pagePaths, publicHidden } = await publicationSelection(incident, draft, requestedPaths);
+      if (!publicHidden) await refuseRepeatedResolution(incident, draft);
       if (!await repository.scheduleDraft(incidentId, publishAt, channels, updatedAt, expectedVersion, replacementId, pagePaths)) throw new DraftConflictError();
       return { ...draft, id: replacementId, scheduledPublishAt: publishAt, scheduledChannels: channels, scheduledPagePaths: pagePaths, updatedAt };
     },
@@ -507,7 +516,8 @@ export function createIncidentsService(
         }
         catch (cause) {
           if (cause instanceof RecoveryCheckError) { heldForRecovery.push(draft.incidentId); continue; }
-          if (cause instanceof DraftConflictError) continue;
+          // A repeated end keeps its draft, and its overdue schedule stays visible to its author.
+          if (cause instanceof DraftConflictError || cause instanceof RepeatedResolutionError) continue;
           throw new Error(`Scheduled update for ${draft.incidentId} could not be published.`);
         }
       }

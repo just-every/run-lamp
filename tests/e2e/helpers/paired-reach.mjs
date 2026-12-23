@@ -155,6 +155,12 @@ export async function pairedReach(t, pairBusiness, addSubscriber) {
   await receipt(attempts.filter(row => row.To === deliveredTo)[1]);
   const resolved = await reach(last);
   await j.visible('/', 'Checkout is working.');
+  // Followers hear the end once: a repeat stops at either door, before anyone is asked to approve it.
+  const repeated = await client.tool('lamp.incidents.draft', { id, revision: closed.revision, body: 'Checkout is  working.', lifecycle: 'Resolved', idempotency_key: randomUUID() });
+  assert.equal(repeated.result?.isError, false, errorCode(repeated));
+  const again = refusal(await client.tool('lamp.incidents.resolve', { ...repeated.result.structuredContent, channels: ['email'], idempotency_key: randomUUID() }));
+  assert.deepEqual([again.code, again.resolved_at], ['incident_already_resolved', closed.resolved_at]);
+  assert.match((await j.publish(id, { channels: ['email'] }, 409)).error, /already resolved.*nobody was written to again/);
   await client.reopen(bindings);
   client.now = undefined;
   await receipt(delivered);
