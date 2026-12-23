@@ -94,6 +94,9 @@ What a history often holds, and how to give it:
 - **An update dated back in time.** Give `at` as the moment it was published
   and `shown_at` as the earlier time the page put on it. Lamp keeps such an
   update quiet, and every later update of that incident.
+- **An incident that ended without a Resolved.** Give `closed_at` and no
+  invented update. Lamp keeps such an incident open until somebody publishes
+  `Resolved`.
 - **A postmortem.** Give it as an update with the status `Report` at the time
   it was published. `notified` says whether subscribers were told of it.
 - **A long message.** Give its length as `characters`, never the text. Lamp
