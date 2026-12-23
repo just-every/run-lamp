@@ -73,6 +73,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
   if (reminded) aside.push(`Lamp’s reminder would also have gone to ${list(reminded.extra)}.`);
   if (lostReminder) unsure.push("The old page reminded people before the work moved, and the history no longer says of what time. Nobody can tell whether Lamp would have reminded them of it too.");
+  else if (item.windowLost) aside.push("The history does not say when the work was planned before it moved, so a reminder Lamp may have sent for that time is not counted.");
   const early = item.rows.find(({ old, lamp }) => !old && lamp?.status === "Reminder" && !final(lamp.at))?.lamp;
   if (early) aside.push(`Lamp would also have reminded people ${publicTime(early.at, timezone)}, before the work moved.`);
   if (ours && !theirs) improved.push("Lamp would have sent a reminder the day before.");
@@ -152,7 +153,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
     })),
     not_compared: [
       "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted or published.",
-      `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times." : ""}`,
+      `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times, and an import does not keep whether an update told anyone." : ""}`,
       `Arrival is not tested. Counts are the people Lamp would have sent to when a person publishes, on the channels connected here today, with every subscriber moved and SMS agreed. A connected agent sends no texts: Lamp then names the number left out, and a person texts them.${options.smsCountries ? ` Lamp here texts numbers in ${options.smsCountries} only, and a move leaves other numbers behind.` : ""}`,
       "Not compared: the wording of notices, what an edited notice first said, notices the old page has deleted, and people who read the page or its feeds without subscribing.",
       ...(replayed.estimated ? [`Where the old page's own counts were not given, its reach is estimated from the subscriber groups given.${replayed.assumed ? ` For ${plural(replayed.assumed, "update")} the history does not say whether anyone was told, and ${replayed.assumed === 1 ? "it counts" : "they count"} as told.` : ""} People who left and are not in the list are missing on both sides.`] : []),
