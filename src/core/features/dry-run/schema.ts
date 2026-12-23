@@ -2,9 +2,11 @@ import { z } from "zod";
 import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../../shared/domain";
 import { INCIDENT_CLAIM_STATES } from "../../shared/incident-component-changes";
 import { ulidSchema } from "../../shared/ids";
+import type { SubscriberChannel } from "../subscribers/limits";
 
 /** The replay's work grows with events times groups. These keep one run well inside a Worker's CPU limit. */
 export const dryRunLimits = { events: 100, updates: 500, groups: 100, days: 92 } as const;
+export const lampChannels = ["email", "webhook", "slack", "teams", "sms"] as const satisfies readonly SubscriberChannel[];
 export const MAINTENANCE_NOTICES = ["Scheduled", "Rescheduled", "Reminder", "Started", "Update", "Completed", "Cancelled"] as const;
 
 const instant = z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString());

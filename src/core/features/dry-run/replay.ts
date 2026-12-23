@@ -15,16 +15,24 @@ import { createSocialRepository } from "../social/repository";
 import { planSubscriberCapacity, type SubscriberChannel } from "../subscribers/limits";
 import { byOwner } from "./by-owner";
 import type { AudienceGroup, LampCopy } from "./history.repository";
-import type { ChannelCount, DryRunInput, DryRunRow, LampSide, OldEvent, OldSide, OldUpdate } from "./schema";
+import { lampChannels, type ChannelCount, type DryRunInput, type DryRunRow, type LampSide, type OldEvent, type OldSide, type OldUpdate } from "./schema";
 import { scratchDatabase } from "./scratch-database";
 import { createScratchRepository, openScratch, type ReplayedNotice } from "./scratch.repository";
 
-export interface ReplayInput { copy: LampCopy; audience: AudienceGroup[]; events: OldEvent[]; period: DryRunInput["period"] }
+export interface ReplayInput {
+  copy: LampCopy; audience: AudienceGroup[]; events: OldEvent[]; period: DryRunInput["period"];
+  /** Channels this installation has no account or secret for. The live rules queue for them and nothing leaves. */
+  disconnected: SubscriberChannel[];
+}
 export interface ReplayedCase {
   title: string; kind: OldEvent["kind"]; at: string; components: Array<{ name: string; known: boolean }>;
   visible: boolean; refused: string | null; rows: DryRunRow[]; startsAt?: string;
 }
-export interface Replay { cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean }
+export interface Replay {
+  cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean;
+  /** Subscribers on a channel Lamp has but this installation has not connected. */
+  disconnected: ChannelCount[];
+}
 
 interface Shown { notice: ReplayedNotice; page: ComponentState; states: Map<string, ComponentState> }
 interface Attempt {
@@ -32,7 +40,6 @@ interface Attempt {
   keys: Set<string>; id: string | null; published: number; shown: Shown[]; answers: Map<OldUpdate, Shown>; refused: string | null;
 }
 
-const lampChannels: readonly string[] = ["email", "webhook", "slack", "teams", "sms"] satisfies SubscriberChannel[];
 const hour = 3_600_000;
 const nothing = async () => {};
 
@@ -54,11 +61,12 @@ function refusal(cause: unknown) {
 
 /** Publish the old page's notices through Lamp's own services, against a copy
  * that holds no address, secret or way out. Nothing here receives a live binding. */
-export async function replay(storage: DurableObjectStorage, { copy, audience, events, period }: ReplayInput): Promise<Replay> {
+export async function replay(storage: DurableObjectStorage, { copy, audience, events, period, disconnected }: ReplayInput): Promise<Replay> {
   openScratch(storage, copy);
   const db = scratchDatabase(storage), scratch = createScratchRepository(db);
   const timeline = events.flatMap(event => event.updates.map(update => ({ event, update }))).sort((a, b) => a.update.at.localeCompare(b.update.at));
-  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false };
+  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, disconnected: [] };
+  const silent = (channel: string) => disconnected.some(name => name === channel);
 
   // Each reading moves on, as it does live, so two writes never share an instant.
   let instant = Date.parse(timeline[0].update.at);
@@ -75,7 +83,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const incidents = createIncidentsService(createIncidentRepository(db), components, nothing, statements, extensions.updateReviewPolicy, nothing, extensions.updateDuePolicy, { clock });
   const maintenance = createMaintenanceService(createMaintenanceRepository(db), components, nothing,
     () => Promise.reject(new Error("A dry run renders no email.")),
-    { forMaintenanceNotice: statements.forMaintenanceNotice, reminderChannelConfigured: () => true },
+    { forMaintenanceNotice: statements.forMaintenanceNotice, reminderChannelConfigured: channel => !silent(channel) },
     extensions.maintenanceRemindersPolicy, nothing, undefined, nothing, clock);
   const { author, reviewer } = await scratch.addOperators(before);
 
@@ -84,7 +92,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const key = (name: string) => find(name)?.id ?? name.trim().toLowerCase();
 
   // The same limits a real move meets decide who fits.
-  const wanted = audience.filter(group => lampChannels.includes(group.channel)).flatMap(group => Array.from({ length: group.count }, () => ({ channel: group.channel as SubscriberChannel, group })));
+  const wanted = audience.filter(group => lampChannels.some(channel => channel === group.channel)).flatMap(group => Array.from({ length: group.count }, () => ({ channel: group.channel as SubscriberChannel, group })));
   const { refused: overLimit } = planSubscriberCapacity({ total: 0, email: 0, webhook: 0, slack: 0, teams: 0, sms: 0 }, wanted);
   const placed = new Map<AudienceGroup, number>();
   for (const row of wanted) if (!overLimit.has(row)) placed.set(row.group, (placed.get(row.group) ?? 0) + 1);
@@ -180,7 +188,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const end = await scratch.lastWindowEnd();
   if (end) await runTimers(end);
 
-  const deliveries = byOwner(await scratch.deliveries()), onPage = await scratch.publicOwners();
+  const deliveries = byOwner((await scratch.deliveries()).filter(({ channel }) => !silent(channel))), onPage = await scratch.publicOwners();
   const lampSide = (attempt: Attempt, { notice, page, states }: Shown): LampSide => {
     const sent = (deliveries.get(notice.ownerId) ?? []).filter(row => row.noticeId === notice.id || row.noticeId === null
       && attempt.shown.reduce((near, other) => Math.abs(Date.parse(other.notice.at) - Date.parse(row.at)) < Math.abs(Date.parse(near.notice.at) - Date.parse(row.at)) ? other : near).notice.id === notice.id);
@@ -223,6 +231,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   }).sort((a, b) => a.at.localeCompare(b.at));
   return {
     cases, outside: events.length - cases.length, estimated: cases.some(item => item.rows.some(({ old }) => old?.estimated)),
-    oldAudience: audience.reduce((total, group) => total + group.count, 0), lampAudience: [...placed.values()].reduce((total, count) => total + count, 0),
+    oldAudience: audience.reduce((total, group) => total + group.count, 0), lampAudience: [...placed].reduce((total, [group, count]) => silent(group.channel) ? total : total + count, 0),
+    disconnected: perChannel([...placed].filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),
   };
 }
