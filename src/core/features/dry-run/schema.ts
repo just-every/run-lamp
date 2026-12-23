@@ -1,0 +1,112 @@
+import { z } from "zod";
+import { COMPONENT_STATES, INCIDENT_LIFECYCLES } from "../../shared/domain";
+import { INCIDENT_CLAIM_STATES } from "../../shared/incident-component-changes";
+import { ulidSchema } from "../../shared/ids";
+
+/** The replay's work grows with events times groups. These keep one run well inside a Worker's CPU limit. */
+export const dryRunLimits = { events: 100, updates: 500, groups: 100, days: 92 } as const;
+export const MAINTENANCE_NOTICES = ["Scheduled", "Rescheduled", "Reminder", "Started", "Update", "Completed", "Cancelled"] as const;
+
+const instant = z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString());
+const name = z.string().trim().min(1).max(250);
+const channel = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/);
+const people = z.number().int().min(0).max(100_000);
+const reached = z.array(z.strictObject({ channel, count: people })).max(10)
+  .refine(rows => new Set(rows.map(row => row.channel)).size === rows.length, "A channel may appear only once.");
+
+const update = z.strictObject({
+  at: instant.describe("When the old page published it, with its offset."),
+  status: z.enum([...INCIDENT_LIFECYCLES, ...MAINTENANCE_NOTICES])
+    .describe("Investigating, Identified, Monitoring or Resolved for an incident. The rest are for maintenance."),
+  components: z.array(z.strictObject({ name, state: z.enum(INCIDENT_CLAIM_STATES) })).max(100).optional()
+    .describe("Incidents only: component states this update changed. Components left out keep theirs."),
+  starts_at: instant.optional().describe("Rescheduled only: the new start."),
+  ends_at: instant.optional().describe("Rescheduled only: the new end."),
+  notified: z.boolean().default(true).describe("False when the old page published it without telling subscribers."),
+  reached: reached.optional().describe("How many people the old page told, by channel, if you know. Without it Lamp estimates it from the subscriber groups."),
+});
+
+const event = z.strictObject({
+  title: name,
+  kind: z.enum(["incident", "maintenance"]),
+  components: z.array(z.strictObject({ name, state: z.enum(INCIDENT_CLAIM_STATES).optional() })).max(100)
+    .describe("Component names, or Lamp component IDs. An incident also gives each one's first state."),
+  starts_at: instant.optional().describe("Maintenance only: the planned start."),
+  ends_at: instant.optional().describe("Maintenance only: the planned end."),
+  updates: z.array(update).min(1).max(100),
+}).superRefine((row, context) => {
+  const incident = row.kind === "incident";
+  const fail = (message: string) => context.addIssue({ code: "custom", message });
+  if (incident && row.components.some(component => !component.state)) fail("An incident gives each component's state.");
+  if (!incident && (!row.starts_at || !row.ends_at || row.ends_at <= row.starts_at)) fail("Maintenance gives a planned start and a later end.");
+  for (const entry of row.updates) {
+    if ((INCIDENT_LIFECYCLES as readonly string[]).includes(entry.status) !== incident) fail(`${entry.status} does not belong to ${row.kind}.`);
+    if (entry.status === "Rescheduled" && (!entry.starts_at || !entry.ends_at)) fail("Rescheduled gives the new start and end.");
+  }
+});
+
+export const subscriberGroup = z.strictObject({
+  channel: channel.describe("email, sms, webhook, slack, teams, or the old page's own name for another channel."),
+  count: people.min(1),
+  components: z.array(name).min(1).max(100).optional().describe("Only these components. Left out, the group follows everything."),
+});
+
+export const dryRunInput = z.strictObject({
+  period: z.strictObject({ from: instant, to: instant })
+    .refine(({ from, to }) => from < to && Date.parse(to) - Date.parse(from) <= dryRunLimits.days * 86_400_000, `The period ends after it starts and covers at most ${dryRunLimits.days} days.`)
+    .describe("Counts events with an update at or after from and before to."),
+  events: z.array(event).max(dryRunLimits.events)
+    .refine(rows => rows.reduce((total, row) => total + row.updates.length, 0) <= dryRunLimits.updates, `Give at most ${dryRunLimits.updates} updates.`).optional()
+    .describe("The old page's notices. Left out, Lamp uses the history it has imported."),
+  subscribers: z.array(subscriberGroup).max(dryRunLimits.groups)
+    .refine(rows => rows.reduce((total, row) => total + row.count, 0) <= 100_000, "Give at most 100,000 subscribers.").optional()
+    .describe("The old page's subscribers as counts, never addresses. Left out, Lamp uses its own active subscribers."),
+});
+
+export type DryRunInput = z.output<typeof dryRunInput>;
+export type OldEvent = z.output<typeof event>;
+export type OldUpdate = z.output<typeof update>;
+export type Better = z.infer<typeof better>;
+
+const better = z.enum(["old", "new", "same"]);
+const measure = z.strictObject({ label: z.string(), old: z.string(), new: z.string(), better: better.nullable() });
+const example = z.strictObject({
+  at: z.string(), title: z.string(), old: z.string(), new: z.string(), better, note: z.string().optional(), url: z.string().optional(),
+});
+
+/** The answer's names are shared with other tools that compare an old service with a new one. */
+export const dryRunAnswer = z.strictObject({
+  basis: z.enum(["replay", "side_by_side"]),
+  period: z.strictObject({ from: z.string(), to: z.string() }),
+  ran_at: z.string(),
+  cases: z.number().int().nonnegative(),
+  headline: z.string(),
+  measures: z.array(measure).max(8),
+  examples: z.array(example).max(12),
+  not_compared: z.array(z.string()).max(6),
+  url: z.string().describe("The page in Lamp with every case."),
+});
+export type DryRunAnswer = z.infer<typeof dryRunAnswer>;
+
+const count = z.strictObject({ channel: z.string(), count: z.number().int().nonnegative() });
+const side = z.strictObject({ at: z.string(), status: z.string(), reached: z.array(count) });
+export type OldSide = z.infer<typeof oldSide>;
+export type LampSide = z.infer<typeof lampSide>;
+const oldSide = side.extend({ notified: z.boolean(), estimated: z.boolean() });
+const lampSide = side.extend({
+  messages: z.number().int().nonnegative(), page: z.enum(COMPONENT_STATES),
+  components: z.array(z.strictObject({ name: z.string(), state: z.enum(COMPONENT_STATES) })),
+});
+export const dryRunCase = z.strictObject({
+  number: z.number().int().positive(), title: z.string(), kind: z.enum(["incident", "maintenance"]), at: z.string(),
+  components: z.array(z.strictObject({ name: z.string(), known: z.boolean() })),
+  visible: z.boolean(), refused: z.string().nullable(),
+  rows: z.array(z.strictObject({ old: oldSide.nullable(), lamp: lampSide.nullable(), missed: z.array(count), extra: z.array(count) })),
+  better, notes: z.array(z.string()),
+});
+export type DryRunCase = z.infer<typeof dryRunCase>;
+export type DryRunRow = DryRunCase["rows"][number];
+export type ChannelCount = z.infer<typeof count>;
+
+export const dryRunReport = z.strictObject({ id: ulidSchema, timezone: z.string(), answer: dryRunAnswer, cases: z.array(dryRunCase) });
+export type DryRunReport = z.infer<typeof dryRunReport>;

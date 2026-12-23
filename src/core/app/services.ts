@@ -29,7 +29,8 @@ import type { BlobStore } from "../platform/blobs/store";
 import { createComponentRepository, createComponentsService } from "../features/components";
 import { createCatalogueRepository } from "../features/components/catalogue.repository";
 import { createCatalogueService } from "../features/components/catalogue-service";
-import { createDeliveriesService, createDeliveryRepository, notificationPublicationStatements, incidentCatchupStatements } from "../features/deliveries";
+import { createDeliveriesService, createDeliveryRepository, notificationPublicationStatements } from "../features/deliveries";
+import { noticeStatements } from "./notice-statements";
 import { createIncidentRepository, createIncidentsService, createUpdateReminders } from "../features/incidents";
 import { authOrigin, deployProviders } from "../platform/auth/config";
 import { createIntakeRepository, createIntakeService } from "../features/intake";
@@ -52,6 +53,7 @@ import { createReportRepository, createReportsService } from "../features/report
 import { createAiService } from "../features/ai";
 import { createBriefRepository, createBriefService } from "../features/brief";
 import { createStatuspageImportService } from "../features/statuspage-import";
+import { createDryRunService } from "../features/dry-run/service";
 import { createChannelsService } from "../features/channels";
 import { createPageExportRepository, createPageExportService } from "../features/page-export";
 import { configuredMailReceiptProviders, createOwnerSignInTransport, type MailExecution } from "./mail";
@@ -165,16 +167,8 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     effectsPaused: bindings.EFFECTS_PAUSED === "1", webhookSecret: bindings.WEBHOOK_SIGNING_SECRET,
     publicOrigin: () => notificationOrigin(bindings),
   });
-  const incidents = createIncidentsService(createIncidentRepository(bindings.DB), components, publicSnapshots.rebuild, {
-    forAttachedComponents: async (input) => incidentCatchupStatements(bindings.DB, input),
-    forIncidentUpdate: async (input) => [
-      ...responders.publicationStatements(input),
-      ...(input.channels.includes("social") ? social.publicationStatements(input) : []),
-      ...sms.publicationStatements({eventId:input.updateId,kind:"incident-update",incidentUpdateId:input.updateId,componentIds:input.componentIds,queuedAt:input.queuedAt,ordinaryEnabled:input.channels.includes("sms")}),
-      ...notificationPublicationStatements(bindings.DB, { eventId: input.updateId, eventType: "incident-update", incidentUpdateId: input.updateId, componentIds: input.componentIds, channels: input.channels.filter((channel): channel is "email" | "webhook" => (channel === "email" || channel === "webhook") && allowedIncidentChannels.has(channel)), followChannels: [...allowedIncidentChannels], queuedAt: input.queuedAt }),
-      ...(input.channels.includes("chat") ? channels.postStatements({ updateId: input.updateId, componentIds: input.componentIds, queuedAt: input.queuedAt }) : []),
-    ],
-  }, extensions.updateReviewPolicy,
+  const statements = noticeStatements(bindings.DB, { responders, social, sms, channels }, allowedIncidentChannels);
+  const incidents = createIncidentsService(createIncidentRepository(bindings.DB), components, publicSnapshots.rebuild, statements, extensions.updateReviewPolicy,
   async ({ incidentId, draftId, scheduledPublishAt }) => deliveries.queueOperatorAlert({ eventId: `scheduled-review/${draftId}/${scheduledPublishAt}`, title: "Lamp held a scheduled incident update for review", text: `Scheduled update for incident ${incidentId} requires review by another operator before it can publish.` }),
   extensions.updateDuePolicy,
   { selectedGeneration: path => (path === "public" ? publicSnapshots : scopedSnapshots.forPage(path)).selectedGeneration(),
@@ -219,12 +213,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
       const signingConfigured = Boolean(bindings.WEBHOOK_SIGNING_SECRET?.split(",").some(secret => secret.trim()));
       return signingConfigured && bindings.EFFECTS_PAUSED !== "1" && (channel === "webhook" || !channels.unavailable);
     },
-    forMaintenanceNotice: async (input) => [
-      ...notificationPublicationStatements(bindings.DB, { eventId: input.eventId, eventType: "maintenance-notice", maintenanceId: input.maintenanceId, componentIds: input.componentIds, channels: ["email", "webhook"], queuedAt: input.queuedAt, recipientScope: input.recipientScope, previousEventIds: input.previousEventIds }),
-      ...channels.maintenanceStatements(input),
-      ...(input.social ? social.maintenanceStatements(input) : []),
-      ...(input.sms ? sms.publicationStatements({...input,kind:"maintenance-notice"}) : []),
-    ],
+    forMaintenanceNotice: statements.forMaintenanceNotice,
   }, extensions.maintenanceRemindersPolicy,
   async ({ maintenanceId, endsAt }) => deliveries.queueOperatorAlert({ eventId: `maintenance-overrun/${maintenanceId}/${endsAt}`, title: "Lamp maintenance is running longer than planned", text: `Maintenance ${maintenanceId} is still in progress more than fifteen minutes after its scheduled end.` }),
   extensions.events,
@@ -329,7 +318,8 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
 
   const chatDesk = createChatDeskService(bindings, incidents, components, async () => { const settings = await pageSettings.get(); if (!settings) throw new Error("Page settings are not configured."); return { blockedTerms: settings.wordingBlockedTerms, friendlyLength: settings.wordingFriendlyLength }; });
   return {
-    statusPages, scopedSnapshots, mailConfiguration, dependencies, alertRules, social, trafficStorage, trafficAlerts, sms, metrics, teamsSubscriptions, chatDesk, auth, signInAuth, signIn, operators, availabilityReports, communicationPerformance, incidentImpact, pageSettings, pageExport, components, componentCatalogue, incidents, maintenance, subscribers, deliveries, reports, intake, briefs, ai, overview, website, updateReminders, publicSnapshots, statuspageImport, channels };
+    statusPages, scopedSnapshots, mailConfiguration, dependencies, alertRules, social, trafficStorage, trafficAlerts, sms, metrics, teamsSubscriptions, chatDesk, auth, signInAuth, signIn, operators, availabilityReports, communicationPerformance, incidentImpact, pageSettings, pageExport, components, componentCatalogue, incidents, maintenance, subscribers, deliveries, reports, intake, briefs, ai, overview, website, updateReminders, publicSnapshots, statuspageImport, channels,
+    dryRuns: createDryRunService(bindings, blobs, () => authOrigin(bindings)) };
 }
 
 export type AppServices = ReturnType<typeof createAppServices>;

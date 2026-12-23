@@ -17,6 +17,7 @@ import { Route as AppAlertsRouteImport } from './routes/app.alerts'
 import { Route as AppComponentsRouteImport } from './routes/app.components'
 import { Route as AppCutoverRouteImport } from './routes/app.cutover'
 import { Route as AppDeliveriesRouteImport } from './routes/app.deliveries'
+import { Route as AppDryRunRouteImport } from './routes/app.dry-run'
 import { Route as AppIncidentsRouteImport } from './routes/app.incidents'
 import { Route as AppMaintenanceRouteImport } from './routes/app.maintenance'
 import { Route as AppMoveInRouteImport } from './routes/app.move-in'
@@ -68,6 +69,11 @@ const AppCutoverRoute = AppCutoverRouteImport.update({
 const AppDeliveriesRoute = AppDeliveriesRouteImport.update({
   id: '/deliveries',
   path: '/deliveries',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDryRunRoute = AppDryRunRouteImport.update({
+  id: '/dry-run',
+  path: '/dry-run',
   getParentRoute: () => AppRoute,
 } as any)
 const AppIncidentsRoute = AppIncidentsRouteImport.update({
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/app/components': typeof AppComponentsRoute
   '/app/cutover': typeof AppCutoverRoute
   '/app/deliveries': typeof AppDeliveriesRoute
+  '/app/dry-run': typeof AppDryRunRoute
   '/app/incidents': typeof AppIncidentsRouteWithChildren
   '/app/maintenance': typeof AppMaintenanceRoute
   '/app/move-in': typeof AppMoveInRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/app/components': typeof AppComponentsRoute
   '/app/cutover': typeof AppCutoverRoute
   '/app/deliveries': typeof AppDeliveriesRoute
+  '/app/dry-run': typeof AppDryRunRoute
   '/app/maintenance': typeof AppMaintenanceRoute
   '/app/move-in': typeof AppMoveInRoute
   '/app/page': typeof AppPageRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/app/components': typeof AppComponentsRoute
   '/app/cutover': typeof AppCutoverRoute
   '/app/deliveries': typeof AppDeliveriesRoute
+  '/app/dry-run': typeof AppDryRunRoute
   '/app/incidents': typeof AppIncidentsRouteWithChildren
   '/app/maintenance': typeof AppMaintenanceRoute
   '/app/move-in': typeof AppMoveInRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/app/components'
     | '/app/cutover'
     | '/app/deliveries'
+    | '/app/dry-run'
     | '/app/incidents'
     | '/app/maintenance'
     | '/app/move-in'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/app/components'
     | '/app/cutover'
     | '/app/deliveries'
+    | '/app/dry-run'
     | '/app/maintenance'
     | '/app/move-in'
     | '/app/page'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/app/components'
     | '/app/cutover'
     | '/app/deliveries'
+    | '/app/dry-run'
     | '/app/incidents'
     | '/app/maintenance'
     | '/app/move-in'
@@ -323,6 +335,13 @@ declare module '@tanstack/react-router' {
       path: '/deliveries'
       fullPath: '/app/deliveries'
       preLoaderRoute: typeof AppDeliveriesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/dry-run': {
+      id: '/app/dry-run'
+      path: '/dry-run'
+      fullPath: '/app/dry-run'
+      preLoaderRoute: typeof AppDryRunRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/incidents': {
@@ -433,6 +452,7 @@ interface AppRouteChildren {
   AppComponentsRoute: typeof AppComponentsRoute
   AppCutoverRoute: typeof AppCutoverRoute
   AppDeliveriesRoute: typeof AppDeliveriesRoute
+  AppDryRunRoute: typeof AppDryRunRoute
   AppIncidentsRoute: typeof AppIncidentsRouteWithChildren
   AppMaintenanceRoute: typeof AppMaintenanceRoute
   AppMoveInRoute: typeof AppMoveInRoute
@@ -447,6 +467,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppComponentsRoute: AppComponentsRoute,
   AppCutoverRoute: AppCutoverRoute,
   AppDeliveriesRoute: AppDeliveriesRoute,
+  AppDryRunRoute: AppDryRunRoute,
   AppIncidentsRoute: AppIncidentsRouteWithChildren,
   AppMaintenanceRoute: AppMaintenanceRoute,
   AppMoveInRoute: AppMoveInRoute,

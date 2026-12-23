@@ -34,6 +34,30 @@
 .cutover-page th small { display: block; font-weight: 400; margin-top: 8px; }
 .cutover-page .form-label { margin: 16px 0; }
 .cutover-page li { margin: 8px 0; }
+
+.dry-run-page .dry-run-cases { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dry-run-page li { margin: 8px 0; }
+.dry-run-measures td, .dry-run-measures th { white-space: normal; }
+.dry-run-case { scroll-margin-top: 80px; overflow-wrap: anywhere; }
+.dry-run-case header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.dry-run-case h3 { margin: 0; font-size: 17px; }
+.dry-run-case table { width: 100%; margin-top: 12px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.dry-run-case th, .dry-run-case td { border-bottom: 1px solid var(--line); padding: 12px 16px 12px 0; vertical-align: top; white-space: normal; }
+.dry-run-case tr:last-child td { border-bottom: 0; }
+.dry-run-case td > * { display: block; }
+.dry-run-case td > time, .dry-run-case td > span { color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.dry-run-case td > .dry-run-missed { color: var(--down); }
+@media (max-width: 620px) {
+  .move-in-page .data-card > .table-scroll .dry-run-measures { min-width: 0; table-layout: fixed; }
+  .dry-run-page .dry-run-measures :is(th, td) { padding: 12px 4px; overflow-wrap: anywhere; }
+  .dry-run-page .dry-run-measures :is(th, td):first-child { width: 42%; padding-left: 12px; }
+  .dry-run-case table { min-width: 0; }
+  .dry-run-case thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dry-run-case tr { display: grid; gap: 12px; border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .dry-run-case tr:last-child { border-bottom: 0; }
+  .dry-run-case td { border: 0; padding: 0; }
+  .dry-run-case td::before { content: attr(data-label); color: var(--ink-3); font-size: var(--text-small); }
+}
 .channel-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .channel-list li > .setup-result { flex-basis: 100%; }
 

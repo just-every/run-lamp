@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { AppBindings } from "../../app/types";
+import type { ReplayInput } from "../dry-run/replay";
 import { isMoveInApi } from "./request-path";
 
 /** One request can verify a complete saved plan before applying its next
@@ -15,5 +16,13 @@ export class MoveInWorker extends DurableObject<AppBindings> {
     return fetchApplication(request, this.env, {
       waitUntil: promise => this.ctx.waitUntil(promise),
     } as ExecutionContext, url, "app");
+  }
+
+  /** MOVE-002: a dry run gets an object of its own, reads nothing outside its
+   * input and leaves nothing behind. */
+  async dryRun(input: ReplayInput) {
+    const { replay } = await import("../dry-run/replay");
+    try { return await replay(this.ctx.storage, input); }
+    finally { await this.ctx.storage.deleteAll(); }
   }
 }

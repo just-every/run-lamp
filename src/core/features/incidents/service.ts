@@ -111,6 +111,8 @@ export interface IncidentRuntimeHooks {
   afterPublished?: (update: StoredIncidentUpdate, agentPublication: boolean) => Promise<void>;
   formatPreviewEmail?: (email: RenderedIncidentUpdate["email"], displayBody: string) => Promise<RenderedIncidentUpdate["email"]>;
   formatPreviewTimestamp?: (timestamp: string) => Promise<{ offset: string; name: string }>;
+  /** A dry run replays past times through these same rules. */
+  clock?: () => string;
 }
 
 export interface ScheduledReviewAlertEvent {
@@ -154,6 +156,7 @@ export function createIncidentsService(
   updateDuePolicy: UpdateDuePolicy = defaultUpdateDuePolicy,
   runtime: IncidentRuntimeHooks = {},
 ): IncidentsService {
+  const { clock = nowIso } = runtime;
   const publicationSelection = async (incident: StoredIncident, draft: PublishingDraft, requestedPaths?: string[]) => {
     const [hasPublished, additionalPaths] = await Promise.all([repository.hasPublished(incident.id), repository.listPagePaths(incident.id)]);
     const current = incidentPagePaths(incident.publicHidden, additionalPaths);
@@ -189,13 +192,13 @@ export function createIncidentsService(
     const requestedChoices = new Map<string, IncidentComponentChoice>(draft.componentChanges.map(change => [change.componentId, change]));
     for (const [componentId, state] of Object.entries(input.componentStates ?? {})) requestedChoices.set(componentId, { ...requestedChoices.get(componentId), componentId, state });
     const stagedChanges = input.componentStates ? await stageComponentChoices([...requestedChoices.values()], draft.componentChanges, baselineComponents, componentsService) : draft.componentChanges;
-    const components = publicationComponents(incidentId, baselineComponents, stagedChanges, nowIso());
+    const components = publicationComponents(incidentId, baselineComponents, stagedChanges, clock());
     assertPublishableDraft(draft, components);
     const requiresReview = reviewPolicy.requiresReview({ authorOperatorId: draft.authorOperatorId, draft: { ...draft, componentChanges: stagedChanges } });
     if (requiresReview && JSON.stringify(stagedChanges) !== JSON.stringify(draft.componentChanges)) throw new DraftConflictError("Save and review these component states before publishing.");
     if (requiresReview && !draft.reviewedAt) throw new IncidentReviewRequiredError("This update requires review by another operator.");
     if (!publicationStatements) throw new Error("Incident publication requires the notification transaction wiring.");
-    const timestamp = nowIso();
+    const timestamp = clock();
     let recovery: IncidentPublishRecord["recovery"];
     if (draft.lifecycle === "Resolved") {
       const evidence = await repository.loadRecoverySnapshot(incidentId);
@@ -299,7 +302,7 @@ export function createIncidentsService(
     async recoveryCheck(incidentId) {
       const snapshot = await repository.loadRecoverySnapshot(incidentId);
       if (!snapshot) return null;
-      const check = checkRecovery(snapshot.evidence, nowIso());
+      const check = checkRecovery(snapshot.evidence, clock());
       return runtime.trafficRecovery ? runtime.trafficRecovery(check) : check;
     },
     async previewComponentChange(incidentId, change) {
@@ -326,7 +329,7 @@ export function createIncidentsService(
       const [incident, component] = await Promise.all([repository.findIncident(incidentId), componentsService.get(claim.componentId)]);
       if (!incident || incident.lifecycle === "Resolved") throw new Error("Only an unresolved incident can change its affected components.");
       if (!component) throw new Error("Component not found.");
-      const timestamp = nowIso();
+      const timestamp = clock();
       const attached = { id: createUlid(), incidentId, componentId: component.id, componentName: component.name, state: claim.state, relationship: claim.relationship, createdAt: timestamp, updatedAt: timestamp };
       if (!publicationStatements) throw new Error("Incident notification capture is unavailable.");
       // The in-transaction recipient query checks committed visibility even
@@ -337,7 +340,7 @@ export function createIncidentsService(
       await onPublicDataChanged();
     },
     async detachComponent(incidentId, componentId, operatorId) {
-      await repository.detachComponent(incidentId, componentId, nowIso(), createUlid(), operatorId);
+      await repository.detachComponent(incidentId, componentId, clock(), createUlid(), operatorId);
       if (await repository.isPublic(incidentId)) await componentsService.recomputePublicState(componentId, { type: "incident", id: incidentId, operatorId, publication: true });
       await onPublicDataChanged();
     },
@@ -378,7 +381,7 @@ export function createIncidentsService(
       const componentChanges = typeof agentDraft === "object" && (input.componentChanges ?? []).every(choice =>
         stored.some(change => change.componentId === choice.componentId && change.state === choice.state)) ? stored
         : await stageComponentChoices(input.componentChanges ?? stored, stored, currentComponents, componentsService);
-      const timestamp = nowIso();
+      const timestamp = clock();
       const draft: StoredIncidentDraft = {
         id: requestedId ?? createUlid(),
         incidentId,
@@ -396,7 +399,7 @@ export function createIncidentsService(
       const [incident, currentDraft, attached] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
       if (!incident) return null;
       const staged = await stageComponentChoices(input.componentChanges ?? currentDraft?.componentChanges ?? [], currentDraft?.componentChanges ?? [], attached, componentsService);
-      const proposed = publicationComponents(incidentId, attached, staged, nowIso());
+      const proposed = publicationComponents(incidentId, attached, staged, clock());
       const componentChanges = (await Promise.all(proposed.map(async component => {
         const current = attached.find(row => row.id === component.id);
         const metadata = component.componentId ? await componentsService.get(component.componentId) : null;
@@ -441,7 +444,7 @@ export function createIncidentsService(
       const publicHidden = !pagePaths.includes("public");
       const matched = await Promise.all(input.components.map(async (claim) => ({ claim, component: await componentsService.get(claim.componentId) })));
       if (matched.some((item) => !item.component)) throw new Error("One or more attached components no longer exist.");
-      const timestamp = nowIso(); const openedAt = input.openedAt ?? timestamp; const id = createUlid();
+      const timestamp = clock(); const openedAt = input.openedAt ?? timestamp; const id = createUlid();
       const components = matched.map(({ claim, component }) => ({ id: createUlid(), incidentId: id, componentId: claim.componentId, componentName: component!.name, state: claim.state, relationship: claim.relationship, createdAt: timestamp, updatedAt: timestamp }));
       if (preparation && JSON.stringify(components.map(component => [component.componentId, component.componentName])) !== preparation.componentSnapshot) throw new DraftConflictError();
       // The first update written beside the title becomes the incident's saved draft; publication still checks it (UPDATE-001).
@@ -460,22 +463,22 @@ export function createIncidentsService(
       if (expectedVersion.split(":")[0] !== draft.id) throw new DraftConflictError();
       if (draft.authorOperatorId !== operatorId) throw new Error("Only the draft author can schedule this update.");
       if (new Date(publishAt).getTime() <= Date.now()) throw new Error("Scheduled publish time must be in the future.");
-      assertPublishableDraft(draft, publicationComponents(incidentId, await repository.listComponents(incidentId), draft.componentChanges, nowIso()));
-      const replacementId = createUlid(); const updatedAt = nowIso();
+      assertPublishableDraft(draft, publicationComponents(incidentId, await repository.listComponents(incidentId), draft.componentChanges, clock()));
+      const replacementId = createUlid(); const updatedAt = clock();
       const { pagePaths } = await publicationSelection(incident, draft, requestedPaths);
       if (!await repository.scheduleDraft(incidentId, publishAt, channels, updatedAt, expectedVersion, replacementId, pagePaths)) throw new DraftConflictError();
       return { ...draft, id: replacementId, scheduledPublishAt: publishAt, scheduledChannels: channels, scheduledPagePaths: pagePaths, updatedAt };
     },
-    async review(incidentId, operatorId, expectedVersion) { return repository.reviewDraft(incidentId, operatorId, nowIso(), expectedVersion); },
-    async markCorrection(incidentId, updateId, expectedVersion) { return repository.setDraftCorrection(incidentId, updateId, nowIso(), expectedVersion); },
+    async review(incidentId, operatorId, expectedVersion) { return repository.reviewDraft(incidentId, operatorId, clock(), expectedVersion); },
+    async markCorrection(incidentId, updateId, expectedVersion) { return repository.setDraftCorrection(incidentId, updateId, clock(), expectedVersion); },
     async addInternalNote(incidentId, body, operatorId) {
       if (!(await repository.findIncident(incidentId))) return false;
       if (!body.trim() || body.length > 5_000) throw new Error("Internal note must contain at most 5,000 characters.");
-      const timestamp = nowIso();
+      const timestamp = clock();
       await repository.addInternalNote({ id: createUlid(), incidentId, body: body.trim(), authorOperatorId: operatorId, createdAt: timestamp, updatedAt: timestamp });
       return true;
     },
-    async publishDue(now = nowIso()) {
+    async publishDue(now = clock()) {
       const due = await repository.listDueScheduledDrafts(now);
       const published: string[] = []; const heldForReview: string[] = []; const heldForRecovery: string[] = [];
       for (const draft of due) {
@@ -502,7 +505,7 @@ export function createIncidentsService(
     },
     async delete(incidentId, reason, operatorId, discard) {
       if (!reason.trim()) throw new Error("A deletion reason is required.");
-      const deletedAt = nowIso();
+      const deletedAt = clock();
       const components = await repository.listComponents(incidentId);
       const claimEvents: ComponentClaimEventInput[] = components.flatMap((component) => component.componentId && component.publishedAt ? [{
         id: createUlid(),

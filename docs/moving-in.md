@@ -59,6 +59,19 @@ and changes nothing. **Your imports** lists your imports ("approved by") and Bus
 ("approved via Business by") together; undo the newest import of a source first.
 Imports made before the door keep their own read, Continue and Undo.
 
+## See what Lamp would have done
+
+Before you switch, your agent can
+[run Lamp over your old page's history](agents.md#compare-lamp-with-the-old-status-page).
+Open **Settings → Move in → What Lamp would have done with your old page's
+history** (`/app/dry-run`) to read every event beside what the old page did:
+what each showed, when, on which components, and how many people each told by
+channel. It says where the old page did better and what it cannot compare.
+
+Nothing is published and nobody is told. This is separate from the dry run of an
+import, which shows the records an import would bring. Only owners and admins can
+open the page. It opens on the newest run, and each run keeps its own link.
+
 ## From setup, without a key
 
 When setup finds the Statuspage, Instatus or Better Stack page your site links to

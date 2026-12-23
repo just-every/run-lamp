@@ -6,6 +6,7 @@ import { SUBSCRIBER_STATES } from "../shared/domain.ts";
 import { ulidSchema } from "../shared/ids";
 import { componentUptimeTool } from "./component-uptime.ts";
 import { componentTools } from "./components.ts";
+import { dryRunTool } from "./dry-run.ts";
 import { incidentHistoryTool, incidentInspectTool } from "./incident-history.ts";
 import { incidentReachTool } from "./incident-reach.ts";
 import { readInput, schema } from "./incident-inputs";
@@ -70,8 +71,8 @@ const subscriberCounts = withReadEffect({
 });
 
 export function catalogueTools(runtime: ReturnType<typeof createApp>, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
-  const { components, maintenance, communicationPerformance, availabilityReports } = runtime.services;
+  const { components, maintenance, communicationPerformance, availabilityReports, dryRuns } = runtime.services;
   return [...componentTools(components), componentUptimeTool(availabilityReports), incidentHistoryTool(components, publicOrigin), incidentInspectTool(components),
     incidentReachTool(communicationPerformance), uptimeMonitors,
-    ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool];
+    ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool, dryRunTool(dryRuns)];
 }

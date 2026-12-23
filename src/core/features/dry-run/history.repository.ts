@@ -1,0 +1,90 @@
+import type { IncidentClaimState } from "../../shared/incident-component-changes";
+import { ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
+import { byOwner } from "./by-owner";
+import { dryRunLimits, type DryRunInput, type OldEvent } from "./schema";
+
+/** Subscribers who chose the same things, counted. `follows` is null for the whole page. */
+export interface AudienceGroup { channel: string; count: number; follows: string[] | null; eventKinds: string; minimumImpact: string | null; webhookFormat: string }
+export interface CopiedTable { name: string; columns: string[]; rows: Array<Array<string | number | null>> }
+export interface LampCopy { schema: string[]; tables: CopiedTable[]; timezone: string }
+
+/** Settings and names the live rules read. Nothing here holds a subscriber, an operator or a secret. */
+const copiedTables = ["component_groups", "components", "maintenance_automation_defaults", "sms_settings", "reference_counters",
+  "lamp_publication_policy_floor", "incident_follow_settings"];
+const maintenanceNotice: Record<string, OldEvent["updates"][number]["status"]> = {
+  scheduled: "Scheduled", in_progress: "Started", verifying: "Update", completed: "Completed", cancelled: "Cancelled",
+};
+
+/** Everything a dry run reads from the running installation. It only selects. */
+export function createDryRunHistoryRepository(db: D1Database) {
+  return {
+    async copy(): Promise<LampCopy> {
+      const [schema, settings, ...tables] = await db.batch<Record<string, string | number | null>>([
+        db.prepare(`SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND substr(name,1,4) <> '_cf_' AND substr(name,1,7) <> 'sqlite_'
+          ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, rowid`),
+        db.prepare("SELECT timezone FROM page_settings WHERE id = 'default'"),
+        ...copiedTables.map(table => db.prepare(`SELECT * FROM ${table}`)),
+      ]);
+      if (!settings.results.length) throw new Error("Page settings are not configured.");
+      return {
+        schema: schema.results.map(row => String(row.sql)), timezone: String(settings.results[0].timezone),
+        tables: tables.map(({ results }, index) => ({ name: copiedTables[index], columns: Object.keys(results[0] ?? {}), rows: results.map(row => Object.values(row)) })),
+      };
+    },
+    async audience(): Promise<AudienceGroup[]> {
+      const { results } = await db.prepare(`SELECT channel, follows, eventKinds, minimumImpact, webhookFormat, count(*) AS count FROM (
+          SELECT s.channel, s.event_kinds_json AS eventKinds, s.minimum_impact AS minimumImpact, s.webhook_format AS webhookFormat,
+            CASE WHEN s.selection_mode = 'all' THEN NULL ELSE COALESCE((SELECT group_concat(component_id) FROM
+              (SELECT sc.component_id FROM subscriber_components sc WHERE sc.subscriber_id = s.id ORDER BY sc.component_id)), '') END AS follows
+          FROM subscriber_directory s WHERE s.state = 'active' AND ${ordinarySubscriptionSql()})
+        GROUP BY channel, follows, eventKinds, minimumImpact, webhookFormat ORDER BY count DESC LIMIT ?`)
+        .bind(dryRunLimits.groups + 1).all<Omit<AudienceGroup, "follows"> & { follows: string | null }>();
+      if (results.length > dryRunLimits.groups) throw new Error("dry_run_subscribers_required");
+      return results.map(row => ({ ...row, follows: row.follows === null ? null : row.follows.split(",").filter(Boolean) }));
+    },
+    /** What an import kept of the old page's notices in this period. */
+    async imported({ from, to }: DryRunInput["period"]): Promise<OldEvent[]> {
+      const imported = (kind: string, id: string) => `EXISTS (SELECT 1 FROM statuspage_import_targets t WHERE t.kind = '${kind}' AND t.id = ${id})`;
+      const incidents = `SELECT i.id FROM incidents i WHERE i.deleted_at IS NULL AND ${imported("incident", "i.id")}
+        AND EXISTS (SELECT 1 FROM incident_updates u WHERE u.incident_id = i.id AND u.is_retroactive = 1 AND u.published_at >= ?1 AND u.published_at < ?2)`;
+      const windows = `SELECT m.id FROM maintenance m WHERE ${imported("maintenance", "m.id")}
+        AND EXISTS (SELECT 1 FROM import_maintenance_updates u WHERE u.maintenance_id = m.id AND u.published_at >= ?1 AND u.published_at < ?2)`;
+      const read = (sql: string) => db.prepare(sql).bind(from, to);
+      const [incidentRows, updateRows, attachedRows, claimRows, windowRows, noticeRows, affectedRows] = await db.batch<Record<string, string>>([
+        read(`SELECT id, title FROM incidents WHERE id IN (${incidents})`),
+        read(`SELECT incident_id AS ownerId, lifecycle, published_at AS at FROM incident_updates WHERE is_retroactive = 1 AND incident_id IN (${incidents}) ORDER BY published_at, created_at, id`),
+        read(`SELECT incident_id AS ownerId, COALESCE(component_id, component_name) AS name FROM incident_components WHERE incident_id IN (${incidents})`),
+        read(`SELECT cause_id AS ownerId, component_id AS name, state, changed_at AS at FROM component_claim_events WHERE cause_type = 'incident' AND state IS NOT NULL AND cause_id IN (${incidents})`),
+        read(`SELECT id, title, starts_at AS startsAt, ends_at AS endsAt FROM maintenance WHERE id IN (${windows})`),
+        read(`SELECT maintenance_id AS ownerId, published_at AS at, COALESCE(json_extract(source_states, '$.status'), '') AS status FROM import_maintenance_updates WHERE maintenance_id IN (${windows}) ORDER BY published_at, id`),
+        read(`SELECT maintenance_id AS ownerId, COALESCE(component_id, component_name) AS name FROM maintenance_components WHERE maintenance_id IN (${windows})`),
+      ]) as Array<{ results: Array<Record<string, string>> }>;
+      const owned = ({ results }: { results: Array<Record<string, string>> }) => byOwner(results as Array<Record<string, string> & { ownerId: string }>);
+      const [updates, attached, claims, notices, affected] = [updateRows, attachedRows, claimRows, noticeRows, affectedRows].map(owned);
+      const events: OldEvent[] = incidentRows.results.map(({ id, title }) => {
+        const states = claims.get(id) ?? [], history = updates.get(id)!;
+        const statesAt = (at: string) => states.filter(claim => claim.at === at).map(({ name, state }) => ({ name, state: state as IncidentClaimState }));
+        const first = statesAt(history[0].at);
+        return {
+          title, kind: "incident",
+          components: (attached.get(id) ?? []).map(({ name }) => ({ name, state: first.find(claim => claim.name === name)?.state ?? "Operational" })),
+          updates: history.map(({ at, lifecycle }, index) => ({
+            at, status: lifecycle as OldEvent["updates"][number]["status"], notified: true, components: index ? statesAt(at) : undefined,
+          })),
+        };
+      });
+      for (const { id, title, startsAt, endsAt } of windowRows.results) {
+        const said = new Set<string>();
+        events.push({
+          title, kind: "maintenance", starts_at: startsAt, ends_at: endsAt, components: (affected.get(id) ?? []).map(({ name }) => ({ name })),
+          updates: notices.get(id)!.map(({ at, status }) => {
+            const repeated = said.has(status);
+            said.add(status);
+            return { at, status: repeated ? "Update" : maintenanceNotice[status] ?? "Update", notified: true };
+          }),
+        });
+      }
+      return events;
+    },
+  };
+}

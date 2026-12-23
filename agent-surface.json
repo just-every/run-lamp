@@ -327,6 +327,19 @@
       "description": "Publish a maintenance window with customer wording and its optional automatic transitions."
     },
     {
+      "name": "lamp.moving.dry_run",
+      "scope": "lamp:draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-002",
+        "AGENT-008"
+      ],
+      "description": "Replay the old status page's notices through Lamp's live rules without publishing or telling anyone, and compare what each would have shown and how many people each would have reached."
+    },
+    {
       "name": "lamp.maintenance.cancel",
       "scope": "lamp:publish",
       "readOnly": false,
@@ -1041,6 +1054,45 @@
       "tool": "lamp.components.prepare",
       "args": {
         "name": "Synthetic discovered service"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "moving-dry-run",
+      "tool": "lamp.moving.dry_run",
+      "args": {
+        "period": {
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2026-01-31T00:00:00Z"
+        },
+        "events": [
+          {
+            "title": "Synthetic old incident",
+            "kind": "incident",
+            "components": [
+              {
+                "name": "Synthetic discovered service",
+                "state": "Major outage"
+              }
+            ],
+            "updates": [
+              {
+                "at": "2026-01-10T09:00:00Z",
+                "status": "Investigating"
+              }
+            ]
+          }
+        ],
+        "subscribers": [
+          {
+            "channel": "email",
+            "count": 3
+          }
+        ]
       },
       "expect": [
         {

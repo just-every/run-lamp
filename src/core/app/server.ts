@@ -48,6 +48,7 @@ import { registerReportRoutes } from "../features/reports";
 import { registerAiRoutes } from "../features/ai";
 import { registerBriefRoutes } from "../features/brief";
 import { registerStatuspageImportRoutes } from "../features/statuspage-import";
+import { registerDryRunRoutes } from "../features/dry-run/routes";
 import { registerImportDoor } from '../features/statuspage-import/door';
 import { registerOwnerClaimStatus } from '../features/owner-claim/status';
 import { registerRerCutoverStatus } from '../features/statuspage-import/rer-cutover-status';
@@ -142,6 +143,7 @@ function createAppRouter(
   registerWebsiteRoutes(app, services.website);
   registerPageExportRoutes(app, services.pageExport);
   registerStatuspageImportRoutes(app, services.statuspageImport, services.publicSnapshots);
+  registerDryRunRoutes(app, services.dryRuns);
   registerImportDoor(app, bindings, services.statuspageImport, () => services.publicSnapshots.rebuild(), services.auth);
   registerRerCutoverStatus(app, bindings);
   registerOwnerClaimStatus(app, bindings);
