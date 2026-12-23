@@ -1,7 +1,7 @@
 # Scheduled maintenance
 
-Open **Maintenance** and create a window with a title, start and end time, and
-at least one component. The window appears as scheduled until its start time,
+Open **Maintenance** and create a window with a title, start and end time, at
+least one component, who is affected and what customers will notice. The window appears as scheduled until its start time,
 then moves to In progress automatically. Lamp completes it automatically after
 its end time; you do not need to keep the app open or complete it manually.
 
