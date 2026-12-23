@@ -92,7 +92,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (channels.length || !row.email) reason = `Unsupported Instatus ${channels.join(" / ") || "non-email"} subscription; only email subscriptions can move.`;
     else if (row.unsubscribed === true || row.unsubscribedAt || row.deletedAt) reason = "Unsubscribed or deleted at Instatus; consent was not carried.";
     else if (!row.confirmed) reason = "Unconfirmed at Instatus; it was not carried.";
-    else if (!row.approved) reason = "Unapproved at Instatus; it was not carried.";
+    else if (row.approved === false) reason = "Unapproved at Instatus; it was not carried.";
     else if ((!row.all && !row.components.length) || row.components.some((id) => !componentIds.has(id))) reason = "Instatus component preferences are empty or unresolved; importing would broaden the subscription.";
     else if (row.all && row.components.length) reason = "Instatus all-components flag conflicts with explicit component preferences.";
     if (reason) { refusal("subscriber", row, reason, "skipped", [...(row.email ? ["Email"] : []), ...channels.filter((channel): channel is string => typeof channel === "string" && channel !== "webhook contact")]); continue; }
