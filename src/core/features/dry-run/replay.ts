@@ -271,7 +271,9 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   }))];
   const cases = inPeriod.map((attempt): ReplayedCase => {
     const { event, refused } = attempt, updates = event.updates.toSorted((a, b) => a.at.localeCompare(b.at));
-    const moves = updates.filter(({ status }) => status === "Rescheduled").map(({ at }) => at);
+    // A reminder names the start, so only a new start makes an earlier one stale. A new end alone does not.
+    const timed = updates.filter(({ status }) => status === "Rescheduled");
+    const moves = timed.filter(({ starts_at }, index) => !starts_at || starts_at !== (timed[index - 1]?.starts_at ?? event.starts_at)).map(({ at }) => at);
     const free = new Set(attempt.shown.filter(shown => ![...attempt.answers.values()].includes(shown)));
     const rows = updates.map(update => {
       // Lamp starts, reminds and completes by its own timer, so its notice can come before or after the old one.
