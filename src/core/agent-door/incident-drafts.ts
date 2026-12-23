@@ -6,6 +6,8 @@ import type { IncidentView } from "../features/incidents/service";
 import { drafts, publishes, type OperatorRole } from "../features/operators/permissions";
 import { incidentDraftPolicy, type DraftCommit } from "./new-draft-policy";
 import { draftInput, incidentResult, newComponents, readInput, schema } from "./incident-inputs";
+import { pageClock, type PageClock } from "./page-clock";
+import { componentStateLabel } from "../shared/component-state-label";
 
 export function allowIncidentOperation(person: ToolContext["person"], publish = false) {
   const allowed = publish ? publishes : drafts;
@@ -30,9 +32,9 @@ function correctedUpdate(incident: IncidentView | null, id: string) {
 }
 
 /** Name the notice being corrected by its time and words, because an ID tells an approver nothing. */
-export function correctionSummary(incident: IncidentView, id: string) {
+export function correctionSummary(incident: IncidentView, id: string, time: PageClock) {
   const update = correctedUpdate(incident, id);
-  return update ? `Corrects the update of ${update.publishedAt}: ${update.customerImpact}` : `Corrects update ${id}`;
+  return update ? `Corrects the update of ${time(update.publishedAt)}: ${update.customerImpact}` : `Corrects update ${id}`;
 }
 
 export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDefinition {
@@ -127,14 +129,14 @@ export function incidentDraftTool(runtime: ReturnType<typeof createApp>): ToolDe
       allowIncidentOperation(ctx.person);
       const input = readInput(draftInput, args);
       const incident = input.id ? await existing(input.id, input.revision!, ctx.person.id) : null;
-      const chosen = await choices(input, incident);
+      const [chosen, time] = await Promise.all([choices(input, incident), pageClock(runtime.services.pageSettings)]);
       return {
         target: { ...(incident ? { id: incident.id } : {}), name: incident?.title ?? input.title! },
         items: [
           ...(incident && input.title !== undefined ? [`New public title: ${input.title}`] : []),
-          ...(incident && input.corrects_update_id ? [correctionSummary(incident, input.corrects_update_id)] : []), input.body,
-          ...(input.opened_at ? [`Began ${input.opened_at}`] : []),
-          ...(input.components ? chosen.map(({ id, name, state }) => `${name} (${id}) ${state}`) : []),
+          ...(incident && input.corrects_update_id ? [correctionSummary(incident, input.corrects_update_id, time)] : []), input.body,
+          ...(input.opened_at ? [`Began ${time(input.opened_at)}`] : []),
+          ...(input.components ? chosen.map(({ id, name, state }) => `${name} shows as ${componentStateLabel(state)} (${id}) ${state}`) : []),
         ],
       };
     },

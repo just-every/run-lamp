@@ -10,6 +10,8 @@ import { allowIncidentOperation, correctionSummary, incidentDraftTool, incidentR
 import { claimReceipt, incidentClaims, hiddenIncidentNote, textCustomersNote } from "./incident-claims";
 import { recoveryRefusal } from "./recovery-hold";
 import { publicationInput, publicationResult, readInput, schema } from "./incident-inputs";
+import { pageClock } from "./page-clock";
+import { componentStateLabel } from "../shared/component-state-label";
 
 import { privateIncidentTools } from "./private-incident";
 
@@ -100,12 +102,13 @@ export function incidentTools(runtime: ReturnType<typeof createApp>, execution: 
         if (!plan) throw new ToolRefusal("approval_evidence_changed");
         const { input, incident, draft, recipientLimit, start, hidden } = plan;
         const claims = incidentClaims(incident, draft);
+        const time = await pageClock(runtime.services.pageSettings);
         return {
           target: { id: incident.id, name: incident.title },
           recipients: hidden ? ["Nobody yet: every affected component is hidden from the public page"] : input.channels === "page_only" ? ["Public status page only"] : ["Public status page", ...(input.channels ?? []).map(channel => `Eligible ${channel} subscribers`), "Native incident and component subscriptions", audienceSummary(recipientLimit, "notices in all"), "No text messages: a person sends those from Lamp"],
-          items: [draft.lifecycle, start ? `Began ${start}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
-            draft.nextUpdateAt ?? "", draft.correctsUpdateId ? correctionSummary(incident, draft.correctsUpdateId) : "",
-            ...claims.map(component => `${component.componentName} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
+          items: [draft.lifecycle, start ? `Began ${time(start)}` : "", draft.affectedAudience, draft.customerImpact, draft.whatStillWorks, draft.details,
+            draft.nextUpdateAt ? `Next update by ${time(draft.nextUpdateAt)}` : "", draft.correctsUpdateId ? correctionSummary(incident, draft.correctsUpdateId, time) : "",
+            ...claims.map(component => `${component.componentName} shows as ${componentStateLabel(component.state)} (${component.componentId ?? "-"}, ${component.attachmentId}) ${component.state}`),
           ].filter(Boolean),
         };
       },

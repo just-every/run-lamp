@@ -157,6 +157,7 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   const pending = (await client.personJson(`/agents/api/approvals/${approval.id}`)).approval;
   assert.equal(pending.state, 'pending');
   assert.equal(pending.tool, 'lamp.incidents.declare');
+  assert.ok(pending.summary.items.some(item => /^Next update by \w{3} \d+, \d{4}, \d\d:\d\d UTC/.test(item)), 'the approver reads times as customers will');
   assert.deepEqual(await j.read(id), incident, 'a pending approval leaves the entire incident unchanged');
   await j.tick(Date.now());
   assert.ok(!(await j.publicText('/')).includes(title), 'the customer page has no incident');

@@ -10,6 +10,7 @@ import { dryRunTool } from "./dry-run.ts";
 import { incidentHistoryTool, incidentInspectTool } from "./incident-history.ts";
 import { incidentReachTool } from "./incident-reach.ts";
 import { readInput, schema } from "./incident-inputs";
+import { pageClock } from "./page-clock";
 import { maintenanceReachTool } from "./maintenance-reach.ts";
 import { maintenanceTools } from "./maintenance.ts";
 import { emptyInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
@@ -71,8 +72,8 @@ const subscriberCounts = withReadEffect({
 });
 
 export function catalogueTools(runtime: ReturnType<typeof createApp>, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
-  const { components, maintenance, communicationPerformance, availabilityReports, dryRuns } = runtime.services;
+  const { components, maintenance, communicationPerformance, availabilityReports, dryRuns, pageSettings } = runtime.services;
   return [...componentTools(components), componentUptimeTool(availabilityReports), incidentHistoryTool(components, publicOrigin), incidentInspectTool(components),
     incidentReachTool(communicationPerformance), uptimeMonitors,
-    ...maintenanceTools(maintenance, components, publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool, dryRunTool(dryRuns)];
+    ...maintenanceTools(maintenance, components, () => pageClock(pageSettings), publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool, dryRunTool(dryRuns)];
 }

@@ -10,6 +10,7 @@ import { customerVisibleClasses, parseInput, requireOperatorAction } from "./cat
 import { checkedWindow, coverage, historyWindow, pageLimit, timing } from "./history-window";
 import { schema } from "./incident-inputs";
 import { maintenanceHistory } from "./maintenance-history.repository";
+import type { PageClock } from "./page-clock";
 import { withReadEffect } from "./read-effect.ts";
 
 const textCustomersNote = "These text message customers hear nothing about this work: a text costs money and only a person can send one. Tell your operator now. In Lamp, under Maintenance, one button on this work texts them its latest notice and includes them from then on.";
@@ -66,8 +67,8 @@ function record(window: MaintenanceView) {
   };
 }
 
-export function maintenanceTools(maintenance: MaintenanceService, components: ComponentsService, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
-  const schedulePlans = new WeakMap<Record<string, unknown>, { recipientLimit: number; autoStart: boolean; autoComplete: boolean }>();
+export function maintenanceTools(maintenance: MaintenanceService, components: ComponentsService, clock: () => Promise<PageClock>, publicOrigin: string, waitUntil: (work: Promise<void>) => void): ToolDefinition[] {
+  const schedulePlans = new WeakMap<Record<string, unknown>, { affected: string[]; recipientLimit: number; autoStart: boolean; autoComplete: boolean }>();
   const cancelPlans = new WeakMap<Record<string, unknown>, { window: MaintenanceView; recipientLimit: number; audience: string }>();
   const lists = new WeakMap<Record<string, unknown>, { maintenance: ReturnType<typeof record>[] } | Awaited<ReturnType<typeof maintenanceHistory>>>();
   const requireRead = (ctx: ToolContext) => requireOperatorAction(ctx, "GET", "maintenance");
@@ -96,7 +97,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
     input: z.ZodType<Input>; action: [method: string, path: string]; scheduled?: boolean; check?(window: MaintenanceView, input: Input): void;
     paid(ctx: ToolContext, window: MaintenanceView): Promise<boolean>;
     recipients(ctx: ToolContext, window: MaintenanceView): Promise<{ limit: number; audience: string; componentNotices?: number }>;
-    items(window: MaintenanceView, input: Input): string[] | Promise<string[]>;
+    items(window: MaintenanceView, input: Input, time: PageClock): string[] | Promise<string[]>;
     change(input: Input, ctx: ToolContext, plan: { window: MaintenanceView; recipientLimit: number }): Promise<MaintenanceView | null>;
     output?: z.ZodType; answer?(window: MaintenanceView): Promise<Record<string, unknown>>;
   }): ToolDefinition {
@@ -131,7 +132,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         const plan = runningPlans.get(args);
         if (!plan) throw new ToolRefusal("publication_plan_missing");
         const { window, recipientLimit, audience } = plan;
-        return { target: { id: window.id, name: window.title }, items: [window.reference, ...await tool.items(window, parseInput(input, args))],
+        return { target: { id: window.id, name: window.title }, items: [window.reference, ...await tool.items(window, parseInput(input, args), await clock())],
           recipients: window.publicHidden ? ["Protected status page"] : ["Public status page", `${audienceSummary(recipientLimit, audience)}, SMS excluded`] };
       },
       async run(args, ctx) {
@@ -184,7 +185,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         if (available.some(component => !component)) throw new ToolRefusal("component_not_found");
         const defaults = await maintenance.getAutomationDefault();
         const recipientLimit = audienceCeiling(await currentNoticeRecipients(ctx.db, input.component_ids, "maintenance"));
-        schedulePlans.set(args, { recipientLimit, autoStart: input.auto_start ?? defaults.autoStart, autoComplete: input.auto_complete ?? defaults.autoComplete });
+        schedulePlans.set(args, { affected: available.map(component => component!.name), recipientLimit, autoStart: input.auto_start ?? defaults.autoStart, autoComplete: input.auto_complete ?? defaults.autoComplete });
         return customerVisibleClasses(recipientLimit);
       },
       async summary(args, ctx) {
@@ -192,9 +193,10 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         const input = parseInput(schedule, args);
         const plan = schedulePlans.get(args);
         if (!plan) throw new ToolRefusal("publication_plan_missing");
+        const time = await clock();
         return {
           target: { name: input.title },
-          items: [input.affected_audience, input.customer_impact, `${input.starts_at} to ${input.ends_at}`,
+          items: [`Affects ${plan.affected.join(", ")}`, input.affected_audience, input.customer_impact, `${time(input.starts_at)} to ${time(input.ends_at)}`,
             `Automatic start: ${plan.autoStart ? "on" : "off"}`,
             `Automatic completion: ${plan.autoComplete ? "on" : "off"}`],
           recipients: ["Public status page", `${audienceSummary(plan.recipientLimit)}, SMS excluded`],
@@ -271,7 +273,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       description: "Start scheduled maintenance now, when the work has really begun, also before its planned start. Lamp tells customers once that it is in progress and shows its components as Under maintenance. The automatic start and any reminder then stay away. The planned end does not move. A window with paid SMS recipients requires an operator.",
       input: complete, action: ["POST", "maintenance/window/start"], scheduled: true,
       paid: paidEligible, recipients: eligibleAudience,
-      items: window => ["In progress from now", `Planned: ${window.startsAt} to ${window.endsAt}`, window.affectedAudience ?? "", window.customerImpact ?? ""].filter(Boolean),
+      items: (window, _input, time) => ["In progress from now", `Planned: ${time(window.startsAt)} to ${time(window.endsAt)}`, window.affectedAudience ?? "", window.customerImpact ?? ""].filter(Boolean),
       async change(input, ctx, { recipientLimit }) {
         const changed = await maintenance.start(input.id, ctx.person.id, { expectedRevision: input.revision, recipientLimit });
         refresh();
@@ -291,7 +293,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       },
       paid: (ctx, window) => hasPaidMaintenanceRecipients(ctx.db, window.id),
       recipients: earlierAudience,
-      items: async (window, input) => [`New end: ${input.ends_at} (was ${window.endsAt})`,
+      items: async (window, input, time) => [`New end: ${time(input.ends_at)} (was ${time(window.endsAt)})`,
         ...(input.title === undefined || input.title === window.title ? [] : [`New title: ${input.title}`]),
         await maintenance.titleWarning({ title: input.title ?? window.title, startsAt: window.startsAt, endsAt: input.ends_at }) ?? "",
         input.affected_audience ?? window.affectedAudience ?? "", input.customer_impact ?? window.customerImpact ?? ""].filter(Boolean),
@@ -308,7 +310,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       description: "Finish maintenance that is in progress once the work has really ended. Lamp tells customers that it is completed and releases its components. A window with paid SMS recipients requires an operator.",
       input: complete, action: ["POST", "maintenance/window/complete"],
       paid: paidEligible, recipients: eligibleAudience,
-      items: window => ["Completed", `Planned end: ${window.endsAt}`],
+      items: (window, _input, time) => ["Completed", `Planned end: ${time(window.endsAt)}`],
       async change(input, ctx, { recipientLimit }) {
         const changed = await maintenance.complete(input.id, ctx.person.id, { expectedRevision: input.revision, recipientLimit });
         if (changed) waitUntil(maintenance.finishCompletion(input.id, ctx.person.id, true).catch(() => console.error("Lamp could not finish the completed maintenance. Its components may still show Under maintenance.")));
