@@ -84,7 +84,8 @@ const dueSql = `
     (EXISTS(SELECT 1 FROM notification_outbox WHERE completed_at IS NULL AND failed_at IS NULL AND available_at<=?9)
       OR EXISTS(SELECT 1 FROM mail_provider_webhook_events INDEXED BY mail_provider_webhook_events_unapplied
         WHERE applied_at IS NULL AND provider_message_id IS NOT NULL AND unmatched_at IS NULL)) AS deliveries,
-    EXISTS(SELECT 1 FROM notification_outbox n WHERE ${heldOperatorAlertSql("n")}) AS heldAlerts,
+    -- Named index: the unique one on operator alerts would read every alert ever mailed.
+    EXISTS(SELECT 1 FROM notification_outbox n INDEXED BY notification_outbox_ready_idx WHERE ${heldOperatorAlertSql("n")}) AS heldAlerts,
     (EXISTS(SELECT 1 FROM channel_posts WHERE enqueued_at IS NULL)
       OR EXISTS(SELECT 1 FROM subscriber_channel_posts WHERE enqueued_at IS NULL)
       OR EXISTS(SELECT 1 FROM channel_subscriber_events WHERE enqueued_at IS NULL)
