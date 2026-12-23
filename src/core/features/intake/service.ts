@@ -1,3 +1,4 @@
+import { UPTIME_TEST } from "./uptime-test";
 import { acceptOperationsAlert } from "./operations-service";
 import { isOperationsPreset, atlassianSite } from "./vendor-alerts";
 import { acceptPagerDuty } from "./pagerduty-service";
@@ -20,7 +21,9 @@ export type AlertSourceView = Omit<AlertSourceRow, "signingSecret" | "bearerToke
   lastReceivedAt?: string | null; monitors?: Array<{ monitorId: string; monitorName: string; lastSeenAt: string }> };
 /** The operator API's view: `endpointUrl` is on the public page host, the only host that routes `/api/intake/*`. */
 export type AlertSourceEndpointView = AlertSourceView & { endpointUrl: string };
-export interface IntakeResult { status: 202 | 400; receiptId: string; incidentId: string | null; replayed: boolean; }
+export interface IntakeResult { status: 200 | 202 | 400; receiptId: string; incidentId: string | null; replayed: boolean; }
+// A test that arrived has done its job: the sender reads success, though no draft opens.
+const invalidStatus = (receipt: Pick<AlertReceiptRow, "error">) => receipt.error === UPTIME_TEST ? 200 : 400;
 export interface VerifiedAlertRequest { source: AlertSourceRow; rawBody: string; }
 export interface IntakeService { deleteSource(sourceId: string, operatorId: string): Promise<boolean>; listSources(): Promise<AlertSourceView[]>; listReceipts(limit?: number, receiptId?: string): Promise<AlertReceiptView[]>; saveSource(input: AlertSourceInput, operatorId: string, existingId?: string): Promise<AlertSourceView>; authenticate(sourceId: string, request: Request, pathToken?: string): Promise<VerifiedAlertRequest>; acceptVerified(request: VerifiedAlertRequest): Promise<IntakeResult>; accept(sourceId: string, request: Request): Promise<IntakeResult>; }
 
@@ -54,7 +57,7 @@ export function createIntakeService(
     if ("refused" in reading) {
       const receipt: AlertReceiptRow = { sourceVersion: source.updatedAt, id: createUlid(), sourceId: source.id, requestHash, deduplicationKey: null, incidentId: null, state: "invalid", receivedAt: timestamp, recoveredAt: null, payloadJson: rawBody, error: reading.refused, createdAt: timestamp, updatedAt: timestamp };
       await repository.recordInvalid(receipt);
-      return { status: 400, receiptId: receipt.id, incidentId: null, replayed: false };
+      return { status: invalidStatus(receipt), receiptId: receipt.id, incidentId: null, replayed: false };
     }
     const existingIncidentId = await repository.findOpenIncident(source.id, reading.key);
     const createsDraft = !reading.recovered && !existingIncidentId && policy.createsDraft({ sourceId: source.id, deduplicationKey: reading.key, recovered: false });
@@ -170,7 +173,7 @@ export function createIntakeService(
       const sourceId = source.id;
       const requestHash = await hashOpaqueToken(rawBody);
       const replay = await repository.findReceipt(sourceId, requestHash);
-      if (replay) return { status: replay.state === "invalid" ? 400 : 202, receiptId: replay.id, incidentId: replay.incidentId, replayed: true };
+      if (replay) return { status: replay.state === "invalid" ? invalidStatus(replay) : 202, receiptId: replay.id, incidentId: replay.incidentId, replayed: true };
       const timestamp = nowIso();
       let parsed: unknown;
       try { parsed = JSON.parse(rawBody) as unknown; }

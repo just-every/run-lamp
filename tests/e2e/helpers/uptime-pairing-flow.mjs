@@ -102,7 +102,7 @@ export async function uptimePairingFlow({ api, component, origin, cookie, post, 
         const beforePublic = await snapshot();
         const before = intakeInventories(sql);
         const result = await send(address, payload);
-        assert.equal(result.status, 400, `${label} opens no draft`);
+        assert.equal(result.status, label === 'unpicked monitor' ? 400 : 200, `${label} opens no draft`);
         assert.equal(result.body.incidentId, null);
         const after = intakeInventories(sql);
         for (const table of ['incidents', 'incident_drafts', 'incident_updates']) assert.deepEqual(after[table], before[table], `${label}: complete ${table} inventory unchanged`);
@@ -116,7 +116,7 @@ export async function uptimePairingFlow({ api, component, origin, cookie, post, 
         assert.deepEqual(await snapshot(), beforePublic, `${label}: every public artifact remains unchanged`);
         await open();
         await page.locator('.receipt-card').getByText(reason, { exact: true }).first().waitFor();
-        t.diagnostic(`PROBE INTAKE-008 3 ${label}: paired intake POST -> 400, exact visible refusal reason, one receipt, no draft or publication`);
+        t.diagnostic(`PROBE INTAKE-008 3 ${label}: paired intake POST -> ${result.status}, exact visible reason, one receipt, no draft or publication`);
       }
       await open();
       await row.getByText('1 monitor to pick', { exact: true }).waitFor();

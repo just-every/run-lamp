@@ -78,8 +78,8 @@ nothing was published.
 ## Uptime
 
 Choose **Uptime** and **Make the Uptime address**; there is nothing to type. In
-Uptime's Notifications, add a Webhook with that address and keep its default
-signed JSON. Uptime's own signing secret is not needed in Lamp: the address
+Uptime, open **Settings › Alerts**, choose **Add destination** and the type
+**Webhook**, paste that address and keep the default signed JSON. Uptime's own signing secret is not needed in Lamp: the address
 carries a key Lamp made, which Uptime stores with its other destination
 credentials. Lamp refuses a request without that key, or whose
 `X-Lamp-Timestamp` is missing or more than five minutes off, with 401.
@@ -91,7 +91,8 @@ drafts on that component and its recoveries close drafts that were never
 published. Leave a monitor on **Not on your page** to keep its alerts out.
 If you publish one of those drafts, a recovery leaves its states as they are.
 Publish an update that sets the component to Operational, or resolve it.
-Uptime's **Send test** reaches Lamp and is listed, but only alerts open drafts.
+Uptime's **Send test** is listed here as **Test received** and shows as accepted in
+Uptime. Only alerts open drafts.
 Accepted evidence stays in the private incident brief, including supplied
 vantages, error category and confirmed failure time. Older envelopes without
 that optional context say it was not supplied. Slow-response events are

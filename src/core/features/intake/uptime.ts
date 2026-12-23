@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PresetReading } from "./presets";
+import { UPTIME_TEST } from "./uptime-test";
 
 export const monitorMappingSchema = z.object({ monitorId: z.string().trim().min(1).max(200), componentId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/) }).strict();
 export type MonitorMapping = z.infer<typeof monitorMappingSchema>;
@@ -17,7 +18,7 @@ const test = z.object({ schemaVersion: z.literal(2), kind: z.literal("test") }).
 const slow = z.object({ schemaVersion: z.literal(2), kind: z.enum(["slow", "slow_recovery", "slow_reminder"]) }).passthrough();
 
 export function readUptime(payload: unknown): PresetReading {
-  if (test.safeParse(payload).success) return { refused: "An Uptime test. Only Uptime's alerts open drafts." };
+  if (test.safeParse(payload).success) return { refused: UPTIME_TEST };
   if (slow.safeParse(payload).success) return { refused: "Uptime reported slow responses. Only its outages open drafts." };
   const parsed = envelope.safeParse(payload);
   if (!parsed.success) return { refused: "Not Uptime's default signed JSON incident envelope (schema 2)." };

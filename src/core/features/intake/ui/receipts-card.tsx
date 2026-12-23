@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 
 import type { IntakeService } from "../service";
+import { UPTIME_TEST } from "../uptime-test";
 import { useOperatorTime } from "../../../app/client/ui/states";
 
 export type Receipt = Awaited<ReturnType<IntakeService["listReceipts"]>>[number];
 
 function receiptLabel(receipt: Receipt) {
   if (receipt.direction === "note") return receipt.state === "invalid" ? "Note failed" : "Note sent";
+  if (receipt.error === UPTIME_TEST) return "Test received";
   return receipt.state === "firing" ? "Accepted" : receipt.state === "recovered" ? "Recovered" : "Rejected";
 }
 
