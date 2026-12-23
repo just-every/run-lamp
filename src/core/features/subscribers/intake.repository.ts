@@ -1,5 +1,6 @@
 import { SubscriberLimitError } from "./limits";
 import { createUlid } from "../../shared/ids";
+import { subscribersSilentSql } from "../subscriber-silence/repository";
 import type { IntakeCounts, IntakeRow, IntakeToken } from "./intake-schema";
 
 export interface IntakeInsert extends IntakeRow {id:string;tokenHash:string}
@@ -91,7 +92,7 @@ export function createSubscriberIntakeRepository(db:D1Database) {
       const cutoff=new Date(Date.parse(now)-24*60*60_000).toISOString();
       const allowed=`EXISTS(SELECT 1 FROM subscriber_intake a JOIN subscriber_directory s ON s.id=a.subscriber_id
         WHERE s.id=? AND s.state='pending' AND (a.invitation_claimed_at IS NULL OR a.invitation_claimed_at<s.created_at) AND julianday(s.created_at,'+72 hours')>julianday('now'))
-        AND (? IS NULL OR EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND (?=0 OR role='owner')))`;
+        AND (? IS NULL OR EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND (?=0 OR role='owner'))) AND NOT ${subscribersSilentSql}`;
       const [slot]=await db.batch([
         db.prepare(`INSERT INTO subscriber_confirmation_attempts(email_hash,last_sent_at,created_at,updated_at)
           SELECT ?,?,?,? WHERE ${allowed}

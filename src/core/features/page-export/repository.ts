@@ -1,4 +1,5 @@
 import { createUlid } from "../../shared/ids";
+import { subscribersSilentSql } from "../subscriber-silence/repository";
 import { AUTHOR_COLUMNS, HELD_RESTORE_REASON, OMITTED_COLUMNS, OWNER_RECORD_TABLES, PAGE_DATA_TABLES, SUBSCRIBER_CONSENT_COLUMN, type PageDataRow, type PageDataTable } from "./format";
 
 /** The restore found owner records written since its check; it wrote nothing. */
@@ -200,7 +201,7 @@ export function createPageExportRepository(binding: D1Database): PageExportRepos
       return rows.results;
     },
     async releaseHeld(subscriberId, now) {
-      const result = await binding.prepare("UPDATE subscribers SET state = 'pending', deactivation_reason = NULL, deactivated_at = NULL, created_at = ?, updated_at = ? WHERE id = ? AND state = 'deactivated' AND deactivation_reason = ? AND channel = 'email' RETURNING id").bind(now, now, subscriberId, HELD_RESTORE_REASON).first<{ id: string }>();
+      const result = await binding.prepare(`UPDATE subscribers SET state = 'pending', deactivation_reason = NULL, deactivated_at = NULL, created_at = ?, updated_at = ? WHERE id = ? AND state = 'deactivated' AND deactivation_reason = ? AND channel = 'email' AND NOT ${subscribersSilentSql} RETURNING id`).bind(now, now, subscriberId, HELD_RESTORE_REASON).first<{ id: string }>();
       return result?.id === subscriberId;
     },
     async holdAgain(subscriberId, heldAt, releasedAt) {
