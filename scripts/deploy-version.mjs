@@ -45,8 +45,9 @@ async function servedEverywhere(config, { source, fingerprint, versionId }) {
   }
 }
 
-// Wrangler names the version it uploaded in its machine-readable output.
-async function uploadVersion(builtConfig, identity, wranglerOptions) {
+// Wrangler names the version it uploaded in its machine-readable output. It sends no secret and keeps every held one, so
+// the version inherits the serving version's: rer needs that recorded before it puts the serving version back.
+async function uploadVersion(builtConfig, identity, wranglerOptions, served) {
   const directory = await mkdtemp(join(tmpdir(), "lamp-version-"));
   const output = join(directory, "wrangler.jsonl");
   try {
@@ -54,7 +55,7 @@ async function uploadVersion(builtConfig, identity, wranglerOptions) {
       { env: { ...process.env, ...wranglerOptions.env, WRANGLER_OUTPUT_FILE_PATH: output } });
     const uploads = (await readFile(output, "utf8")).split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(entry => entry.type === "version-upload");
     if (uploads.length !== 1 || typeof uploads[0].version_id !== "string") throw new Error("Wrangler did not report the uploaded Worker version.");
-    return uploads[0].version_id;
+    return { versionId: uploads[0].version_id, inheritedFrom: served.versionId };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -130,7 +131,7 @@ export async function versionOnlyDeploy(flags, config, wranglerOptions = {}) {
         await applyOwnerMigrations("wrangler.toml", ["--remote"]);
         console.log(`The installation's D1 holds all ${count} core migrations of this release.`);
       },
-      upload: () => uploadVersion(builtConfig, identity, wranglerOptions),
+      upload: served => uploadVersion(builtConfig, identity, wranglerOptions, served),
     });
   }
   const doorHeld = versionText(await servedVersion(ownership.api, names.worker), importDoor);
