@@ -239,7 +239,8 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
   });
 
   // The native Move in door accepts the Owner or the installation's rer agent,
-  // the agent for Statuspage and Sorry. Both use the same origin, reviewed bytes and lineage.
+  // under the owner's import permission. Both use the same origin, reviewed bytes and lineage.
+  // Neither ever sends a source's key here: an upload holds saved responses only.
   app.all(`${operatorPrefix}*`,async c=> {
     const session = await auth().getSession(c.req.raw);
     if (!session) return c.json({error:'owner_required'},401);
@@ -248,7 +249,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const action = c.req.path.slice(operatorPrefix.length);
     const agent = session.operator.role === 'member' && session.operator.email === RER_AGENT_EMAIL;
     const key = await repository.key(bindings);
-    const trust = agent && ['statuspage', 'sorry'].includes(name) ? await businessOwnerTrust(bindings) : null;
+    const trust = agent && isImportSource(name) ? await businessOwnerTrust(bindings) : null;
     const authority = agent
       ? trust?.owner && importAgentAuthority(session,trust.owner,agentImportRule(bindings,key,action))
       : sessionAuthority(session);

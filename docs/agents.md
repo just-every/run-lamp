@@ -28,8 +28,9 @@ They subscribe on the public page themselves.
 
 ## Take over a page from Statuspage
 
-The move is a command, not a tool in this catalogue. Follow
-[Move in from Statuspage](moving-in.md#statuspage) and its
+The move is a command, not a tool in this catalogue. For Instatus and Better Stack,
+see [Let the agent bring in a saved copy](moving-in.md#let-the-agent-bring-in-a-saved-copy).
+For Statuspage, follow [Move in from Statuspage](moving-in.md#statuspage) and its
 [switch-over order](moving-in.md#switch-over-from-statuspage). After the
 import, work with the carried records as with any other:
 

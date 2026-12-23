@@ -94,3 +94,24 @@ export async function sorryAgentMove({ runtime, client, post }) {
   assert.deepEqual(await history(), before);
   assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, 0);
 }
+
+/** The agent brings a saved copy across, runs it again and undoes it. The key that
+ * read the copy has no place in an upload, and the agent has no read that takes one. */
+export async function savedAgentMove({ runtime, client, post }, { source, pageId, people }) {
+  const folder = `tests/fixtures/${source}/small`;
+  const files = readdirSync(folder).map(name => ({ name, text: readFileSync(`${folder}/${name}`, 'utf8') }));
+  const move = client(source), input = { source, files, publicAccessAcknowledged: true, ...(pageId ? { pageId } : {}) };
+  await assert.rejects(move.plan({ ...input, publicAccessAcknowledged: false }), /public|unrestricted/u, 'the owner has to state that the page is public');
+  await assert.rejects(move.plan({ ...input, apiKey: 'synthetic-key-000000' }));
+  assert.equal((await post(source, 'fetch', { source, apiKey: 'synthetic-key-000000' })).status, 404);
+  const quiet = await notificationInventory(runtime);
+  const review = await move.plan(input);
+  const job = await move.apply(review.planId, review.fingerprint);
+  assert.equal(job.state, 'completed');
+  const followers = (await runtime.db.prepare('SELECT state FROM subscribers').all()).results;
+  assert.deepEqual(followers, Array.from({ length: people }, () => ({ state: 'active' })));
+  assert.equal((await move.plan(input)).jobId, job.id, 'the same copy again is the same move');
+  assert.deepEqual(await notificationInventory(runtime), quiet, 'nobody hears of the move');
+  assert.equal((await move.undo(review.planId)).state, 'undone');
+  assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, 0);
+}

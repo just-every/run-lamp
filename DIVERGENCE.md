@@ -1,5 +1,22 @@
 # DIVERGENCE.md
 
+## The agent moves Instatus and Better Stack too, without their key — 2026-12-23 08:48:15 UTC
+
+The company's own agent could bring in only Statuspage and Sorry. Under MOVE-001 it now
+brings in Instatus and Better Stack through the same sign-in and the same permission of
+the owner. It takes saved responses only. The owner enters the key in Move in, Lamp
+reads once and forgets it, and the owner hands over the file Move in offers. An upload
+that names a key is refused, and no read the agent can reach accepts one.
+
+The price is that every later run needs the owner for a fresh copy. The smallest safe
+way to spare them that, not built: the owner stores the key in Move in for one service,
+one page and a last day of at most two weeks. Lamp keeps it sealed with the
+installation's secret, reads only the fixed addresses it reads today, and deletes it on
+that day, on withdrawal or when the owner changes. The agent gets one action, "read
+again", which answers with a dry run in counts. It can neither read nor set the key,
+nor choose another page, and the owner's import permission stays the switch for all of
+it.
+
 ## One address hears of an event once — 2026-12-23 08:41:00 UTC
 
 Somebody who subscribed to the page and also followed an incident got every update of

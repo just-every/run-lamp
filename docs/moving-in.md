@@ -1146,7 +1146,8 @@ record.
 Better Stack's monitors can stay and raise the alarms. Its status page and Lamp do
 not know about each other's messages, so keep to this order:
 
-1. Import, connect each component's monitors
+1. Import in **Move in**, or let [the agent](#let-the-agent-bring-in-a-saved-copy)
+   do it from saved responses. Connect each component's monitors
    ([alerts from monitoring tools](alerts-from-monitoring-tools.md)) and test one
    alarm. Approve and import within 30 minutes of the dry run: agree on a time with
    whoever approves.
@@ -1292,10 +1293,11 @@ remains outside Lamp's control.
 Only one page may speak at any moment. Instatus and Lamp do not know about each
 other's messages, so keep to this order:
 
-1. The Owner runs the dry run in **Move in**; an agent has no command for this
-   source. Upcoming maintenance needs an end: the API states one only for a
-   window with a duration that completes by itself. Schedule a refused window
-   again in Lamp after the import. That announces it once more, so ask first.
+1. The Owner runs the dry run in **Move in**, or gives the saved responses to
+   [the agent](#let-the-agent-bring-in-a-saved-copy). Upcoming maintenance needs an
+   end: the API states one only for a window with a duration that completes by
+   itself. Schedule a refused window again in Lamp after the import. That announces
+   it once more, so ask first.
 2. In the Instatus dashboard, turn off the reminder, start and end notices of every
    upcoming window. The API cannot: its maintenance update has no such fields.
    Do it even if the hostname moves later: from the import on, Lamp writes to the
@@ -1353,6 +1355,34 @@ Follow the switch-over order again, with these differences:
   remove them in **Subscribers**.
 - Turn **Send nothing to subscribers** off just before you point the hostname at Lamp.
   What waited is never sent; the next notice reaches everybody.
+
+## Let the agent bring in a saved copy
+
+For Instatus and Better Stack the agent works from saved API responses, with the
+same sign-in and the same permission as [Statuspage](#statuspage). It never gets the
+API key, and Lamp refuses an upload that carries one:
+
+1. The Owner opens **Move in**, enters the page ID and the key, and chooses **Run dry
+   run**. Lamp uses the key for that read and forgets it. **Download these saved
+   responses** then gives one file with everything Lamp read.
+2. The Owner confirms that the page and its history are public, and puts the file in a
+   directory only the agent's account can open (`chmod 700`). It holds the
+   subscribers' addresses: keep it out of Git and delete it after the move.
+3. The agent runs the dry run, then the import:
+
+   ```sh
+   rer signin --as operator --json | node --experimental-strip-types scripts/move-in-saved.mjs \
+     --source instatus --page-id PAGE_ID --responses /absolute/private/path --history-is-public --preview
+   ```
+
+   Leave `--preview` out to import. For Better Stack, use `--source betterstack`
+   without `--page-id`. The directory may hold the separate response files instead of
+   the one download.
+
+The output counts each kind of record and lists under `notCarried` what stays behind,
+by the old service's IDs. The import sends nothing. Each later run needs a fresh
+copy: an old one brings back nobody who has joined since, and takes who left after it
+for subscribed. Undo with `--source instatus --undo PLAN_ID` and a fresh sign-in.
 
 ## Business import door
 

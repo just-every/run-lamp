@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { checkCaptureFormats, packFirstUptimePeriods } from './helpers/statuspage-company-invalid.mjs';
-import { openMoveInAgent, sorryAgentMove } from './helpers/move-in-agent.mjs';
+import { openMoveInAgent, savedAgentMove, sorryAgentMove } from './helpers/move-in-agent.mjs';
 import { openStatusJourney } from './helpers/status-journey.mjs';
 import { importedRecordInventory, moveInDoor, notificationInventory } from '../helpers/import-notifications.mjs';
 import { openWorkFlow } from './helpers/statuspage-open-work.mjs';
@@ -75,9 +75,11 @@ test('MOVE-001 MOVE-013 — the rer agent can move an original Statuspage subscr
     const text = await readFile(new URL(`../fixtures/statuspage/downloads/${name}`, import.meta.url), 'utf8');
     const input = { source: 'statuspage', files: [...files, { name, text }] };
     const move = client('statuspage');
-    await assert.rejects(move.plan(input), /import_authority_required/, 'a reserved email alone carries no authority');
+    for (const source of ['statuspage', 'sorry', 'instatus', 'betterstack']) {
+      await assert.rejects(client(source).plan({ ...input, source }), /import_authority_required/, 'a reserved email alone carries no authority');
+    }
     await provision();
-    await assert.rejects(client('instatus').plan({ ...input, source: 'instatus' }), /import_authority_required/);
+    await assert.rejects(client('elsewhere').plan({ ...input, source: 'elsewhere' }), /import_authority_required/);
     const quiet = digest(await notificationInventory(runtime));
     const review = await move.plan(input);
     assert.deepEqual(review.report.subscriberChannels.map(row => [row.channel, row.carried, row.inactive ?? 0]),
@@ -96,6 +98,14 @@ test('MOVE-001 MOVE-013 — the rer agent can move an original Statuspage subscr
     assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, 0);
     assert.equal(digest(await notificationInventory(runtime)), quiet);
     await sorryAgentMove({ runtime, client, post });
+  } finally { await runtime.close(); }
+});
+
+test('MOVE-001 MOVE-013 — the rer agent moves saved Instatus and Better Stack responses and never carries their key', async () => {
+  const { runtime, client, post, provision } = await openMoveInAgent();
+  try {
+    await provision();
+    for (const move of [{ source: 'instatus', pageId: 'synthpage01', people: 1 }, { source: 'betterstack', people: 3 }]) await savedAgentMove({ runtime, client, post }, move);
   } finally { await runtime.close(); }
 });
 
