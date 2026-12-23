@@ -9,7 +9,7 @@ import { maintenance, maintenanceComponents } from "../../shared/schema";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 import type { SubscriberChannel } from "../subscribers/limits";
 import { activePublishingOperatorSql } from "../operators/roles.repository";
-import { paidMaintenanceRecipients, remindedSql, wasAnnouncedAtSource } from "./notice-policy.repository";
+import { paidMaintenanceRecipients, remindedSql, reminderOwedSql, wasAnnouncedAtSource } from "./notice-policy.repository";
 
 export type StoredMaintenance = typeof maintenance.$inferSelect;
 /** An agent's change holds only for the revision it read, its sponsor's current authority and a counted, unpaid audience. */
@@ -205,7 +205,7 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       return result.results;
     },
     async listReminderDue(now) {
-      const result = await binding.prepare(`SELECT maintenance.id, maintenance.reference, maintenance.title, maintenance.affected_audience AS affectedAudience, maintenance.customer_impact AS customerImpact, maintenance.state, maintenance.starts_at AS startsAt, maintenance.ends_at AS endsAt, maintenance.completed_at AS completedAt, maintenance.created_by_operator_id AS createdByOperatorId, maintenance.created_at AS createdAt, maintenance.updated_at AS updatedAt, maintenance.public_hidden AS publicHidden FROM maintenance WHERE (${beforeAdoption} OR ${operatorSchedule('maintenance.id')}) AND maintenance.state = 'Scheduled' AND maintenance.starts_at <= ? AND maintenance.starts_at > ? AND NOT ${remindedSql("maintenance.id")} AND EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = maintenance.id AND announcement.kind IN ('scheduled','rescheduled')) AND NOT EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = maintenance.id AND announcement.kind IN ('scheduled','rescheduled') AND julianday(announcement.published_at) >= julianday(maintenance.starts_at,'-24 hours'))`).bind(new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000).toISOString(), now).all<StoredMaintenance>();
+      const result = await binding.prepare(`SELECT maintenance.id, maintenance.reference, maintenance.title, maintenance.affected_audience AS affectedAudience, maintenance.customer_impact AS customerImpact, maintenance.state, maintenance.starts_at AS startsAt, maintenance.ends_at AS endsAt, maintenance.completed_at AS completedAt, maintenance.created_by_operator_id AS createdByOperatorId, maintenance.created_at AS createdAt, maintenance.updated_at AS updatedAt, maintenance.public_hidden AS publicHidden FROM maintenance WHERE (${beforeAdoption} OR ${operatorSchedule('maintenance.id')}) AND maintenance.state = 'Scheduled' AND maintenance.starts_at <= ? AND maintenance.starts_at > ? AND ${reminderOwedSql("maintenance")}`).bind(new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000).toISOString(), now).all<StoredMaintenance>();
       return result.results;
     },
     async writeReminder(input, startsAt, notificationStatements) {

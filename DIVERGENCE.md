@@ -40,6 +40,11 @@ reminder people had named the old start. Under MAINT-005 a reminder counts only
 until the window changes. Migration 0110 lifts the one-reminder limit from the
 index; the reminder's own insert now admits one for the window as it stands.
 
+Planned work imported from the old page got no reminder, although the moving
+guide promised it. The old page's announcement now counts as one under
+MAINT-005. Work imported within a day of its start is not reminded about, so
+the import itself still tells nobody.
+
 A person could publish an update to no one and Lamp still called every webhook
 that follows component changes, while the note beside Publish said "notifies no
 one". Under NOTIFY-007 the channels chosen for an update now also decide who

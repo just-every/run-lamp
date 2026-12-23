@@ -6,7 +6,7 @@ import { company } from '../../fixtures/statuspage/holmgard/make.mjs';
 /** The first update and the first change after a move go to the people Statuspage would have told, once each. */
 export async function openWorkFlow(t) {
   const made = company(new Date().toISOString());
-  const runtime = await openStatusJourney();
+  const runtime = await openStatusJourney({ workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
   t.after(() => runtime.close());
   const move = moveInDoor((path, body, headers) => runtime.api(path, {
     method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
@@ -47,7 +47,13 @@ export async function openWorkFlow(t) {
   await runtime.publish(id, { channels: ['email'] });
   assert.deepEqual(await sent(), [['back@kund.example.com', 1], ['both@kund.example.com', 1]], 'the first live update reaches the carried audience');
   const window = await runtime.db.prepare('SELECT id,starts_at,ends_at FROM maintenance WHERE statuspage_id=?').bind(made.next).first();
+  const dayBefore = Date.parse(window.starts_at) - 24 * 3_600_000;
+  for (const [now, count] of [[dayBefore - 60_000, 1], [dayBefore, 2], [dayBefore + 60_000, 2]]) {
+    await runtime.json('/test/clock', 'PUT', { now }, 204);
+    await runtime.tick(now);
+    assert.deepEqual(await sent(), [['back@kund.example.com', count], ['both@kund.example.com', count]], 'planned work brought in from the old page is reminded about once, a day before its start');
+  }
   const later = value => new Date(Date.parse(value) + 3_600_000).toISOString();
   await runtime.json(`/api/app/maintenance/${window.id}/window`, 'PUT', { startsAt: later(window.starts_at), endsAt: later(window.ends_at) });
-  assert.deepEqual(await sent(), [['back@kund.example.com', 2], ['both@kund.example.com', 2]], 'the changed window reaches the people Statuspage told about it');
+  assert.deepEqual(await sent(), [['back@kund.example.com', 3], ['both@kund.example.com', 3]], 'the changed window reaches the people Statuspage told about it');
 }

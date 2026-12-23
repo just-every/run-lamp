@@ -753,6 +753,7 @@ Core · published · **partial**
 **Acceptance.**
 1. Unless the owner replaces the reminder policy, subscribers are notified at scheduling, twenty-four hours before start, at In progress and at Completed.
 2. Work that moves after its reminder is reminded about again twenty-four hours before its new start, once.
+3. Imported planned work gets the reminder too, unless it was imported, or its old page last wrote about it, within those twenty-four hours.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs`
 **Gap.** Old cited evidence asserts A scheduled maintenance notice record exists; A twenty-four-hour reminder notice record exists. Unasserted: The scheduling notice reaches subscribers; The twenty-four-hour reminder reaches subscribers; start subscriber notification; completion subscriber notification.

@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1f3fda64268cf6de91e9580e89296c6243e9be0e9c35079b164990e75fbdc87a",
+      "sha256": "1cfcd28d345a291c059362b25a4f768d827d3503dab56cc8cead2bed8170f0de",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "24ffff7bca103c2eeaeb69a3f278f89b637a87976e6e76608806892e46f65fa6",
+      "sha256": "ec56b55d37b9599737806fa1c9b3282f72e2904a7268d31707dddb10406240dd",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "01ec8261e1efdee45ecfdc985cac33073698785f4a64251e25fb924ab54667b1",
+      "sha256": "b9c8e845ad5f8a85e68c6fe5afc2e5cb092e73b45012a4f33dc61008a3d14dea",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -664,11 +664,11 @@
       "executable": false
     },
     "docs/maintenance.md": {
-      "sha256": "945b52eec35514db26527de35a2fe3dd2f4ac1931f4953fd2a940eba737d2630",
+      "sha256": "85c29530776f4151db2fd21f52852e57543d4b86276d9c607418f4230dadbdd2",
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "de25c39c4e8baa6f52304397e9d0f1dab3173731b775df69a789af5a18920f74",
+      "sha256": "6deff1e7eafe1bafe8ab534f62f3761eca65949d1050d65b0b56191a42772c78",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -6128,7 +6128,7 @@
       "executable": false
     },
     "src/core/app/scheduled-work.repository.ts": {
-      "sha256": "4d6ec74f75deaa6241739a282092cdaf1924279838f370bb31df8c8792b601eb",
+      "sha256": "4f164fbb5078d3f53c7bb0f07e6cf41b286318d73db8221b51d094fb36bf9a21",
       "executable": false
     },
     "src/core/app/scheduled-worker.ts": {
@@ -7180,7 +7180,7 @@
       "executable": false
     },
     "src/core/features/maintenance/notice-policy.repository.ts": {
-      "sha256": "cb0eda08e998afefd6170fc6e580237820fcfb86485aa0524dfdf1df975d6aa7",
+      "sha256": "cab612417f132a9b101a07099b6966dfde105e6101d16a2236f6bb544520ec11",
       "executable": false
     },
     "src/core/features/maintenance/policies.ts": {
@@ -7188,7 +7188,7 @@
       "executable": false
     },
     "src/core/features/maintenance/repository.ts": {
-      "sha256": "0c6385852f4bd85d248a0d30dd03f04651efbb185e36878c711f71ad8e25c07a",
+      "sha256": "699e9504233b113f8b7fc51f627caaaed4cba99d0d5a28faf97bed7802687742",
       "executable": false
     },
     "src/core/features/maintenance/routes.ts": {
@@ -7368,7 +7368,7 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/maintenance.repository.ts": {
-      "sha256": "dbdf0c381e6149bc96ff1c3f72cffade4f7f8ddadfdf5788a49bd526ee7e0ea3",
+      "sha256": "581b3f15047839b540b0b5d7d0b582974e37fedc90103b90b2cd833114d201a7",
       "executable": false
     },
     "src/core/features/overview/follow-ups/notification.repository.ts": {
@@ -10964,7 +10964,7 @@
       "executable": false
     },
     "tests/e2e/helpers/statuspage-open-work.mjs": {
-      "sha256": "25f78331aeb80bd5183cc4d4918f898395b2456e1d5ce92d5760208542dd6b77",
+      "sha256": "dffd9679ada4d2278810ac67a622114b4ba9b0e5390fd5edaad1ea59a348a72e",
       "executable": false
     },
     "tests/e2e/helpers/statuspage-webhook-flow.mjs": {

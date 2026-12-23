@@ -289,7 +289,8 @@ other's messages, so keep to this order:
    windows on the page.
 5. Post the next incident update in Lamp. It reaches the carried subscribers, with
    the choices they had. Reminder, start, completion, change and cancellation notices
-   of planned windows come from Lamp from here on.
+   of planned windows come from Lamp from here on. A window you bring in less than 24
+   hours before its start gets no reminder, because the import itself tells nobody.
 6. Statuspage can be switched off when the hostname answers from Lamp, the first
    Lamp update shows as delivered, and nothing still calls its API, email automation
    or `stspg.io` links. Tell Slack subscribers separately. Statuspage does not

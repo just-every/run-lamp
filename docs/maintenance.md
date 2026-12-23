@@ -29,7 +29,8 @@ schedule maintenance, 24 hours before it starts, when it starts and when it
 completes. When you change or reinstate a window, the subscribers already
 notified about it and everyone who follows its components by then hear it once.
 Cancellations, and extensions by a connected agent, notify the subscribers
-already notified about that window. Imported maintenance history does not replay these notices.
+already notified about that window. Imported maintenance history does not replay these notices; planned work you bring in
+from another status page gets its reminder, start and completion from Lamp.
 A text message says first what happened, for example "Maintenance rescheduled",
 because a long wording is cut to fit the text.
 

@@ -1,4 +1,4 @@
-import { remindedSql } from "../../maintenance/notice-policy.repository";
+import { reminderOwedSql } from "../../maintenance/notice-policy.repository";
 
 export const maintenanceFollowUpsSql = `
 SELECT 'maintenance-start:' || m.id AS id,'maintenance-start' AS kind,
@@ -33,9 +33,7 @@ SELECT 'maintenance-reminder:' || m.id,'maintenance-reminder',m.reference || ': 
 FROM maintenance m LEFT JOIN oa_operators o ON o.id=m.created_by_operator_id AND o.status='active'
 CROSS JOIN follow_up_clock c WHERE m.state='Scheduled' AND julianday(m.starts_at)>julianday(c.now)
   AND m.public_hidden=0 AND c.include_reminders=1
-  AND NOT ${remindedSql("m.id")}
-  AND EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.maintenance_id=m.id AND n.kind IN ('scheduled','rescheduled'))
-  AND NOT EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.maintenance_id=m.id AND n.kind IN ('scheduled','rescheduled') AND julianday(n.published_at)>=julianday(m.starts_at,'-24 hours'))
+  AND ${reminderOwedSql("m")}
 UNION ALL
 SELECT 'maintenance-overrun:' || m.id,'maintenance-overrun',m.reference || ': maintenance overrun — ' || m.title,
   o.id,o.display_name,strftime('%Y-%m-%dT%H:%M:%fZ',m.ends_at,'+15 minutes'),

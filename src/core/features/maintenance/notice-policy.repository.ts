@@ -10,6 +10,15 @@ export const announcedAtSourceSql = (id: string) => `(NOT EXISTS (SELECT 1 FROM 
  * In the same instant the change is the later one: a change this close to its start replaces the reminder. */
 export const remindedSql = (id: string) => `EXISTS (SELECT 1 FROM maintenance_notices reminded WHERE reminded.maintenance_id = ${id} AND reminded.kind = 'reminder'
   AND NOT EXISTS (SELECT 1 FROM maintenance_notices moved WHERE moved.maintenance_id = reminded.maintenance_id AND moved.kind = 'rescheduled' AND moved.created_at >= reminded.created_at))`;
+const lastDay = (window: string) => `julianday(${window}.starts_at, '-24 hours')`;
+/** The day-before reminder is still to go: people heard of the window earlier than that, from Lamp or from
+ * the page it was imported from, and nothing newer has told them. An import inside that last day stays silent. */
+export const reminderOwedSql = (window: string) => `(NOT ${remindedSql(`${window}.id`)} AND CASE WHEN ${announcedAtSourceSql(`${window}.id`)}
+  THEN NOT EXISTS (SELECT 1 FROM maintenance_components carried_in WHERE carried_in.maintenance_id = ${window}.id AND julianday(carried_in.created_at) >= ${lastDay(window)})
+    AND NOT EXISTS (SELECT 1 FROM import_maintenance_updates said WHERE said.maintenance_id = ${window}.id AND julianday(said.published_at) >= ${lastDay(window)})
+  ELSE EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = ${window}.id AND announcement.kind IN ('scheduled','rescheduled'))
+    AND NOT EXISTS (SELECT 1 FROM maintenance_notices announcement WHERE announcement.maintenance_id = ${window}.id AND announcement.kind IN ('scheduled','rescheduled')
+      AND julianday(announcement.published_at) >= ${lastDay(window)}) END)`;
 const choosesWindowSql = `EXISTS (SELECT 1 FROM maintenance_components mc JOIN components c ON c.id = mc.component_id
   WHERE mc.maintenance_id = planned.id AND c.internal = 0 AND (s.selection_mode = 'all'
     OR EXISTS (SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id = s.id AND sc.component_id = c.id)))`;
