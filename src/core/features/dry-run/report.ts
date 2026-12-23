@@ -50,7 +50,12 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   // A channel nobody has connected yet would decide every event alike, so the headline says it once.
   // It still decides an event that Lamp would have told nobody about.
   const heard = item.rows.some(row => row.lamp?.reached.length);
-  const lost = item.rows.map(row => ({ ...row, missed: heard ? row.missed.filter(({ channel }) => !disconnected.includes(channel)) : row.missed })).filter(row => row.lamp && row.missed.length);
+  const missing = item.rows.map(row => ({ ...row, missed: heard ? row.missed.filter(({ channel }) => !disconnected.includes(channel)) : row.missed })).filter(row => row.lamp && row.missed.length);
+  const history = item.rows.every(({ old }) => !old || old.status === "Report" || item.datedBack.includes(old.at));
+  const rule = `Lamp sends no notice of an update that is dated back${history ? ", nor of any update of an incident whose first one was" : ""}.`;
+  // Lamp keeps these quiet, and the history does not say that the old page did not.
+  const doubtful = missing.filter(({ old }) => item.datedBack.includes(old!.at) && item.assumed.includes(old!.at)), lost = missing.filter(row => !doubtful.includes(row));
+  if (doubtful.length && item.visible) unsure.push(`${rule} The history does not say whether the old page told anyone of: ${doubtful.map(({ lamp }) => lamp!.status).join(", ")}.`);
   if (lost.length && item.visible) {
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
@@ -58,8 +63,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     const post = lost.find(row => row.lamp!.status === "Report")?.missed.filter(({ channel }) => channel === "slack" || channel === "teams") ?? [];
     if (post.length) worse.push(`Lamp sends a report by email, webhook and SMS, not to ${named(post.map(({ channel }) => channelNames[channel]))}.`);
     const silenced = lost.filter(({ old }) => item.datedBack.includes(old!.at)).map(({ lamp }) => lamp!.status);
-    const history = item.rows.every(({ old }) => !old || old.status === "Report" || item.datedBack.includes(old.at));
-    if (silenced.length) worse.push(`Lamp sends no notice of an update that is dated back${history ? ", nor of any update of an incident whose first one was" : ""}. Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
+    if (silenced.length) worse.push(`${rule} Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
   }
   const widerWhere = (fits: (old: NonNullable<DryRunRow["old"]>) => boolean) => item.rows.filter(row => row.old && fits(row.old) && row.extra.length)
     .toSorted((left, right) => total(right.extra) - total(left.extra));
