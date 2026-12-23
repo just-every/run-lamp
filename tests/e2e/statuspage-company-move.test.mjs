@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { checkCaptureFormats, packFirstUptimePeriods } from './helpers/statuspage-company-invalid.mjs';
 import { openMoveInAgent, savedAgentMove, sorryAgentMove } from './helpers/move-in-agent.mjs';
+import { keptThenDeletedFlow } from './helpers/kept-then-deleted-flow.mjs';
 import { openStatusJourney } from './helpers/status-journey.mjs';
 import { importedRecordInventory, moveInDoor, notificationInventory } from '../helpers/import-notifications.mjs';
 import { openWorkFlow } from './helpers/statuspage-open-work.mjs';
@@ -108,6 +109,8 @@ test('MOVE-001 MOVE-013 — the rer agent moves saved Instatus and Better Stack 
     for (const move of [{ source: 'instatus', pageId: 'synthpage01', people: 1 }, { source: 'betterstack', people: 3 }]) await savedAgentMove({ runtime, client, post }, move);
   } finally { await runtime.close(); }
 });
+
+test('MOVE-003 MOVE-004 — a record an undo kept and the owner then deleted here comes in with the next copy', keptThenDeletedFlow);
 
 test('MOVE-003 — catch-up and undo honor cleared group descriptions and component settings', async () => {
   const runtime = await openStatusJourney();

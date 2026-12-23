@@ -52,6 +52,8 @@ export interface Snapshot {
   sorryHolds?: Map<string, { destination: string; mode: string; choices: string }>;
   /** Each template name, with its template when an active import created it. */
   templateNames?: Map<string, string | null>;
+  /** How often each source record was kept by an undo and then deleted here, by `kind:sourceId`. */
+  deletedAfterUndo?: Map<string, number>;
 }
 export interface Mapped { historyHash?: string; kind: EntityKind; sourceId: string; retainedSourceId?: string; value?: NativeValue; accounting: Accounting[]; subscriberCapacity?: { overLimit: boolean; summaries: string[] } }
 
@@ -98,12 +100,18 @@ export interface Claim { componentId: string; causeType: "standing-claim" | "inc
  * here queues a notification. */
 export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: string, asOf: string, namespace = "statuspage"): Mapped[] {
   const identify = (key: string, at: string) => stableId(key, at, namespace);
+  // A record deleted here after an undo keeps its identity in the deletion's trace. The same record of a later copy
+  // is a new one here, with an identity every further copy derives alike.
+  const identifyRecord = (kind: "group" | "component" | "incident", sourceId: string) => {
+    const times = snapshot.deletedAfterUndo?.get(`${kind}:${sourceId}`);
+    return times ? (key: string, at: string) => stableId(key, at, `${namespace}:after-deletion-${times}`) : identify;
+  };
   const results: Mapped[] = [];
   if (data.page) results.push(mapPageSettings(data.page, snapshot.page));
   const statuspage = namespace === "statuspage" && !data.publicFeed;
   const orderedGroups = [...data.groups].sort(bySourcePosition);
   const orderedComponents = [...data.components].sort(bySourcePosition);
-  const groupIds = new Map(orderedGroups.map(group => [group.id, identify(`group:${group.id}`, group.created_at)]));
+  const groupIds = new Map(orderedGroups.map(group => [group.id, identifyRecord("group", group.id)(`group:${group.id}`, group.created_at)]));
   const nativeGroupId = (id: string | null | undefined) => id ? groupIds.get(id) ?? null : null;
   const pageEntries = orderedGroups.map(({ id, position }) => ({ kind: "group", id, position }));
   if (data.sharedComponentPositions) {
@@ -129,7 +137,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   for (const component of orderedComponents) {
     // A public feed may not say when a component began: its identity stays stable, and Lamp's record of it begins with this import.
     const begins = data.publicFeed === true && !component.created_at;
-    components.set(component.id, { id: identify(`component:${component.id}`, begins ? "1970-01-01T00:00:00.000Z" : component.created_at), name: clip(component.name, 120), created: iso(begins ? asOf : component.created_at) });
+    components.set(component.id, { id: identifyRecord("component", component.id)(`component:${component.id}`, begins ? "1970-01-01T00:00:00.000Z" : component.created_at), name: clip(component.name, 120), created: iso(begins ? asOf : component.created_at) });
     const notes: string[] = [];
     if (component.group_id && !groupIds.has(component.group_id)) notes.push("its group was not in the saved responses, so it is ungrouped");
     if (clip(component.name, 120) !== component.name) notes.push("its name was shortened to 120 characters");
@@ -153,8 +161,9 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
   const nextIncident = references("INC"), nextMaintenance = references("SCH");
 
   for (const incident of [...data.incidents].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id))) {
-    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, identify, namespace, data.publicFeed === true);
-    attachPostmortem(mapped, incident, operatorId, asOf, identify);
+    const own = identifyRecord("incident", incident.id);
+    const mapped = mapIncident(incident, components, claims, operatorId, asOf, nextIncident, own, namespace, data.publicFeed === true);
+    attachPostmortem(mapped, incident, operatorId, asOf, own);
     results.push(mapped);
   }
   for (const window of [...data.maintenance].sort((a, b) => (a.scheduled_for ?? a.created_at).localeCompare(b.scheduled_for ?? b.created_at) || a.id.localeCompare(b.id))) {
@@ -205,7 +214,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
         ...(statuspage && component.showcase !== undefined ? { statuspage_showcase: Number(component.showcase) } : {}),
         ...(ranges.length ? { statuspage_uptime_json: JSON.stringify(ranges) } : {}),
         ...(statuspage && component.start_date ? { uptime_start_date: component.start_date } : {}), created_at: statuspage ? native.created : created, updated_at: statuspage ? iso(component.updated_at ?? component.created_at) : asOf }],
-      ...(standing ? { component_standing_claims: [{ id: identify(`standing:${component.id}`, statuspage ? native.created : asOf), component_id: native.id, state: componentStates[component.status], operator_id: operatorId, created_at: asOf, updated_at: asOf }] } : {}),
+      ...(standing ? { component_standing_claims: [{ id: identifyRecord("component", component.id)(`standing:${component.id}`, statuspage ? native.created : asOf), component_id: native.id, state: componentStates[component.status], operator_id: operatorId, created_at: asOf, updated_at: asOf }] } : {}),
       component_claim_events: history.events,
       component_state_history: history.history,
     } } });

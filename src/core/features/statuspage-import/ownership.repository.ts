@@ -9,6 +9,26 @@ import { sourceIdentity } from "../../../../modules/import-kit/src/provenance/id
  * with the state of the import that wrote it. */
 export interface OwnedRecord { kind: string; sourceId: string; state: string }
 
+/** The record of provenance row `p` was deleted in Lamp: no longer there, or an incident of which
+ * only the deletion's own trace remains. A deleted subscriber leaves import custody instead. */
+const deletedHere = `CASE p.target_kind
+    WHEN 'group' THEN NOT EXISTS(SELECT 1 FROM component_groups g WHERE g.id=p.target_id)
+    WHEN 'component' THEN NOT EXISTS(SELECT 1 FROM components c WHERE c.id=p.target_id)
+    WHEN 'incident' THEN NOT EXISTS(SELECT 1 FROM incidents i WHERE i.id=p.target_id AND i.deleted_at IS NULL)
+    ELSE 0 END`;
+/** Sorry's preference and archive paths name records by their first identity, so its copies keep it. */
+const comesAnew = `coalesce(d.namespace,j.namespace)<>'sorry' AND j.state IN ('undone','rolled_back') AND ${deletedHere}`;
+
+/** How often a source record was kept by an undo and then deleted in Lamp, by `kind:sourceId`.
+ * A later copy brings such a record as a new one, beside what the deletion left. */
+export async function deletedAfterUndo(db: D1Database, destination: string, namespace: string): Promise<Map<string, number>> {
+  const { results } = await db.prepare(`SELECT json_extract(p.record_json,'$.sourceKind')||':'||json_extract(p.record_json,'$.sourceId') AS record, count(DISTINCT p.target_id) AS times
+    FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id LEFT JOIN ik_door_plans d ON d.job_id=p.job_id
+    WHERE p.destination=? AND coalesce(d.namespace,j.namespace)=? AND p.reversed=0 AND ${comesAnew} GROUP BY record ORDER BY record`)
+    .bind(destination, namespace).all<{ record: string; times: number }>();
+  return new Map(results.map(row => [row.record, row.times]));
+}
+
 /** The records an owner upload names that an earlier door import of the same
  * source holds outside the namespace's catch-up baseline.
  *
@@ -19,7 +39,8 @@ export interface OwnedRecord { kind: string; sourceId: string; state: string }
  * a record it holds a second time. Only provenance outside that lineage has no
  * baseline to compare with: records an undo (or rollback) kept because they were
  * changed in Lamp, and an applied import whose snapshot an erasure withdrew. Those
- * records must not be imported again as new ones. */
+ * records must not be imported again as new ones. A record the undo kept and the
+ * owner has deleted since is not held any more. */
 export async function ownedWithoutBaseline(db: D1Database, destination: string, namespace: string, identities: Array<[string, string]>): Promise<OwnedRecord[]> {
   if (!identities.length) return [];
   // Compare the sets once instead of rescanning the upload for every retained
@@ -31,7 +52,7 @@ export async function ownedWithoutBaseline(db: D1Database, destination: string, 
     SELECT DISTINCT json_extract(p.record_json,'$.sourceKind') AS kind, json_extract(p.record_json,'$.sourceId') AS sourceId, j.state
     FROM ik_provenance p JOIN ik_door_plans d ON d.job_id=p.job_id JOIN ik_jobs j ON j.id=p.job_id
     WHERE p.destination=? AND d.namespace=? AND p.reversed=0
-      AND (j.state IN ('undone','rolled_back') OR d.id NOT IN (SELECT id FROM baseline))
+      AND (j.state IN ('undone','rolled_back') OR d.id NOT IN (SELECT id FROM baseline)) AND NOT (${comesAnew})
       AND (json_extract(p.record_json,'$.sourceKind'),json_extract(p.record_json,'$.sourceId')) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?))`)
     .bind(namespace, namespace, destination, namespace, JSON.stringify(identities)).all<OwnedRecord>();
   return results;

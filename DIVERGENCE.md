@@ -1,5 +1,24 @@
 # DIVERGENCE.md
 
+## A deleted record no longer blocks the next copy — 2026-12-23 09:11:30 UTC
+
+An undo keeps what was edited in Lamp, and a later copy that names a kept record is
+refused, because it would bring it in twice. Lamp went on remembering such a record after
+the owner had deleted it here. Every later copy was then refused over records nobody
+could find, and the advice to leave them out meant editing saved responses by hand.
+
+Under MOVE-003 only a kept record that still exists stops a copy. A deleted component,
+group or incident comes in again as a new record with an identity of its own. Reusing the
+old one would have written over the deleted incident, its reason and what was sent about
+it, and would have broken the undone import's sealed journal. The new identity follows
+from how often the record was deleted after an undo, so each later catch-up finds the
+same record.
+
+Subscribers are left out on purpose. Deleting one already takes them out of the import,
+and somebody who was removed must not come back by this road. Sorry copies keep the
+earlier rule, because its preference and archive steps name records by their first
+identity.
+
 ## The new page can be read before its name moves — 2026-12-23 09:02:30 UTC
 
 A company that moves in keeps its status name on the former service until the last day.

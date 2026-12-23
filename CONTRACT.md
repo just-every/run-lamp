@@ -1181,6 +1181,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 **Acceptance.**
 1. Repeating the same source reports already imported, preserves record counts and public aliases, and creates no notification work.
 2. A record already imported is not imported again from another source.
+3. A component, group or incident an undo kept stops a later copy of its source, by name, while it exists. Once the operator deletes it in Lamp, a later Statuspage, Instatus or Better Stack copy brings it in once as a new record, and the deleted one stays deleted.
 
 #### MOVE-004 — Undo
 

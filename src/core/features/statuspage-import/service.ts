@@ -21,7 +21,7 @@ import { stored } from "../../../../modules/import-kit/src/d1/jobs.ts";
 import { nowIso } from "../../shared/ids";
 import { draftMoveIn, reportFromPlan, type MoveInReport } from "./planning";
 import type { Accounting, Snapshot } from "./rows";
-import { assertSorryLineage, assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, sourceSubscribers, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
+import { assertSorryLineage, assertStatuspageSourcePage, deletedAfterUndo, ownedStatuspageSubscribers, ownedWithoutBaseline, sourceSubscribers, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
 import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
 import type { SavedFile, SourceSubscriber } from "./source";
 import { withInstatusAddresses } from "./instatus/api";
@@ -43,12 +43,13 @@ function pageState(snapshot: Snapshot, operatorId: string) {
   const { allocated, destinations, sorryHolds, ownedPageSubscribers, ownedPageSubscribersByDestination: _ownedByDestination,
     // Who is active already shows in the destinations and their counted states.
     sourceSubscribers: _sourceSubscribers, formerRecords: _formerRecords,
-    countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
+    countedDestinations, references, orders, pageOrders, templateNames, deletedAfterUndo, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
     ...(sorryHolds ? { sorryHolds: map(sorryHolds) } : {}),
     ...(ownedPageSubscribers?.size ? { ownedPageSubscribers: map(ownedPageSubscribers).map(([id,{sourceId: _id,...row}]) => [id, row]) } : {}),
     ...(countedDestinations?.size ? { countedDestinations: [...countedDestinations].sort() } : {}),
     ...(pageOrders.size ? { pageOrders: map(pageOrders) } : {}),
+    ...(deletedAfterUndo?.size ? { deletedAfterUndo: map(deletedAfterUndo) } : {}),
     destinations: map(destinations), references: map(references), orders: map(orders), templateNames: map(templateNames ?? new Map()) }));
 }
 
@@ -177,6 +178,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       pageOrders: new Map(orders.results.flatMap((row) => row.page_order === null ? [] : [[String(row.id), Number(row.page_order)] as const])),
       templateNames: new Map(templates.results.map((row) => [String(row.name), row.imported === null ? null : String(row.imported)])),
       countedDestinations, sorryHolds,
+      deletedAfterUndo: await deletedAfterUndo(db, DESTINATION, context.namespace),
       destinations: nativeDestinations,
     };
   }
@@ -199,7 +201,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         .map((entry): [string, string] => [entry.source.kind, entry.source.sourceId]));
       // An undo keeps records changed in Lamp, and that import stays undone:
       // the owner leaves those records out, and Lamp keeps its own versions.
-      if (owned.length && owned.every(row => ['undone', 'rolled_back'].includes(row.state))) throw new Error(`Some of these records stayed in Lamp when their import was undone, because they were changed here: ${recordNames(plan, owned)}. Leave them out of the saved responses to import the rest.`);
+      if (owned.length && owned.every(row => ['undone', 'rolled_back'].includes(row.state))) throw new Error(`Some of these records stayed in Lamp when their import was undone, because they were changed here: ${recordNames(plan, owned)}. Leave them out of the saved responses to import the rest.${plan.namespace === 'sorry' ? '' : ' A component, group or incident you delete in Lamp comes in again with the next dry run.'}`);
       // An applied import without its snapshot: an erasure withdrew the copy it would be compared with.
       if (owned.length) throw new Error("Lamp can no longer catch up with this source. It compares a new export with its copy of the last one, and it deletes that copy when a subscriber is deleted or an unconfirmed sign-up expires (72 hours after it was imported). Nothing was imported. Enter the news in Lamp by hand, or import the whole export into an empty Lamp.");
     }
