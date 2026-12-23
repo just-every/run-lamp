@@ -1222,6 +1222,21 @@ Links to Lamp's own incident pages, `/feed.atom`, and the manage and unsubscribe
 links in Lamp's messages stop working on the hostname. Someone who asks to leave
 has to be removed at Instatus by hand.
 
+### Come back to Lamp a second time
+
+Follow the switch-over order again, with these differences:
+
+- Before the dry run, delete at Instatus the incidents you copied there from Lamp,
+  or they stand twice.
+- A **Native edit conflict** in the dry run is no loss: that record was changed in
+  Lamp since the last import, so Lamp keeps its own version. Expect it for components
+  that had incidents in Lamp and for windows whose switches you turned off. Such a
+  window stays **Scheduled** even when the work is long done.
+- The import deactivates people it once brought in who have since left at Instatus.
+  Someone who signed up in Lamp directly and left at Instatus stays subscribed:
+  remove them in **Subscribers**.
+- Turn **Pre-launch** off before you point the hostname at Lamp.
+
 ## Business import door
 
 The door opens when the owner links Lamp to the Business with the signed link. There
