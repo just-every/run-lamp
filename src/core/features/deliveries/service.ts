@@ -80,6 +80,7 @@ function displayNotificationTime(value: string, timezone: string | null) {
 export function renderMaintenanceNoticeEmail(input: {
   title: string;
   kind: NonNullable<DispatchableDelivery["maintenanceNoticeKind"]>;
+  state: NonNullable<DispatchableDelivery["maintenanceState"]>;
   startsAt: string | null;
   endsAt: string | null;
   timezone: string | null;
@@ -90,7 +91,7 @@ export function renderMaintenanceNoticeEmail(input: {
   const kind = input.kind[0]!.toUpperCase() + input.kind.slice(1);
   const plainText = [
     input.title,
-    `Status: ${{ scheduled: "Scheduled", rescheduled: "Scheduled", reminder: "Scheduled", started: "In progress", completed: "Completed", cancelled: "Cancelled" }[input.kind]}`,
+    `Status: ${input.state}`,
     `Notice: ${kind}`,
     `Start: ${starts}`,
     `End: ${ends}`,
@@ -104,6 +105,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
   return { email: renderMaintenanceNoticeEmail({
     title: delivery.maintenanceTitle,
     kind: delivery.maintenanceNoticeKind,
+    state: delivery.maintenanceState,
     startsAt: delivery.maintenanceStartsAt,
     endsAt: delivery.maintenanceEndsAt,
     timezone: delivery.timezone,

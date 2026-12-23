@@ -155,7 +155,7 @@ export function createMaintenanceService(
       const { startsAt, endsAt } = input;
       const fields = maintenanceNoticeDetails(renderMaintenanceWording({ title, ...wording }), null, title);
       const email = pagePaths.includes("public")
-        ? brandEmail(renderMaintenanceNoticeEmail({ title, kind: "scheduled", startsAt, endsAt, timezone: presentation.timezone, fields }), presentation)
+        ? brandEmail(renderMaintenanceNoticeEmail({ title, kind: "scheduled", state: "Scheduled", startsAt, endsAt, timezone: presentation.timezone, fields }), presentation)
         : null;
       return { title, window: { startsAt, endsAt, ...formatMaintenanceWindow(startsAt, endsAt, presentation.timezone) }, fields, email: email && { subject: email.subject, html: email.html } };
     },

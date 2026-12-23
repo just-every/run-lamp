@@ -42,11 +42,11 @@ export async function chatPreferencesFlow({runtime,publicOrigin,received,publish
   let started;
   const messages=await nextNotice(async()=>{const result=await runtime.post(`/api/app/maintenance/${window.id}/start`);assert.equal(result.status,200,result.text);started=result.body.maintenance;},'the maintenance start');
   const notice=started.notices.find(row=>row.kind==='started');assert.ok(notice);
-  assert.match(messages.slack.text,/Maintenance: started/);
+  assert.match(messages.slack.text,/Status: In progress\s+Maintenance: started/);
   assert.match(messages.slack.text,/See <https:\/\/help\.example\.com\/kb\/123>\./);
   assert.ok(messages.slack.text.includes('UTC+10:00')&&messages.slack.text.includes(notice.publishedAt),'Slack retains the exact notice instant beside its configured-zone display');
   const teamsText=messages.teams.attachments[0].content.body.map(block=>block.text).join('\n');
-  assert.match(teamsText,/Maintenance: started/);
+  assert.match(teamsText,/Status: In progress\s+Maintenance: started/);
   assert.match(teamsText,/See \[https:\/\/help\\\.example\\\.com\/kb\/123\]\(https:\/\/help\.example\.com\/kb\/123\)\\\./);
   const teamsVisible=teamsText.replace(/\\(.)/g,'$1');
   assert.ok(teamsVisible.includes('UTC+10:00')&&teamsVisible.includes(notice.publishedAt),'Teams retains the exact notice instant beside its configured-zone display');

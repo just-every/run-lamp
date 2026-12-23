@@ -363,7 +363,11 @@ export async function maintenanceCancellationFlow() {
     await eventually(() => [heardChanges(reader), heardChanges(lateReader)], counts => counts[0] === 3 && counts[1] === 2, 'the move reaches both readers');
     await j.json('/test/clock', 'PUT', { now: now + 2 * hour }, 204); await j.tick(now + 2 * hour);
     assert.equal((await read()).state, 'In progress', 'reinstatement preserves automatic start');
-    await j.json('/test/clock', 'PUT', { now: now + 3 * hour }, 204); await j.tick(now + 3 * hour);
+    await j.json(`/api/app/maintenance/${item.id}/window`, 'PUT', { startsAt: changedStart, endsAt: iso(now + 4 * hour) });
+    await j.tick(now + 2 * hour);
+    const extended = await eventually(() => customerMail().at(-1), mail => mail.subject.includes(': Rescheduled: ') && mail.text.includes('End: Feb 11, 2031, 02:00'), 'the extension reaches the subscriber');
+    assert.ok(extended.text.split('\n\n').includes('Status: In progress'), 'moving the end of running work does not call it scheduled');
+    await j.json('/test/clock', 'PUT', { now: now + 4 * hour }, 204); await j.tick(now + 4 * hour);
     assert.equal((await read()).state, 'Completed', 'reinstatement preserves automatic completion');
     assert.deepEqual([heardChanges(reader), heardChanges(lateReader)], [3, 2], 'nobody hears a change twice');
     if (proof) await writeFile(`${proof}/after-receipt.json`, JSON.stringify({ widths: [1440, 390], assertionsWidth: 1440, confirmationDismissedWithoutChange: true, cancelledWithReason: true, restoredSameWindow: true, noticeKindsAfterUndo: restored.notices.map(n => n.kind), nearStartReminderCount: restored.notices.filter(n => n.kind === 'reminder').length, subscriberMessagesAfterUndo: 3, automaticTransitionsAfterUndo: ['In progress', 'Completed'], networkEdges: 'Synthetic mail provider only; no hosted inbox claim' }, null, 2) + '\n');

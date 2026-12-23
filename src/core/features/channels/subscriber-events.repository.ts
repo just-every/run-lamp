@@ -23,7 +23,7 @@ export function createChatEventRepository(db: D1Database) {
     async pending(limit:number) {
       return (await db.prepare(`SELECT x.id,x.subscriber_id AS subscriberId,x.kind,d.kind AS channelKind,
         c.component_name AS componentName,c.previous_state AS previousState,c.new_state AS newState,c.changed_at AS changedAt,c.claimant_kind AS claimantKind,
-        m.reference,m.title,n.kind AS noticeKind,n.body AS noticeBody,n.published_at AS publishedAt,p.timezone
+        m.reference,m.title,m.state,n.kind AS noticeKind,n.body AS noticeBody,n.published_at AS publishedAt,p.timezone
         FROM channel_subscriber_events x INDEXED BY channel_subscriber_events_unqueued CROSS JOIN subscriber_directory s ON s.id=x.subscriber_id AND s.state='active'
         JOIN delivery_channel_destinations d ON d.id=s.id AND d.removed_at IS NULL
         JOIN page_settings p ON p.id='default'
@@ -34,7 +34,7 @@ export function createChatEventRepository(db: D1Database) {
         ORDER BY x.queued_at,x.id LIMIT ?`).bind(limit).all<{
           id:string;subscriberId:string;kind:"maintenance"|"component";channelKind:"slack"|"teams";
           componentName:string|null;previousState:string|null;newState:string|null;changedAt:string|null;claimantKind:string|null;
-          reference:string|null;title:string|null;noticeKind:string|null;noticeBody:string|null;publishedAt:string|null;timezone:string;
+          reference:string|null;title:string|null;state:string|null;noticeKind:string|null;noticeBody:string|null;publishedAt:string|null;timezone:string;
         }>()).results;
     },
     async active(id:string) {
