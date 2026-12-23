@@ -420,7 +420,7 @@ function mapMaintenance(window: SourceIncident, components: Map<string, { id: st
     ...(automation ? { maintenance_automation: automation } : {}),
     ...(history.length ? { import_maintenance_updates: history } : {}),
     maintenance_components: attached.map((code) => ({ id: identify(`maintenance-component:${window.id}:${code}`, startsAt), maintenance_id: id, component_id: components.get(code)!.id, component_name: components.get(code)!.name, state: "Under maintenance", created_at: asOf, updated_at: asOf })),
-  } }, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: notes.length ? "changed" : "imported", reason: [`${state} window with ${window.incident_updates.length} source updates. No notice is sent.`, ...notes].join(" ") }] };
+  } }, accounting: [{ kind: "maintenance", sourceId: window.id, name, outcome: notes.length ? "changed" : "imported", reason: [`${state} window with ${window.incident_updates.length} source updates. The import sends no notice.${["Scheduled", "In progress"].includes(state) ? ` Lamp tells its own subscribers when it ${state === "Scheduled" ? "starts and " : ""}ends, so turn the source's notices for it off when you switch over.` : ""}`, ...notes].join(" ") }] };
 }
 
 export function inactiveSubscriberId(pageId: string, sourceId: string) {

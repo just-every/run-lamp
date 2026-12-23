@@ -20,13 +20,14 @@ export function sourcePublicAddresses(sourceId: string, shortlink: unknown, name
   for (const item of addresses) if (!isImportAliasPath(item.path) || ["/notices", "/history", "/history/"].includes(item.path) || isSorryHistoryMonthPath(item.path) || Object.values(sourceFeedPaths).some((paths) => paths.includes(item.path))) throw new Error(`Source incident ${sourceId}: public address is unsafe or reserved by Lamp.`);
   return addresses.filter((item, index) => addresses.findIndex((other) => other.path === item.path) === index);
 }
+const sourceLabels: Record<string, string> = { instatus: "Instatus", betterstack: "Better Stack", sorry: "Sorry" };
 export const aliasArtifactKey = (path: string) => `aliases/${encodeURIComponent(path)}.json`;
 export interface ImportedPublicRecord { namespace: string; sourceId: string; targetKind: string; targetId: string; shortlink?: unknown; publicAddresses?: string[]; /** The Lamp reference while the record is public, including one older than the retained window. */ reference?: string }
 
 /** Inspect old passthrough data without losing a safe canonical incident path. */
 export function inspectSourcePublicAddresses(sourceId: string, shortlink: unknown, namespace = "statuspage", supplied?: string[]) {
   if (namespace !== "statuspage") {
-    try { const addresses = sourcePublicAddresses(sourceId, undefined, namespace, supplied); return { addresses, unavailable: addresses.length ? [] : [`${namespace} report ${sourceId}: its saved REST response has no documented public address; no report path was invented.`] }; }
+    try { const addresses = sourcePublicAddresses(sourceId, undefined, namespace, supplied); return { addresses, unavailable: addresses.length ? [] : [`${sourceLabels[namespace] ?? namespace} record ${sourceId}: its old link is not among the supplied responses, so that link will not open here.`] }; }
     catch (cause) { return { addresses: [], unavailable: [cause instanceof Error ? cause.message : String(cause)] }; }
   }
   let addresses: ReturnType<typeof sourcePublicAddresses> = [];

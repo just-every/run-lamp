@@ -44,7 +44,7 @@ function ReportItems({ report }: { report: MoveInReport }) {
     && (item.subscriberState === "pending" || item.subscriberState === "deactivated");
   const notable = report.items.filter((item) => item.outcome !== "imported" || held(item) || item.sourceOnlyFields?.length);
   if (!notable.length) return <p>{report.fieldLedger?.some(field => field.outcome !== "mapped") ? "Every record can be imported. Review field changes and losses below." : "Every record carries over unchanged."}</p>;
-  return <details><summary>Review details for {notable.length} record{notable.length === 1 ? "" : "s"}</summary><ul className="move-in-items">{notable.map((item) => <li key={`${item.kind}:${item.sourceId}`}><strong>{item.name}</strong> ({held(item) ? "held" : item.outcome}): {item.reason}</li>)}</ul></details>;
+  return <details><summary>Review details for {notable.length} record{notable.length === 1 ? "" : "s"}</summary><ul className="move-in-items">{notable.map((item) => <li key={`${item.kind}:${item.sourceId}`}><strong>{item.name}</strong> ({held(item) ? "held" : item.outcome === "rejected" ? "refused" : item.outcome}): {item.reason}</li>)}</ul></details>;
 }
 
 /** The same value-free ledger is available before import and on saved jobs.
