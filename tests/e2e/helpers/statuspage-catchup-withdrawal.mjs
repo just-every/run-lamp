@@ -48,4 +48,11 @@ export async function followerLeavesFlow(t) {
   }
   await bring([stays]);
   assert.deepEqual(await active(), [stayer]);
+
+  const { id } = await runtime.db.prepare("SELECT id FROM subscribers WHERE state='active'").first();
+  assert.ok((await runtime.api(`/api/app/subscribers/${id}`, { method: 'DELETE' })).status < 300);
+  const refused = await move.preview({ files: capture(null) });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /can no longer catch up with this source/);
+  assert.doesNotMatch(refused.body.error, /Undo that import first|only new saved responses/, 'no advice that leads into the next refusal');
 }

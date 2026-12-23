@@ -199,7 +199,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       // An undo keeps records changed in Lamp, and that import stays undone:
       // the owner leaves those records out, and Lamp keeps its own versions.
       if (owned.length && owned.every(row => ['undone', 'rolled_back'].includes(row.state))) throw new Error(`Some of these records stayed in Lamp when their import was undone, because they were changed here: ${recordNames(plan, owned)}. Leave them out of the saved responses to import the rest.`);
-      if (owned.length) throw new Error("Some of these records were imported already. Undo that import first, or import only new saved responses.");
+      // An applied import without its snapshot: an erasure withdrew the copy it would be compared with.
+      if (owned.length) throw new Error("Lamp can no longer catch up with this source. It compares a new export with its copy of the last one, and it deletes that copy when a subscriber is deleted or an unconfirmed sign-up expires (72 hours after it was imported). Nothing was imported. Enter the news in Lamp by hand, or import the whole export into an empty Lamp.");
     }
     // Exclude this operation so the import kit's post-write authority check
     // accepts its own new job, while serializing competing alias reservations.

@@ -98,8 +98,13 @@ notifying anyone.
 Deleting a subscriber, and the expiry of an unconfirmed one, also erases
 that address from import custody: its imported record becomes an erased entry,
 and the door's retained uploads and plan snapshots, which hold whole exports, are
-withdrawn. Earlier imports still undo. An export that still holds an erased
-subscriber is refused (`source_erased`); remove that subscriber from it first.
+withdrawn. Earlier imports still undo, but Lamp can no longer catch up with that
+source: it has nothing left to compare a new export with. An export that still
+holds the erased subscriber is refused as well (`source_erased`). So finish the
+catch-ups of a move before deleting anyone it brought. A Statuspage export with
+unconfirmed sign-ups reaches that point 72 hours after its import: bring the last
+changes over before then. Someone deleted returns only by subscribing again, or
+through a CSV and a new confirmation.
 
 Cutover lists the first 25 public addresses. A live check covers only the rows
 shown there; it does not validate the rest of the total automatically. A hostname
