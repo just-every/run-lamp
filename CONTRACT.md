@@ -2380,6 +2380,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. Under claim-and-publish, the saved operator-written template supplies every required field, the firing and Resolved texts publish through UPDATE-008 and the saved NOTIFY-007 channels notify exactly once.
 4. Automatic publication names the rule and the owner who approved it, and the private timeline links the causing alert.
 5. Rule edits appear in the audit view with actor and time.
+6. After a person has resolved the rule's incident, recovery publishes nothing and changes nothing public, also when that person has reopened it; the private timeline records the recovery.
 
 #### AUTO-002 — Flap guard and undo for automatic changes
 

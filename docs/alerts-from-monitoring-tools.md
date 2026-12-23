@@ -34,6 +34,11 @@ recovery hold keeps the existing claim instead of briefly showing recovery.
 Set either value to zero for an immediate transition. The saved approval and
 later edits appear in the audit log.
 
+When a person resolves an incident that a rule published, their words stay the
+last ones. The monitor's later recovery publishes nothing, also when they have
+reopened the incident; the private timeline notes it. After interim updates
+from a person, the rule still publishes its recovery.
+
 Under **Active automatic changes**, **Undo** releases that change's claim and
 restores the component state derived from the remaining claims. Earlier public
 updates, component history and the causing alert remain in the record. The

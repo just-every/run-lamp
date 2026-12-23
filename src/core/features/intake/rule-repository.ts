@@ -6,6 +6,9 @@ import { alertRuleSchema, type RuleView, type RuleRun, type AlertRuleInput, type
 const fields = `r.id,r.source_id AS sourceId,r.component_id AS componentId,r.name,r.mode,r.state,r.template_id AS templateId,r.approved_by_operator_id AS approvedByOperatorId,
   COALESCE((SELECT display_name FROM oa_operators WHERE id=r.approved_by_operator_id),'Erased operator') AS approvedByName,r.degradation_reason AS degradationReason,r.firing_delay_seconds AS firingDelaySeconds,r.recovery_hold_seconds AS recoveryHoldSeconds,r.created_at AS createdAt,r.updated_at AS updatedAt`;
 const runFields = `id,rule_id AS ruleId,source_incident_id AS sourceIncidentId,incident_id AS incidentId,mode,firing_update_id AS firingUpdateId,recovery_update_id AS recoveryUpdateId,released_at AS releasedAt,undone_at AS undoneAt,undone_by_operator_id AS undoneByOperatorId,created_at AS createdAt,updated_at AS updatedAt`;
+/** Once a person has resolved an automated incident its story is theirs, also after they reopen it. */
+const resolvedByPersonSql = (incidentId: string) => `EXISTS(SELECT 1 FROM incident_updates resolution WHERE resolution.incident_id=${incidentId} AND resolution.lifecycle='Resolved' AND resolution.automation_attribution IS NULL)`;
+
 export function createAlertRuleRepository(db: D1Database) {
   const findRun = (ruleId: string, sourceIncidentId: string) => db.prepare(`SELECT ${runFields} FROM alert_rule_runs WHERE rule_id=? AND source_incident_id=? ORDER BY created_at DESC,id DESC LIMIT 1`).bind(ruleId,sourceIncidentId).first<RuleRun>();
   return {
@@ -105,6 +108,17 @@ export function createAlertRuleRepository(db: D1Database) {
       ]); } catch(cause) {const raced=await findRun(rule.id,sourceIncidentId);if(raced && !raced.releasedAt)return raced;throw cause;}
       return (await findRun(rule.id,sourceIncidentId))!;
     },
+    /** Ends a recovered run whose incident a person resolved. Its words, lifecycle and component states stay theirs. */
+    async endAfterPerson(rule:RuleView,run:RuleRun,receiptId:string,at:string) {
+      const [ended]=await db.batch([
+        db.prepare(`UPDATE alert_rule_runs SET released_at=?,updated_at=? WHERE id=? AND released_at IS NULL AND ${resolvedByPersonSql("alert_rule_runs.incident_id")}
+          AND NOT EXISTS(SELECT 1 FROM alert_rule_evidence WHERE rule_id=alert_rule_runs.rule_id AND source_incident_id=alert_rule_runs.source_incident_id AND firing=1) RETURNING id`).bind(at,at,run.id),
+        db.prepare(`INSERT INTO incident_internal_notes(id,incident_id,body,author_operator_id,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE changes()=1`)
+          .bind(createUlid(),run.incidentId,`Alert ${receiptId} recovered. A person had already resolved this incident, so rule ${rule.name} published nothing.`,rule.approvedByOperatorId,at,at),
+        db.prepare(`UPDATE alert_rule_windows SET completed=1 WHERE changes()=1 AND rule_id=? AND source_incident_id=? AND receipt_id=?`).bind(rule.id,run.sourceIncidentId,receiptId),
+      ]);
+      return ended.results.length===1;
+    },
     async claim(rule:RuleView,run:RuleRun,receiptId:string,at:string,release:boolean,sourceVersion:string) {
       const active=await db.prepare(`SELECT published_at AS publishedAt FROM incident_components WHERE incident_id=? AND component_id=?`).bind(run.incidentId,rule.componentId).first<{publishedAt:string|null}>();
       if(release ? Boolean(run.releasedAt) : Boolean(active?.publishedAt))return false;
@@ -150,7 +164,7 @@ export function activeRuleRunsGuard(db:D1Database,kind:'source'|'rule',id:string
 /** These fences and markers share UPDATE-008's transaction with update and recipient writes. */
 export function automationPublicationStatements(db:D1Database,input:RuleAutomationPublication,updateId:string,at:string):{before:D1PreparedStatement[];after:D1PreparedStatement[]} {
   const column=input.phase==='firing'?'firing_update_id':'recovery_update_id';
-  const condition=input.phase==='firing'?`EXISTS(SELECT 1 FROM alert_rule_evidence WHERE rule_id=? AND source_incident_id=run.source_incident_id AND firing=1)`:`NOT EXISTS(SELECT 1 FROM alert_rule_evidence WHERE rule_id=? AND source_incident_id=run.source_incident_id AND firing=1)`;
+  const condition=input.phase==='firing'?`EXISTS(SELECT 1 FROM alert_rule_evidence WHERE rule_id=? AND source_incident_id=run.source_incident_id AND firing=1)`:`NOT EXISTS(SELECT 1 FROM alert_rule_evidence WHERE rule_id=? AND source_incident_id=run.source_incident_id AND firing=1) AND NOT ${resolvedByPersonSql("run.incident_id")}`;
   const approvingOperator=input.phase==='firing'?'rule.approved_by_operator_id':'(SELECT author_operator_id FROM incident_updates WHERE id=run.firing_update_id)';
   const approval=input.phase==='firing'
     ? `rule.mode='claim-and-publish' AND template.id=rule.template_id AND ? = 'rule ' || rule.name || ', approved by ' || COALESCE((SELECT display_name FROM oa_operators WHERE id=rule.approved_by_operator_id),'Erased operator')`

@@ -11,6 +11,12 @@ first published update is backdated counts as history and stays silent
 throughout. The people caught up when a component is attached follow the same
 rule.
 
+A rule published Resolved again after a person had already resolved its
+incident, and closed an incident a person had reopened. Under AUTO-001 a
+person's resolution ends the rule's say: its recovery is noted privately and
+nothing else changes. An incident with only interim updates from a person still
+gets the rule's recovery, because nobody has told customers it is over.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

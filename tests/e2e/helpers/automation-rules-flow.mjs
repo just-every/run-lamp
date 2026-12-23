@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { openFollowUpsRuntime, eventuallyFollowUp } from "./follow-ups-runtime.mjs";
 import { groupedPayload } from "./grouped-alerts-flow.mjs";
 import { automationEditFlow, automationRetryFlow } from "./automation-retry-flow.mjs";
+import { automationPersonFlow } from "./automation-person-flow.mjs";
 
 const ownerId = "01J00000000000000000000091";
 const wording = {
@@ -248,6 +249,7 @@ export async function automationRulesFlow({ t }) {
     assert.equal(fixture.webhookRequests.length, beforePublicationWebhooks);
 
     await automationEditFlow({ fixture, target, template, wording, resolvedWording, saveRule, send, pingdom, incident, publicState, subscriberMail, email, publicText, runs, runFor, assertPrivateApproval });
+    await automationPersonFlow({ fixture, target, template, saveRule, send, pingdom, incident, publicState, subscriberMail, email, runFor });
 
     await groupedRuleProof({ fixture, target, other, template, saveRule, send, runs, runFor, incident, publicState, subscriberMail, email, t });
 

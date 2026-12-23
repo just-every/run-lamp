@@ -42,6 +42,7 @@ export function createAlertRuleService(repository:ReturnType<typeof createAlertR
           run = null;
         }
         if (!await work.guard.observe(rule,episodeIncidentId,receiptId,Boolean(evidence.active),receivedAt,now,Boolean(run))) continue;
+        if (run && !evidence.active && await repository.endAfterPerson(rule,run,receiptId,nowIso())) continue;
         let executionRule=rule;
         let attribution=`rule ${rule.name}, approved by ${rule.approvedByName}`;
         if(run?.firingUpdateId) {

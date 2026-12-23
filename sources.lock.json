@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "80526815fd45ec2398c9f84292cc6ab91fb372818958e1c4850060e558183cf7",
+      "sha256": "a89a0a7ae02b995bbeabaf1ee5fbd2eea178830d402bb848fd6fb73d06f64e68",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f9b00daa2045202a49258bffbf88474ea3c7cba91d7f8624ded9964ac37eb34d",
+      "sha256": "ef9c228cf69fe4af761ffd4983f7f9f18d1ab2c71a7f214573a4e11fe3b1c2b5",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "0545124a7c502481bb321455333c637c5a65d125a80c7ffe33179e57d1bfa1eb",
+      "sha256": "f3570b58f8cde20e3cbb1c250da42da3be867ed52dfcbc739d61a8cf7dd27f3a",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -564,7 +564,7 @@
       "executable": false
     },
     "docs/alerts-from-monitoring-tools.md": {
-      "sha256": "2a5a6423ae1673c4c70bbddc355ff26a0ec6e01bc90a52d1a62fff9c87f4ddb1",
+      "sha256": "1d7f063b9e1df3b74d1b511167bcc9dedbd99b68254a268bbbc8acb42b027ebf",
       "executable": false
     },
     "docs/backups-and-recovery.md": {
@@ -7024,7 +7024,7 @@
       "executable": false
     },
     "src/core/features/intake/rule-repository.ts": {
-      "sha256": "3db6dad974701dff994a1e6f898b082212db78d85e640c6657221271f1a9465d",
+      "sha256": "2f2114cba3dbd24667b48775c8ba2f45520f1afe589ced6042f1380bfd8f9f18",
       "executable": false
     },
     "src/core/features/intake/rule-routes.ts": {
@@ -7036,7 +7036,7 @@
       "executable": false
     },
     "src/core/features/intake/rule-service.ts": {
-      "sha256": "450fb334fa42d60dd12e858e142daddcb72ad6ec9b62a9cf2a497bdef71e4329",
+      "sha256": "1891f14002872b326f981558d4169d6cbb1aba4287b47f4b0c17e7e9d4df022f",
       "executable": false
     },
     "src/core/features/intake/rule-work.repository.ts": {
@@ -10375,6 +10375,10 @@
       "sha256": "f7bca751a39c82e81dee59d8b2ea8d3ec7186c3ae0060fcb39fe648cbdc1860a",
       "executable": false
     },
+    "tests/e2e/helpers/automation-person-flow.mjs": {
+      "sha256": "31a1bd3606eed57bc2625dce278529b32b8e4dfc2721e08f7d14d70ada766bc1",
+      "executable": false
+    },
     "tests/e2e/helpers/automation-portability-flow.mjs": {
       "sha256": "e0b27ebe8ea8edb18a62b7f4ffff16c8c635580668faef4436871d86a0c976d2",
       "executable": false
@@ -10388,7 +10392,7 @@
       "executable": false
     },
     "tests/e2e/helpers/automation-rules-flow.mjs": {
-      "sha256": "25bc8d68a272e5980b6ea3c272c4244518fefec6c34e9aecee3fb18feb5d92e6",
+      "sha256": "0855695042b08e1589b85ceda3f4497396285f8dfc4d0e1ea6e558caae4fb6e7",
       "executable": false
     },
     "tests/e2e/helpers/availability-download-flow.mjs": {
