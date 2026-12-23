@@ -29,6 +29,7 @@ export async function statuspageWebhookMaintenance({ fixture, component, accepte
       return accepted.filter(record => record.body.incident?.id && record.body.incident.shortlink.endsWith(`/maintenance/${maintenance.reference}`));
     }, records => records.length === count, "the strict receiver accepts the maintenance notice through the real Queue consumer");
     assert.equal(accepted.at(-1).body.incident.status, status);
+    assert.equal(accepted.at(-1).body.incident.incident_updates[0].status, status, "the newest update carries the state of the work it was sent in");
     assert.equal(accepted.at(-1).body.incident.incident_updates.length, count);
     await eventuallySubscriber(async () => (await api("/api/app/overview/follow-ups")).body.followUps,
       rows => !rows.some(row => row.id === dispatch[0].id), "the maintenance dispatch completes before its next lifecycle event");
@@ -40,7 +41,11 @@ export async function statuspageWebhookMaintenance({ fixture, component, accepte
   await deliver(2, "scheduled");
   assert.equal((await post(`/api/app/maintenance/${maintenance.id}/start`)).status, 200);
   await deliver(3, "in_progress");
+  const overrunEnd = new Date(Date.parse(extendedEnd) + 3_600_000).toISOString();
+  const overrun = await api(`/api/app/maintenance/${maintenance.id}/window`, { method: "PUT", body: JSON.stringify({ startsAt, endsAt: overrunEnd }) });
+  assert.equal(overrun.status, 200, overrun.text);
+  await deliver(4, "in_progress");
   assert.equal((await post(`/api/app/maintenance/${maintenance.id}/complete`)).status, 200);
-  await deliver(4, "completed");
-  assert.equal(accepted.length, before + 4);
+  await deliver(5, "completed");
+  assert.equal(accepted.length, before + 5);
 }

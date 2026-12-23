@@ -72,8 +72,14 @@ export function projectStatuspageRecords(model:StatuspageProjectionModel,source:
     // The public page lists a window's own notices and the updates carried in from the page it moved
     // from; the compatible API lists the same messages. An imported update whose source kept no
     // lifecycle has no status rather than the window's present-day one.
+    // Moving the end of work under way is a reschedule too. Lamp writes a started notice whenever it starts work,
+    // so a window that ran without one was already running when it was carried in.
+    const startedAt = item.notices.find(notice => notice.kind === "started")?.publishedAt
+      ?? (["In progress", "Completed"].includes(item.state) ? "" : null);
+    const noticeStatus = (notice: typeof item.notices[number]) => notice.kind === "rescheduled" && startedAt !== null && notice.publishedAt >= startedAt
+      ? statuspageMaintenanceStatuses["In progress"] : statuspageNoticeStatuses[notice.kind] ?? null;
     const updates = [
-      ...item.notices.map(notice => ({ id: notice.id, body: notice.body, status: statuspageNoticeStatuses[notice.kind] ?? null, publishedAt: notice.publishedAt, createdAt: notice.publishedAt, updatedAt: notice.publishedAt, displayAt: notice.publishedAt, hasSourceClocks: false, affected: [] })),
+      ...item.notices.map(notice => ({ id: notice.id, body: notice.body, status: noticeStatus(notice),publishedAt: notice.publishedAt, createdAt: notice.publishedAt, updatedAt: notice.publishedAt, displayAt: notice.publishedAt, hasSourceClocks: false, affected: [] })),
       ...(item.importedUpdates ?? []).map(update => {
         const facts = importedMaintenanceUpdateFacts(update);
         const affected = facts.components.flatMap(change => {
