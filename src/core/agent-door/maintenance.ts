@@ -78,9 +78,17 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
     ? { limit: await currentNoticeRecipients(ctx.db, componentIds(window), "maintenance"), audience: "carried or later subscriptions to these components (announced before the move)" }
     : { limit: await previousMaintenanceRecipients(ctx.db, window.id), audience: "previously notified subscriptions" };
   const runningPlans = new WeakMap<Record<string, unknown>, { window: MaintenanceView; recipientLimit: number; audience: string }>();
-  /** Work that has started can be given a later end or finished. Both tell customers, under the same guards as a cancellation. */
+  /** Who hears that work started or ended: everyone who chose its components, and those who follow the change of state itself. */
+  const eligibleAudience = async (ctx: ToolContext, window: MaintenanceView) => {
+    const [limit, ...changes] = await Promise.all([currentNoticeRecipients(ctx.db, componentIds(window), "maintenance"),
+      ...componentIds(window).map(id => currentNoticeRecipients(ctx.db, [id], "components"))]);
+    return { limit, audience: "eligible subscriptions", componentNotices: changes.reduce((sum, count) => sum + count, 0) };
+  };
+  const paidEligible = async (ctx: ToolContext, window: MaintenanceView) =>
+    await hasPaidMaintenanceRecipients(ctx.db, window.id) || hasPaidCompletionRecipients(ctx.db, componentIds(window));
+  /** Scheduled work can be started. Work that has started can be given a later end or finished. Each tells customers, under the same guards as a cancellation. */
   function runningTool<Input extends z.infer<typeof complete>>(tool: Pick<ToolDefinition, "name" | "title" | "description" | "clauses"> & {
-    input: z.ZodType<Input>; action: [method: string, path: string]; check?(window: MaintenanceView, input: Input): void;
+    input: z.ZodType<Input>; action: [method: string, path: string]; scheduled?: boolean; check?(window: MaintenanceView, input: Input): void;
     paid(ctx: ToolContext, window: MaintenanceView): Promise<boolean>;
     recipients(ctx: ToolContext, window: MaintenanceView): Promise<{ limit: number; audience: string; componentNotices?: number }>;
     items(window: MaintenanceView, input: Input): string[];
@@ -100,8 +108,10 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
         if (completed) return [...completed];
         const parsed = parseInput(input, args);
         const window = await resolved(parsed.id);
-        if (window.state !== "In progress") {
-          throw new ToolRefusal("maintenance_not_in_progress", undefined, { reason: `This maintenance is ${window.state.toLowerCase()}${window.completedAt ? ` since ${window.completedAt}` : ""}. Only maintenance in progress can be extended or completed.` });
+        if (window.state !== (tool.scheduled ? "Scheduled" : "In progress")) {
+          const now = `This maintenance is ${window.state.toLowerCase()}${window.completedAt ? ` since ${window.completedAt}` : ""}.`;
+          if (tool.scheduled) throw new ToolRefusal("maintenance_not_scheduled", undefined, { reason: `${now} Only scheduled maintenance can be started, once.` });
+          throw new ToolRefusal("maintenance_not_in_progress", undefined, { reason: `${now} Only maintenance in progress can be extended or completed.` });
         }
         if (maintenanceRevision(window) !== parsed.revision) throw new ToolRefusal("revision_conflict");
         tool.check?.(window, parsed);
@@ -251,6 +261,18 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       },
     },
     runningTool({
+      name: "lamp.maintenance.start", title: "Start maintenance", clauses: ["MAINT-004", "MAINT-005", "MAINT-013"],
+      description: "Start scheduled maintenance now, when the work has really begun, also before its planned start. Lamp tells customers once that it is in progress and shows its components as Under maintenance. The automatic start and any reminder then stay away. The planned end does not move. A window with paid SMS recipients requires an operator.",
+      input: complete, action: ["POST", "maintenance/window/start"], scheduled: true,
+      paid: paidEligible, recipients: eligibleAudience,
+      items: window => ["In progress from now", `Planned: ${window.startsAt} to ${window.endsAt}`, window.affectedAudience ?? "", window.customerImpact ?? ""].filter(Boolean),
+      async change(input, ctx, { recipientLimit }) {
+        const changed = await maintenance.start(input.id, ctx.person.id, { expectedRevision: input.revision, recipientLimit });
+        refresh();
+        return changed;
+      },
+    }),
+    runningTool({
       name: "lamp.maintenance.extend", title: "Extend maintenance in progress", clauses: ["MAINT-004", "MAINT-006"],
       description: "Move the end of maintenance that has started to a later time and tell everyone already notified about it. Extend before the current end: with automatic completion on, Lamp otherwise tells customers at that time that the work is completed. A window with paid SMS recipients requires an operator.",
       input: extend, action: ["PUT", "maintenance/window/window"],
@@ -273,12 +295,7 @@ export function maintenanceTools(maintenance: MaintenanceService, components: Co
       name: "lamp.maintenance.complete", title: "Complete maintenance", clauses: ["MAINT-004", "MAINT-005"],
       description: "Finish maintenance that is in progress once the work has really ended. Lamp tells customers that it is completed and releases its components. A window with paid SMS recipients requires an operator.",
       input: complete, action: ["POST", "maintenance/window/complete"],
-      paid: async (ctx, window) => await hasPaidMaintenanceRecipients(ctx.db, window.id) || hasPaidCompletionRecipients(ctx.db, componentIds(window)),
-      async recipients(ctx, window) {
-        const [limit, ...changes] = await Promise.all([currentNoticeRecipients(ctx.db, componentIds(window), "maintenance"),
-          ...componentIds(window).map(id => currentNoticeRecipients(ctx.db, [id], "components"))]);
-        return { limit, audience: "eligible subscriptions", componentNotices: changes.reduce((sum, count) => sum + count, 0) };
-      },
+      paid: paidEligible, recipients: eligibleAudience,
       items: window => ["Completed", `Planned end: ${window.endsAt}`],
       async change(input, ctx, { recipientLimit }) {
         const changed = await maintenance.complete(input.id, ctx.person.id, { expectedRevision: input.revision, recipientLimit });

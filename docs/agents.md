@@ -589,6 +589,16 @@ as a new action. The second catalogue permits only qualified operations.
 It cannot authorize page publication or replacing the only copy of
 private wording. Keep the draft for a permitted native action.
 
+### When maintenance begins early
+
+With automatic start on, Lamp starts the work at its planned time. If it
+really begins sooner, read the current `revision` with
+`lamp.maintenance.list` and call `lamp.maintenance.start`. Lamp tells
+customers once that it is in progress. The automatic start then does not
+happen, and no reminder follows. The planned end stays as it was. Work that has
+already started, by itself or by a person, returns
+`maintenance_not_scheduled` with a `reason`.
+
 ### When maintenance overruns
 
 With automatic completion on, Lamp tells customers at the planned end that
@@ -689,6 +699,7 @@ includes them from then on, so changing that work then needs a person.
 - `lamp.maintenance.schedule` — Publish a maintenance window with customer wording and its optional automatic transitions. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.moving.dry_run` — Replay the old status page's notices through Lamp's live rules without publishing or telling anyone, and compare what each would have shown and how many people each would have reached. Scope `lamp:draft`. Policy classes standard.
 - `lamp.maintenance.cancel` — Cancel a window at its current revision and issue the native cancellation notice. Scope `lamp:publish`. Policy classes external, live.
+- `lamp.maintenance.start` — Start scheduled maintenance once the work has really begun, also before its planned start, and tell customers once. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.extend` — Move the end of maintenance in progress to a later time and tell the customers already notified about it. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.complete` — Complete maintenance in progress once the work has ended, tell customers and release its components. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.counts` — Read aggregate counts by channel and subscription state. Scope `lamp:read`. Policy classes standard.

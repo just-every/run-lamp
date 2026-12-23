@@ -47,13 +47,12 @@ export default async function prepare(context) {
     const { events } = await db.prepare("SELECT count(*) AS events FROM component_claim_events WHERE component_id=? AND cause_type='standing-claim'").bind(saved.id).first();
     return { ...saved, revision: JSON.stringify([saved.updatedAt, Number(saved.internal), saved.name, events]) };
   };
-  // Work already under way, which an agent can extend and then complete.
+  // Work that begins before its planned start, which an agent can start, extend and then complete.
   const running = await component(`Reports ${context.phase}`);
-  const { maintenance: scheduled } = await nativeRequest(context, '/api/app/maintenance', {
+  const { maintenance } = await nativeRequest(context, '/api/app/maintenance', {
     title: 'Report database upgrade', affectedAudience: 'Customers using reports', customerImpact: 'Reports are paused.', componentIds: [running.id],
-    startsAt: new Date(context.now - 1_800_000).toISOString(), endsAt: new Date(context.now + 1_800_000).toISOString(), autoStart: false, autoComplete: false,
+    startsAt: new Date(context.now + 1_800_000).toISOString(), endsAt: new Date(context.now + 5_400_000).toISOString(), autoComplete: false,
   }, 201);
-  const { maintenance } = await nativeRequest(context, `/api/app/maintenance/${scheduled.id}/start`, {}, 200);
   const startsAt = context.now + 86_400_000;
   const values = {
     ...await preferenceReview(context, db),
@@ -61,7 +60,7 @@ export default async function prepare(context) {
     standingComponent: await component(`Payments ${context.phase}`),
     internalComponent: await component(`Internal queue ${context.phase}`, true),
     nextUpdateAt: new Date(context.now + 3_600_000).toISOString(),
-    runningMaintenance: { id: maintenance.id, revision: JSON.stringify([maintenance.updatedAt, maintenance.startsAt, maintenance.endsAt, maintenance.state]),
+    plannedMaintenance: { id: maintenance.id, revision: JSON.stringify([maintenance.updatedAt, maintenance.startsAt, maintenance.endsAt, maintenance.state]),
       newEnd: new Date(context.now + 7_200_000).toISOString() },
     uptimeWindow: { component_id: running.id, from: new Date(context.now - 86_400_000).toISOString(), to: new Date(context.now).toISOString() },
     reportDays: { from: new Date(context.now - 86_400_000).toISOString().slice(0, 10), to: new Date(context.now + 86_400_000).toISOString().slice(0, 10) },

@@ -53,7 +53,7 @@ export interface MaintenanceService {
   getAutomationDefault(): Promise<MaintenanceAutomation>;
   saveAutomationDefault(value: MaintenanceAutomation): Promise<MaintenanceAutomation>;
   create(input: MaintenanceInput, operatorId: string, recipientLimit?: number): Promise<MaintenanceView>;
-  start(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
+  start(maintenanceId: string, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "affectedAudience" | "customerImpact">>, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt">, operatorId: string): Promise<MaintenanceView | null>;
   cancel(maintenanceId: string, operatorId: string, reason?: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
@@ -224,18 +224,23 @@ export function createMaintenanceService(
       }
       return view((await repository.find(maintenanceId))!);
     },
-    async start(maintenanceId, operatorId) {
+    // Work can start early, with auto-start on or off. The timer and the reminders need a Scheduled window, so neither follows.
+    async start(maintenanceId, operatorId, options) {
       const record = await repository.find(maintenanceId); if (!record) return null;
-      const automation = await repository.automation.get(maintenanceId);
-      if (record.state !== "Scheduled" || automation.autoStart) throw new Error("Only scheduled maintenance with auto-start off can be started by this action.");
+      if (options && maintenanceRevision(record) !== options.expectedRevision) throw new MaintenanceRevisionConflict();
+      if (record.state !== "Scheduled") throw new Error(`This maintenance is ${record.state.toLowerCase()}. Only scheduled maintenance can be started, once.`);
       const timestamp = clock();
       const components = await repository.listComponents(maintenanceId);
       const changed = { ...record, state: "In progress" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "started", operatorId, "eligible");
-      if (!(await repository.transitionWithNotice(maintenanceId,"Scheduled","In progress",null,timestamp,notice,statements,{startsAt:record.startsAt,endsAt:record.endsAt,autoStart:false}))) throw new Error("The maintenance changed before it could be started.");
+      if (!(await repository.transitionWithNotice(maintenanceId, "Scheduled", "In progress", null, timestamp, notice, statements, { startsAt: record.startsAt, endsAt: record.endsAt }, options ? { ...record, publisher: operatorId, recipientLimit: options.recipientLimit } : undefined))) {
+        if (options) throw new MaintenanceRevisionConflict();
+        throw new Error("The maintenance changed before it could be started.");
+      }
       await recomputePublicClaims(record, components, operatorId, timestamp, { maintenanceNotice: notice.id });
       if (!record.publicHidden) await events?.maintenanceStarted({ maintenanceId, reference: record.reference, state: "In progress", occurredAt: timestamp });
-      await onPublicDataChanged();
+      // The agent door refreshes the page itself, so that a slow page never reads as a failed start.
+      if (!options) await onPublicDataChanged();
       return view((await repository.find(maintenanceId))!);
     },
     async reinstate(maintenanceId, input, operatorId) {

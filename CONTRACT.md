@@ -1852,6 +1852,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. With auto-complete off it stays In progress or Verifying after end without a Completed notice.
 4. Fifteen minutes after end it shows the overrun beside its original end, raises one operator alert and remains on AUTO-003’s list.
 5. At twenty minutes overdue no Completed notice exists; the operator’s Completed update then releases claims and sends exactly one.
+6. With auto-start on or off, Scheduled work can be started before its planned time, once. One In progress notice goes out; the automatic start and any reminder still to come do not follow. A further start is refused.
 
 #### MAINT-014 — Maintenance wording through every write door
 
@@ -3108,7 +3109,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 15. Preparing a component says that it is hidden and how to show it. Publishing an incident whose components are all hidden says that customers cannot see it. The approval to show a component says that incidents already published on it appear too, and in which state.
 16. An agent creating an incident can give the time its problem began. A future time is refused, and the approver sees a known start.
 17. An agent can link a draft to the published update it corrects under INCIDENT-004. The approval summary shows the time and words being corrected. An update of another incident is refused. Like a rewording, a correction published after an incident was resolved, by an agent or a person, keeps the time it was resolved.
-18. An agent can extend maintenance in progress under MAINT-004 and complete it. Each call is bound to the revision it read, its sponsor's current rights and the counted audience, and is refused where it would send a paid text message. Moving maintenance that has not started stays with a person.
+18. An agent can start scheduled maintenance under MAINT-013, extend maintenance in progress under MAINT-004 and complete it. Each call is bound to the revision it read, its sponsor's current rights and the counted audience, and is refused where it would send a paid text message. Moving maintenance that has not started stays with a person.
 19. A `lamp:read` grant whose sponsor may read availability reports can read a component's uptime for a period of at most 31 days, its 90-day figure, and each stretch it was not shown as Operational with the cause and the minutes counted. The answer states that an incident counts from its recorded start, and that a state ends only when a published update changes it.
 20. Inspecting a public incident with a saved draft waiting says whether the operator or someone else saved it, when it is scheduled and why the agent may not replace it, with the revision of a draft it may not replace. It never returns the wording or the author.
 21. With owner or admin sponsorship, a `lamp:draft` grant can run the MOVE-002 dry run for a period of at most 92 days. The agent gives the old page's events and subscriber counts, or Lamp uses the history it imported and its own active subscribers. The answer names its basis, counts, measures and examples, states what it cannot compare, and links each example to its case in Lamp.

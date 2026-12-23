@@ -28,7 +28,7 @@ const catalogue = [
   'lamp.alerts.connect_uptime', 'lamp.alerts.list_uptime_mappings', 'lamp.alerts.map_uptime_monitors', 'lamp.alerts.patch_uptime_monitors', 'lamp.alerts.uptime_monitors',
   'lamp.components.edit', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.set', 'lamp.components.uptime',
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
-  'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.maintenance.schedule',
+  'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.maintenance.schedule', 'lamp.maintenance.start',
   'lamp.moving.dry_run',
   'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.stage_sorry_inactive',
 ];

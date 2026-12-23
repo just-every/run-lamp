@@ -54,6 +54,7 @@ export async function maintenanceReminderTimingFlow() {
     const changed = await create('Changed upgrade', now + 50 * hour);
     const cancelled = await create('Cancelled upgrade', now + 48 * hour);
     const moved = await create('Moved upgrade', now + 48 * hour);
+    const begun = await create('Upgrade begun early', now + 25 * hour);
     await j.json(`/api/app/maintenance/${cancelled.id}/cancel`, 'POST', {});
     const read = async item => (await j.json('/api/app/maintenance')).maintenance.find(row => row.id === item.id);
     const reminders = async item => (await read(item)).notices.filter(row => row.kind === 'reminder');
@@ -95,6 +96,9 @@ export async function maintenanceReminderTimingFlow() {
     await tick(now + 2 * 60_000);
     for (const item of [early, tonight, atBoundary, changed, cancelled]) assert.equal((await reminders(item)).length, 0, `${item.title}: no reminder minutes after scheduling`);
     await assertNoticeDelivery('scheduled', 'Scheduled', 'Scheduled');
+    // Work that a person starts before its time, with auto-start on, starts once and is never announced as coming.
+    assert.equal((await j.json(`/api/app/maintenance/${begun.id}/start`, 'POST', {})).maintenance.state, 'In progress');
+    assert.match((await j.json(`/api/app/maintenance/${begun.id}/start`, 'POST', {}, 409)).error, /in progress.*started, once/);
     const followUps = (await j.json('/api/app/overview/follow-ups')).followUps;
     assert.ok(!followUps.some(row => row.kind === 'maintenance-reminder' && [tonight.id, atBoundary.id].some(id => row.id.endsWith(id))), 'a notice inside the lead window creates no reminder debt');
     await tick(now + 24 * hour - 1);
@@ -110,6 +114,8 @@ export async function maintenanceReminderTimingFlow() {
     assert.equal((await reminders(changed)).length, 0, 'a change notice inside the lead window replaces the reminder');
     await tick(now + 27 * hour);
     assert.equal((await reminders(early)).length, 1, 'repeated scheduled runs cannot repeat a reminder');
+    assert.deepEqual((await read(begun)).notices.map(row => row.kind).sort(), ['completed', 'scheduled', 'started'], 'a manual start leaves no automatic start and no reminder');
+    await eventually(() => j.messages.filter(mail => mail.subject.endsWith(begun.title)), rows => rows.length === 3, 'each notice of the work begun early reaches its reader once');
 
     for (const [time, kind, previousState, state, subjectPrefix] of [
       [Date.parse(early.startsAt), 'started', 'Scheduled', 'In progress', 'Started'],

@@ -353,6 +353,21 @@
       "description": "Cancel a window at its current revision and issue the native cancellation notice."
     },
     {
+      "name": "lamp.maintenance.start",
+      "scope": "lamp:publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "MAINT-004",
+        "MAINT-005",
+        "MAINT-013"
+      ],
+      "description": "Start scheduled maintenance once the work has really begun, also before its planned start, and tell customers once."
+    },
+    {
       "name": "lamp.maintenance.extend",
       "scope": "lamp:publish",
       "readOnly": false,
@@ -895,19 +910,41 @@
       ]
     },
     {
+      "id": "start",
+      "tool": "lamp.maintenance.start",
+      "args": {
+        "id": {
+          "$fixture": "plannedMaintenance",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$fixture": "plannedMaintenance",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
       "id": "extend",
       "tool": "lamp.maintenance.extend",
       "args": {
         "id": {
-          "$fixture": "runningMaintenance",
+          "$from": "start",
           "pointer": "/id"
         },
         "revision": {
-          "$fixture": "runningMaintenance",
+          "$from": "start",
           "pointer": "/revision"
         },
         "ends_at": {
-          "$fixture": "runningMaintenance",
+          "$fixture": "plannedMaintenance",
           "pointer": "/newEnd"
         }
       },

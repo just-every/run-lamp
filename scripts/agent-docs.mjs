@@ -596,6 +596,16 @@ as a new action. The second catalogue permits only qualified operations.
 It cannot authorize page publication or replacing the only copy of
 private wording. Keep the draft for a permitted native action.
 
+### When maintenance begins early
+
+With automatic start on, Lamp starts the work at its planned time. If it
+really begins sooner, read the current \`revision\` with
+\`lamp.maintenance.list\` and call \`lamp.maintenance.start\`. Lamp tells
+customers once that it is in progress. The automatic start then does not
+happen, and no reminder follows. The planned end stays as it was. Work that has
+already started, by itself or by a person, returns
+\`maintenance_not_scheduled\` with a \`reason\`.
+
 ### When maintenance overruns
 
 With automatic completion on, Lamp tells customers at the planned end that

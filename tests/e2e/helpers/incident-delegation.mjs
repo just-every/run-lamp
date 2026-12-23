@@ -171,6 +171,24 @@ async function overrun({ j, call, run, component_id }) {
   await eventually(async () => JSON.parse(await j.publicText('/api/public/v1/components')).data.find(row => row.id === component_id).state, state => state === 'Operational', 'the component is released');
 }
 
+// Work that begins ten minutes early is started once, by whoever is there first.
+async function begunEarly({ j, call, run, component_id }) {
+  const start = Date.now() + 600_000;
+  const { id, revision, auto_start } = await run('maintenance.schedule', write({ title: 'Cache upgrade', affected_audience: 'Shoppers', customer_impact: 'Pages load slowly',
+    starts_at: new Date(start).toISOString(), ends_at: new Date(start + 3600_000).toISOString(), component_ids: [component_id] }));
+  assert.equal(auto_start, true);
+  assert.equal(errorCode(await call('maintenance.start', write({ id, revision: 'an earlier revision' }))), 'revision_conflict');
+  const started = await run('maintenance.start', write({ id, revision }));
+  assert.equal(started.state, 'In progress');
+  await eventually(async () => JSON.parse(await j.publicText('/api/public/v1/components')).data.find(row => row.id === component_id).state, state => state === 'Under maintenance', 'the page shows the work');
+  assert.equal(errorCode(await call('maintenance.start', write({ id, revision: started.revision }))), 'maintenance_not_scheduled');
+  await j.json(`/api/app/maintenance/${id}/start`, 'POST', {}, 409);
+  await j.tick(start + 60_000);
+  assert.equal((await run('maintenance.complete', write({ id, revision: started.revision }))).state, 'Completed', 'the planned start changes nothing');
+  const { notices } = (await j.json('/api/app/maintenance')).maintenance.find(row => row.id === id);
+  assert.deepEqual(notices.map(row => row.kind).sort(), ['completed', 'scheduled', 'started']);
+}
+
 export async function delegatedIncident(t, pairBusiness) {
   const j = await openStatusJourney({ builtWorker: true });
   t.after(() => j.close());
@@ -298,6 +316,7 @@ export async function delegatedIncident(t, pairBusiness) {
   await afterLampPreparesReminder({ j, call, run, component_id, next_update_at });
   await dueUpdate({ j, call, run, component_id });
   await overrun({ j, call, run, component_id });
+  await begunEarly({ j, call, run, component_id });
   await textCustomers({ j, call, run, write, component_id, next_update_at });
   await client.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [client.consent] } });
   assert.equal((await call('incidents.draft', write(edit))).status, 401);
