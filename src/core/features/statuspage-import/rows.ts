@@ -25,6 +25,8 @@ export interface Snapshot {
   page?: ImportedPageSettings;
   ownedPageSubscribers?: Map<string, OwnedPageSubscriber>;
   ownedPageSubscribersByDestination?: Map<string, OwnedPageSubscriber>;
+  /** Recipients earlier imports of the same page brought, still active here. */
+  activeSourceSubscribers?: OwnedPageSubscriber[];
   savedUptime?: Record<string, StatuspageUptime[]>;
   savedClaims?: Record<string, Claim[]>;
   smsCountries?: string[];
@@ -456,6 +458,18 @@ export function mapSubscriber(subscriber: SourceSubscriber, components: Map<stri
       deactivation_reason: inactivePage ? inactiveReason : null, deactivated_at: inactivePage ? asOf : null, created_at: asOf, updated_at: asOf }],
     subscriber_components: selected.map((code) => ({ id: identify(`subscriber-component:${subscriber.id}:${code}`, since), subscriber_id: id, component_id: components.get(code)!.id, created_at: asOf, updated_at: asOf })),
   } }, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: "Email subscriber", outcome: "imported", reason: inactivePage ? "Retained inactive with the reviewed component choices. No invitations or updates." : "Carried as subscribed, with the same component choices. Import sends them nothing; each later update has an unsubscribe link.", channels }] };
+}
+
+/** Someone an earlier import brought whom the source's complete list no longer names, by record or by address, left
+ * there. The door checks the native revision, so a subscription changed in Lamp since is a conflict, not a change. */
+export function mapDepartures(owned: OwnedPageSubscriber[], listed: ReadonlySet<string>, addresses: ReadonlySet<string>, source: string, asOf: string): Mapped[] {
+  return owned.filter(row => !listed.has(row.sourceId) && !addresses.has(row.destination)).map(({ sourceId, sms_kind: _sms, webhook_format: _format, ...recipient }) => ({
+    kind: "subscriber", sourceId, value: { tables: {
+      subscribers: [{ ...recipient, state: "deactivated", selection_mode: "selected", deactivation_reason: `Left at ${source}`, deactivated_at: asOf, updated_at: asOf }],
+      subscriber_components: [],
+    } }, accounting: [{ kind: "subscriber", sourceId, name: "Email subscriber", outcome: "changed", subscriberState: "deactivated", channels: [subscriberChannel("email")],
+      reason: `No longer among this page's subscribers at ${source}. The subscription imported earlier is deactivated.` }],
+  }));
 }
 
 /** The aggregate state timeline for one new component: an Operational

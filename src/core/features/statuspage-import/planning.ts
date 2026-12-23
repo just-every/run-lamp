@@ -8,7 +8,7 @@ import { resolvePublicAddresses, sourcePublicAddresses } from "./public-addresse
 import { canonicalJson, sha256, type ImportPlan, type SourceRecord, type TargetEffect } from "../../../../modules/import-kit/src/d1/index.ts";
 import { sourceIdentity } from "../../../../modules/import-kit/src/provenance/identity.ts";
 import type { ImportMapping, Json, PlanEntry, SourceBundle } from "../../../../modules/import-kit/src/types.ts";
-import { mapSource, type Accounting, type EntityKind, type NativeValue, type Snapshot } from "./rows";
+import { mapDepartures, mapSource, type Accounting, type EntityKind, type NativeValue, type Snapshot } from "./rows";
 import { entityTables } from "./rows";
 import { moveInPlan } from './door-plan';
 import { namespace, type ReadSource } from "./source";
@@ -40,6 +40,11 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     }
   }
   const mapped = mapSource(wellFormed(read.data), snapshot, operatorId, asOf, namespace);
+  if (read.subscriberList) {
+    const people = read.records.filter(record => record.kind === "subscriber");
+    mapped.push(...mapDepartures(snapshot.activeSourceSubscribers ?? [], new Set(people.map(record => record.sourceId)),
+      new Set(people.map(record => String((record.payload as { email?: unknown }).email ?? "").trim().toLowerCase())), read.sourceInfo?.label ?? namespace, asOf));
+  }
   const byKey = new Map(mapped.map(entry => [`${entry.kind}:${entry.sourceId}`, entry]));
   for (const item of read.accounting ?? []) {
     const key = `${item.kind}:${item.sourceId}`;
@@ -136,7 +141,8 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
     const storedKey = `${entry.kind}:${sourceId}`;
     if (storedKeys.has(storedKey)) throw new Error(`Multiple source records claim the same Statuspage subscription ${sourceId}. Reconcile the source records and review again.`);
     storedKeys.add(storedKey);
-    const origin = read.origins.get(key)!;
+    // Someone who left is evidenced by the list that no longer names them.
+    const origin = read.origins.get(key) ?? read.subscriberList!;
     const uptime = entry.kind === "component" ? read.data.statuspageUptime?.[entry.sourceId] : undefined;
     const payload = json({
       raw: raw.get(key),

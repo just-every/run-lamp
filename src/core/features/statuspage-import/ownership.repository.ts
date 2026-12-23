@@ -77,6 +77,21 @@ export async function ownedStatuspageSubscribers(db: D1Database, pageId: string,
   return known;
 }
 
+/** Every still-active recipient that completed imports of this same source page
+ * brought here, for a source whose upload always lists all its subscribers. */
+export async function activeSourceSubscribers(db: D1Database, namespace: string, pageId: string): Promise<OwnedPageSubscriber[]> {
+  const jobs = (await db.prepare(`SELECT j.id,j.plan_json FROM ik_jobs j JOIN ik_door_plans d ON d.job_id=j.id
+    WHERE j.destination='lamp' AND j.state='completed' AND d.namespace=? AND d.complete=1`).bind(namespace).all<{ id: string; plan_json: string }>()).results;
+  if (!jobs.length) return [];
+  const plans = await loadPlans(jobs, db as never);
+  const samePage = jobs.filter(job => statuspageSourcePage(plans.get(job.id)!.entries) === pageId).map(job => job.id);
+  return (await db.prepare(`SELECT DISTINCT json_extract(p.record_json,'$.sourceId') AS sourceId,
+      s.id,s.channel,s.destination,s.contact_email,s.created_at,s.sms_kind,s.webhook_format,s.token_hash
+    FROM ik_provenance p JOIN subscribers s ON s.id=p.target_id
+    WHERE p.job_id IN (SELECT value FROM json_each(?)) AND p.destination='lamp' AND p.target_kind='subscriber'
+      AND p.reversed=0 AND s.state='active' ORDER BY s.id`).bind(JSON.stringify(samePage)).all<OwnedPageSubscriber>()).results;
+}
+
 /** Management captures identify the page as an entity. Setup's public feed
  * instead records its verified page ID in the bundle metadata. */
 export function statuspageSourcePage(entries: ImportPlan["entries"]) {

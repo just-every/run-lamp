@@ -21,7 +21,7 @@ import { stored } from "../../../../modules/import-kit/src/d1/jobs.ts";
 import { nowIso } from "../../shared/ids";
 import { draftMoveIn, reportFromPlan, type MoveInReport } from "./planning";
 import type { Accounting, Snapshot } from "./rows";
-import { assertSorryLineage, assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
+import { activeSourceSubscribers, assertSorryLineage, assertStatuspageSourcePage, ownedStatuspageSubscribers, ownedWithoutBaseline, statuspageSourcePage, type OwnedRecord } from "./ownership.repository";
 import { importSources, isImportSource, sourceAdapter, type SourceInput } from "./adapters";
 import type { SavedFile, SourceSubscriber } from "./source";
 import { withInstatusAddresses } from "./instatus/api";
@@ -40,6 +40,8 @@ const SOURCES = `(${importSources.map((name) => `'${name}'`).join(",")})`;
 function pageState(snapshot: Snapshot, operatorId: string) {
   const map = <T>(rows: Map<string, T>) => [...rows].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   const { allocated, destinations, sorryHolds, ownedPageSubscribers, ownedPageSubscribersByDestination: _ownedByDestination,
+    // Who is active already shows in the destinations and their counted states.
+    activeSourceSubscribers: _activeSourceSubscribers,
     countedDestinations, references, orders, pageOrders, templateNames, ...native } = snapshot;
   return sha256(canonicalJson({ ...native, operatorId, allocated: [...allocated].sort(),
     ...(sorryHolds ? { sorryHolds: map(sorryHolds) } : {}),
@@ -294,6 +296,7 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       const native = await snapshot(context, read.data.page?.id as string | undefined, read.data.components.map(row => row.id),
         input.source === 'statuspage' ? read.records.filter(row => row.kind === "subscriber")
           .map(row => ({ sourceId: row.sourceId, raw: row.payload as SourceSubscriber })) : [], input.subscriberMode === "inactive" ? installationId : undefined);
+      if (read.subscriberList && read.sourceInfo) native.activeSourceSubscribers = await activeSourceSubscribers(db, namespace, read.sourceInfo.pageId);
       if (namespace === "sorry") {
         await assertSorryLineage(db, installationId, read.sourceInfo?.pageId, input.subscriberMode === "inactive");
         await keepKnownSteps(db, installationId, read as SorryRead);

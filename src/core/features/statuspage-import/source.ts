@@ -82,7 +82,7 @@ export interface SourceData {
    * with an empty created_at began, as far as Lamp knows, with the import. */
   publicFeed?: true;
 }
-export interface ReadSource { overlaps?: Map<string, CaptureOverlap>; namespace?: string; accounting?: import("./rows").Accounting[]; publicAddresses?: Record<string, string[]>; sourceInfo?: { label: string; pageId: string; publicUrl: string }; records: SourceRecord[]; artifacts: SourceArtifact[]; data: SourceData; origins: Map<string, SourceArtifact> }
+export interface ReadSource { /** The saved list of every subscriber the page has now: whoever it no longer names has left. */ subscriberList?: SourceArtifact; overlaps?: Map<string, CaptureOverlap>; namespace?: string; accounting?: import("./rows").Accounting[]; publicAddresses?: Record<string, string[]>; sourceInfo?: { label: string; pageId: string; publicUrl: string }; records: SourceRecord[]; artifacts: SourceArtifact[]; data: SourceData; origins: Map<string, SourceArtifact> }
 
 const cohortFile = /^subscribers-(active|unconfirmed|quarantined|unsubscribed)(?:-\d{1,3})?\.json$/u;
 /** Statuspage returns the same Subscriber shape for every state. Only the

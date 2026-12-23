@@ -1152,7 +1152,10 @@ Only confirmed, approved, email-only subscribers come across, subscribed. Instat
 subscriber list does not say who is approved; only a saved row that says a
 subscriber is unapproved leaves them behind. Unconfirmed, unapproved, unsubscribed or deleted rows and unsupported phone, webhook or chat
 subscriptions are skipped with reasons. Component preferences must resolve
-and are never widened. Capability fields such as tokens, component automation
+and are never widened. Every upload holds the page's whole subscriber list, so on
+a catch-up an earlier imported subscriber the list no longer names, by record or
+address, has left: the dry run says so and their subscription here is deactivated.
+Someone who subscribed on Lamp itself is not part of that list and stays. Capability fields such as tokens, component automation
 addresses and webhook credentials are omitted from retained source records.
 
 The summary preserves exact supplied public URLs from

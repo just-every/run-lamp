@@ -157,5 +157,5 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (!hosts.includes(new URL(link).hostname.toLowerCase())) throw new Error("The Instatus public history does not belong to the selected page's saved domain.");
     publicAddresses[key] = [link];
   }
-  return { namespace: "instatus" as const, data, records, artifacts: saved.artifacts, origins, accounting, publicAddresses, sourceInfo: { label: "Instatus", pageId: saved.page.id, publicUrl: saved.summary?.page.url ?? "" }, ownerPublicAccessAcknowledged: true };
+  return { namespace: "instatus" as const, subscriberList: saved.artifacts.find((artifact) => artifact.name === "instatus-subscribers.json")!, data, records, artifacts: saved.artifacts, origins, accounting, publicAddresses, sourceInfo: { label: "Instatus", pageId: saved.page.id, publicUrl: saved.summary?.page.url ?? "" }, ownerPublicAccessAcknowledged: true };
 }
