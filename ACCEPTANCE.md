@@ -1037,6 +1037,7 @@ Core · published · **done**
 **Acceptance.**
 1. The selected subscriber channels, including an empty selection, determine the committed recipient set and remain in the delivery log.
 2. The public page, Atom feed and widget always receive the update and cannot be deselected.
+3. Component-change notifications that accompany a person's update use only the selected channels. An update sent to nobody, or one on an incident entered as history, sends none.
 
 **Evidence.** `tests/e2e/delivery-contract.test.mjs` (Subscriber consent, selected publication, channel delivery, export and erasure), loading `tests/e2e/helpers/per-update-channels-flow.mjs` (perUpdateChannelsFlow): four confirmed ordinary subscriptions and successive email-only, webhook-only, both and empty selections reconcile every paginated recipient identity, persisted choices and native reach-log readback, actual mail and webhook requests, and omitted-channel silence. Every exact publication is identified on the public root, in Atom by update identity and publication instant, in an installed widget by distinctive wording and in the public status JSON by publication instant. SUB-019 retains independent incident-follow choices.
 **Gap.** None.

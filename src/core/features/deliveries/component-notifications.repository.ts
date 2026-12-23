@@ -1,9 +1,13 @@
 import { createUlid } from "../../shared/ids";
 import { eventPreferenceSql, ordinarySubscriptionSql } from "./subscriber-eligibility";
 
+const COMPONENT_CHANNELS = ["email", "webhook", "chat"] as const;
+
 /** Called after the matching history insert, and after incident recipient
- * capture, within the same transaction that commits the state transition. */
-export function componentNotificationStatements(binding: D1Database, eventId: string, now: string, origin: boolean | { maintenanceNotice: string } = false): D1PreparedStatement[] {
+ * capture, within the same transaction that commits the state transition.
+ * `channels` is what a person chose for the update that carries the change. */
+export function componentNotificationStatements(binding: D1Database, eventId: string, now: string, origin: boolean | { maintenanceNotice: string } = false, channels: readonly string[] = COMPONENT_CHANNELS): D1PreparedStatement[] {
+  const chosen = JSON.stringify(channels);
   const inherited = typeof origin === "object";
   const authority = inherited
     ? "EXISTS(SELECT 1 FROM maintenance_notices n WHERE n.id=? AND n.maintenance_id=h.cause_id AND h.cause_type='maintenance' AND n.operator_publication=1)"
@@ -19,7 +23,7 @@ export function componentNotificationStatements(binding: D1Database, eventId: st
         binding.prepare(`INSERT INTO component_notification_deliveries
           (id,subscriber_id,channel,outcome,queued_at,created_at,updated_at,notification_event_id,notification_event_type,component_event_id)
           SELECT upper(substr(hex(randomblob(16)),1,26)),s.id,s.channel,'queued',?,?,?,?, 'component-change',e.id
-          FROM component_notification_events e JOIN subscriber_directory s ON s.state = 'active' AND s.channel IN ('email','webhook')
+          FROM component_notification_events e JOIN subscriber_directory s ON s.state = 'active' AND s.channel IN ('email','webhook') AND s.channel IN (SELECT value FROM json_each(?))
           WHERE e.id = ? AND ${eventPreferenceSql("components")} AND ${ordinarySubscriptionSql()}
             AND (s.selection_mode = 'all' OR EXISTS (SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id = s.id AND sc.component_id = e.component_id))
             AND (COALESCE(s.webhook_format,'lamp') = 'statuspage' OR NOT EXISTS (
@@ -28,15 +32,15 @@ export function componentNotificationStatements(binding: D1Database, eventId: st
               WHERE carried.subscriber_id = s.id AND u.incident_id = h.cause_id AND h.cause_type = 'incident'
                 AND u.published_at = h.changed_at AND u.created_at = h.created_at))
           ON CONFLICT DO NOTHING`)
-          .bind(now, now, now, eventId, eventId),
+          .bind(now, now, now, eventId, chosen, eventId),
         binding.prepare(`INSERT OR IGNORE INTO channel_subscriber_events(id,subscriber_id,event_id,kind,queued_at)
           SELECT e.id || '.' || s.id,s.id,e.id,'component',e.changed_at FROM component_notification_events e
           JOIN subscriber_directory s ON s.channel IN ('slack','teams') AND s.state='active'
-          WHERE e.id = ? AND ${eventPreferenceSql("components")} AND ${ordinarySubscriptionSql()}
+          WHERE e.id = ? AND 'chat' IN (SELECT value FROM json_each(?)) AND ${eventPreferenceSql("components")} AND ${ordinarySubscriptionSql()}
             AND (s.selection_mode='all' OR EXISTS(SELECT 1 FROM subscriber_components sc WHERE sc.subscriber_id=s.id AND sc.component_id=e.component_id))
             AND NOT EXISTS(SELECT 1 FROM delivery_channel_posts p JOIN incident_updates u ON u.id=p.incident_update_id JOIN component_state_history h ON h.id=e.id
               WHERE p.destination_id=s.id AND u.incident_id=h.cause_id AND h.cause_type='incident' AND u.published_at=h.changed_at AND u.created_at=h.created_at)`)
-          .bind(eventId),
+          .bind(eventId, chosen),
         binding.prepare(`INSERT OR IGNORE INTO notification_outbox
           (id,kind,aggregate_id,payload_json,available_at,attempts,created_at,updated_at)
           SELECT ?,'delivery-dispatch',?,json_object('eventId',?,'eventType','component-change'),?,0,?,?

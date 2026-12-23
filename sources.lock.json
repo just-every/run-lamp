@@ -476,7 +476,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "872a213b2f814b4cff9793e5374627239256798d4c8e5fc76e3913cbba828af1",
+      "sha256": "8fac51eea6881fc9963fca2c986a7004a5bba65a17081716af3ea11ffb67d5dc",
       "executable": false
     },
     "agent-surface.json": {
@@ -528,7 +528,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8e5f3cc8106e3af828d44ec1ae7036141551f66d4cac578cac5b38af95bd1824",
+      "sha256": "a5831812a044c223b45d0d63b5d7049c5cf54936e8f4bfd845a025e89344b002",
       "executable": false
     },
     "DEMO.md": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "0e45ae3e37de2dfdb1078a2ddf09507fd413ec9a6dd359889e88b89566bfd937",
+      "sha256": "854a621286a8de704742a2893495f7e694217be90fb1999973e356d5fdbb26b2",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -656,7 +656,7 @@
       "executable": false
     },
     "docs/incidents-and-updates.md": {
-      "sha256": "19b54ac2f741e0410d72d80d3e5a12b4c4ee3a444c54398c2de7756858ded1b6",
+      "sha256": "8efadc3f145c30a6f11bf98c8c04fb5d30390dbd0e4739d04d05d5b17e60f609",
       "executable": false
     },
     "docs/install.md": {
@@ -6536,7 +6536,7 @@
       "executable": false
     },
     "src/core/features/deliveries/component-notifications.repository.ts": {
-      "sha256": "7d0961b72dfa5638f91d8eb01bdc1906051a12ba7bf6467fcf71d1b1ebe0a01e",
+      "sha256": "f2884947417b3316ba0d0731f5d061b7fbeba85eeed0bdcce3407a1bd156a1b6",
       "executable": false
     },
     "src/core/features/deliveries/events.ts": {
@@ -6808,7 +6808,7 @@
       "executable": false
     },
     "src/core/features/incidents/publication-repository.ts": {
-      "sha256": "9e506d3748cd25a3ae68e4f26e8c301ac5d179679caf90d1804c4e881fa026ab",
+      "sha256": "0176deea31e417b9c75cf742578ebade664ae7ce8243797971ea799661690497",
       "executable": false
     },
     "src/core/features/incidents/publication-status.ts": {
@@ -6832,7 +6832,7 @@
       "executable": false
     },
     "src/core/features/incidents/repository.ts": {
-      "sha256": "baf26bd91fb22c3ded43ffd2caef564f397a69ff8cab1ea87442fe827ebb6c82",
+      "sha256": "7b64b8a62db5919925e900a2ab29363d55bb7f0039e07eeeab4a7b50f25d687c",
       "executable": false
     },
     "src/core/features/incidents/retroactive.ts": {
@@ -6844,7 +6844,7 @@
       "executable": false
     },
     "src/core/features/incidents/service.ts": {
-      "sha256": "75ec47b574c54872f5fe6633f51644385f6492b4a5a5460725bb6282e7271d7c",
+      "sha256": "61576a55b843cd5fdbf61b409b68fe420e9e6bf81da4dd283b97441a19566148",
       "executable": false
     },
     "src/core/features/incidents/template-fields.ts": {
@@ -10488,7 +10488,7 @@
       "executable": false
     },
     "tests/e2e/helpers/component-notification-flow.mjs": {
-      "sha256": "6504a28ae3ff55a4b76d92838aa2d2303c952f8d8626a53019cc8fe76fc00d1e",
+      "sha256": "1bb8af8b0b0a998ff4c2ca8c4983105311279f1a1eaea7eaa7341f8f55056b19",
       "executable": false
     },
     "tests/e2e/helpers/component-read-flow.mjs": {

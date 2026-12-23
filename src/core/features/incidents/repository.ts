@@ -61,6 +61,8 @@ export interface IncidentPublishRecord {
     recipientLimit: number;
   };
   automation?: import("../intake/rule-schema").RuleAutomationPublication;
+  /** The channels a person chose. Those who follow component changes hear of this one through no other. */
+  componentChannels?: UpdateChannel[];
   id: string;
   incidentId: string;
   firstPublication: boolean;

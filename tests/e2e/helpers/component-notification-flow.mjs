@@ -121,7 +121,7 @@ export async function componentNotificationFlow({ fixture, component, subscriber
     assert.equal(data.find(row => row.id === unchanged.id)?.state, "Operational");
     assert.ok(!data.some(row => row.id === internal.id), "the internal attachment stays outside the public catalogue");
   };
-  const publish = async (lifecycle, componentTransition) => {
+  const publish = async (lifecycle, componentTransition, channels = ["webhook"]) => {
     const submitted = {
       ...(componentTransition
         ? Object.fromEntries(Object.entries(UPDATE_LINK_FIELDS).map(([field, text]) => [field, `${incident.reference} ${lifecycle}: ${text}`]))
@@ -131,7 +131,7 @@ export async function componentNotificationFlow({ fixture, component, subscriber
     };
     const draft = await api(`/api/app/incidents/${incident.id}/draft`, { method: "PUT", body: JSON.stringify(submitted) });
     assert.equal(draft.status, 200, draft.text);
-    const response = await post(`/api/app/incidents/${incident.id}/publish`, { channels: ["webhook"], ...(lifecycle === "Resolved" ? { overrideReason: "Synthetic operator verified recovery" } : {}) });
+    const response = await post(`/api/app/incidents/${incident.id}/publish`, { channels, ...(lifecycle === "Resolved" ? { overrideReason: "Synthetic operator verified recovery" } : {}) });
     assert.equal(response.status, 200, response.text);
     const deliveries = await eventuallySubscriber(async () => {
       if (receiverErrors[0]) throw receiverErrors[0];
@@ -213,6 +213,14 @@ export async function componentNotificationFlow({ fixture, component, subscriber
   assert.equal(componentBodies()[2].body.component_update.claimant_kind, "incident");
   assert.equal(componentBodies()[3].body.component_update.old_status, "partial_outage");
   assert.equal(componentBodies()[3].body.component_update.new_status, "operational");
+
+  const quiet = await post("/api/app/incidents", { title: "Synthetic Lamp incident told to nobody", components: [{ componentId: component.id, state: "Partially unavailable", relationship: "Primary" }] });
+  assert.equal(quiet.status, 201, quiet.text);
+  incident = quiet.body.incident;
+  await publish("Identified", undefined, []); await flush(4, 2);
+  await publishedComponents("Partially unavailable");
+  await publish("Resolved", undefined, ["email"]); await flush(4, 2);
+  await publishedComponents("Operational");
 
   assert.equal(lampAccepted.filter(record => record.body.event === "incident.update.published").length, 3, "a Lamp subscriber selecting incidents receives the update without a duplicate component event");
   assert.deepEqual(lampComponentBodies()[0].body.component, { id: component.id, name: component.name, previousState: "Operational", state: "Degraded performance", changedAt: committed.changedAt, claimantKind: "standing-claim" });

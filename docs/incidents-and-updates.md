@@ -23,7 +23,9 @@ subscriber channels to notify and schedules or backdates the update.
 update from it, and **Save as a template**. **Draft** has **Save as private
 draft** for an incident you are not ready to publish, and on an existing
 incident **Mark draft reviewed** and **Publish as a correction…**. The note
-beside Publish says who it notifies. Editing a saved template is in
+beside Publish says who it notifies. Those channels also decide who hears that the
+update changed a component, so an update sent to no one calls no webhook. A
+connected agent that leaves the channels empty still reaches component followers. Editing a saved template is in
 **Settings › Templates**.
 
 An incident starts at the opening time you give, or when the alert that opened

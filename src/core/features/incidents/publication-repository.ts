@@ -114,7 +114,7 @@ export async function publishIncidentDraft(binding: D1Database, input: IncidentP
     binding.prepare(`INSERT INTO audit_entries (id,entity_type,entity_id,action,operator_id,reason,payload_json,created_at,updated_at) VALUES (?,'incident-update',?,'published',?,?,?,?,?)`)
       .bind(`${input.id}-audit`,input.id,input.authorOperatorId,input.recovery?.overrideReason ?? null,JSON.stringify({ publicationOrigin: input.agentPublication ? "agent" : input.automation ? "automation" : "operator", incidentId: input.incidentId, publishedAt: input.publishedAt, correctsUpdateId: input.correctsUpdateId, componentChanges: input.componentChanges, recovery: input.recovery?.result }),input.createdAt,input.updatedAt),
     ...recipients,
-    ...notificationHistoryIds.flatMap(historyId => componentNotificationStatements(binding, historyId, input.createdAt, !input.agentPublication && !input.automation)),
+    ...notificationHistoryIds.flatMap(historyId => componentNotificationStatements(binding, historyId, input.createdAt, !input.agentPublication && !input.automation, input.componentChannels)),
   );
   if(automation)statements.push(...automation.after);
   if (input.agentPublication) statements.push(agentPublicationDeliveryGuard(binding, input.id, notificationHistoryIds, input.agentPublication.recipientLimit));

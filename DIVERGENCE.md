@@ -35,6 +35,13 @@ already told and to everyone who follows the components now, once each. A
 cancellation still goes to those already told. So does an agent's extension,
 because the company approved exactly that audience.
 
+A person could publish an update to no one and Lamp still called every webhook
+that follows component changes, while the note beside Publish said "notifies no
+one". Under NOTIFY-007 the channels chosen for an update now also decide who
+hears of the component changes it carries. A quiet update leaves such a webhook
+at the state it last heard; the public API always has the current one. Agents
+keep their documented choices, and so do alert rules.
+
 ## An honest start, and a note when nobody can see it — 2026-12-22 02:40:00 UTC
 
 A public incident was dated from the moment its private draft was saved, so

@@ -849,6 +849,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 **Acceptance.**
 1. The selected subscriber channels, including an empty selection, determine the committed recipient set and remain in the delivery log.
 2. The public page, Atom feed and widget always receive the update and cannot be deselected.
+3. Component-change notifications that accompany a person's update use only the selected channels. An update sent to nobody, or one on an incident entered as history, sends none.
 
 #### NOTIFY-008 — Who the deployment emails
 
