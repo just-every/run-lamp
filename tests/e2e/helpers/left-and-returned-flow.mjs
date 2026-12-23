@@ -44,13 +44,16 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
 
   // Lamp's own changes since: one leaves here, one subscribes here. Only looked at, not imported.
   const { db } = runtime, itself = 'itself@kund.example.com';
-  const row = await db.prepare('SELECT * FROM subscribers WHERE destination=?').bind(stays).first(), added = { ...row, id: '01J0000000000000000000KUND', destination: itself, token_hash: 'own' };
+  const row = await db.prepare('SELECT * FROM subscribers WHERE destination=?').bind(stays).first(), added = { ...row, id: '01J0000000000000000000KUND', destination: itself, token_hash: 'own', selection_mode: 'selected' };
+  const chosen = await db.prepare('SELECT id,name FROM components ORDER BY id LIMIT 1').first();
   await db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='unsubscribed',deactivated_at=updated_at WHERE id=?").bind(row.id).run();
   await db.prepare(`INSERT INTO subscribers(${Object.keys(added)}) VALUES(${Object.keys(added).map(() => '?')})`).bind(...Object.values(added)).run();
+  await db.prepare("INSERT INTO subscriber_components(id,subscriber_id,component_id,created_at,updated_at) VALUES('01J0000000000000000000CHSN',?,?,?,?)").bind(added.id, chosen.id, added.created_at, added.created_at).run();
   const looked = await moveIn.preview(capture(list.add(returned, '9020', 'new@kund.example.com')));
   assert.equal(looked.status, 200, JSON.stringify(looked.body));
   assert.deepEqual(ours(looked.body.report.subscriberChanges), { joined: [{ address: 'new@kund.example.com' }], left: [],
-    leftHere: [{ address: stays, note: 'unsubscribed' }], onlyHere: [{ address: itself, note: 'subscribed in Lamp' }] }, `${source}: the owner reads who differs on both sides`);
+    leftHere: [{ address: stays, note: 'unsubscribed' }], onlyHere: [{ address: itself, note: `subscribed in Lamp · only ${chosen.name}` }] }, `${source}: the owner reads who differs on both sides, and what they chose here`);
+  await db.prepare('DELETE FROM subscriber_components WHERE subscriber_id=?').bind(added.id).run();
   await db.prepare('DELETE FROM subscribers WHERE id=?').bind(added.id).run();
   await db.prepare("UPDATE subscribers SET state='active',deactivation_reason=NULL,deactivated_at=NULL WHERE id=?").bind(row.id).run();
   await assertNoNewNotificationWork(runtime, before, `${source} leaving and returning`);

@@ -1,5 +1,14 @@
 # DIVERGENCE.md
 
+## The list for the way back says what somebody chose — 2026-12-23 09:56:30 UTC
+
+An owner who goes back copies whoever is subscribed only in Lamp to the old service by
+hand. The list named the address alone. Somebody who had asked for one component was
+entered there for all of them and got news they never asked for.
+
+MOVE-001 now names the chosen components next to the address. Somebody who hears about
+everything has no such note.
+
 ## A deleted record no longer blocks the next copy — 2026-12-23 09:11:30 UTC
 
 An undo keeps what was edited in Lamp, and a later copy that names a kept record is

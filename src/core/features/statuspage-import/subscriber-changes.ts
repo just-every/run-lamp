@@ -40,7 +40,8 @@ export async function subscriberChanges(db: D1Database, reviewed: ImportPlan): P
   const changes: SubscriberChanges = { joined: [], left: [], leftHere: [], onlyHere: [] };
   const settled = new Set<string>();
   const note = (...parts: Array<string | null | undefined>) => { const text = parts.filter(Boolean).join(" · "); return text ? { note: text } : {}; };
-  const onlyHere = (row: SubscriptionHere) => changes.onlyHere.push({ address: row.address, ...note(row.incident, importedIds.has(row.id) ? "changed in Lamp, so it stays" : "subscribed in Lamp") });
+  // Whoever copies this list to the old service by hand needs the choice as well, or somebody hears about everything.
+  const onlyHere = (row: SubscriptionHere) => changes.onlyHere.push({ address: row.address, ...note(row.incident, importedIds.has(row.id) ? "changed in Lamp, so it stays" : "subscribed in Lamp", !row.incident && row.chosen?.length ? `only ${row.chosen.join(", ")}` : null) });
 
   const records = plan.entries.flatMap(entry => {
     if (entry.erased || entry.source.kind !== "subscriber") return [];

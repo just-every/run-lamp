@@ -221,7 +221,8 @@ The dry run of a later copy from Statuspage, Instatus or Better Stack starts wit
 - who left there: the import stops them here;
 - who is subscribed there but left in Lamp: they stay off here, so take them off the
   old list if you go back to it;
-- who is subscribed in Lamp but not there: they stay on here.
+- who is subscribed in Lamp but not there, and the components they chose: they stay on
+  here, so add them there with the same choice if you go back.
 
 A Statuspage upload can leave people out, so its lists name only people it holds. The
 agent gets the four numbers (`sinceLastImport`) and no address.
@@ -1345,7 +1346,8 @@ Lamp changes nothing at Instatus, so the way back stays open for as long as that
 account exists and is paid. Nothing travels back by itself:
 
 1. Ahead of the day, repeat at Instatus by hand what happened in Lamp, with every
-   notification off: who joined and left, and incidents published since the move.
+   notification off: who joined, with the components they chose, who left, and incidents
+   published since the move.
    **Subscribers** and the page data download show the names; an agent reads totals only.
 2. Download your page data in **Settings → Export and restore**.
 3. Turn on **Settings → Notifications → Send nothing to subscribers** in Lamp. Nobody
