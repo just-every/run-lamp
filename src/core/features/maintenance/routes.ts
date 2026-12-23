@@ -53,12 +53,12 @@ export function registerMaintenanceRoutes(app: Hono<AppEnv>, service: Maintenanc
     catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Maintenance could not be rescheduled." }, 409); }
   });
   app.post("/api/app/maintenance/:maintenanceId/reinstate", async context => {
-    const input = maintenanceSchema.pick({ startsAt: true, endsAt: true }).safeParse(await context.req.json().catch(() => null));
+    const input = maintenanceSchema.pick({ startsAt: true, endsAt: true }).extend({ title: maintenanceSchema.shape.title.optional() }).safeParse(await context.req.json().catch(() => null));
     if (!input.success) return context.json({ error: "Choose a valid start and end time." }, 400);
     try {
       const maintenance = await service.reinstate(context.req.param("maintenanceId"), input.data, context.get("operator").id);
       if (maintenance) context.executionCtx.waitUntil(service.refreshPublic());
-      return maintenance ? context.json({ maintenance }) : context.json({ error: "Maintenance not found." }, 404);
+      return maintenance ? context.json({ maintenance, titleWarning: await service.titleWarning(maintenance) }) : context.json({ error: "Maintenance not found." }, 404);
     } catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Maintenance could not be reinstated." }, 409); }
   });
   app.post("/api/app/maintenance/:maintenanceId/cancel", async (context) => {

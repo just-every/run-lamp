@@ -58,7 +58,7 @@ export interface MaintenanceService {
   reschedule(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt" | "autoStart" | "autoComplete" | "social"> & Partial<Pick<MaintenanceInput, "title" | "affectedAudience" | "customerImpact">>, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   /** Names a time in the title that the window no longer has. Lamp never rewrites the title itself. */
   titleWarning(window: Pick<StoredMaintenance, "title" | "startsAt" | "endsAt">): Promise<string | null>;
-  reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt">, operatorId: string): Promise<MaintenanceView | null>;
+  reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt"> & Partial<Pick<MaintenanceInput, "title">>, operatorId: string): Promise<MaintenanceView | null>;
   cancel(maintenanceId: string, operatorId: string, reason?: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   complete(maintenanceId: string, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   /** A person sends the latest notice to the text message customers an agent left out, and the later ones after it. */
@@ -73,6 +73,12 @@ function maintenanceWording(input: { affectedAudience?: string; customerImpact?:
   const affectedAudience = input.affectedAudience.trim(), customerImpact = input.customerImpact.trim();
   if (!affectedAudience || !customerImpact || affectedAudience.length > 250 || customerImpact.length > 250) throw new Error("Who is affected and customer impact must each contain 1 to 250 characters.");
   return { affectedAudience, customerImpact };
+}
+
+function titleChange(record: Pick<StoredMaintenance, "title">, input: string | undefined): { title?: string } {
+  const title = input?.trim();
+  if (title !== undefined && (!title || title.length > 250)) throw new Error("Maintenance title must contain 1 to 250 characters.");
+  return title === undefined || title === record.title ? {} : { title };
 }
 
 function assertWindow(startsAt: string, endsAt: string) {
@@ -209,9 +215,7 @@ export function createMaintenanceService(
       if (options && (record.state !== "In progress" || maintenanceRevision(record) !== options.expectedRevision)) throw new MaintenanceRevisionConflict();
       const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
       const wording = input.affectedAudience === undefined && input.customerImpact === undefined ? undefined : maintenanceWording(input);
-      const title = input.title?.trim();
-      if (title !== undefined && (!title || title.length > 250)) throw new Error("Maintenance title must contain 1 to 250 characters.");
-      const text = { ...wording, ...(title === undefined || title === record.title ? {} : { title }) };
+      const text = { ...wording, ...titleChange(record, input.title) };
       const changed = { ...record, ...text, startsAt: input.startsAt, endsAt: input.endsAt, updatedAt: timestamp };
       // An agent's extension keeps the audience its company approved.
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, options ? "previous" : "previous-and-eligible", input.social);
@@ -258,9 +262,10 @@ export function createMaintenanceService(
       const record = await repository.find(maintenanceId); if (!record) return null;
       if (record.state !== "Cancelled") throw new Error("Only cancelled maintenance can be reinstated.");
       const timestamp = clock(); const components = await repository.listComponents(maintenanceId);
-      const changed = { ...record, ...input, state: "Scheduled" as const, updatedAt: timestamp };
+      const text = titleChange(record, input.title);
+      const changed = { ...record, ...text, startsAt: input.startsAt, endsAt: input.endsAt, state: "Scheduled" as const, updatedAt: timestamp };
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, "previous-and-eligible", false, "Maintenance reinstated. The work will go ahead at the times shown.");
-      if (!(await repository.reinstateWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements))) throw new Error("The maintenance changed before it could be reinstated. Refresh and try again.");
+      if (!(await repository.reinstateWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements, text))) throw new Error("The maintenance changed before it could be reinstated. Refresh and try again.");
       return view((await repository.find(maintenanceId))!);
     },
     async cancel(maintenanceId, operatorId, reason, options) {

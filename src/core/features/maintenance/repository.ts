@@ -51,7 +51,7 @@ export interface MaintenanceRepository {
   extendInProgressWithNotice(maintenanceId: string, startsAt: string, previousEndsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], automation?: Partial<MaintenanceAutomation>, text?: MaintenanceTextChange, agent?: AgentMaintenanceChange): Promise<boolean>;
   transitionWithNotice(maintenanceId: string, from: "Scheduled" | "In progress", to: "In progress" | "Completed", completedAt: string | null, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expectedWindow?: Pick<StoredMaintenance, "startsAt" | "endsAt"> & Partial<MaintenanceAutomation>, agent?: AgentMaintenanceChange): Promise<boolean>;
   cancelWithNotice(maintenanceId: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], expected?: AgentMaintenanceChange): Promise<boolean>;
-  reinstateWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
+  reinstateWithNotice(maintenanceId: string, startsAt: string, endsAt: string, updatedAt: string, notice: MaintenanceNotice, notificationStatements: D1PreparedStatement[], text?: MaintenanceTextChange): Promise<boolean>;
   listDue(now: string): Promise<StoredMaintenance[]>;
   listReminderDue(now: string): Promise<StoredMaintenance[]>;
   listReminderSubscriberChannels(): Promise<MaintenanceReminderChannel[]>;
@@ -228,9 +228,10 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
         counted(notice, notificationStatements, expected), undefined, Boolean(expected),
       );
     },
-    async reinstateWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements) {
+    async reinstateWithNotice(maintenanceId, startsAt, endsAt, updatedAt, notice, notificationStatements, text) {
+      const words = textChange(text);
       return writeMutationWithNotice(
-        binding.prepare(`UPDATE maintenance SET state = 'Scheduled', starts_at = ?, ends_at = ?, completed_at = NULL, updated_at = ? WHERE id = ? AND state = 'Cancelled' AND julianday(?) > julianday(?)`).bind(startsAt, endsAt, updatedAt, maintenanceId, startsAt, updatedAt),
+        binding.prepare(`UPDATE maintenance SET state = 'Scheduled', starts_at = ?, ends_at = ?, completed_at = NULL, updated_at = ?${words.sql} WHERE id = ? AND state = 'Cancelled' AND julianday(?) > julianday(?)`).bind(startsAt, endsAt, updatedAt, ...words.values, maintenanceId, startsAt, updatedAt),
         notice,
         notificationStatements,
       );

@@ -354,8 +354,9 @@ export async function maintenanceCancellationFlow() {
     // Someone who joined after the last notice hears that the work is on again and that it moved.
     const lateReader = 'synthetic-maintenance-late@example.test';
     await confirmReader(j, lateReader, component, now + 180_000);
-    const heardChanges = email => j.messages.filter(mail => mail.to.includes(email) && mail.subject.endsWith(`: Rescheduled: ${title}`)).length;
-    await j.json(`/api/app/maintenance/${item.id}/reinstate`, 'POST', { startsAt: iso(now + 4 * hour), endsAt: iso(now + 5 * hour) });
+    const heardChanges = email => j.messages.filter(mail => mail.to.includes(email) && mail.subject.includes(`: Rescheduled: ${title}`)).length;
+    const reinstated = await j.json(`/api/app/maintenance/${item.id}/reinstate`, 'POST', { startsAt: iso(now + 4 * hour), endsAt: iso(now + 5 * hour), title: `${title} until 5am` });
+    assert.match(reinstated.titleWarning, /“5am”/, 'reinstating at other times names a stale title too');
     await j.tick(now + 180_000);
     await eventually(() => [heardChanges(reader), heardChanges(lateReader)], counts => counts[0] === 2 && counts[1] === 1, 'the reinstatement reaches the earlier and the new reader');
     await j.json(`/api/app/maintenance/${item.id}/window`, 'PUT', { startsAt: changedStart, endsAt: changedEnd });
