@@ -211,6 +211,11 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assert.ok(original);
     assert.equal(original.httpMetadata.contentType,'image/png');
     await restoredRole(restored, roleRecord, cookie);
+    // Somebody deleted after a backup never comes back from it when the later backup is named beside it.
+    await createSubscriberRepository(restored).anonymizeAndDeactivate('portable-reader', actor.operator.id, new Date().toISOString());
+    await current.dispose(); current = null;
+    await command(target, 'export', '--output', join(target, 'exports/later.rer'));
+    await assert.rejects(command(target, 'import', '--input', archivePath, '--journal', join(target, 'exports/later.rer'), '--yes'), /erasure_epoch.*1 subscriber was deleted.*Nothing was changed/);
   } finally { await current?.dispose(); await rm(directory, { recursive: true, force: true }); }
 });
 
