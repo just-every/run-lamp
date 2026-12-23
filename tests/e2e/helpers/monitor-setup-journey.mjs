@@ -100,7 +100,9 @@ export async function monitorSetupJourney({ origin, publicOrigin, cookie, compon
     const sources = addresses.map(address => connections.find(row => address.includes(`/api/intake/${row.id}/`)));
     assert.deepEqual(sources.map(row => row.labelMatchers), [[{ componentId: target.id, labels: { entity_name: "payments api" } }], [{ componentId: terminals.id, labels: { entity_name: "terminal gateway" } }]]);
     await openFresh(page, `${origin}/app/settings#tools`);
-    const offered = await page.getByLabel("Rule source", { exact: true }).locator("option").allTextContents();
+    const options = page.getByLabel("Rule source", { exact: true }).locator("option");
+    await options.filter({ hasText: terminals.name }).waitFor({ state: "attached" });
+    const offered = await options.allTextContents();
     assert.deepEqual(sources.map(row => offered.find(text => text.startsWith(`${row.name} · `))?.split(" · ").at(-1)), [target.name, terminals.name], "the rule form names each connection's component");
     const outage = async status => Promise.all(addresses.map(async address => {
       const response = await fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { id: "901", type: "incident", attributes: { name: "terminal gateway", cause: "Status 503", status, resolved_at: status === "Resolved" ? new Date().toISOString() : null } } }) });
