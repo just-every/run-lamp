@@ -144,7 +144,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
     })),
     not_compared: [
       "Lamp did not run at the time. This replays the old page's notices, at their own times, through Lamp's present rules and components. It cannot show faster or slower people, or what an alert would have drafted or published, during maintenance included.",
-      `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times." : ""}`,
+      `A reminder, start or end the old page announced without a notice in this history counts as not announced.${options.imported ? " Imported windows keep only their final times, and an import does not keep whether an update told anyone." : ""}`,
       `Arrival is not tested. Counts are the people Lamp would have sent to on the channels connected here today, with every subscriber moved and SMS agreed.${options.smsCountries ? ` Lamp here texts numbers in ${options.smsCountries} only, and a move leaves other numbers behind.` : ""}`,
       "Not compared: the wording of notices, what an edited notice first said, notices the old page has deleted, and people who read the page or its feeds without subscribing.",
       ...(replayed.estimated ? [`Where the old page's own counts were not given, its reach is estimated from the subscriber groups given.${replayed.assumed ? ` For ${plural(replayed.assumed, "update")} the history does not say whether anyone was told, and ${replayed.assumed === 1 ? "it counts" : "they count"} as told.` : ""} People who left and are not in the list are missing on both sides.`] : []),

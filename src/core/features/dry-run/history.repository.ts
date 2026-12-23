@@ -56,17 +56,19 @@ export function createDryRunHistoryRepository(db: D1Database) {
       const windows = `SELECT m.id FROM maintenance m WHERE ${imported("maintenance", "m.id")}
         AND EXISTS (SELECT 1 FROM import_maintenance_updates u WHERE u.maintenance_id = m.id AND u.published_at >= ?1 AND u.published_at < ?2)`;
       const read = (sql: string) => db.prepare(sql).bind(from, to);
-      const [incidentRows, updateRows, attachedRows, claimRows, windowRows, noticeRows, affectedRows] = await db.batch<Record<string, string>>([
+      const [incidentRows, updateRows, attachedRows, claimRows, windowRows, noticeRows, affectedRows, reportRows] = await db.batch<Record<string, string>>([
         read(`SELECT id, title FROM incidents WHERE id IN (${incidents})`),
         read(`SELECT incident_id AS ownerId, lifecycle, published_at AS at FROM incident_updates WHERE is_retroactive = 1 AND incident_id IN (${incidents}) ORDER BY published_at, created_at, id`),
         read(`SELECT incident_id AS ownerId, COALESCE(component_id, component_name) AS name FROM incident_components WHERE incident_id IN (${incidents})`),
         read(`SELECT cause_id AS ownerId, component_id AS name, state, changed_at AS at FROM component_claim_events WHERE cause_type = 'incident' AND state IS NOT NULL AND cause_id IN (${incidents})`),
-        read(`SELECT id, title, starts_at AS startsAt, ends_at AS endsAt FROM maintenance WHERE id IN (${windows})`),
+        read(`SELECT m.id, m.title, m.starts_at AS startsAt, m.ends_at AS endsAt, a.auto_start AS autoStart, a.auto_complete AS autoComplete
+          FROM maintenance m LEFT JOIN maintenance_automation a ON a.maintenance_id = m.id WHERE m.id IN (${windows})`),
         read(`SELECT maintenance_id AS ownerId, published_at AS at, COALESCE(json_extract(source_states, '$.status'), '') AS status FROM import_maintenance_updates WHERE maintenance_id IN (${windows}) ORDER BY published_at, id`),
         read(`SELECT maintenance_id AS ownerId, COALESCE(component_id, component_name) AS name FROM maintenance_components WHERE maintenance_id IN (${windows})`),
+        read(`SELECT incident_id AS ownerId, published_at AS at FROM incident_reports WHERE published_at IS NOT NULL AND incident_id IN (${incidents})`),
       ]) as Array<{ results: Array<Record<string, string>> }>;
       const owned = ({ results }: { results: Array<Record<string, string>> }) => byOwner(results as Array<Record<string, string> & { ownerId: string }>);
-      const [updates, attached, claims, notices, affected] = [updateRows, attachedRows, claimRows, noticeRows, affectedRows].map(owned);
+      const [updates, attached, claims, notices, affected, reports] = [updateRows, attachedRows, claimRows, noticeRows, affectedRows, reportRows].map(owned);
       const events: OldEvent[] = incidentRows.results.map(({ id, title }) => {
         const states = claims.get(id) ?? [], history = updates.get(id)!;
         const statesAt = (at: string) => states.filter(claim => claim.at === at).map(({ name, state }) => ({ name, state: state as IncidentClaimState }));
@@ -74,19 +76,21 @@ export function createDryRunHistoryRepository(db: D1Database) {
         return {
           title, kind: "incident",
           components: (attached.get(id) ?? []).map(({ name }) => ({ name, state: first.find(claim => claim.name === name)?.state ?? "Operational" })),
-          updates: history.map(({ at, lifecycle }, index) => ({
+          updates: [...history.map(({ at, lifecycle }, index) => ({
             at, status: lifecycle as OldEvent["updates"][number]["status"], components: index ? statesAt(at) : undefined,
-          })),
+          })), ...(reports.get(id) ?? []).map(({ at }) => ({ at, status: "Report" as const }))],
         };
       });
-      for (const { id, title, startsAt, endsAt } of windowRows.results) {
+      const switched = (value: unknown) => value === null ? undefined : Boolean(value);
+      for (const { id, title, startsAt, endsAt, autoStart, autoComplete } of windowRows.results) {
         const said = new Set<string>();
         events.push({
-          title, kind: "maintenance", starts_at: startsAt, ends_at: endsAt, components: (affected.get(id) ?? []).map(({ name }) => ({ name })),
+          title, kind: "maintenance", starts_at: startsAt, ends_at: endsAt, auto_start: switched(autoStart), auto_complete: switched(autoComplete), components: (affected.get(id) ?? []).map(({ name }) => ({ name })),
           updates: notices.get(id)!.map(({ at, status }) => {
             const repeated = said.has(status);
             said.add(status);
-            return { at, status: repeated ? "Update" : maintenanceNotice[status] ?? "Update" };
+            // A second announcement before the start may be a move. The import keeps only the final window.
+            return { at, status: repeated ? status === "scheduled" && at < startsAt ? "Rescheduled" : "Update" : maintenanceNotice[status] ?? "Update" };
           }),
         });
       }
