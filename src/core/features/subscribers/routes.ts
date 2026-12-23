@@ -19,6 +19,8 @@ import { answerPublicSubscribeChallenge, type createPublicSubscribeCheck } from 
 import { emailUpdatesOff } from "./public-subscription-channels";
 import type { PublicBrand } from "../public-snapshot/page-chrome";
 
+// Mail from before a move to Lamp carries the old service's links, which say nothing here.
+const unavailableLink = "<p>This link is invalid or no longer active, so nothing has changed.</p><p>If you still get our emails, use the link at the bottom of the newest one, or ask us to take you off the list.</p>";
 const subscriberQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
   offset: z.coerce.number().int().min(0).max(1_000_000_000).default(0),
@@ -133,23 +135,23 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     const limited = issued && await allowedTokenRequest(context, options.rateLimiter, "subscription-manage", token, brand, offered);
     if (limited) return limited;
     const managed = issued ? await service.getManagedSubscription(token) : null;
-    return managed ? tokenResponse(context.req.raw, renderSubscriberManagementPage(managed, brand, offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), 404);
+    return managed ? tokenResponse(context.req.raw, renderSubscriberManagementPage(managed, brand, offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", unavailableLink, brand, undefined, offered), 404);
   });
   app.post("/manage/:token", async (context) => {
     const brand = await service.getPageBrand(), offered = await subscribeOffered();
     const token = context.req.param("token") ?? "";
-    if (!await service.issuedLink(token, "manage")) return tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), 404);
+    if (!await service.issuedLink(token, "manage")) return tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", unavailableLink, brand, undefined, offered), 404);
     const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-manage", token, brand, offered);
     if (limited) return limited;
     const parsed=managementSchema.safeParse(await context.req.parseBody({all:true}));
     if(!parsed.success)return tokenResponse(context.req.raw,renderSubscriberTokenPage("Subscription unavailable","<p>Choose valid components and a supported webhook format.</p>",brand,undefined,offered),400);
     const updated = await service.updateManagedSelection(token, parsedComponentIds(parsed.data.componentId),parsed.data.webhookFormat,formPreferences(parsed.data));
-    return updated ? tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription updated", "<p>Your selection is saved.</p><p><a href=\"/\">See current status</a></p>", brand, "done", offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), 404);
+    return updated ? tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription updated", "<p>Your selection is saved.</p><p><a href=\"/\">See current status</a></p>", brand, "done", offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", unavailableLink, brand, undefined, offered), 404);
   });
   app.get("/unsubscribe/:token", async (context) => {
     const brand = await service.getPageBrand(), offered = await subscribeOffered();
     const token = context.req.param("token") ?? "";
-    if (!await service.issuedLink(token, "unsubscribe")) return tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), 404);
+    if (!await service.issuedLink(token, "unsubscribe")) return tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", unavailableLink, brand, undefined, offered), 404);
     const limited = await allowedTokenRequest(context, options.rateLimiter, "subscription-unsubscribe", token, brand, offered);
     return limited ?? tokenResponse(context.req.raw, renderSubscriberTokenPage("Unsubscribe", "<form method=\"post\"><input type=\"hidden\" name=\"action\" value=\"unsubscribe\"><button type=\"submit\">Unsubscribe</button></form>", brand, undefined, offered));
   });
@@ -165,7 +167,7 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     if (!oneClick && context.req.header("Accept")?.includes("text/html")) {
       return tokenResponse(context.req.raw, renderSubscriberTokenPage(unsubscribed ? "Unsubscribed" : "Subscription unavailable", unsubscribed
         ? `<p>You won't get status updates any more.</p>${offered ? '<p><a href="/#subscribe">Subscribe again</a></p>' : ""}`
-        : "<p>This subscription link is invalid or no longer active.</p>", brand, undefined, offered), unsubscribed ? 200 : 404);
+        : unavailableLink, brand, undefined, offered), unsubscribed ? 200 : 404);
     }
     const response = new Response(unsubscribed ? "" : "Subscription link is invalid or no longer active.", { status: unsubscribed ? 200 : 404 });
     tokenHeaders(response.headers);
