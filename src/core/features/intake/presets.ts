@@ -52,7 +52,7 @@ export function readPreset(preset: AlertPreset, payload: unknown): PresetReading
     if (!parsed.success) return { refused: "Not a Better Stack incident webhook." };
     const { status, resolved_at, name, cause } = parsed.data.data.attributes;
     if (!["Started", "Acknowledged", "Resolved"].includes(status)) return { refused: `Better Stack status '${status.slice(0, 40)}' is not an incident state.` };
-    return { key: parsed.data.data.id, title: title(name && cause ? `${name}: ${cause}` : name, "Better Stack incident"), recovered: status === "Resolved" || Boolean(resolved_at), state: "Major outage" };
+    return { key: parsed.data.data.id, title: title(name && cause ? `${name}: ${cause}` : name, "Better Stack incident"), recovered: status === "Resolved" || Boolean(resolved_at), state: "Major outage", entityNames: name ? [name] : [] };
   }
   const parsed = pingdom.safeParse(payload);
   if (!parsed.success) return { refused: "Not a Pingdom state change webhook." };
@@ -65,6 +65,12 @@ export const datadogPayloadTemplate = JSON.stringify({ alert_id: "$ALERT_ID", al
 // UptimeRobot replaces each *variable* in its webhook's "POST value (JSON format)" before sending.
 export const uptimeRobotPayloadTemplate = JSON.stringify({ monitorID: "*monitorID*", monitorFriendlyName: "*monitorFriendlyName*", monitorURL: "*monitorURL*", alertType: "*alertType*", alertDetails: "*alertDetails*" }, null, 2);
 export const presetLabels: Record<AlertPreset, string> = { jsm: "Jira Service Management", opsgenie: "Opsgenie", newrelic: "New Relic", pagerduty: "PagerDuty", uptime: "Uptime", datadog: "Datadog", uptimerobot: "UptimeRobot", betterstack: "Better Stack", pingdom: "Pingdom", alertmanager: "Prometheus Alertmanager", grafana: "Grafana Alerting" };
+
+/** Tools that send one address the alerts of a whole account or workflow: a source may name the exact ones its component takes. */
+export const namedAlerts: Partial<Record<AlertPreset, { field: string; note: string; refused: string }>> = {
+  newrelic: { field: "Entity names", note: "One exact entity name per line. Leave empty to attach all workflow issues to this component.", refused: "New Relic entity not mapped to this component." },
+  betterstack: { field: "Monitor names", note: "One monitor per line, exactly as Better Stack names it. Better Stack reports every monitor to this address: Lamp ignores the ones you do not name. With no name here, any monitor's outage counts as this component's.", refused: "Better Stack monitor not named for this component." },
+};
 
 /** New Relic workflow webhook custom payload; New Relic expands its template values. */
 export const newRelicPayloadTemplate = '{\n  "issueId": {{json issueId}},\n  "title": {{json issueTitle}},\n  "state": {{json state}},\n  "entityNames": {{json entitiesData.names}}\n}';

@@ -83,7 +83,38 @@ export async function monitorSetupJourney({ origin, publicOrigin, cookie, compon
       await inspect("replacement-and-recovery");
       assert.equal((await api(`/api/app/intake/sources/${connected.id}`, { method: "DELETE" })).status, 200);
     }
-    assert.deepEqual(errors, [], "New Relic setup has no page or hydration errors");
+    // Better Stack reports every monitor to each webhook, so each component's connection names its own monitors.
+    const terminals = await component("Card terminals"), addresses = [];
+    for (const [id, monitor] of [[target.id, "payments api"], [terminals.id, "terminal gateway"]]) {
+      await openFresh(page, `${origin}/app/settings#tools`);
+      await page.getByRole("button", { name: "Better Stack", exact: true }).click();
+      await editor.getByRole("combobox", { name: "Component", exact: true }).selectOption(id);
+      await editor.getByLabel("Monitor names", { exact: true }).fill(monitor);
+      await editor.getByRole("button", { name: "Connect Better Stack", exact: true }).click();
+      const address = editor.getByRole("textbox", { name: "Better Stack address", exact: true });
+      await address.waitFor();
+      addresses.push(await address.inputValue());
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+    }
+    const connections = (await api("/api/app/intake/sources")).body.sources.filter(row => row.preset === "betterstack");
+    const sources = addresses.map(address => connections.find(row => address.includes(`/api/intake/${row.id}/`)));
+    assert.deepEqual(sources.map(row => row.labelMatchers), [[{ componentId: target.id, labels: { entity_name: "payments api" } }], [{ componentId: terminals.id, labels: { entity_name: "terminal gateway" } }]]);
+    await openFresh(page, `${origin}/app/settings#tools`);
+    const offered = await page.getByLabel("Rule source", { exact: true }).locator("option").allTextContents();
+    assert.deepEqual(sources.map(row => offered.find(text => text.startsWith(`${row.name} · `))?.split(" · ").at(-1)), [target.name, terminals.name], "the rule form names each connection's component");
+    const outage = async status => Promise.all(addresses.map(async address => {
+      const response = await fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { id: "901", type: "incident", attributes: { name: "terminal gateway", cause: "Status 503", status, resolved_at: status === "Resolved" ? new Date().toISOString() : null } } }) });
+      return { status: response.status, body: await response.json() };
+    }));
+    const [ignored, taken] = await outage("Started");
+    assert.deepEqual([ignored.status, ignored.body.incidentId], [400, null], "another component's connection opens nothing");
+    assert.equal(taken.status, 202, JSON.stringify(taken.body));
+    const receipts = (await api("/api/app/intake/receipts")).body.receipts;
+    assert.equal(receipts.find(row => row.id === ignored.body.receiptId)?.error, "Better Stack monitor not named for this component.");
+    assert.deepEqual((await api(`/api/app/incidents/${taken.body.incidentId}`)).body.incident.components.map(row => row.componentId), [terminals.id]);
+    assert.equal((await outage("Resolved"))[1].body.incidentId, taken.body.incidentId, "the recovery finds the same incident");
+    for (const source of sources) assert.equal((await api(`/api/app/intake/sources/${source.id}`, { method: "DELETE" })).status, 200);
+    assert.deepEqual(errors, [], "monitor setup has no page or hydration errors");
     await context.close();
     async function inspect(name) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: no page overflow`);

@@ -59,6 +59,13 @@ address, with its key, and for Datadog and UptimeRobot the body to paste. Each
 preset reads its tool's documented alert payload and uses a deduplication key to
 keep repeated alerts on the same unresolved incident.
 
+Better Stack sends the incidents of every monitor in the account to each of its
+incident webhooks. With more than one component, connect Better Stack once per
+component and list that component's monitors under **Monitor names**, exactly as
+Better Stack names them. Each connection then ignores the other monitors and lists
+what it ignored as Rejected under Recent alerts. In Better Stack, add one incident
+webhook for each address.
+
 ## Prometheus Alertmanager and Grafana Alerting
 
 Add one row per component with the labels that identify it, such as

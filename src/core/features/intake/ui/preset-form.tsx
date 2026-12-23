@@ -4,7 +4,7 @@ import { appApi } from "../../../app/client/ui/api";
 import { Button } from "../../../app/client/ui/button";
 import { FormError } from "../../../app/client/ui/states";
 import { createOpaqueToken } from "../../../platform/security/opaque-tokens";
-import { datadogPayloadTemplate, uptimeRobotPayloadTemplate, newRelicPayloadTemplate } from "../presets";
+import { datadogPayloadTemplate, namedAlerts, newRelicPayloadTemplate, uptimeRobotPayloadTemplate } from "../presets";
 import { ComponentOptions, NewKey, SaveNote, ShownOnce, ToolHeading, type Copyable } from "./tool-parts";
 import { keyedAddress, toolDoes, toolLabel, type ComponentOption, type Source } from "./tools";
 import { useSourceAutosave } from "./use-source-autosave";
@@ -26,7 +26,13 @@ function setupFields(tool: SingleTool, address: string): Copyable[] {
   if (tool === "uptimerobot") fields.push({ label: "UptimeRobot JSON body", value: uptimeRobotPayloadTemplate, copy: "Copy body", multiline: true });
   return fields;
 }
-const body = (source: Pick<Source, "name">, tool: SingleTool, componentId: string, entities = "") => ({ name: source.name, preset: tool, componentId, credentialKind: "bearer-token", ...(tool === "newrelic" ? { labelMatchers: [...new Set(entities.split("\n").map(name => name.trim()).filter(Boolean))].map(entity_name => ({ componentId, labels: { entity_name } })) } : {}) });
+const body = (source: Pick<Source, "name">, tool: SingleTool, componentId: string, entities = "") => ({ name: source.name, preset: tool, componentId, credentialKind: "bearer-token", ...(namedAlerts[tool] ? { labelMatchers: [...new Set(entities.split("\n").map(name => name.trim()).filter(Boolean))].map(entity_name => ({ componentId, labels: { entity_name } })) } : {}) });
+
+/** The exact monitors or entities whose alerts this connection takes, one per line. */
+function AlertNames({ tool, value, onChange }: { tool: SingleTool; value: string; onChange: (value: string) => void }) {
+  const label = useId(), named = namedAlerts[tool];
+  return named ? <><label className="form-label"><span id={label}>{named.field}</span><textarea aria-labelledby={label} maxLength={3000} value={value} onChange={event => onChange(event.target.value)} /></label><p className="tool-note">{named.note}</p></> : null;
+}
 
 /** Datadog, UptimeRobot, Better Stack and Pingdom: one component, chosen once; Lamp makes the key. */
 export function PresetForm({ tool, source, components, name, onConnected, onSaved, onClose }: { tool: SingleTool; source: Source | null; components: ComponentOption[]; name: string; onConnected: () => void; onSaved: () => void; onClose: () => void }) {
@@ -35,13 +41,14 @@ export function PresetForm({ tool, source, components, name, onConnected, onSave
 
 function ConnectPreset({ tool, name, components, onConnected, onClose }: { tool: SingleTool; name: string; components: ComponentOption[]; onConnected: () => void; onClose: () => void }) {
   const [componentId, setComponentId] = useState("");
+  const [entities, setEntities] = useState("");
   const [address, setAddress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function connect() {
     setBusy(true); setError(null);
     try {
-      const { source } = await appApi<{ source: Source }>("/api/app/intake/sources", { method: "POST", body: JSON.stringify(body({ name }, tool, componentId)) });
+      const { source } = await appApi<{ source: Source }>("/api/app/intake/sources", { method: "POST", body: JSON.stringify(body({ name }, tool, componentId, entities)) });
       setAddress(keyedAddress(source, source.token!)); onConnected();
     } catch (cause) { setError(cause instanceof Error ? cause.message : `${toolLabel(tool)} could not be connected.`); }
     finally { setBusy(false); }
@@ -50,6 +57,7 @@ function ConnectPreset({ tool, name, components, onConnected, onClose }: { tool:
     <ToolHeading title={`Connect ${toolLabel(tool)}`} does={toolDoes(tool)} close={{ label: address ? "Close" : "Back", onClick: onClose }} />
     {address ? <ShownOnce fields={setupFields(tool, address)} onDone={onClose}>{SETUP[tool]}</ShownOnce> : <form className="tool-fields" onSubmit={event => { event.preventDefault(); void connect(); }}>
       <label className="form-label">Component<select required value={componentId} onChange={event => setComponentId(event.target.value)}><ComponentOptions components={components} empty="Choose a component" /></select></label>
+      {tool === "betterstack" && <AlertNames tool={tool} value={entities} onChange={setEntities} />}
       <div className="form-actions"><Button disabled={busy || !componentId}>{busy ? "Connecting…" : `Connect ${toolLabel(tool)}`}</Button></div>
     </form>}
     {error && <FormError>{error}</FormError>}
@@ -57,7 +65,6 @@ function ConnectPreset({ tool, name, components, onConnected, onClose }: { tool:
 }
 
 function EditPreset({ tool, source, components, onSaved, onClose }: { tool: SingleTool; source: Source; components: ComponentOption[]; onSaved: () => void; onClose: () => void }) {
-  const entityLabel = useId();
   const autosave = useSourceAutosave(source.id, onSaved);
   const [componentId, setComponentId] = useState(source.componentId ?? "");
   const [entities, setEntities] = useState((source.labelMatchers ?? []).map(row => row.labels.entity_name).join("\n"));
@@ -71,7 +78,7 @@ function EditPreset({ tool, source, components, onSaved, onClose }: { tool: Sing
     <ToolHeading title={source.name} does={toolDoes(tool)} close={{ label: "Close", onClick: onClose }} />
     <SaveNote phase={autosave.phase} error={autosave.error} retry={autosave.retry} held={autosave.held} />
     <div className="tool-fields"><label className="form-label">Component<select required value={componentId} onChange={event => { setComponentId(event.target.value); autosave.save(body(source, tool, event.target.value, entities), true); }}><ComponentOptions components={components} empty="Choose a component" required /></select></label></div>
-    {tool === "newrelic" && <div className="tool-fields"><label className="form-label"><span id={entityLabel}>Entity names</span><textarea aria-labelledby={entityLabel} maxLength={3000} value={entities} onChange={event => { setEntities(event.target.value); autosave.save(body(source, tool, componentId, event.target.value)); }} /></label><p className="tool-note">One exact entity name per line. Leave empty to attach all workflow issues to this component.</p></div>}
+    {namedAlerts[tool] && <div className="tool-fields"><AlertNames tool={tool} value={entities} onChange={value => { setEntities(value); autosave.save(body(source, tool, componentId, value)); }} /></div>}
     {address ? <ShownOnce fields={setupFields(tool, address)} onDone={() => setAddress(null)}>{SETUP[tool]}</ShownOnce> : <NewKey what="address" replace={newAddress} />}
   </section>;
 }
