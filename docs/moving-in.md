@@ -207,6 +207,19 @@ Repeating an identical import while its prior job is present is an idempotent
 no-op. After a successful undo, the source can be imported again. A record the
 undo kept because you changed it stays as you left it: a dry run that names it is
 refused and names it, so leave it out of the saved responses to import the rest.
+
+The dry run of a later copy from Statuspage, Instatus or Better Stack starts with
+**Who joined and who left since the last import**. It lists for the Owner, by address:
+
+- who joined there: the import subscribes them here;
+- who left there: the import stops them here;
+- who is subscribed there but left in Lamp: they stay off here, so take them off the
+  old list if you go back to it;
+- who is subscribed in Lamp but not there: they stay on here.
+
+A Statuspage upload can leave people out, so its lists name only people it holds. The
+agent gets the four numbers (`sinceLastImport`) and no address.
+
 **Undo** under
 **Your imports** is conditional: it removes rows created by that import only
 when their expected values are still present. Rows changed since import and

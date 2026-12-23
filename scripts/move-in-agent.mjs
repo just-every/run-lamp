@@ -51,7 +51,7 @@ export async function moveFiles(client, input, preview) {
   const { planId, fingerprint, report, jobId } = await client.plan(input);
   if (!report) throw new Error('Lamp did not return a dry run.');
   const result = { planId, fingerprint, state: report.state, jobId, counts: report.counts, childCounts: report.childCounts,
-    subscriberChannels: report.subscriberChannels, notCarried: notCarried(report.items), limits: report.limits, unavailableAddresses: report.unavailableAddresses,
+    subscriberChannels: report.subscriberChannels, sinceLastImport: report.subscriberChangeCounts, notCarried: notCarried(report.items), limits: report.limits, unavailableAddresses: report.unavailableAddresses,
     reviewSeconds: secondsSince(start) };
   if (preview || report.state === 'already imported') return result;
   if (report.limits.length) throw new Error(report.limits.join(' '));

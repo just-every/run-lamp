@@ -111,6 +111,11 @@ export async function savedAgentMove({ runtime, client, post }, { source, pageId
   const followers = (await runtime.db.prepare('SELECT state FROM subscribers').all()).results;
   assert.deepEqual(followers, Array.from({ length: people }, () => ({ state: 'active' })));
   assert.equal((await move.plan(input)).jobId, job.id, 'the same copy again is the same move');
+  const everybodyLeft = files.map(file => file.name === 'instatus-subscribers.json' ? { ...file, text: '[]' }
+    : file.name.startsWith('subscribers') ? { ...file, text: JSON.stringify({ ...JSON.parse(file.text), data: [] }) } : file);
+  const later = await move.plan({ ...input, files: everybodyLeft });
+  assert.deepEqual(later.report.subscriberChangeCounts, { joined: 0, left: people, leftHere: 0, onlyHere: 0 });
+  assert.ok(!JSON.stringify(later).includes('@'), 'the agent reads how many left, never who');
   assert.deepEqual(await notificationInventory(runtime), quiet, 'nobody hears of the move');
   assert.equal((await move.undo(review.planId)).state, 'undone');
   assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, 0);

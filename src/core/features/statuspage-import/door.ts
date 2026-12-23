@@ -389,6 +389,6 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const plan = await response.json() as { planId?: string };
     if (!plan.planId) return c.json(plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     const saved = await repository.planSnapshot(key, plan.planId);
-    return c.json(saved ? { ...plan, ...await service.planReport(saved.plan, saved.jobId, session, authority, saved.previousJobId) } : plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return c.json(saved ? { ...plan, ...await service.planReport(saved.plan, saved.jobId, session, authority, saved.previousJobId, agent) } : plan, 200, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   });
 }

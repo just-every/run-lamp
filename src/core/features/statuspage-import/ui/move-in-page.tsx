@@ -1,5 +1,6 @@
 import { SorryPreflightPanel } from "./sorry-preflight";
 import { SubscriberBreakdown } from "./subscriber-breakdown";
+import { SubscriberChanges } from "./subscriber-changes";
 import { rememberCutover, clearCutover } from "./cutover-draft";
 import { AccountHelp, PageFinder, SavedResponsesHelp } from "./source-help";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -206,7 +207,7 @@ export function MoveInPage() {
     {error && <FormError>{error}</FormError>}
     {preview && !result && <section className="data-card" aria-labelledby="move-in-dry-run"><h2 id="move-in-dry-run">{preview.report.state === "already imported" ? "Already imported" : "Dry run"}</h2>
       {preview.report.state === "already imported" ? <p>This source was imported already; importing it again changes nothing.</p> : <p>Nothing has been written. This is what the import will do.</p>}
-      <p><a className="text-link" href={preview.jobId ? `/app/cutover?job=${encodeURIComponent(preview.jobId)}` : "/app/cutover"}>Read the Cutover preview</a></p><ReportTable report={preview.report} /><ReportItems report={preview.report} /><FieldLedger report={preview.report} />
+      <p><a className="text-link" href={preview.jobId ? `/app/cutover?job=${encodeURIComponent(preview.jobId)}` : "/app/cutover"}>Read the Cutover preview</a></p><SubscriberChanges changes={preview.report.subscriberChanges} source={sourceLabel} /><ReportTable report={preview.report} /><ReportItems report={preview.report} /><FieldLedger report={preview.report} />
       {saved && <p><a href={saved} download={`${source}-saved-responses.json`}>Download these saved responses</a></p>}
       {preview.report.state !== "already imported" && <><label className="checkbox-label"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /> I reviewed what changes, is skipped or is refused.</label>
         <Button type="button" disabled={busy || !acknowledged || preview.report.limits.length > 0} onClick={apply}>{busy ? "Importing…" : "Import"}</Button></>}

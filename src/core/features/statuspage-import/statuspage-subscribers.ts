@@ -45,7 +45,7 @@ export function followerAddress(mode: string, address: string) {
   return `${mode}:${hash}`;
 }
 
-const cohortOf =(source: SourceSubscriber) => source.sourceCohort === "unsubscribed" ? "unsubscribed"
+export const cohortOf = (source: SourceSubscriber) => source.sourceCohort === "unsubscribed" ? "unsubscribed"
   : source.quarantined_at || source.purge_at || source.sourceCohort === "quarantined" ? "quarantined" : source.sourceCohort ?? "active";
 
 /** Statuspage lets one destination hold several page records. Settle the ones

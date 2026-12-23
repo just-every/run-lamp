@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## A catch-up says who, to the owner only — 2026-12-23 08:54:30 UTC
+
+A catch-up counted subscribers and named source record IDs, so an owner who moved back
+and forth could not see that somebody had left here and was still on the old list, or
+the reverse, before deciding.
+
+MOVE-001 now lists four groups by address in the owner's dry run: joined there, left
+there, subscribed there but left in Lamp, subscribed in Lamp but not there. Lamp does
+not settle the last two by itself, since the one is somebody's own choice and the other
+may be a sign-up of its own. The agent gets the four counts and Business gets nothing
+new. The lists are read from the two sides when the owner asks. Kept with the plan, they
+would outlive the erasure of the people they name.
+
 ## The agent moves Instatus and Better Stack too, without their key — 2026-12-23 08:48:15 UTC
 
 The company's own agent could bring in only Statuspage and Sorry. Under MOVE-001 it now

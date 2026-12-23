@@ -1144,6 +1144,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 3. Changing either the source or Lamp page after review refuses application and requires a fresh dry run.
 4. A dry run names each excess subscriber over a SUB-020 channel capacity and refuses excess rows; an over-limit apply writes nothing until a narrowed review fits.
 5. A rer agent signed in under its own identity can stage, preview, apply, replay and undo a Statuspage, Sorry, Instatus or Better Stack move from saved responses under the installation’s existing approval. The import applies its reviewed fingerprint. The agent’s upload has no place for a source credential, and no read available to the agent takes one.
+6. The dry run of a catch-up from Statuspage, Instatus or Better Stack lists for the owner, by address, who joined there, who left there, who is subscribed there but left in Lamp, and who is subscribed in Lamp but not there. A Statuspage upload can be partial, so it names only people it holds. The agent and Business receive no address: the agent gets the four counts. The lists are read when asked for and never saved.
 
 #### MOVE-002 — Retroactive and silent
 
