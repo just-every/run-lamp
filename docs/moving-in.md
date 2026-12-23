@@ -1132,6 +1132,10 @@ references are refused. Archived components stay behind, listed by name. Their
 incidents, maintenance and subscribers come across with the components that
 remain, and a record that names nothing else is not carried.
 
+Lamp's page has one language. Names and updates come across in the Instatus
+page's own language; the dry run names each record whose text in another
+language is left behind.
+
 During Instatus normalization, a missing component or visual-group `createdAt`
 uses the selected page's `createdAt`, or `1970-01-01T00:00:00.000Z` if that is
 also absent. A missing component or group `order` defaults to `0`. This

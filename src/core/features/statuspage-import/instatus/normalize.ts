@@ -52,6 +52,13 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
   function refusal(kind: string, row: Record<string, unknown>, reason: string, outcome: "skipped" | "rejected" | "changed" = "rejected", channels?: string[]) {
     accounting.push({ kind, sourceId: String(row.id), name: kind === "subscriber" ? "Instatus subscriber" : String(row.name ?? kind), outcome, reason, ...(channels ? { channels } : {}) });
   }
+  /** Lamp's page has one language: the page's own words come across, and each language left behind is named. */
+  function untranslated(kind: string, row: Record<string, unknown>) {
+    const own = typeof saved.page.language === "string" ? saved.page.language : "en";
+    const texts = row.translations && typeof row.translations === "object" ? Object.values(row.translations) : [];
+    const others = [...new Set(texts.flatMap((text) => text && typeof text === "object" ? Object.entries(text).filter(([, value]) => typeof value === "string" && value.trim()).map(([language]) => language) : []))].filter((language) => language !== own).sort();
+    if (others.length) accounting.push({ kind, sourceId: String(row.id), name: String(row.name ?? kind), outcome: "imported", sourceOnlyFields: ["translations"], reason: `Its text in other languages (${others.join(", ")}) is left behind; Lamp shows one language.` });
+  }
   for (const group of resolved.groups) {
     if (wrongPage(group)) throw new Error("An Instatus visual group belongs to a different page.");
     const owner = resolved.components.find((row) => resolved.parentOf.get(row.id) === group.id);
@@ -69,6 +76,8 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (!row.status) throw new Error("An Instatus component is missing its documented status.");
     data.components.push({ id: row.id, name: row.name, description: row.description, group_id: resolved.parentOf.get(row.id), position: row.order ?? 0, status: statuses[row.status] as SourceData["components"][number]["status"], created_at: row.createdAt ?? created });
   }
+  for (const row of resolved.groups) if (!archived.has(row.id)) untranslated("group", row);
+  for (const row of data.components) untranslated("component", resolved.components.find(({ id }) => id === row.id)!);
   for (const raw of saved.collections.incidents) {
     const row = incidentSchema.parse(raw); add("incident", row);
     if (unpublished(row) || scoped(row) || row.updates.some((update) => unpublished(update) || scoped(update))) { refusal("incident", row, "Unpublished or audience-scoped incident history cannot be made public."); continue; }
@@ -78,6 +87,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (new Set(row.updates.map((update) => update.id)).size !== row.updates.length) throw new Error("Instatus incident contains duplicate update identities.");
     data.incidents.push({ id: row.id, name: row.name, status: lifecycles[row.status], created_at: row.started, resolved_at: row.resolved, components: components.map(({ id }) => ({ id })), incident_updates: row.updates.map((update) => ({ id: `${row.id}:${update.id}`, status: lifecycles[update.status], body: update.message, created_at: update.createdAt ?? update.started, display_at: update.started, affected_components: components.map((component) => ({ code: component.id, new_status: statuses[component.status!] as SourceData["components"][number]["status"] })) })) });
     if (left) refusal("incident", row, left, "changed");
+    untranslated("incident", row);
   }
   for (const raw of saved.collections.maintenances) {
     const list = maintenanceSchema.parse(raw);
@@ -99,6 +109,7 @@ export async function readInstatusResponses(files: SavedFile[], options: { pageI
     if (new Set(row.updates.map((update) => update.id)).size !== row.updates.length) throw new Error("Instatus maintenance contains duplicate update identities.");
     const window: SourceIncident = { id: row.id, name: row.name, status: lifecycles[row.status], created_at: row.start, scheduled_for: row.start, scheduled_until: end, resolved_at: row.status === "COMPLETED" ? end : undefined, components: components.map(({ id }) => ({ id })), incident_updates: row.updates.map((update) => ({ id: `${row.id}:${update.id}`, status: lifecycles[update.status], body: update.message, created_at: update.createdAt ?? update.started, display_at: update.started })) };
     data.maintenance.push(window);
+    untranslated("maintenance", row);
     if (!row.end || left) accounting.push({ kind: "maintenance", sourceId: row.id, name: row.name, outcome: "changed", reason: row.end ? left : `${left ? `${left} ` : ""}End derived from start plus ${row.duration} documented minutes (${row.status === "COMPLETED" ? "completed duration" : "autoEnd planned duration"}); ${row.updates.length} updates retained silently.` });
   }
   for (const raw of saved.collections.subscribers) {

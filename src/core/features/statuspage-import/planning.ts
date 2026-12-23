@@ -52,7 +52,9 @@ export function draftMoveIn(read: ReadSource, snapshot: Snapshot, operatorId: st
       }
       const reason = [...entry.accounting.map(row => row.reason), item.reason].join(" ");
       const channels = item.channels ?? entry.accounting.find(row => row.channels)?.channels;
-      entry.accounting = [{ ...item, reason, ...(channels ? { channels } : {}) }];
+      // A reader's remark on a record that arrives whole does not undo what the mapping changed.
+      const outcome = item.outcome === "imported" ? entry.accounting[0].outcome : item.outcome;
+      entry.accounting = [{ ...item, outcome, reason, ...(channels ? { channels } : {}) }];
     } else {
       const unhandled = { kind: item.kind as EntityKind, sourceId: item.sourceId, accounting: [item] };
       mapped.push(unhandled);
