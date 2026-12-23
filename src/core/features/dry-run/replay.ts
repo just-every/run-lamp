@@ -38,6 +38,8 @@ export interface ReplayedCase {
   closedAt?: string;
   /** An update was dated back. The live rules then keep it and everything after it quiet. */
   datedBack: boolean;
+  /** The history does not say of every update whether the old page told anyone. */
+  assumed: boolean;
   /** Messages Lamp would have refused at their length. They are replayed in short words, since a person has to shorten them. */
   tooLong: Array<{ status: string; characters: number; limit: number }>;
 }
@@ -62,6 +64,7 @@ const { customerImpact, details } = TEMPLATE_WORDING_FIELDS;
 const wordingLimit: Record<OldEvent["kind"], number> = { incident: customerImpact.max + details.max, maintenance: customerImpact.max };
 /** A history that does not say counts as told, and the answer says how often that was assumed. */
 const wasTold = ({ notified }: OldUpdate) => notified ?? true;
+const isAssumed = ({ notified, reached }: OldUpdate) => notified === undefined && !reached;
 const hour = 3_600_000;
 const nothing = async () => {};
 
@@ -291,7 +294,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     rows.push(...[...free].filter(({ notice }) => notice.at < period.to).map(shown => row(attempt, null, shown)));
     return {
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
-      datedBack: updates.some(update => update.shown_at && update.shown_at < update.at),
+      assumed: updates.some(isAssumed), datedBack: updates.some(update => update.shown_at && update.shown_at < update.at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
       wiped: wiped(attempt), watched: watched(event), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost: updates.some(update => update.status === "Rescheduled" && !update.starts_at),
       tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
@@ -307,7 +310,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   const staying = [...placed].filter(([group]) => present(group, period.to)), connected = staying.filter(([group]) => !silent(group.channel)), sum =(rows: Array<[AudienceGroup, number]>) => rows.reduce((total, [, count]) => total + count, 0);
   const unshown = sum(connected.filter(([{ follows }]) => follows && !follows.some(name => find(name)?.internal === false)));
   return {
-    unshown, assumed: inPeriod.flatMap(({ event }) => event.updates).filter(({ notified, reached }) => notified === undefined && !reached).length,
+    unshown, assumed: inPeriod.flatMap(({ event }) => event.updates).filter(isAssumed).length,
     cases, outside: events.length - cases.length, estimated: cases.some(item => item.rows.some(({ old }) => old?.estimated)),
     oldAudience: audience.filter(group => present(group, period.to)).reduce((total, group) => total + group.count, 0), lampAudience: sum(connected) - unshown,
     disconnected: perChannel(staying.filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),

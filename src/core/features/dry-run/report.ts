@@ -49,7 +49,9 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   // It still decides an event that Lamp would have told nobody about.
   const heard = item.rows.some(row => row.lamp?.reached.length);
   const lost = item.rows.map(row => ({ ...row, missed: heard ? row.missed.filter(({ channel }) => !disconnected.includes(channel)) : row.missed })).filter(row => row.lamp && row.missed.length);
-  if (lost.length && item.visible) {
+  if (lost.length && item.visible && item.datedBack && item.assumed) {
+    unsure.push(`Lamp sends no notice of an update that is dated back, nor of any later update of that incident: ${lost.map(row => row.lamp!.status).join(", ")}. The history does not say whether the old page told anyone.`);
+  } else if (lost.length && item.visible) {
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
     worse.push(`${most.lamp!.status}: the old page told more people, ${list(most.missed)}.${without.length ? ` Lamp has no ${named(without)} channel.` : ""}`);
