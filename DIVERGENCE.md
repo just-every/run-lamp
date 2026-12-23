@@ -1,5 +1,23 @@
 # DIVERGENCE.md
 
+## The new page can be read before its name moves — 2026-12-23 09:02:30 UTC
+
+A company that moves in keeps its status name on the former service until the last day.
+Lamp's check took any web page at that name for its own, so Overview said "Your status
+page is live", or complained that the subscribe form was missing, while visitors read
+the former page. The owner could not look at the new one at all: its paths answer only
+on the page's hostname.
+
+Every page Lamp serves names its snapshot in a header. Under SETUP-001 an answer without
+it, or one that forwards to another host, now means that the name still leads elsewhere.
+That is neither live nor a fault, so the strip stays calm and says what is left to do. No
+answer at all stays what it was, a check Lamp could not complete.
+
+The page opens at `/status-pages/public/` on the app's hostname, by the road the staff
+and partner pages already take and behind the same sign-in, so it needs no second host
+and publishes nothing early. It carries a note at the top. Its subscribe forms are shown
+but take nothing, because the links in a confirmation would lead to the former page.
+
 ## A catch-up says who, to the owner only — 2026-12-23 08:54:30 UTC
 
 A catch-up counted subscribers and named source record IDs, so an owner who moved back

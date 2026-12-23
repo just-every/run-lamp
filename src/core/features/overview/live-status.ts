@@ -5,7 +5,8 @@ import { checkSender, senderEvidenceKey, MANAGED_SENDER_NOTICE, type SenderCheck
 type CheckResult = { ok: boolean | null; reason: string | null };
 /** A null result means Lamp could not complete the check. */
 export interface LiveCheck extends CheckResult { checkedAt: string }
-type PageResult = CheckResult & { through: 'address' | 'worker' };
+/** `elsewhere`: something answered at the public address, and it was not a Lamp page. */
+type PageResult = CheckResult & { through: 'address' | 'worker'; elsewhere: boolean };
 export interface SenderStatus { state: 'local' | 'off' | 'owner-only' | 'verified' | 'failed' | 'unchecked'; message: string | null; checkedAt: string | null }
 export interface LiveStatus {
   preview: boolean;
@@ -35,7 +36,8 @@ const PAGE_CHECK_MAX_AGE_MS = 2 * 60_000;
 const SENDER_CHECK_MAX_AGE_MS = 24 * 60 * 60_000;
 const NOT_ANSWERING = 'Your public page is not answering. Check the deployment address in Settings.';
 const UNVERIFIED = 'Lamp could not verify your public page. Open the address to check it.';
-const NO_FORM = 'No subscribe form found. Check your public address in Settings.';
+const ELSEWHERE = 'This address still leads to another page, not to Lamp.';
+const NO_FORM ='No subscribe form found. Check your public address in Settings.';
 
 async function blockedCloudflareCheck(response: Response) {
   if (response.headers.get('CF-Mitigated') === 'challenge') return true;
@@ -46,6 +48,15 @@ async function blockedCloudflareCheck(response: Response) {
   const size = Number(response.headers.get('Content-Length'));
   return size > 0 && size <= 32 && response.headers.get('Content-Type')?.startsWith('text/plain')
     && blocked.test((await response.text()).trim().replace(/^error code: /, ''));
+}
+
+/** Before the name moves, the former status page answers at the public address, itself or by forwarding to its own
+ * host. Every page Lamp serves names its snapshot; an answer without that name is somebody else's. */
+function answeredElsewhere(response: Response, origin: string) {
+  if (response.headers.has('X-Lamp-Snapshot-Version')) return false;
+  const forward = response.headers.get('Location');
+  if (response.status >= 300 && response.status < 400 && forward) return new URL(forward, origin).hostname !== new URL(origin).hostname;
+  return response.status === 200 && Boolean(response.headers.get('Content-Type')?.includes('text/html'));
 }
 
 export function createLiveStatusService(repository: OverviewRepository, settings: PageSettingsService, options: {
@@ -65,18 +76,22 @@ export function createLiveStatusService(repository: OverviewRepository, settings
     if (!await options.publishedAt()) return;
     const origin = await options.publicOrigin();
     const through = options.pageWorker ? 'worker' : 'address';
-    let page: PageResult = { through, ok: null, reason: UNVERIFIED };
+    let page: PageResult = { through, ok: null, reason: UNVERIFIED, elsewhere: false };
     let subscribe: CheckResult | null = null;
     try {
       // Workerd supports manual/follow, not the browser's error redirect mode.
       // Fetch once without following, then require the canonical response itself.
       const request = new Request(`${origin}/`, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { Accept: 'text/html' } });
       const response = options.pageWorker ? await options.pageWorker.fetch(request) : await (options.fetcher ?? fetch)(request);
-      if (response.status !== 200 || !response.headers.get('Content-Type')?.includes('text/html')) {
-        if (options.pageWorker || !await blockedCloudflareCheck(response)) page = { through, ok: false, reason: NOT_ANSWERING };
+      if (!options.pageWorker && answeredElsewhere(response, origin)) {
+        // Neither live nor broken, and the subscribe form there is not Lamp's.
+        page = { through, ok: null, reason: ELSEWHERE, elsewhere: true };
+        await response.body?.cancel();
+      } else if (response.status !== 200 || !response.headers.get('Content-Type')?.includes('text/html')) {
+        if (options.pageWorker || !await blockedCloudflareCheck(response)) page = { through, ok: false, reason: NOT_ANSWERING, elsewhere: false };
         if (!response.bodyUsed) await response.body?.cancel();
       } else {
-        page = { through, ok: true, reason: null };
+        page = { through, ok: true, reason: null, elsewhere: false };
         if (subscribeExpected && !await options.subscribeWithheld()) {
           // Inspect the actual rendered form.
           const forms = (await response.text()).match(/<form\b[^>]*>[\s\S]*?<\/form>/gi) ?? [];
@@ -92,8 +107,8 @@ export function createLiveStatusService(repository: OverviewRepository, settings
     const checkedAt = (await repository.evidence()).find(row => row.step === PAGE_STEP);
     if (!checkedAt) return null;
     const value = JSON.parse(checkedAt.evidence_key) as { origin: string; page: PageResult | string | null; subscribe: CheckResult | null };
-    // Older results did not distinguish a failed check from a failed page.
-    if (value.origin !== origin || !value.page || typeof value.page !== 'object' || value.page.through !== (options.pageWorker ? 'worker' : 'address')) return null;
+    // Older results did not distinguish a failed check from a failed page, nor another service's page from Lamp's.
+    if (value.origin !== origin || !value.page || typeof value.page !== 'object' || typeof value.page.elsewhere !== 'boolean' || value.page.through !== (options.pageWorker ? 'worker' : 'address')) return null;
     return { ...value, page: value.page, checkedAt: checkedAt.checked_at };
   }
 

@@ -1234,7 +1234,9 @@ test('SETUP-001 — Overview checks the page without expecting an email form whe
   await previewScreens(page, 'local-page-settings');
 
   const { openStatusJourney } = await import('./helpers/status-journey.mjs');
-  let answerPublicPage = () => new Response('<h1>Checkout status</h1>', { headers: { 'Content-Type': 'text/html' } });
+  // Every page Lamp serves names its snapshot; the check tells Lamp's page from another service's by it.
+  const lampPage = { 'Content-Type': 'text/html', 'X-Lamp-Snapshot-Version': '1' };
+  let answerPublicPage = () => new Response('<h1>Checkout status</h1>', { headers: lampPage });
   const hosted = await openStatusJourney({ providerEdge(request) {
     const url = new URL(request.url);
     if (url.hostname === 'status.example.test') return answerPublicPage();
@@ -1266,7 +1268,7 @@ test('SETUP-001 — Overview checks the page without expecting an email form whe
     assert.equal((await recheck()).page.ok, false, 'an error response from the page is a failed check');
 
     answerPublicPage = () => new Response('<form action="/subscribe" method="post"><input name="email"><button>Subscribe</button></form>', {
-      headers: { 'Content-Type': 'text/html' },
+      headers: lampPage,
     });
     const recovered = await recheck();
     assert.equal(recovered.page.ok, true);

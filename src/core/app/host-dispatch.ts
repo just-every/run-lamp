@@ -3,9 +3,11 @@ import { isAgentDoorPath } from "../agent-door/paths";
 import { publicAccessibilityReportPath } from "../features/public-snapshot/public-footer";
 export type LampSurface = "page" | "app" | "protected-page";
 
+/** A status page read by signed-in people on the app's hostname. `public` is the main page, which its owner can read here
+ * while its own hostname still leads to another service; no other page can take that path. */
 export function protectedPageAddress(pathname: string) {
   const match = /^\/status-pages\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/.*)?$/.exec(pathname);
-  return match && match[1].length <= 48 && match[1] !== "public" ? { page: match[1], resource: match[2] ?? "/" } : null;
+  return match && match[1].length <= 48 ? { page: match[1], resource: match[2] ?? "/" } : null;
 }
 
 export interface HostDispatchBindings {

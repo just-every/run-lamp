@@ -173,9 +173,12 @@ function currentMaintenanceOverruns(response: Response, now: number) {
     }).transform(response);
 }
 
+/** A page read by signed-in people under the app's hostname. `notice` heads every document of it. */
+interface ProtectedPage { path: string; prefix: string; accentColor: string | null; notice: string | null }
+
 export function snapshotArtifactRoute(
   service: Pick<PublicSnapshotService, "readArtifact" | "prelaunch" | "hasCurrentSnapshot">,
-  protectedPage?: { path: string; prefix: string; accentColor: string },
+  protectedPage?: ProtectedPage,
 ) {
   // While the page is pre-launch every answer from the page host asks search engines to stay away.
   const answerArtifact = (artifact: (context: Context<AppEnv>) => string, download: boolean, missingArtifacts: string[], seen: { prelaunch?: boolean }) => async (context: Context<AppEnv>): Promise<Response> => {
@@ -274,7 +277,7 @@ export function snapshotArtifactRoute(
   };
 }
 
-export function registerPublicSnapshotRoutes(app: Hono<AppEnv>, service: PublicSnapshotService, protectedPage?: { path: string; prefix: string; accentColor: string }) {
+export function registerPublicSnapshotRoutes(app: Hono<AppEnv>, service: PublicSnapshotService, protectedPage?: ProtectedPage) {
   const serve = snapshotArtifactRoute(service, protectedPage);
 
   // Today's answer for this path is the Worker's plain 404; only a pre-launch page has a robots.txt.
@@ -344,7 +347,7 @@ export function protectedSnapshotHeaders(headers = new Headers()) {
   return headers;
 }
 
-async function answerProtectedArtifact(service: Pick<PublicSnapshotService, "readArtifact">, key: string, requestUrl: string, { prefix, accentColor }: { prefix: string; accentColor: string }, missing?: string) {
+async function answerProtectedArtifact(service: Pick<PublicSnapshotService, "readArtifact">, key: string, requestUrl: string, { prefix, accentColor, notice }: ProtectedPage, missing?: string) {
   const headers = protectedSnapshotHeaders();
   applyPublicIsolationHeaders(headers, new URL(requestUrl).origin);
   try {
@@ -361,7 +364,7 @@ async function answerProtectedArtifact(service: Pick<PublicSnapshotService, "rea
       rewriter = new HTMLRewriter();
       // Protected pages have no Subscribe action, so use their saved accent in
       // the masthead. Decorate on read so retained snapshots pick it up too.
-      if (/^#[0-9a-f]{6}$/i.test(accentColor)) {
+      if (accentColor && /^#[0-9a-f]{6}$/i.test(accentColor)) {
         const styles = `.masthead-brand{border-inline-start:4px solid ${accentColor.toUpperCase()};padding-inline-start:12px}`;
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(styles));
         const hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
@@ -379,6 +382,11 @@ async function answerProtectedArtifact(service: Pick<PublicSnapshotService, "rea
       rewriter.on("a[href], link[href]", scopeLink("href"))
         .on("img[src], script[src]", scopeLink("src"))
         .on("a[data-lamp-signin]", { element(element) { element.remove(); } });
+      if (notice) {
+        rewriter.on("body", { element(element) { element.prepend(`<aside class="snapshot-stale">${escapeHtml(notice)}</aside>`, { html: true }); } })
+          // The forms post to the page's own hostname, which does not answer for Lamp here.
+          .on('form[action^="/subscribe"]', { element(element) { element.setAttribute("inert", ""); } });
+      }
     }
     let response = new Response(object.bytes, { status, headers });
     if (rewriter) {

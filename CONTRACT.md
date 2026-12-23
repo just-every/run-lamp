@@ -1099,6 +1099,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 6. Local development suppresses outgoing mail, has no captured-mail inbox and gives the owner one-click entry without email.
 7. Publishing to an active subscriber locally records a suppressed delivery visible in Notifications without representing it as provider acceptance.
 8. The local sender reads as email off, and public reading remains database-free.
+9. While another page answers at the public address, itself or by forwarding to another host, Overview says that the page is ready and the address still leads elsewhere, never that the page is live, and claims nothing about the subscription form. Signed-in people read the whole public page at `/status-pages/public/` on the app hostname, headed by a note that says so; its subscription forms take nothing there, and anybody else is asked to sign in.
 
 #### SETUP-002 — First-run setup
 

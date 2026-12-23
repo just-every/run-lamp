@@ -1,6 +1,7 @@
 import { notificationActivity, assertNoNewNotifications } from "../helpers/import-notifications.mjs";
 import { submitPublicSubscription } from "./helpers/public-subscribe-request.mjs";
 import { maintenanceSilentCloseFlow } from "./helpers/maintenance-silent-close-flow.mjs";
+import { pageBeforeTheNameMovesFlow } from "./helpers/page-before-the-name-moves-flow.mjs";
 import { maintenanceCancellationFlow,maintenanceReminderTimingFlow } from "./helpers/maintenance-notices-flow.mjs";
 import assert from 'node:assert/strict';
 import { admitAttributionOperator, actorAudits, assertMaintenanceActor, assertPublicationActor } from './helpers/operator-attribution.mjs';
@@ -1539,4 +1540,5 @@ test('NOTIFY-015 — update outcomes and incident reach reconcile retained recip
 
 test("Maintenance reminders respect the lead time and skip recent announcements", maintenanceReminderTimingFlow);
 test("MAINT-004 — Maintenance whose end has passed is closed without telling anybody", { timeout: 180_000 }, maintenanceSilentCloseFlow);
+test("SETUP-001 — The owner sees the new page and where the name leads before it moves", { timeout: 180_000 }, pageBeforeTheNameMovesFlow);
 test("Maintenance cancellation is reviewed and the same window can be reinstated for its subscribers", { timeout: 180_000 }, maintenanceCancellationFlow);

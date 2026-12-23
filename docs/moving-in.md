@@ -28,6 +28,9 @@ After building the candidate, `pnpm sorry:receipt --capture /unchanged/capture -
    destinations; after import it shows surviving records. Review the first 25 old
    public addresses, the total address count, unavailable links, reader gaps and
    how many subscribers came across and how many remain inactive.
+   Read the new page itself before you move its name: **View your new page** on
+   Overview opens it on the hostname you sign in on, for people signed in to Lamp.
+   Until the name moves, Overview says that it still leads to another page.
 6. Point a hostname you control to Lamp using [the custom-domain guide](domains.md),
    or keep the deployment's default public address. Select that public origin in
    Cutover. Selecting it records your choice; it does not check DNS.
