@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { subscriberChannel, type Accounting } from "../rows";
-import type { SourceData, SourceIncident, SubscriberList } from "../source";
+import { SourceRefusal, type SourceData, type SourceIncident, type SubscriberList } from "../source";
 import { schemas, sourceTime, type BetterPage, type BetterReport, type BetterSubscriber, type BetterUpdate } from "./schema";
 
 const states: Record<string, string> = { operational: "operational", resolved: "operational", maintenance: "under_maintenance", degraded: "degraded_performance", downtime: "major_outage" };
@@ -20,6 +20,7 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
   data.groups = unique(sections).map((row) => ({ id: row.id, name: row.attributes.name, position: row.attributes.position, created_at: page.attributes.created_at, components: components.filter((component) => component.attributes.status_page_section_id === row.id).map((component) => component.id) }));
   data.components = unique(components).map((row) => {
     if (row.attributes.status_page_section_id && !sectionIds.has(row.attributes.status_page_section_id)) throw new Error(`Better Stack component ${row.id}: its section is missing.`);
+    if (row.attributes.status.toLowerCase() === "not_monitored") throw new SourceRefusal(`Better Stack resource ${row.id} is not monitored: its monitor is paused. Lamp has no state for that and will not guess one. Resume the monitor, or take the resource off the Better Stack page, then save all the responses again.`);
     return { id: row.id, name: row.attributes.public_name, description: row.attributes.explanation, position: row.attributes.position, group_id: row.attributes.status_page_section_id, status: state(row.attributes.status) as SourceData["components"][number]["status"], created_at: page.attributes.created_at };
   });
   for (const report of unique(reports)) {

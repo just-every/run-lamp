@@ -1062,13 +1062,15 @@ does not invent `/incident/<REST-id>`.
 The page response must explicitly include `published`, `password_enabled` and
 `ip_allowlist`. Lamp refuses unpublished, password-protected, IP-restricted or
 declared audience pages. Confirm that the page is public and unrestricted,
-including that it has no visitor SSO. The REST contract does not document an SSO
-read flag, so Lamp cannot detect visitor SSO. Missing visibility fields are
-refused.
+including that it has no visitor SSO. Lamp refuses a page whose response says
+`require_sso` is on; a response without that field leaves the answer to you.
+Missing `published`, `password_enabled` or `ip_allowlist` fields are refused.
 
 Sections become groups. Displayed resource IDs identify components; underlying
 monitor IDs do not. Known operational, degraded, downtime and maintenance
-states map to Lamp; paused `not_monitored` or unknown states are refused.
+states map to Lamp; unknown states are refused. So is a resource whose monitor is
+paused (`not_monitored`): the refusal names its ID. Resume the monitor or take the
+resource off the Better Stack page, then save every response again.
 Current non-operational resource states become standing claims at review time.
 Historical daily availability aggregates, monitor integrations and widgets
 remain source provenance, not invented incidents. Reports retain their

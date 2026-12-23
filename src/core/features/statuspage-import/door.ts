@@ -19,7 +19,7 @@ import { attributedStatuspageTargets } from './targets';
 import { createImportDoorRepository } from './door.repository';
 import { openDoorAtFirstClaim } from './door-claim';
 import { agentImportRule, closedImports } from './import-switch';
-import { importLimits } from './source';
+import { importLimits, SourceRefusal } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
 import { moveInPlan, reviewedPage } from './door-plan';
@@ -198,7 +198,10 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         const retained = isImportSource(namespace) && await refuseExpired(action, namespace, owner, authority, input);
         // The kit returns this complete, unapplied snapshot without parsing or
         // mapping. Changed bytes still prepare; expiry and grant checks still run.
-        return importSource(namespace,isImportSource(namespace) && !retained ? preparing(namespace) : null);
+        const prepared = isImportSource(namespace) && !retained ? preparing(namespace) : null;
+        // The kit answers every parser failure with one fixed sentence. A refusal Lamp wrote itself says what to do about it.
+        await prepared?.catch(error => { if (error instanceof SourceRefusal) throw new DoorError('source_parser_failed', 422, { reason: error.message }); });
+        return importSource(namespace,prepared);
       },
     });
     const response = await handle(read?.request ?? c.req.raw);

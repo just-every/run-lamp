@@ -83,6 +83,9 @@ export interface SourceData {
    * with an empty created_at began, as far as Lamp knows, with the import. */
   publicFeed?: true;
 }
+/** A refusal in Lamp's own words, naming records by ID and never repeating a source value, so any reader of a dry run
+ * may see it. */
+export class SourceRefusal extends Error {}
 /** A saved list that holds everybody who subscribes to the page now, or who follows one incident now. Whoever it does
  * not name has left there, and so has somebody it names only as unsubscribed: readers leave those out of `people`. */
 export interface SubscriberList { artifact: SourceArtifact; incidentId?: string; people: Array<{ sourceId: string; address: string }> }

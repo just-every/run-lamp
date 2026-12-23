@@ -2,7 +2,7 @@ import { readFileSource } from "../../../../../modules/import-kit/src/readers/in
 import { canonicalJson, sha256 } from "../../../../../modules/import-kit/src/d1/index.ts";
 import type { Json, SourceArtifact, SourceRecord } from "../../../../../modules/import-kit/src/types.ts";
 import type { Accounting } from "../rows";
-import type { ReadSource, SavedFile, SourceData } from "../source";
+import { SourceRefusal, type ReadSource, type SavedFile, type SourceData } from "../source";
 import { continuation, envelope, limits, schemas, type BetterReport, type BetterUpdate } from "./schema";
 import { normalizeBetterStack } from "./normalize";
 
@@ -48,7 +48,8 @@ export async function readBetterStack(files: SavedFile[], options: { publicAcces
   const access = page.attributes;
   const allowlist = (Array.isArray(access.ip_allowlist) ? access.ip_allowlist : access.ip_allowlist.split(/\r?\n/u)).filter((line) => line.trim() && !line.trim().startsWith("#"));
   if (!access.published || access.password_enabled || allowlist.length || access.private === true || access.access_mode && !["public", "unrestricted"].includes(String(access.access_mode)) || Array.isArray(access.audiences) && access.audiences.length) throw new Error("Better Stack private, password-protected, IP-restricted or audience-specific pages cannot become a public Lamp page.");
-  if (!options.publicAccessAcknowledged) throw new Error("Confirm that this Better Stack page is public and unrestricted, including no visitor SSO; its REST response has no documented SSO flag.");
+  if (access.require_sso) throw new SourceRefusal("Visitors sign in to see this Better Stack page (require_sso is on), so it cannot become a public Lamp page.");
+  if (!options.publicAccessAcknowledged) throw new SourceRefusal("Confirm that this Better Stack page is public and unrestricted, including no visitor SSO. In a saved bundle, that is publicAccessAcknowledged: true.");
   const base = `/api/v2/status-pages/${page.id}`;
   const used = new Set(["status-page.json"]);
   const origins = new Map<string, SourceArtifact>();

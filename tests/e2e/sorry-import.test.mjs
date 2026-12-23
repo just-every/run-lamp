@@ -217,8 +217,8 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.equal((await owner(`/api/app/statuspage-import/jobs/${held.job.id}/send-invitations`, {})).status, 404, 'carried subscribers have no invitation to send');
     assert.equal((await door('uploads', 'sorry', {})).status, 404, 'the Business door requires owner opt-in');
     assert.equal((await owner('/api/app/import-door/settings', { enabled: true }, 'PUT')).status, 200);
-    const upload = async (namespace, files, name) => {
-      const bytes = Buffer.from(JSON.stringify({ source: namespace, files, ...(namespace === 'sorry' ? { pageId: source.pageId, publicAccessAcknowledged: true } : {}) }));
+    const upload = async (namespace, files, name, unconfirmed = false) => {
+      const bytes = Buffer.from(JSON.stringify({ source: namespace, files, ...(namespace === 'sorry' ? { pageId: source.pageId } : {}), ...(namespace === 'statuspage' || unconfirmed ? {} : { publicAccessAcknowledged: true }) }));
       let uploadId;
       for (let offset = 0, index = 0; offset < bytes.length; offset += 65536, index++) {
         const chunk = bytes.subarray(offset, offset + 65536);
@@ -244,6 +244,18 @@ test('MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-006 — Sorry move-in, B
     assert.ok(afterErasure.reasons.some(reason => reason.code === 'erased'));
     const erasedArchive = await door('restore-check', 'sorry', { archiveId: archive.body.archiveId }); assert.equal(erasedArchive.status, 410);
     await undo(held);
+
+    // Lamp's own refusals reach the agent in words: which record, and what to do about it.
+    const refusedPage = async (file, change, unconfirmed) => {
+      const saved = fixture('betterstack', 'small').map(row => row.name === file ? { ...row, text: JSON.stringify(change(JSON.parse(row.text))) } : row);
+      const planned = await door('plan', 'betterstack', { uploadId: await upload('betterstack', saved, 'betterstack.json', unconfirmed) });
+      assert.deepEqual([planned.status, planned.body.error], [422, 'source_parser_failed'], JSON.stringify(planned.body));
+      return planned.body.details.reason;
+    };
+    let paused;
+    assert.match(await refusedPage('resources.json', body => { body.data[0].attributes.status = 'not_monitored'; paused = body.data[0].id; return body; }), new RegExp(`resource ${paused} is not monitored.*Resume the monitor`));
+    assert.match(await refusedPage('status-page.json', body => { body.data.attributes.require_sso = true; return body; }), /require_sso is on.*cannot become a public Lamp page/);
+    assert.match(await refusedPage('status-page.json', body => body, true), /Confirm that this Better Stack page is public.*publicAccessAcknowledged/);
 
     // A retained Business approval can catch up a large source within its scope.
     // The whole reviewed source is compared through native routes after each step.
