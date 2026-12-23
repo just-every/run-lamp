@@ -1199,8 +1199,9 @@ want to return.
    in Lamp: they work again with the same addresses if you return.
    Turn on **Settings → Notifications → Send nothing to subscribers** in Lamp, so that
    neither planned work nor somebody posting there by habit reaches anybody.
-4. When the former DNS has run out, compare the subscribers once more: people can
-   still sign off in Lamp until then.
+4. People can still sign off in Lamp until the former DNS has run out. Export the CSV
+   once more then, and take out only who is `deactivated` in it and was not in the first:
+   others may have signed up or off at Better Stack since.
 
 Do not delete the subscribers in Lamp if you may come back: an import refuses an
 export that still holds someone deleted here
@@ -1353,8 +1354,11 @@ account exists and is paid. Nothing travels back by itself:
 4. Take Lamp's alert addresses out of your monitoring tools, or leave them: an alarm
    there tells only you.
 5. At Instatus, turn the windows' start and end notices on again.
-6. Point the hostname back and publish only at Instatus from then on. Repeat at
-   Instatus who joined or left in Lamp in the last hours.
+6. Point the hostname back and publish only at Instatus from then on. When the former
+   answer is forgotten, repeat there once more who joined or left in Lamp since step 1,
+   and nobody else. From then on people come and go at Instatus: whoever stands in Lamp
+   and not there may have left there, and whoever left in Lamp and stands there may have
+   come back. Adding the one writes to somebody who left; removing the other loses them.
 
 Links to Lamp's own incident pages, `/feed.atom`, and the manage and unsubscribe
 links in Lamp's messages stop working on the hostname. Someone who asks to leave
@@ -1368,7 +1372,11 @@ Follow the switch-over order again, with these differences:
   or they stand twice.
 - A **Native edit conflict** in the dry run is no loss: that record was changed in
   Lamp since the last import, so Lamp keeps its own version. Expect it for components
-  that had incidents in Lamp and for windows that started, ended or were changed there.
+  that had incidents in Lamp, for incidents that came from Instatus and went on in Lamp,
+  and for windows that started, ended or were changed there.
+- Someone who left in Lamp and later subscribed at Instatus stays off. The owner's dry
+  run lists them as **Subscribed at Instatus, left in Lamp**: ask them to subscribe again
+  on Lamp's page.
 - The import deactivates people it once brought in who have since left at Instatus.
   Someone who signed up in Lamp directly and left at Instatus stays subscribed.
   Remove them in **Subscribers**, but only after the last import of this move (step 4):
