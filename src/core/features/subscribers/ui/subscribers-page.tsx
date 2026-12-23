@@ -25,7 +25,7 @@ export function SubscribersPage() {
   const [mutationError, setMutationError] = useState<string | null>(null);
 
   async function removeSubscriber(id: string, destination: string) {
-    if (!window.confirm(`Remove ${destination}? This permanently deletes their destination and contact details. Only non-identifying delivery history is kept.`)) return;
+    if (!window.confirm(`Remove ${destination}? This permanently deletes their destination and contact details. Only non-identifying delivery history is kept. An import cannot bring them back, and may be refused because of it: they would have to confirm again.`)) return;
     setSaving(true); setMutationError(null);
     try { await appApi(`/api/app/subscribers/${id}`, { method: "DELETE" }); refresh(); }
     catch (cause) { setMutationError(cause instanceof Error ? cause.message : "The subscriber could not be removed."); }

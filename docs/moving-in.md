@@ -1141,6 +1141,59 @@ migration is included in a full installation backup and restore; a complete
 undo removes its unchanged historical messages with the imported maintenance
 record.
 
+### Switch over from Better Stack
+
+Better Stack's monitors can stay and raise the alarms. Its status page and Lamp do
+not know about each other's messages, so keep to this order:
+
+1. Import, connect each component's monitors
+   ([alerts from monitoring tools](alerts-from-monitoring-tools.md)) and test one
+   alarm. Approve and import within 30 minutes of the dry run: agree on a time with
+   whoever approves.
+2. Move the hostname's DNS to Lamp. The alert addresses under **Connected tools** use
+   the page's hostname, so they change with it. In the same minutes, copy each address
+   again and replace it in Better Stack: an alarm sent to the former address is lost
+   and the page stays green. Raise a test alarm afterwards.
+3. In Better Stack, turn off automatic reports and subscriptions, and remove planned
+   work that has not finished. Read each setting back. Planned work left there can
+   still be announced as completed.
+4. Visitors whose DNS is old can use the old page for a while. Run the import once
+   more afterwards: it adds who signed up there, deactivates who left there and leaves
+   the choices people have made in Lamp.
+
+Slack and webhook subscribers do not come across. Tell them separately.
+
+### Go back to Better Stack
+
+Lamp has no export into Better Stack, so its page is brought up to date by hand or
+through its API. Leave it in place, and keep the monitors, for as long as you may
+want to return.
+
+1. Choose a day without planned work. Turn on **Pre-launch** in Lamp, so nobody signs
+   up during the move, and download **Subscribers → Import and export → Export
+   subscribers as CSV** and **Settings → Export and restore → Download page data**.
+2. Compare the CSV with Better Stack's list by address. Add who joined in Lamp, copy
+   changed choices, and take out everyone whose state is `deactivated`.
+3. Turn on automatic reports there and read the setting back. Then move the DNS and
+   take Lamp's alert addresses out of Better Stack. The connections and rules can stay
+   in Lamp: they work again with the same addresses if you return.
+4. When the former DNS has run out, compare the subscribers once more: people can
+   still sign off in Lamp until then. With no alerts arriving and no planned work left,
+   Lamp sends nothing by itself. Cancelling planned work would send a notice.
+
+Do not delete the subscribers in Lamp if you may come back: an import refuses an
+export that still holds someone deleted here
+(see [From setup, without a key](#from-setup-without-a-key)).
+
+To come to Lamp a second time, follow the switch above again. The import adds who
+joined on Better Stack, deactivates who left there and mails nobody. Who left in Lamp
+stays off. A fault that both services recorded now appears twice: delete one of the
+two incidents.
+
+Links in Lamp's mails, the unsubscribe link included, its feed items and its record
+addresses stop working once the hostname has left. Take people who write to you about
+it off Better Stack's list yourself.
+
 ## Instatus
 
 Choose **Instatus**. In your [Instatus dashboard](https://dashboard.instatus.com),
