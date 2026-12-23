@@ -27,11 +27,12 @@ const update = z.strictObject({
   ends_at: instant.optional().describe("Rescheduled only: the new end."),
   shown_at: instant.optional().describe("Incidents only: the earlier time the old page put on this update, when it was dated back."),
   characters: z.number().int().min(0).max(100_000).optional().describe("How long the message was, never its words. Lamp refuses longer ones than its fields hold."),
-  notified: z.boolean().default(true).describe("False when the old page published it without telling subscribers."),
+  notified: z.boolean().optional().describe("Whether the old page told subscribers of it. Left out, it counts as told and the answer says it was assumed."),
   reached: reached.optional().describe("How many people the old page told, by channel, if you know. Without it Lamp estimates it from the subscriber groups."),
 });
 
 const event = z.strictObject({
+  id: name.optional().describe("The old page's own ID, so that no event counts twice."),
   title: name,
   kind: z.enum(["incident", "maintenance"]),
   components: z.array(z.strictObject({ name, state: z.enum(INCIDENT_CLAIM_STATES).optional() })).max(100)
@@ -71,7 +72,15 @@ export const dryRunInput = z.strictObject({
     .refine(({ from, to }) => from < to && Date.parse(to) - Date.parse(from) <= dryRunLimits.days * 86_400_000, `The period ends after it starts and covers at most ${dryRunLimits.days} days.`)
     .describe("Counts events with an update at or after from and before to."),
   events: z.array(event).max(dryRunLimits.events)
-    .refine(rows => rows.reduce((total, row) => total + row.updates.length, 0) <= dryRunLimits.updates, `Give at most ${dryRunLimits.updates} updates.`).optional()
+    .refine(rows => rows.reduce((total, row) => total + row.updates.length, 0) <= dryRunLimits.updates, `Give at most ${dryRunLimits.updates} updates.`)
+    .superRefine((rows, context) => {
+      const seen = new Set<string>();
+      for (const [index, { id, kind, title, updates }] of rows.entries()) {
+        const same = id === undefined ? JSON.stringify([kind, title, updates[0]?.at]) : id;
+        if (seen.has(same)) context.addIssue({ code: "custom", path: [index], message: id === undefined ? "This event is given twice. Give it once, or give each its own id." : `The id ${id} is given twice. Give each event once, with all its updates.` });
+        seen.add(same);
+      }
+    }).optional()
     .describe("The old page's notices. Left out, Lamp uses the history it has imported."),
   subscribers: z.array(subscriberGroup).max(dryRunLimits.groups)
     .refine(rows => rows.reduce((total, row) => total + row.count, 0) <= 100_000, "Give at most 100,000 subscribers.").optional()

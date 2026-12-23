@@ -90,7 +90,15 @@ must sponsor the grant.
 Maintenance gives \`starts_at\` and \`ends_at\`. Its updates are \`Scheduled\`,
 \`Rescheduled\`, \`Reminder\`, \`Started\`, \`Update\`, \`Completed\` or
 \`Cancelled\`. Set \`notified\` to false on an update the old page published
-quietly.
+quietly, and to true on one it told people of. Leave it out where the history
+does not say, and Lamp says that it assumed so.
+
+Give what the history holds and nothing you worked out for it. Give each event
+its old \`id\`, once, with all its updates: a file may repeat a row or hold one
+incident under two titles. Give each update's states, not the event's last ones,
+and in the event's own \`components\` only those the first notice named. Count
+each person once, in groups that keep the components they chose. A list without
+those choices cannot answer whom a notice reached.
 
 What a history often holds, and how to give it:
 
@@ -127,14 +135,16 @@ What a history often holds, and how to give it:
 
 Tell the owner the \`headline\`, the cases where the old page did better, the
 ones where nobody can tell and everything in \`not_compared\`. The headline
-names the undecided cases and the page explains them; they are in no example. The answer's \`url\` opens the page in Lamp
-that lists every event, and each example's \`url\` opens its own case there. The
+names the undecided cases and the page explains them; they are in no example.
+The answer holds at most 12 examples. Its \`url\` opens the page in Lamp that
+lists every event, and each example's \`url\` opens its own case there. The
 answer's fields go into a Business switching report as they are.
 
 \`dry_run_period_too_long\` asks for a shorter period, and
 \`dry_run_subscribers_required\` asks for \`subscribers\` as counts. Where the
 events do not fit together, \`invalid_arguments\` carries \`at\` and
-\`problem\`, which say what to correct.
+\`problem\`, which say what to correct. Without them, a field is missing,
+misnamed or of the wrong kind, or a time has no offset.
 
 ## Preserve Sorry preferences
 

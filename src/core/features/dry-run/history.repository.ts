@@ -75,7 +75,7 @@ export function createDryRunHistoryRepository(db: D1Database) {
           title, kind: "incident",
           components: (attached.get(id) ?? []).map(({ name }) => ({ name, state: first.find(claim => claim.name === name)?.state ?? "Operational" })),
           updates: history.map(({ at, lifecycle }, index) => ({
-            at, status: lifecycle as OldEvent["updates"][number]["status"], notified: true, components: index ? statesAt(at) : undefined,
+            at, status: lifecycle as OldEvent["updates"][number]["status"], components: index ? statesAt(at) : undefined,
           })),
         };
       });
@@ -86,7 +86,7 @@ export function createDryRunHistoryRepository(db: D1Database) {
           updates: notices.get(id)!.map(({ at, status }) => {
             const repeated = said.has(status);
             said.add(status);
-            return { at, status: repeated ? "Update" : maintenanceNotice[status] ?? "Update", notified: true };
+            return { at, status: repeated ? "Update" : maintenanceNotice[status] ?? "Update" };
           }),
         });
       }
