@@ -10,6 +10,8 @@ export function createIntakeConfirmationSender(repository:SubscriberRepository,o
   mail:()=>MailSender;
   from:()=>Promise<string>;
   pageName:()=>Promise<string>;
+  /** Written as the page's own mail writes times. */
+  pageTime:(at:string)=>Promise<string>;
   issue:(subscriberId:string,scope:SubscriberTokenScope,expiresAt:string|null)=>Promise<{token:string}>;
   send:(mail:MailSender,subscriberId:string,message:MailMessage)=>Promise<void>;
 }) {
@@ -20,7 +22,7 @@ export function createIntakeConfirmationSender(repository:SubscriberRepository,o
     if(Date.parse(deadline)<=Date.now())return false;
     const recipient=subscriber.channel==="email"?subscriber.destination:subscriber.contactEmail;
     if(!recipient)return false;
-    const mail=options.mail(),from=await options.from(),pageName=await options.pageName();
+    const mail=options.mail(),from=await options.from(),pageName=await options.pageName(),before=await options.pageTime(deadline);
     const confirm=await options.issue(subscriberId,"confirm",deadline);
     const unsubscribe=await options.issue(subscriberId,"unsubscribe",null);
     const manage=await options.issue(subscriberId,"manage",null);
@@ -30,7 +32,7 @@ export function createIntakeConfirmationSender(repository:SubscriberRepository,o
     try {
       await options.send(mail,subscriberId,{
         from,to:recipient,subject:`Confirm your ${pageName} subscription`,
-        text:`${pageName}\n\nConfirm this subscription before ${deadline}: ${new URL(`/confirm-subscription/${encodeURIComponent(confirm.token)}`,origin).href}\n\nIf you do nothing, you will receive no status notifications. Manage this subscription after confirming: ${new URL(`/manage/${encodeURIComponent(manage.token)}`,origin).href}\nUnsubscribe: ${new URL(`/unsubscribe/${encodeURIComponent(unsubscribe.token)}`,origin).href}\nReturn to status: ${new URL("/",origin).href}`,
+        text:`${pageName}\n\nConfirm this subscription before ${before}: ${new URL(`/confirm-subscription/${encodeURIComponent(confirm.token)}`,origin).href}\n\nIf you do nothing, you will receive no status notifications. Manage this subscription after confirming: ${new URL(`/manage/${encodeURIComponent(manage.token)}`,origin).href}\nUnsubscribe: ${new URL(`/unsubscribe/${encodeURIComponent(unsubscribe.token)}`,origin).href}\nReturn to status: ${new URL("/",origin).href}`,
         headers:{"Auto-Submitted":"auto-generated"},idempotencyKey:`subscriber-confirmation/${subscriberId}/${subscriber.createdAt}`,
       });
     } catch(cause) {

@@ -100,7 +100,7 @@ function escapeHtml(value: string) {
 
 export function createSubscribersService(
   repository: SubscriberRepository,
-  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageBrand?: () => Promise<PublicBrand>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents } = {},
+  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageBrand?: () => Promise<PublicBrand>; pageTime: (at: string) => Promise<string>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents },
 ): SubscribersService {
   const policy = options.confirmationPolicy ?? defaultSubscriberConfirmationPolicy;
   const tokens = options.tokenSecret ? new SubscriberTokenCodec(options.tokenSecret) : null;
@@ -171,7 +171,7 @@ export function createSubscribersService(
   const pageBrand=async():Promise<PublicBrand>=>options.pageBrand?options.pageBrand():{ pageName: lampConfig.pageName, tagline: "", hasLogo: false };
   const pageName=async()=>(await pageBrand()).pageName;
   const sendIntakeConfirmation=createIntakeConfirmationSender(repository,{
-    mail:()=>requiredMailAndTokens().mail,from:configuredFromAddress,pageName,issue:issuedToken,
+    mail:()=>requiredMailAndTokens().mail,from:configuredFromAddress,pageName,pageTime:options.pageTime,issue:issuedToken,
     send:(mail,subscriberId,message)=>sendSubscriptionMail(mail,subscriberId,"confirmation",message),
   });
   const intake=createSubscriberIntakeService(repository,{sms:options.sms,
@@ -470,7 +470,7 @@ export function createSubscribersService(
       if (Date.parse(deadline) <= Date.now()) return false;
       const message = {
         from: fromAddress, to: subscriber.destination, subject: `Confirm your ${pageName} subscription`,
-        text: `${pageName} has moved its status page. You subscribed to its updates there; confirm before ${deadline} (the remaining part of the 72-hour window from import) to keep receiving them: ${confirmationUrl}\n\nIf you do nothing, you will receive no further email from this page. Unsubscribe: ${unsubscribeUrl}\nReturn to status: ${new URL("/", origin).href}`,
+        text: `${pageName} has moved its status page. You subscribed to its updates there; confirm before ${await options.pageTime(deadline)} (the remaining part of the 72-hour window from import) to keep receiving them: ${confirmationUrl}\n\nIf you do nothing, you will receive no further email from this page. Unsubscribe: ${unsubscribeUrl}\nReturn to status: ${new URL("/", origin).href}`,
         headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `subscriber-import-invite/${subscriber.id}`,
       };
       // Prepare subscriber authority before the claim. Adapter preparation may

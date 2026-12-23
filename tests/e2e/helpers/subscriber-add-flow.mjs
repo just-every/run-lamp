@@ -50,6 +50,7 @@ export async function subscriberAddFlow() {
     assert.equal(added.body.subscriber.state, "pending");
     assert.equal(messagesFor(email).length, 1);
     assert.match(messagesFor(email)[0].text, /\/confirm-subscription\//);
+    assert.doesNotMatch(messagesFor(email)[0].text, /before \d{4}-\d\d-\d\dT/u, "the deadline is written for people");
     const id = added.body.subscriber.id;
     const selected = row => row.componentSelections.map(selection => selection.componentId).sort();
     const row = (await list()).find(row => row.id === id);

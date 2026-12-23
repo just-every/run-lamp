@@ -230,6 +230,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     mail,
     relay: relaySubscribers,
     pageBrand: configuredPageBrand,
+    pageTime: async at => (await formatPreviewTimestamp(at)).offset,
     fromAddress: configuredFromAddress,
     tokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,
     confirmationPolicy: extensions.subscriberConfirmationPolicy,
