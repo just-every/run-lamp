@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SorryReadError } from "./errors.ts";
 
-export const sorryLimits = { maxBytes: 8 * 1024 * 1024, maxRecords: 5000, maxRecordBytes: 512 * 1024, files: 200, pages: 50 };
+export const sorryLimits = { maxBytes: 8 * 1024 * 1024, maxRecords: 5000, maxRecordBytes: 512 * 1024, files: 200, pages: 50, subscribersPerPage: 500 };
 export const sorryId = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/u);
 export const recordId = z.string().regex(/^(?:0|[1-9][0-9]*)$/u).max(128);
 const text = z.string().max(100_000);

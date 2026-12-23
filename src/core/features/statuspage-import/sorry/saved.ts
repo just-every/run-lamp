@@ -117,7 +117,7 @@ export async function readSorryComponentFiles(files: SavedFile[]) {
 export async function readSorryFiles(files: SavedFile[], pageId?: string, capturePublicUrl?: string, inactive = false) {
   const { envelopes, artifacts, count, used, collection, finish, isPublic, page, sourceUrl, components } = await openSorryFiles(files, pageId, capturePublicUrl);
   const notices = collection("notices", "notices").map(({ raw, origin }) => ({ raw: noticeSchema.parse(raw), origin }));
-  const subscribers = isPublic ? [] : collection("subscribers", "subscribers", 500).map(({ raw, origin }) => ({ raw: (inactive ? inactiveSubscriberSchema : subscriberSchema).parse(raw), origin }));
+  const subscribers = isPublic ? [] : collection("subscribers", "subscribers", sorryLimits.subscribersPerPage).map(({ raw, origin }) => ({ raw: (inactive ? inactiveSubscriberSchema : subscriberSchema).parse(raw), origin }));
   function templates(stem: "notice" | "update") {
     const rows: Array<{ raw: import("./schema.ts").SorryTemplate; origin: SourceArtifact }> = [];
     const firstName = `sorry-${stem}-templates.json`;

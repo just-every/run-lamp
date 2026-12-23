@@ -564,6 +564,34 @@ may contain email addresses: keep them private, outside Git, and remove them
 when no longer needed. Capture sends no mail and imports nothing. A failed
 capture is not an export to import.
 
+#### When something else holds the token
+
+If a service reads Sorry for you and keeps the token to itself, capture the
+page without one. Make a private directory and ask which reads are missing:
+
+```sh
+mkdir -m 700 /absolute/private/path/sorry-export
+node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE_ID --saved /absolute/private/path/sorry-export
+```
+
+The command makes no request. It prints `complete: false` and the missing
+`reads`, each with its `path` and `query` on `https://api.sorryapp.com` and the
+`file` to save it as, and exits 3. Make each read with `GET`, save the answer's
+body unchanged under that name, straight to the file, and run the command
+again. New reads appear as the first answers show further pages and notices.
+If one answer is too large for the service, add `--per-page 250` or less from
+the first run on, and keep it for every run.
+
+`complete: true` means every page, notice and total agrees, by the same checks
+a direct capture passes. `contents` counts the subscribers, those with email,
+the channels Lamp does not carry and the notices. Compare them with what Sorry
+shows. `loads: false` means the copy is complete but Lamp refuses it as it is,
+for the `reason` given. A list that changed between two reads is refused: read
+the page again into a new directory. Nothing is saved, changed or sent; add
+`--out` for a checked copy in a new directory.
+
+#### Files to upload
+
 Upload the files together in Move in:
 
 - `sorry-page.json`, `sorry-components.json`, `sorry-notices.json`

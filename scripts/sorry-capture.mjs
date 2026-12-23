@@ -11,6 +11,7 @@ const help = `Capture original Sorry JSON locally, without sending a key to Lamp
 
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --out /new/private/directory
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --key-file /private/token-file --out /new/private/directory
+  node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] [--out /new/private/directory]
   node --experimental-strip-types scripts/sorry-capture.mjs --public-url https://status.example.com --out /new/private/directory
 
 Authenticated mode asks for a hidden token on a TTY unless --key-file is used.
@@ -20,6 +21,11 @@ directory outside this checkout. Public mode accepts an HTTPS origin only and
 does not read a key. Capture performs GET requests only; redirects are refused. Authenticated capture
 includes every page of both notice_templates and update_templates, retaining
 collection-page scope and complete wording without choosing publishing defaults.
+--saved needs no token. Somebody else makes the reads, for example a service
+that holds the token. The command lists the reads still missing as JSON (path,
+query and file name) and exits 3. Save each answer's body unchanged under its
+file name in that directory, then run it again until it reports complete: true.
+--per-page asks for fewer subscribers at a time, from 1 to 500.
 Public mode also writes <out>.metadata.json beside the folder, so every file in
 the folder can be selected in Move in.
 `;
@@ -32,16 +38,18 @@ function options(args) {
   const result = {};
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
-    if (!["--page-id", "--public-url", "--out", "--key-file"].includes(flag)
+    if (!["--page-id", "--public-url", "--out", "--key-file", "--saved", "--per-page"].includes(flag)
       || result[flag] !== undefined || !args[index + 1] || args[index + 1].startsWith("--")) {
       fail("Invalid capture options. Use --help; never pass a token as an argument.");
     }
     result[flag] = args[index + 1];
   }
-  if (!result["--out"] || Boolean(result["--page-id"]) === Boolean(result["--public-url"])) {
+  if (!(result["--out"] || result["--saved"]) || Boolean(result["--page-id"]) === Boolean(result["--public-url"])) {
     fail("Choose exactly one of --page-id or --public-url, and supply --out.");
   }
   if (result["--public-url"] && result["--key-file"]) fail("Public capture does not accept a key file.");
+  if (result["--saved"] ? !result["--page-id"] || result["--key-file"] : result["--per-page"]) fail("--saved goes with --page-id and no key file; --per-page goes with --saved.");
+  if (result["--per-page"] && !(/^[1-9][0-9]{0,2}$/u.test(result["--per-page"]) && Number(result["--per-page"]) <= 500)) fail("Ask for 1 to 500 subscribers per page.");
   if (result["--page-id"] && !/^[A-Za-z0-9_-]{1,128}$/u.test(result["--page-id"])) fail("Invalid Sorry page ID.");
   if (result["--public-url"]) {
     let url;
@@ -158,10 +166,19 @@ async function persist(path, files, token, metadata) {
   }
 }
 
+async function saved(args, out) {
+  const { checkSaved } = await import("./sorry-saved.mjs");
+  const { files, ...result } = await checkSaved(args["--saved"], args["--page-id"], Number(args["--per-page"] ?? 500)).catch(error => fail(error.message));
+  if (files && out) await persist(out, files);
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  if (!files) process.exitCode = 3;
+}
+
 async function main() {
   const args = options(process.argv.slice(2));
   if (!args) { process.stdout.write(help); return; }
-  const out = await destination(args["--out"]);
+  const out = args["--out"] && await destination(args["--out"]);
+  if (args["--saved"]) return saved(args, out);
   let token;
   if (args["--page-id"]) token = args["--key-file"] ? await keyFile(args["--key-file"]) : await hiddenToken();
   const { fetchSorryResponses, fetchSorryPublicResponses } = await import("../src/core/features/statuspage-import/sorry/fetch.ts");

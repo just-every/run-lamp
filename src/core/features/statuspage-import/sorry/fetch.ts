@@ -11,6 +11,8 @@ interface ReadBounds {
   signal?: AbortSignal;
   /** Stops reading once the responses exceed this many bytes (never above Sorry's own 8 MiB). */
   maxBytes?: number;
+  /** Least time between two reads; answers already on disk need none. */
+  paceMs?: number;
 }
 
 function reader(fetcher: typeof fetch, apiKey?: string, bounds: ReadBounds = {}) {
@@ -21,7 +23,7 @@ function reader(fetcher: typeof fetch, apiKey?: string, bounds: ReadBounds = {})
   const timedOut = (cause: unknown) => bounds.signal?.aborted === true || cause instanceof DOMException && (cause.name === "TimeoutError" || cause.name === "AbortError");
   async function get(url: URL, name: string) {
     if (files.length >= sorryLimits.files) throw new SorryReadError("too_large", "Sorry exceeds 200 response files; nothing was truncated.");
-    const wait = Math.max(0, previousRequest + 125 - Date.now());
+    const wait = Math.max(0, previousRequest + (bounds.paceMs ?? 125) - Date.now());
     if (wait) await new Promise(resolve => setTimeout(resolve, wait));
     previousRequest = Date.now();
     const unreadable = (cause?: unknown) => new SorryReadError(timedOut(cause) ? "timeout" : "unreachable", "Sorry could not be read; check connectivity and page access.");
@@ -77,10 +79,19 @@ function reader(fetcher: typeof fetch, apiKey?: string, bounds: ReadBounds = {})
 export async function fetchSorryResponses(input: { pageId: string; apiKey: string; fetcher?: typeof fetch }): Promise<SavedFile[]> {
   if (!sorryId.safeParse(input.pageId).success) throw new SorryReadError("invalid", "Enter the Sorry page ID.");
   if (!/^[A-Za-z0-9._-]{16,512}$/u.test(input.apiKey)) throw new SorryReadError("invalid", "Enter a valid Sorry API key.");
-  const transport = reader(input.fetcher ?? fetch, input.apiKey);
-  const base = `https://api.sorryapp.com/v1/pages/${input.pageId}`;
+  return collectSorryPage(reader(input.fetcher ?? fetch, input.apiKey), input.pageId, sorryLimits.subscribersPerPage);
+}
+
+/** Answers somebody else read, by URL. Same order, paging and content checks as
+ * a direct read; there is no key here to hold or to compare with. */
+export async function checkSorryResponses(input: { pageId: string; subscribersPerPage: number; answer: typeof fetch }): Promise<SavedFile[]> {
+  return collectSorryPage(reader(input.answer, undefined, { paceMs: 0 }), input.pageId, input.subscribersPerPage);
+}
+
+async function collectSorryPage(transport: ReturnType<typeof reader>, pageId: string, subscribersPerPage: number): Promise<SavedFile[]> {
+  const base = `https://api.sorryapp.com/v1/pages/${pageId}`;
   const page = await transport.get(new URL(base), "sorry-page.json");
-  if (managementPageSchema.parse(page.response).id !== input.pageId) throw new SorryReadError("invalid", "Sorry answered for another page ID.");
+  if (managementPageSchema.parse(page.response).id !== pageId) throw new SorryReadError("invalid", "Sorry answered for another page ID.");
   async function collection(resource: string, perPage?: number) {
     const all: ReturnType<typeof object>[] = [];
     let total: number | undefined;
@@ -100,6 +111,8 @@ export async function fetchSorryResponses(input: { pageId: string; apiKey: strin
         total = Number(pagination.count); next = number < Number(pagination.pages);
         if (pagination.next !== (next ? number + 1 : null) || next && !value.response.length || !next && total !== all.length) throw new SorryReadError("invalid", "Sorry authenticated pagination is incomplete.");
       } else {
+        // Without a total only a full documented page proves that more may follow.
+        if (perPage && perPage < sorryLimits.subscribersPerPage) throw new SorryReadError("invalid", `Sorry gives no subscriber total here, so smaller pages cannot be proved complete; read ${sorryLimits.subscribersPerPage} per page.`);
         if (value.count !== value.response.length || perPage && value.response.length > perPage) throw new SorryReadError("invalid", "Sorry management count or page size is inconsistent.");
         next = Boolean(perPage && value.response.length === perPage);
       }
@@ -109,7 +122,7 @@ export async function fetchSorryResponses(input: { pageId: string; apiKey: strin
   }
   const components = await collection("components");
   const notices = await collection("notices");
-  await collection("subscribers", 500);
+  await collection("subscribers", subscribersPerPage);
   for (const resource of ["notice_templates", "update_templates"] as const) {
     const stem = resource.replaceAll("_", "-");
     let before = 0, pagination: ReturnType<typeof templatePagination> | undefined;
@@ -123,7 +136,7 @@ export async function fetchSorryResponses(input: { pageId: string; apiKey: strin
       for (const raw of value.response as unknown[]) {
         const row = (resource === "notice_templates" ? noticeTemplateSchema : updateTemplateSchema).parse(raw);
         if (seenTemplates.has(row.id)) throw new SorryReadError("invalid", "Sorry repeats a template across collection pages.");
-        if (row.page_id !== undefined && row.page_id !== input.pageId) throw new SorryReadError("invalid", "A Sorry template belongs to another page.");
+        if (row.page_id !== undefined && row.page_id !== pageId) throw new SorryReadError("invalid", "A Sorry template belongs to another page.");
         if (row.component_id != null && !components.some(component => component.id === row.component_id)) throw new SorryReadError("invalid", `Sorry template ${row.name} has a collection-page scope outside the selected page; no scope was broadened.`);
         seenTemplates.add(row.id);
       }
