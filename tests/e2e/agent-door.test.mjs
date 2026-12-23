@@ -9,6 +9,7 @@ import { pairBusiness } from './helpers/pair-business.mjs';
 import { agentPreflight } from './helpers/sorry-agent-preflight.mjs';
 import { agentReview } from './helpers/sorry-agent-review.mjs';
 import { test } from 'node:test';
+import { chromium } from 'playwright';
 import { accessToken, autonomousPolicy } from '../../modules/agent-door/conformance/crypto.mjs';
 import { APPROVAL, errorCode } from '../../modules/agent-door/conformance/protocol.mjs';
 import { advertisedLifetime, dayBearerPhase, longBearer } from '../../modules/agent-door/conformance/day-bearer.mjs';
@@ -42,6 +43,23 @@ async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscrib
   const response = await j.raw(message.text.match(/https?:\/\/\S+\/confirm-subscription\/\S+/)[0]);
   assert.equal(response.status, 200, 'a real confirmed follower could receive a declaration');
   await response.body?.cancel();
+}
+
+/** The owner opens Lamp without the agent's link and still finds what waits for them. */
+async function findsRequest(j, title, url) {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--no-sandbox'] });
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const separator = j.cookie.indexOf('=');
+    await context.addCookies([{ name: j.cookie.slice(0, separator), value: j.cookie.slice(separator + 1), url: j.appOrigin }]);
+    const page = await context.newPage();
+    await page.goto(new URL('/app', j.appOrigin).href);
+    const waiting = page.getByRole('region', { name: 'Waiting for approval', exact: true });
+    await waiting.getByText(title).waitFor();
+    await waiting.getByRole('link', { name: 'Review request', exact: true }).click();
+    await page.getByRole('button', { name: 'Approve', exact: true }).waitFor();
+    assert.equal(page.url(), url);
+  } finally { await browser.close(); }
 }
 
 async function dryRunReachesNobody(j, client, token, component, beforeNotifications) {
@@ -158,6 +176,7 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   assert.equal(pending.state, 'pending');
   assert.equal(pending.tool, 'lamp.incidents.declare');
   assert.ok(pending.summary.items.some(item => /^Next update by \w{3} \d+, \d{4}, \d\d:\d\d UTC/.test(item)), 'the approver reads times as customers will');
+  await findsRequest(j, title, approval.url);
   assert.deepEqual(await j.read(id), incident, 'a pending approval leaves the entire incident unchanged');
   await j.tick(Date.now());
   assert.ok(!(await j.publicText('/')).includes(title), 'the customer page has no incident');

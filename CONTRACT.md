@@ -3116,6 +3116,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 22. An agent sends no paid text. Where its incident publication or planned maintenance leaves out text message customers a person's notice would have reached, the answer and the incident or maintenance in Lamp say how many and how a person includes them. From Lamp, a person texts them the incident's latest update, or a planned or running window's latest notice, once. Later notices of that window then reach them too.
 23. A publication that notifies subscribers states the most subscriptions it may reach, a round number at or above the current count and never below 10. Company policy measures that number. A visitor who joins or leaves while the approval waits does not void it within that number, and publication never reaches more. A page-only publication still reaches nobody.
 24. An approval gives each time on the status page's clock with its offset, as customers will read it. It names the components a maintenance window affects, and the word the page will show for each component's state.
+25. Overview lists each agent request waiting for approval that the signed-in person may read, with who prepared it, when it expires and a link to review it.
 
 #### AGENT-009 — Maintenance notices drafted from change plans
 

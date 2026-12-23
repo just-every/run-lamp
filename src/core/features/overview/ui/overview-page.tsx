@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { usePageTimezone } from "../../../app/client/ui/timezone";
 import { LiveStrip } from "./live-strip";
 import { FollowUps } from "./follow-ups";
+import { WaitingApprovals } from "./waiting-approvals";
 import { IncidentOwnerLabel } from "./incident-owner-label";
 import { COMPONENT_STATES, type ComponentState } from "../../../shared/domain";
 import type { OverviewService } from "../service";
@@ -52,6 +53,7 @@ export function OverviewPage() {
 
     <LiveStrip live={data.overview.live} hasComponents={components.length > 0} />
 
+    <WaitingApprovals />
     <UpdateDueNotice incidents={activeIncidents} />
 
     <section className="data-card" aria-label="Active incidents">

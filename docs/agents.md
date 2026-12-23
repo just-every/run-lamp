@@ -715,7 +715,8 @@ can delete it, with a reason, from the incident in Lamp. An owner or admin
 deletes a component in **Components**. Mail already sent cannot be recalled.
 
 Signed Business policy can hold a customer-visible action. Follow the returned
-approval link and sign in to review the exact request. People may subscribe or
+approval link and sign in to review the exact request. It also waits on the
+Overview of everyone who may read it. People may subscribe or
 leave while it waits. The approval names the most subscriptions the notice may
 reach, the next round number from today's count and never below 10. That number
 is also the measure company policy checks. Whoever is subscribed when it is
