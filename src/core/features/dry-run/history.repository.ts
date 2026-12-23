@@ -1,5 +1,5 @@
 import type { ComponentState } from "../../shared/domain";
-import type { IncidentClaimState } from "../../shared/incident-component-changes";
+import { INCIDENT_CLAIM_STATES, type IncidentClaimState, type PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { ordinarySubscriptionSql } from "../deliveries/subscriber-eligibility";
 import { byOwner } from "./by-owner";
 import { dryRunLimits, type DryRunInput, type OldEvent } from "./schema";
@@ -57,8 +57,11 @@ export function createDryRunHistoryRepository(db: D1Database) {
         AND EXISTS (SELECT 1 FROM import_maintenance_updates u WHERE u.maintenance_id = m.id AND u.published_at >= ?1 AND u.published_at < ?2)`;
       const read = (sql: string) => db.prepare(sql).bind(from, to);
       const [incidentRows, updateRows, attachedRows, claimRows, windowRows, noticeRows, affectedRows, reportRows] = await db.batch<Record<string, string>>([
-        read(`SELECT id, title FROM incidents WHERE id IN (${incidents})`),
-        read(`SELECT incident_id AS ownerId, lifecycle, published_at AS at FROM incident_updates WHERE is_retroactive = 1 AND incident_id IN (${incidents}) ORDER BY published_at, created_at, id`),
+        read(`SELECT id, title, CASE lifecycle WHEN 'Resolved' THEN resolved_at END AS closedAt FROM incidents WHERE id IN (${incidents})`),
+        // A Statuspage update keeps when it was posted beside the time it shows, its whole message, and the states it set.
+        read(`SELECT incident_id AS ownerId, lifecycle, published_at AS at, CASE WHEN statuspage_update_json IS NOT NULL AND created_at > published_at THEN created_at END AS postedAt,
+            COALESCE(length(json_extract(statuspage_update_json, '$.fullBody')), length(customer_impact) + length(details)) AS characters, component_changes_json AS changes
+          FROM incident_updates WHERE is_retroactive = 1 AND incident_id IN (${incidents}) ORDER BY published_at, created_at, id`),
         read(`SELECT incident_id AS ownerId, COALESCE(component_id, component_name) AS name FROM incident_components WHERE incident_id IN (${incidents})`),
         read(`SELECT cause_id AS ownerId, component_id AS name, state, changed_at AS at FROM component_claim_events WHERE cause_type = 'incident' AND state IS NOT NULL AND cause_id IN (${incidents})`),
         read(`SELECT m.id, m.title, m.starts_at AS startsAt, m.ends_at AS endsAt, a.auto_start AS autoStart, a.auto_complete AS autoComplete
@@ -69,15 +72,21 @@ export function createDryRunHistoryRepository(db: D1Database) {
       ]) as Array<{ results: Array<Record<string, string>> }>;
       const owned = ({ results }: { results: Array<Record<string, string>> }) => byOwner(results as Array<Record<string, string> & { ownerId: string }>);
       const [updates, attached, claims, notices, affected, reports] = [updateRows, attachedRows, claimRows, noticeRows, affectedRows, reportRows].map(owned);
-      const events: OldEvent[] = incidentRows.results.map(({ id, title }) => {
+      const events: OldEvent[] = incidentRows.results.map(({ id, title, closedAt }) => {
         const states = claims.get(id) ?? [], history = updates.get(id)!;
-        const statesAt = (at: string) => states.filter(claim => claim.at === at).map(({ name, state }) => ({ name, state: state as IncidentClaimState }));
-        const first = statesAt(history[0].at);
+        const statesOf = ({ at, changes }: Record<string, string>): Array<{ name: string; state: IncidentClaimState }> => {
+          const set = changes ? (JSON.parse(changes) as PublishedIncidentComponentChange[]).map(({ componentId, name, newState }) => ({ name: componentId ?? name, state: newState })) : states.filter(claim => claim.at === at);
+          return set.flatMap(({ name, state }) => { const claimed = INCIDENT_CLAIM_STATES.find(known => known === state); return claimed ? [{ name, state: claimed }] : []; });
+        };
+        const first = statesOf(history[0]), later = new Set(history.slice(1).flatMap(statesOf).map(({ name }) => name));
         return {
           title, kind: "incident",
-          components: (attached.get(id) ?? []).map(({ name }) => ({ name, state: first.find(claim => claim.name === name)?.state ?? "Operational" })),
-          updates: [...history.map(({ at, lifecycle }, index) => ({
-            at, status: lifecycle as OldEvent["updates"][number]["status"], components: index ? statesAt(at) : undefined,
+          // A component that a later update brought in belongs to that update, and so do its followers.
+          components: (attached.get(id) ?? []).filter(({ name }) => !first.length || !later.has(name) || first.some(claim => claim.name === name)).map(({ name }) => ({ name, state: first.find(claim => claim.name === name)?.state ?? "Operational" })),
+          closed_at: closedAt && !history.some(({ lifecycle }) => lifecycle === "Resolved") ? closedAt : undefined,
+          updates: [...history.map((row, index) => ({
+            at: row.postedAt ?? row.at, shown_at: row.postedAt ? row.at : undefined, status: row.lifecycle as OldEvent["updates"][number]["status"],
+            components: index ? statesOf(row) : undefined, characters: Number(row.characters),
           })), ...(reports.get(id) ?? []).map(({ at }) => ({ at, status: "Report" as const }))],
         };
       });
