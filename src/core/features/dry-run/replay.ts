@@ -31,6 +31,7 @@ export interface ReplayedCase {
   visible: boolean; refused: string | null; rows: DryRunRow[];
   /** The last window's start, and when the start last moved. `windowLost`: the history no longer says from when. */
   startsAt?: string; movedAt?: string; windowLost: boolean;
+  wiped: Array<{ component: string; state: ComponentState; title: string }>;
   /** When the old page closed an incident without a word. Lamp has no way to. */
   closedAt?: string;
   /** When the updates went out that the live rules keep quiet: those dated back, and every one of an incident whose first was. */
@@ -252,6 +253,18 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   };
 
   const inPeriod = [...attempts.values()].filter(({ event }) => event.updates.some(({ at }) => at >= period.from && at < period.to));
+  const goingOn = ({ kind, updates, closed_at }: OldEvent, at: string) => {
+    const done = updates.filter(update => update.at <= at).map(({ status }) => status);
+    if (closed_at && closed_at <= at) return false;
+    return kind === "incident" ? done.length > 0 && !done.includes("Resolved") : done.includes("Started") && !done.includes("Completed") && !done.includes("Cancelled");
+  };
+  /** Trouble or work the old page wiped off a component before that was over. Lamp shows the worst that is left. */
+  const wiped = (attempt: Attempt) => [...attempt.answers].flatMap(([{ at, components }, shown]) => (components ?? []).flatMap(({ name, state }) => {
+    const component = find(name), kept = component && shown.states.get(component.id);
+    if (state !== "Operational" || !kept || kept === "Operational") return [];
+    const other = events.find(event => event !== attempt.event && (event.kind === "maintenance") === (kept === "Under maintenance") && attempts.get(event)!.keys.has(component.id) && goingOn(event, at));
+    return other ? [{ component: component.name, state: kept, title: other.title }] : [];
+  }));
   const cases = inPeriod.map((attempt): ReplayedCase => {
     const { event, refused } = attempt, updates = event.updates.toSorted((a, b) => a.at.localeCompare(b.at));
     // A reminder names the start, so only a new start makes the next one a different reminder. A new end alone does not.
@@ -274,7 +287,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       datedBack: updates.filter(update => update.status !== "Report" && (isDatedBack(update) || isDatedBack(updates[0]))).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
-      closedAt: event.closed_at, movedAt: moves.at(-1), windowLost,
+      wiped: wiped(attempt), closedAt: event.closed_at, movedAt: moves.at(-1), windowLost,
       tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {

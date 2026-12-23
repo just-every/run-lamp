@@ -87,6 +87,9 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   if (finished?.lamp && finished.old && minutesBetween(finished.lamp.at, finished.old.at) > 1) {
     worse.push(`Lamp would have said Completed at the planned end, ${lengthText(minutesBetween(finished.lamp.at, finished.old.at))} before the old page did. Extend work that overruns, or turn Auto-complete off and complete it yourself.`);
   } else if (finished?.lamp && !finished.old) improved.push("Lamp would have announced the end. The old page did not.");
+  for (const { component, state, title } of item.wiped) {
+    improved.push(`The old page showed ${component} as Operational before “${title}” was over. Lamp would have kept it at ${state}.`);
+  }
   for (const { status, characters, limit } of item.tooLong) {
     unsure.push(`${status}: the message had ${number(characters)} characters and Lamp takes ${number(limit)}. A person would have had to shorten it first. Nobody can tell how late that makes it or what would be left out.`);
   }
