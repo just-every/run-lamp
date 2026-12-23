@@ -1199,6 +1199,29 @@ other's messages, so keep to this order:
    lead to Instatus's own pages and stop working on the moved hostname. Keep the
    Instatus page until nobody needs the way back.
 
+### Go back to Instatus
+
+Lamp changes nothing at Instatus, so the way back stays open for as long as that
+account exists and is paid. Nothing travels back by itself:
+
+1. Ahead of the day, repeat at Instatus by hand what happened in Lamp, with every
+   notification off: who joined and left, and incidents published since the move.
+   **Subscribers** and the page data download show the names; an agent reads totals only.
+2. Download your page data in **Settings → Export and restore**.
+3. For each upcoming window, open **Change dates** in Lamp, turn off **Auto-start**
+   and **Auto-complete maintenance** and save. That tells nobody, and Lamp then stays
+   silent about it. Do not cancel the window: cancelling notifies subscribers. Leave
+   the switches off once its time has passed: turned on again, Lamp announces a
+   late start and end to every subscriber.
+4. Turn on **Pre-launch** in Settings → Notifications, so nobody new joins in Lamp.
+5. At Instatus, turn the windows' start and end notices on again.
+6. Point the hostname back and publish only at Instatus from then on. Repeat at
+   Instatus who joined or left in Lamp in the last hours.
+
+Links to Lamp's own incident pages, `/feed.atom`, and the manage and unsubscribe
+links in Lamp's messages stop working on the hostname. Someone who asks to leave
+has to be removed at Instatus by hand.
+
 ## Business import door
 
 The door opens when the owner links Lamp to the Business with the signed link. There
