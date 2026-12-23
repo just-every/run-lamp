@@ -2,20 +2,20 @@ import { useEffect, useState } from "react";
 import { useAppData } from "../../../app/client/ui/api";
 import { FormError, LoadingState } from "../../../app/client/ui/states";
 import { publicTime } from "../../public-snapshot/format";
-import type { Better, ChannelCount, DryRunCase, DryRunReport } from "../schema";
+import type { ChannelCount, DryRunCase, DryRunReport, Verdict } from "../schema";
 
-const verdicts: Record<Better, string> = { old: "Old page better", new: "Lamp better", same: "The same" };
-const tones: Record<Better, string> = { old: "state-investigating", new: "state-resolved", same: "" };
+const verdicts: Record<Verdict, string> = { old: "Old page better", new: "Lamp better", same: "The same", unknown: "Nobody can tell" };
+const tones: Record<Verdict, string> = { old: "state-investigating", new: "state-resolved", same: "", unknown: "" };
 const channelNames: Record<string, string> = { email: "Email", sms: "SMS", webhook: "Webhook", slack: "Slack", teams: "Teams" };
 const people = (counts: ChannelCount[]) => counts.map(({ channel, count }) => `${channelNames[channel] ?? channel} ${count.toLocaleString("en-US")}`).join(" · ");
 
-function Verdict({ better }: { better: Better }) {
+function VerdictPill({ better }: { better: Verdict }) {
   return <span className={`state-pill ${tones[better]}`}>{verdicts[better]}</span>;
 }
 
 function Case({ item, timezone }: { item: DryRunCase; timezone: string }) {
   return <article className="data-card dry-run-case" id={`case-${item.number}`} aria-labelledby={`case-${item.number}-title`}>
-    <header><h3 id={`case-${item.number}-title`}>{item.number}. {item.title}</h3><Verdict better={item.better} /></header>
+    <header><h3 id={`case-${item.number}-title`}>{item.number}. {item.title}</h3><VerdictPill better={item.better} /></header>
     <p>{item.kind === "incident" ? "Incident" : "Maintenance"} · {item.components.length ? item.components.map(component => component.known ? component.name : `${component.name} (not in Lamp)`).join(", ") : "No component named"}</p>
     {item.notes.length > 0 && <ul>{item.notes.map(note => <li key={note}>{note}</li>)}</ul>}
     <table><thead><tr><th scope="col">Old page</th><th scope="col">Lamp</th></tr></thead><tbody>{item.rows.map(({ old, lamp, missed }, index) => <tr key={index}>

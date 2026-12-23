@@ -91,9 +91,13 @@ What a history often holds, and how to give it:
   and `shown_at` as the earlier time the page put on it. Lamp sends no notice
   of such an update. Later ones go out as usual, unless the incident's first
   update was dated back: Lamp takes that incident as history and stays quiet.
+- **A long message.** Give its length as `characters`, never the text. Lamp
+  refuses what its fields cannot hold, and nobody can tell what a person would
+  have cut.
 
-Tell the owner the `headline`, the cases where the old page did better and
-everything in `not_compared`. The answer's `url` opens the page in Lamp
+Tell the owner the `headline`, the cases where the old page did better, the
+ones where nobody can tell and everything in `not_compared`. The headline
+names the undecided cases and the page explains them; they are in no example. The answer's `url` opens the page in Lamp
 that lists every event, and each example's `url` opens its own case there. The
 answer's fields go into a Business switching report as they are.
 

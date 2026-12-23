@@ -8,6 +8,7 @@ import { createChannelRepository } from "../channels/repository";
 import { createChatEventRepository } from "../channels/subscriber-events.repository";
 import { createComponentRepository, createComponentsService } from "../components";
 import { createIncidentRepository, createIncidentsService } from "../incidents";
+import { TEMPLATE_WORDING_FIELDS } from "../incidents/template-fields";
 import { createResponderRepository } from "../intake/responder-repository";
 import { createMaintenanceRepository, createMaintenanceService } from "../maintenance";
 import { createSmsRepository } from "../sms/repository";
@@ -29,6 +30,8 @@ export interface ReplayedCase {
   visible: boolean; refused: string | null; rows: DryRunRow[]; startsAt?: string;
   /** When the updates went out that the live rules keep quiet: those dated back, and every one of an incident whose first was. */
   datedBack: string[];
+  /** Messages Lamp would have refused at their length. They are replayed in short words, since a person has to shorten them. */
+  tooLong: Array<{ status: string; characters: number; limit: number }>;
 }
 export interface Replay {
   cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean;
@@ -45,6 +48,9 @@ interface Attempt {
 }
 
 const isDatedBack = ({ at, shown_at }: OldUpdate) => shown_at !== undefined && shown_at < at;
+/** An incident has a field for the impact and one for details. Maintenance has the impact only. */
+const { customerImpact, details } = TEMPLATE_WORDING_FIELDS;
+const wordingLimit: Record<OldEvent["kind"], number> = { incident: customerImpact.max + details.max, maintenance: customerImpact.max };
 const hour = 3_600_000;
 const nothing = async () => {};
 
@@ -146,7 +152,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
   const publishIncident = async (attempt: Attempt, update: OldUpdate) => {
     const { event, claims } = attempt, lifecycle = update.status as IncidentLifecycle;
     const wording = {
-      lifecycle, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, 250), customerImpact: event.title, whatStillWorks: "",
+      lifecycle, affectedAudience: `Customers using ${claims.map(claim => claim.name).join(", ")}`.slice(0, TEMPLATE_WORDING_FIELDS.affectedAudience.max), customerImpact: event.title, whatStillWorks: "",
       // The old wording is not known here. Each notice counts as its own text, as a person would have written it.
       details: `Notice of ${update.at}`,
       nextUpdateAt: lifecycle === "Resolved" ? null : new Date(instant + hour).toISOString(),
@@ -242,6 +248,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       datedBack: updates.filter(update => isDatedBack(update) || isDatedBack(updates[0])).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
+      tooLong: updates.filter(({ characters }) => characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {
         const component = find(name);
