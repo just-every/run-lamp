@@ -76,6 +76,8 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     const statuses = item.rows.filter(row => quiet.includes(row)).map(row => row.old!.status).join(", ");
     worse.push(`${statuses}: the old page chose to tell nobody. Lamp cannot publish maintenance quietly, so it would have told ${list(quiet[0].extra)}.`);
   }
+  const unrecorded = item.kind === "maintenance" && item.visible ? item.rows.filter(({ old, lamp }) => old && lamp?.reached.length && item.assumed.includes(old.at)).map(({ old }) => old!.status) : [];
+  if (unrecorded.length) unsure.push(`Lamp cannot publish maintenance quietly, and the history does not say whether the old page told anyone of: ${unrecorded.join(", ")}.`);
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
   if (reminded) aside.push(`Lamp’s reminder would also have gone to ${list(reminded.extra)}.`);
   if (lostReminder) unsure.push("The old page reminded people before the work moved, and the history no longer says of what time. Nobody can tell whether Lamp would have reminded them of it too.");
