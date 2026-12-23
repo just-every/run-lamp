@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { generateSorryFixture } from '../../scripts/generate-sorry-fixture.mjs';
+import { sorryTemplateFixture } from './helpers/sorry-template-fixture.mjs';
 import { sorryTemplateImportFlow } from './helpers/sorry-template-import-flow.mjs';
 import { openStatusJourney } from './helpers/status-journey.mjs';
 import { importedRecordInventory, notificationInventory, publicAliasInventory, moveInDoor } from '../helpers/import-notifications.mjs';
@@ -91,8 +92,48 @@ test('documented Sorry generator reproduces all bytes and hashes without provide
     assert.deepEqual(actual, await walk(join(directory, 'second')));
     assert.deepEqual(actual, await walk(root), 'committed fixture bytes are exactly reproducible');
     await compareSavedComponents(join(directory, 'first'));
+    await checkSavedBySomebodyElse();
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+/** A copy read by somebody else is listed, checked and freed of phone and chat values without a token. */
+async function checkSavedBySomebodyElse() {
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-sorry-saved-'));
+  try {
+    const { pageId, files } = sorryTemplateFixture();
+    const people = [{ id: 1, email: 'both@example.invalid', notify_by_email: true, notify_by_slack_webhook_url: true, slack_webhook_url: 'https:\\/\\/chat.example.invalid\\/"1', components: [] },
+      { id: 2, email: null, notify_by_email: false, notify_by_phone_number: true, phone_number: '+12025550101', components: [] }];
+    const answers = new Map(files.map(({ name, text }) => [name, text]));
+    answers.set('sorry-subscribers.json', JSON.stringify({ response: people.slice(0, 1), count: 1, pagination: { current: 1, previous: null, next: 2, per_page: 1, pages: 2, count: 2 } }));
+    answers.set('sorry-subscribers-2.json', JSON.stringify({ response: people.slice(1), count: 1, pagination: { current: 2, previous: 1, next: null, per_page: 1, pages: 2, count: 2 } }));
+    const check = (...extra) => {
+      const { status, stdout, stderr } = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/sorry-capture.mjs', '--page-id', pageId, '--saved', directory, '--per-page', '1', ...extra], { encoding: 'utf8', timeout: 30_000 });
+      return { status, stderr, ...(stdout ? JSON.parse(stdout) : {}) };
+    };
+    const asked = [];
+    for (let result = check(); !result.complete; result = check()) {
+      assert.equal(result.status, 3, result.stderr);
+      for (const { file, path, query } of result.reads) {
+        asked.push(file);
+        assert.ok(path.startsWith('/v1/pages/' + pageId));
+        if (file === 'sorry-subscribers-2.json') assert.deepEqual(query, { include: 'components', page: '2', per_page: '1' });
+        await writeFile(join(directory, file), answers.get(file));
+      }
+    }
+    assert.deepEqual(asked.sort(), [...answers.keys()].sort(), 'every answer is asked for once');
+    const copy = directory + '-email';
+    const { status, contents } = check('--out', copy, '--email-only');
+    assert.equal(status, 0);
+    assert.deepEqual([contents.subscribers, contents.emailSubscribers, contents.channels], [2, 1, { Email: 1, Slack: 1, 'SMS / phone': 1 }]);
+    const left = (await Promise.all((await readdir(copy)).map(name => readFile(join(copy, name), 'utf8')))).join('');
+    assert.doesNotMatch(left, /chat\.example|12025550101/);
+    assert.match(left, /both@example\.invalid/);
+    await rm(copy, { recursive: true });
+    // A list that shrank between two reads is no complete copy.
+    await writeFile(join(directory, 'sorry-subscribers-2.json'), answers.get('sorry-subscribers-2.json').replace('"response":[{', '"response":[],"was":[{').replace('"count":1', '"count":0'));
+    assert.equal(check().status, 1);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+}
 
 test('documented Sorry exports account for every field through preview, saved jobs and explicit refusals', { timeout: process.env.LAMP_SORRY_FULL_SCALE === '1' ? 1_800_000 : 600_000 }, async t => {
   const expected = JSON.parse(await readFile(join(root, 'expected-inventory.json'), 'utf8'));

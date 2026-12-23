@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { checkSorryResponses } from "../src/core/features/statuspage-import/sorry/fetch.ts";
-import { parseSorryJson } from "../src/core/features/statuspage-import/sorry/json.ts";
+import { parseSorryJson, sorrySubscriberChannels } from "../src/core/features/statuspage-import/sorry/json.ts";
 import { readSorryResponses } from "../src/core/features/statuspage-import/sorry/read.ts";
 import { sorryLimits } from "../src/core/features/statuspage-import/sorry/schema.ts";
 
@@ -74,6 +74,16 @@ async function contents(files, pageId) {
     notCarried: tally(people.filter(row => row.exclusion).map(row => row.exclusion)), channels: tally(people.flatMap(row => row.channels)),
     components: data.components.length, groups: data.groups.length, notices: data.incidents.length + data.maintenance.length, templates: data.sorryTemplates.length,
   };
+}
+
+/** A copy without phone numbers and chat addresses. Who follows by them stays
+ * countable. Lamp's reader has to find none left, or there is no copy. */
+export async function emailOnly(files, pageId) {
+  const channel = new RegExp(`("(?:${Object.keys(sorrySubscriberChannels).join("|")})"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, "gu");
+  const copy = files.map(({ name, text }) => ({ name, text: name.startsWith("sorry-subscribers") ? text.replace(channel, "$1null") : text }));
+  const { artifacts } = await readSorryResponses(copy, { subscriberMode: "inactive", pageId, publicAccessAcknowledged: true });
+  if (artifacts.some(file => file.original?.status !== "available")) throw new Error("A phone number or chat address could not be left out, so no copy was made.");
+  return copy;
 }
 
 /** Lists the reads still missing, or checks the finished copy as a direct capture is checked. */

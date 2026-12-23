@@ -265,7 +265,10 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
           return c.json(await batches.review(key, uploadId, authority));
         }
         return c.json(await batches.undo(stageInput.parse(input), session.operator.id, authority));
-      } catch {
+      } catch (cause) {
+        if (cause instanceof Error && cause.message === 'UNSAFE_OR_INVALID_UPLOAD') return c.json({
+          error: 'This upload is incomplete or holds phone numbers, chat addresses or credentials, so it was removed. Upload a copy without them; sorry-capture.mjs --email-only makes one.',
+        }, 409);
         return c.json({ error: 'Check the retained inactive upload, public Sorry import and reviewed batch.' }, 409);
       }
     }

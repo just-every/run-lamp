@@ -863,6 +863,9 @@ approve a batch or predict whether it fits one transaction.
    including `sorry-page.json`, components, notices with required details
    and every subscriber page. Remove credentials and private channel
    capabilities before uploading. The review refuses unsafe originals.
+   `sorry-capture.mjs --page-id PAGE_ID --saved DIR --out NEW_DIR --email-only`
+   makes that copy: it leaves out phone numbers and chat addresses and still
+   counts who follows by them. Keep the original directory as well.
    Use `/api/operator/import/uploads` with `name`, `bundleSha256`, `totalBytes`,
    `totalChunks`, zero-based `index`, `chunkSha256` and `base64` for each
    64 KiB chunk (shorter last chunk). Include the returned `uploadId` on

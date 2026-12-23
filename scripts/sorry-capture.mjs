@@ -11,7 +11,7 @@ const help = `Capture original Sorry JSON locally, without sending a key to Lamp
 
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --out /new/private/directory
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --key-file /private/token-file --out /new/private/directory
-  node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] [--out /new/private/directory]
+  node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] [--out /new/private/directory [--email-only]]
   node --experimental-strip-types scripts/sorry-capture.mjs --public-url https://status.example.com --out /new/private/directory
 
 Authenticated mode asks for a hidden token on a TTY unless --key-file is used.
@@ -25,6 +25,8 @@ collection-page scope and complete wording without choosing publishing defaults.
 that holds the token. The command lists the reads still missing as JSON (path,
 query and file name) and exits 3. Save each answer's body unchanged under its
 file name in that directory, then run it again until it reports complete: true.
+--email-only leaves phone numbers and chat addresses out of the --out copy, for a
+subscriber-only batch. Keep the original as well.
 --per-page asks for fewer subscribers at a time, from 1 to 500.
 Public mode also writes <out>.metadata.json beside the folder, so every file in
 the folder can be selected in Move in.
@@ -38,6 +40,7 @@ function options(args) {
   const result = {};
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
+    if (flag === "--email-only" && !result[flag]) { result[flag] = "yes"; index--; continue; }
     if (!["--page-id", "--public-url", "--out", "--key-file", "--saved", "--per-page"].includes(flag)
       || result[flag] !== undefined || !args[index + 1] || args[index + 1].startsWith("--")) {
       fail("Invalid capture options. Use --help; never pass a token as an argument.");
@@ -49,6 +52,7 @@ function options(args) {
   }
   if (result["--public-url"] && result["--key-file"]) fail("Public capture does not accept a key file.");
   if (result["--saved"] ? !result["--page-id"] || result["--key-file"] : result["--per-page"]) fail("--saved goes with --page-id and no key file; --per-page goes with --saved.");
+  if (result["--email-only"] && !(result["--saved"] && result["--out"])) fail("--email-only goes with --saved and --out.");
   if (result["--per-page"] && !(/^[1-9][0-9]{0,2}$/u.test(result["--per-page"]) && Number(result["--per-page"]) <= 500)) fail("Ask for 1 to 500 subscribers per page.");
   if (result["--page-id"] && !/^[A-Za-z0-9_-]{1,128}$/u.test(result["--page-id"])) fail("Invalid Sorry page ID.");
   if (result["--public-url"]) {
@@ -167,9 +171,9 @@ async function persist(path, files, token, metadata) {
 }
 
 async function saved(args, out) {
-  const { checkSaved } = await import("./sorry-saved.mjs");
+  const { checkSaved, emailOnly } = await import("./sorry-saved.mjs");
   const { files, ...result } = await checkSaved(args["--saved"], args["--page-id"], Number(args["--per-page"] ?? 500)).catch(error => fail(error.message));
-  if (files && out) await persist(out, files);
+  if (files && out) await persist(out, args["--email-only"] ? await emailOnly(files, args["--page-id"]).catch(error => fail(error.message)) : files);
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   if (!files) process.exitCode = 3;
 }
