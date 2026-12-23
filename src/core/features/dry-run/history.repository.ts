@@ -73,9 +73,9 @@ export function createDryRunHistoryRepository(db: D1Database) {
       const owned = ({ results }: { results: Array<Record<string, string>> }) => byOwner(results as Array<Record<string, string> & { ownerId: string }>);
       const [updates, attached, claims, notices, affected, reports] = [updateRows, attachedRows, claimRows, noticeRows, affectedRows, reportRows].map(owned);
       const events: OldEvent[] = incidentRows.results.map(({ id, title, closedAt }) => {
-        const states = claims.get(id) ?? [], history = updates.get(id)!;
+        const states = claims.get(id) ?? [], history = updates.get(id)!, named = new Set((attached.get(id) ?? []).map(({ name }) => name));
         const statesOf = ({ at, changes }: Record<string, string>): Array<{ name: string; state: IncidentClaimState }> => {
-          const set = changes ? (JSON.parse(changes) as PublishedIncidentComponentChange[]).map(({ componentId, name, newState }) => ({ name: componentId ?? name, state: newState })) : states.filter(claim => claim.at === at);
+          const set = changes ? (JSON.parse(changes) as PublishedIncidentComponentChange[]).map(({ componentId, name, newState }) => ({ name: componentId && named.has(componentId) ? componentId : name, state: newState })) : states.filter(claim => claim.at === at);
           return set.flatMap(({ name, state }) => { const claimed = INCIDENT_CLAIM_STATES.find(known => known === state); return claimed ? [{ name, state: claimed }] : []; });
         };
         const first = statesOf(history[0]), later = new Set(history.slice(1).flatMap(statesOf).map(({ name }) => name));
