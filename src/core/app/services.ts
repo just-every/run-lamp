@@ -54,6 +54,7 @@ import { createReportRepository, createReportsService } from "../features/report
 import { createAiService } from "../features/ai";
 import { createBriefRepository, createBriefService } from "../features/brief";
 import { createStatuspageImportService } from "../features/statuspage-import";
+import { importedStatuspageSubscriber } from "../features/statuspage-import/ownership.repository";
 import { createDryRunService } from "../features/dry-run/service";
 import type { SubscriberChannel } from "../features/subscribers/limits";
 import { createChannelsService } from "../features/channels";
@@ -231,6 +232,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     relay: relaySubscribers,
     pageBrand: configuredPageBrand,
     pageTime: async at => (await formatPreviewTimestamp(at)).offset,
+    statuspageSubscriber: recordId => importedStatuspageSubscriber(bindings.DB, recordId),
     fromAddress: configuredFromAddress,
     tokenSecret: bindings.SUBSCRIBER_TOKEN_SECRET,
     confirmationPolicy: extensions.subscriberConfirmationPolicy,

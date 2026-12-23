@@ -92,6 +92,22 @@ export async function activeSourceSubscribers(db: D1Database, namespace: string,
       AND p.reversed=0 AND s.state='active' ORDER BY s.id`).bind(JSON.stringify(samePage)).all<OwnedPageSubscriber>()).results;
 }
 
+/** The subscriber behind the record ID that Statuspage prints in its mails' unsubscribe links.
+ * Someone who follows a single incident is recorded under that incident's ID and their own.
+ * Reads by each import's own record key, never by a scan: anybody can open such a link. */
+export async function importedStatuspageSubscriber(db: D1Database, recordId: string) {
+  const { results: jobs } = await db.prepare(`SELECT j.namespace FROM ik_jobs j LEFT JOIN ik_door_plans d ON d.job_id=j.id
+    WHERE j.destination='lamp' AND coalesce(d.namespace,j.namespace)='statuspage'`).all<{ namespace: string }>();
+  const { results: followed } = await db.prepare(`SELECT DISTINCT i.statuspage_id AS id FROM incident_subscriptions f
+    JOIN incidents i ON i.id=f.incident_id WHERE i.statuspage_id IS NOT NULL`).all<{ id: string }>();
+  const records = [recordId, ...followed.map(incident => `incident:${incident.id}:${recordId}`)];
+  const keys = jobs.flatMap(job => records.map(record => sourceIdentity("lamp", job.namespace, "subscriber", record)));
+  const row = await db.prepare(`SELECT s.id FROM ik_provenance p JOIN subscribers s ON s.id=p.target_id
+    WHERE p.source_identity IN (SELECT value FROM json_each(?)) AND p.reversed=0 AND p.target_kind='subscriber'
+      AND s.state IN ('pending','active') LIMIT 1`).bind(JSON.stringify(keys)).first<{ id: string }>();
+  return row?.id ?? null;
+}
+
 /** Management captures identify the page as an entity. Setup's public feed
  * instead records its verified page ID in the bundle metadata. */
 export function statuspageSourcePage(entries: ImportPlan["entries"]) {

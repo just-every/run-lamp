@@ -55,6 +55,8 @@ export interface SubscribersService {
   relayTakesSubscribers(): Promise<boolean>;
   /** Whether this installation signed the link text for that purpose. Reads nothing and writes nothing. */
   issuedLink(token: string, scope: SubscriberTokenScope): Promise<boolean>;
+  /** This page's own unsubscribe token for the link in a mail the company's former Statuspage sent. */
+  statuspageUnsubscribeToken(recordId: string): Promise<string | null>;
   confirm(token: string): Promise<boolean>;
   confirmLocally(subscriberId: string): Promise<boolean>;
   getManagedSubscription(token: string): Promise<{ unsubscribeToken: string; subscriber: SubscriberView; components: Array<{ id: string; name: string }> } | null>;
@@ -100,7 +102,7 @@ function escapeHtml(value: string) {
 
 export function createSubscribersService(
   repository: SubscriberRepository,
-  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageBrand?: () => Promise<PublicBrand>; pageTime: (at: string) => Promise<string>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents },
+  options: { sms?: SmsIntake & {subscribeIncident:(input:{incidentId:string;phone:string;includeReport?:boolean},origin:string,authority?:SubscriberWriteAuthority,operatorId?:string)=>Promise<{subscriberId:string;created:boolean}>}; onLimitAlert?: (alert:{eventId:string;title:string;text:string})=>Promise<void>; pageBrand?: () => Promise<PublicBrand>; pageTime: (at: string) => Promise<string>; statuspageSubscriber?: (recordId: string) => Promise<string | null>; mail?: MailSender; relay?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); tokenSecret?: string; confirmationPolicy?: SubscriberConfirmationPolicy; events?: SubscriberEvents },
 ): SubscribersService {
   const policy = options.confirmationPolicy ?? defaultSubscriberConfirmationPolicy;
   const tokens = options.tokenSecret ? new SubscriberTokenCodec(options.tokenSecret) : null;
@@ -195,6 +197,10 @@ export function createSubscribersService(
     },
     async issuedLink(token, scope) {
       return Boolean(tokens) && await tokens!.validatesShapeAndSignature(token, scope);
+    },
+    async statuspageUnsubscribeToken(recordId) {
+      const subscriberId = await options.statuspageSubscriber?.(recordId);
+      return subscriberId ? (await issuedToken(subscriberId, "unsubscribe", null)).token : null;
     },
     async getConfirmationIncident(token) {
       const matched=await fromToken(token,"confirm");

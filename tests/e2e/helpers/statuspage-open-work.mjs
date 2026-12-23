@@ -6,7 +6,7 @@ import { company } from '../../fixtures/statuspage/holmgard/make.mjs';
 /** The first update and the first change after a move go to the people Statuspage would have told, once each. */
 export async function openWorkFlow(t) {
   const made = company(new Date().toISOString());
-  const runtime = await openStatusJourney({ workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
+  const runtime = await openStatusJourney({ builtWorker: true, workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
   t.after(() => runtime.close());
   const move = moveInDoor((path, body, headers) => runtime.api(path, {
     method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
@@ -17,7 +17,7 @@ export async function openWorkFlow(t) {
   const files = [...Object.entries(made.files).filter(([name]) => !/^(?:incident-)?subscribers/.test(name)), ...Object.entries({
     // One address, two current records: the choices combine and each message arrives once.
     'subscribers.json': [person('s1', 'both', [vps]), person('s2', 'both', [database], '2026-02-10T09:00:00Z'),
-      person('s3', 'back', [vps, database], '2026-03-10T09:00:00Z')],
+      person('s300', 'back', [vps, database], '2026-03-10T09:00:00Z')],
     'subscribers-unconfirmed.json': [person('s4', 'never', [vps, database])],
     'subscribers-unsubscribed.json': [person('s5', 'gone', [vps, database]), person('s6', 'back', [vps], '2025-03-10T09:00:00Z')],
   })].map(([name, value]) => ({ name, text: JSON.stringify(value) }));
@@ -56,4 +56,23 @@ export async function openWorkFlow(t) {
   const later = value => new Date(Date.parse(value) + 3_600_000).toISOString();
   await runtime.json(`/api/app/maintenance/${window.id}/window`, 'PUT', { startsAt: later(window.starts_at), endsAt: later(window.ends_at) });
   assert.deepEqual(await sent(), [['back@kund.example.com', 3], ['both@kund.example.com', 3]], 'the changed window reaches the people Statuspage told about it');
+
+  // Mails Statuspage sent before the move end in <page>/?unsubscribe=<record ID>.
+  const follow = async (path, init) => {
+    let at = new URL(path, runtime.publicOrigin), answer = await runtime.raw(at.href, init);
+    while (answer.status >= 300 && answer.status < 400) answer = await runtime.raw((at = new URL(answer.headers.get('location'), at)).href);
+    return { status: answer.status, path: at.pathname, text: await answer.text() };
+  };
+  const state = async name => (await runtime.db.prepare('SELECT state FROM subscribers WHERE destination=?').bind(`${name}@kund.example.com`).first()).state;
+  const opened = await follow('/?unsubscribe=s300');
+  assert.equal(opened.status, 200, opened.text);
+  assert.match(opened.path, /^\/unsubscribe\/[^/]+$/);
+  assert.match(opened.text, /<button type="submit">Unsubscribe<\/button>/);
+  assert.equal(await state('back'), 'active', 'opening the link changes nothing until the person presses the button');
+  const left = await follow(opened.path, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html', Origin: runtime.publicOrigin }, body: 'action=unsubscribe' });
+  assert.equal(left.status, 200, left.text);
+  assert.deepEqual([await state('back'), await state('both')], ['deactivated', 'active']);
+  const again = await follow('/?unsubscribe=s300');
+  assert.equal(again.status, 404);
+  assert.match(again.text, /nothing has changed/);
 }

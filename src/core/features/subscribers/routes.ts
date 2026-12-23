@@ -148,6 +148,14 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
     const updated = await service.updateManagedSelection(token, parsedComponentIds(parsed.data.componentId),parsed.data.webhookFormat,formPreferences(parsed.data));
     return updated ? tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription updated", "<p>Your selection is saved.</p><p><a href=\"/\">See current status</a></p>", brand, "done", offered)) : tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", unavailableLink, brand, undefined, offered), 404);
   });
+  // server.ts sends the link in an old Statuspage mail here: <page>/?unsubscribe=<record ID>.
+  app.get("/unsubscribe/statuspage/:recordId", async (context) => {
+    const token = await service.statuspageUnsubscribeToken(context.req.param("recordId"));
+    if (!token) return tokenResponse(context.req.raw, renderSubscriberTokenPage("Subscription unavailable", unavailableLink, await service.getPageBrand(), undefined, await subscribeOffered()), 404);
+    const response = new Response(null, { status: 303, headers: { Location: `/unsubscribe/${token}` } });
+    tokenHeaders(response.headers);
+    return response;
+  });
   app.get("/unsubscribe/:token", async (context) => {
     const brand = await service.getPageBrand(), offered = await subscribeOffered();
     const token = context.req.param("token") ?? "";

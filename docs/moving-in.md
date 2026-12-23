@@ -454,6 +454,12 @@ Statuspage JSON readers use `/api/v2/` on the moved hostname. The old
 origin in Settings. [Public resources](public-resources.md) documents the
 read APIs, native pagination and remaining maintenance compatibility gaps.
 
+The unsubscribe link in mail that Statuspage sent before the move,
+`/?unsubscribe=<id>` on the moved hostname, opens Lamp's unsubscribe page for that
+person. It finds them by their Statuspage ID, which the Management API gives and
+the CSV does not. After a move from the CSV, or for an address that held several
+records, the page says to use the link in a newer mail.
+
 Imported HTTPS webhook receivers keep the Statuspage body format. Per-component
 automation email addresses require new wiring. See the [alert intake guide](alerts-from-monitoring-tools.md).
 

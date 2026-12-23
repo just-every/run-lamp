@@ -53,6 +53,10 @@ export default withDemo({
       const { answerPublicAccessibilityReport } = await import("./core/features/public-snapshot/accessibility-report");
       return answerPublicAccessibilityReport(request, url.origin);
     }
+    // Statuspage's mails unsubscribe at the page's own root. The hostname moves here with those mails still in inboxes.
+    const oldUnsubscribe = surface === "page" && url.pathname === "/" && request.method === "GET" ? url.searchParams.get("unsubscribe") : null;
+    if (oldUnsubscribe && /^[a-z0-9]{4,64}$/u.test(oldUnsubscribe)) return new Response(null, { status: 302,
+      headers: { Location: `/unsubscribe/statuspage/${oldUnsubscribe}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 
     if (!import.meta.env.DEV && (request.method === "GET" || request.method === "HEAD")) {
       if (url.pathname === "/health") {
