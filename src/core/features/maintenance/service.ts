@@ -61,6 +61,8 @@ export interface MaintenanceService {
   reinstate(maintenanceId: string, input: Pick<MaintenanceInput, "startsAt" | "endsAt"> & Partial<Pick<MaintenanceInput, "title">>, operatorId: string): Promise<MaintenanceView | null>;
   cancel(maintenanceId: string, operatorId: string, reason?: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
   complete(maintenanceId: string, operatorId: string, options?: AgentMaintenanceOptions): Promise<MaintenanceView | null>;
+  /** Completes work whose end has passed, on every page and in history, and tells nobody. */
+  closeSilently(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
   /** A person sends the latest notice to the text message customers an agent left out, and the later ones after it. */
   includeTextCustomers(maintenanceId: string, operatorId: string): Promise<MaintenanceView | null>;
   finishCompletion(maintenanceId: string, operatorId: string, delegated?: boolean): Promise<void>;
@@ -223,6 +225,10 @@ export function createMaintenanceService(
         && changed.affectedAudience === record.affectedAudience && changed.customerImpact === record.customerImpact;
       const switched = input.autoStart !== undefined || input.autoComplete !== undefined;
       if (sameForCustomers && switched && !input.social && (record.state === "Scheduled" || record.state === "In progress")) {
+        // Turned on after the end, the timer would announce the start of work that is long over.
+        if (record.state === "Scheduled" && input.autoStart && !(await repository.automation.get(maintenanceId)).autoStart && Date.parse(record.endsAt) <= Date.parse(timestamp)) {
+          throw new Error("This work’s end has passed, so starting it now would tell subscribers too late. Close it without telling anybody, or choose new dates.");
+        }
         if (!(await repository.automation.save(record, { autoStart: input.autoStart, autoComplete: input.autoComplete }, timestamp))) throw new Error("The maintenance changed before its automation could be saved.");
         return view((await repository.find(maintenanceId))!);
       }
@@ -300,6 +306,21 @@ export function createMaintenanceService(
         throw new Error("Only in-progress maintenance can be completed.");
       }
       if (!record.publicHidden) await events?.maintenanceCompleted({ maintenanceId, reference: record.reference, state: "Completed", occurredAt: timestamp });
+      return view((await repository.find(maintenanceId))!);
+    },
+    async closeSilently(maintenanceId, operatorId) {
+      const record = await repository.find(maintenanceId); if (!record) return null;
+      const timestamp = clock();
+      if ((record.state !== "Scheduled" && record.state !== "In progress") || Date.parse(record.endsAt) > Date.parse(timestamp)) {
+        throw new Error("Only maintenance whose end has passed can be closed without telling anybody.");
+      }
+      // Nobody recorded when work that Lamp never saw start was over, so it keeps its planned end. History calls that unconfirmed.
+      const completedAt = record.state === "Scheduled" ? record.endsAt : timestamp;
+      if (!await repository.closeSilently(record, completedAt, operatorId, timestamp)) throw new Error("The maintenance changed before it could be closed. Refresh and try again.");
+      if (!record.publicHidden) for (const { componentId } of await repository.listComponents(maintenanceId)) {
+        if (componentId) await componentsService.recomputePublicState(componentId, { type: "maintenance", id: record.id, operatorId, silent: true }, timestamp);
+      }
+      await onPublicDataChanged();
       return view((await repository.find(maintenanceId))!);
     },
     async includeTextCustomers(maintenanceId, operatorId) {

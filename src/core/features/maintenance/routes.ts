@@ -99,4 +99,10 @@ export function registerMaintenanceRoutes(app: Hono<AppEnv>, service: Maintenanc
     }
     catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Maintenance could not be completed." }, 409); }
   });
+  app.post("/api/app/maintenance/:maintenanceId/close-silently", async context => {
+    try {
+      const maintenance = await service.closeSilently(context.req.param("maintenanceId"), context.get("operator").id);
+      return maintenance ? context.json({ maintenance }) : context.json({ error: "Maintenance not found." }, 404);
+    } catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Maintenance could not be closed." }, 409); }
+  });
 }

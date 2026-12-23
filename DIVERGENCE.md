@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## Work that is long over closes in silence — 2026-12-23 08:45:00 UTC
+
+A company that had gone back to another status page switched its planned work in Lamp
+to manual, so that only one page spoke. Afterwards the work could not be finished
+without telling everybody: starting, completing and cancelling all send a notice, and
+turning the automatic start on again announced "Started" a week late.
+
+MAINT-004 now lets a publishing operator close such work once its end has passed. The
+pages show it completed and nobody gets a notice, not even followers of component
+changes. Nobody recorded when work that never started in Lamp was over, so it keeps its
+planned end and history calls the completion time unconfirmed. The automatic start of
+such work cannot be turned on again without new dates.
+
 ## One switch keeps Lamp silent — 2026-12-23 08:10:00 UTC
 
 A company that had gone back to its former status page kept Lamp running. Somebody

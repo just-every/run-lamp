@@ -24,6 +24,8 @@ If work overruns, extend the window before its planned end. Otherwise automatic 
 
 When you change the dates or reinstate a cancelled window, the form tells you if the title still names a time or day that is no longer the start or end. Lamp sends the title as you wrote it, so correct it in the same form.
 
+When work is over in fact and still open in Lamp, for example because you switched off its automatic start and end while another status page spoke for you, use **Close without telling anybody**. It appears once the planned end has passed. The page and its history then show the work as completed, and nobody gets a notice. Lamp refuses to turn the automatic start of such work on again, because that would announce it late.
+
 Cancelling asks you to confirm that previous subscribers will receive a cancellation notice; you can add a reason for customers. Use **Reinstate maintenance** on a cancelled window to restore it, reviewing its dates first. Subscribers receive a change notice, and the same window keeps its history and automatic start and completion choices. Reminders go out 24 hours before work starts; if you announce or change the work within that time, that notice replaces the reminder. Work that you move after its reminder gets another one 24 hours before its new start. Customer notices show who is affected and the impact on separate lines.
 
 <!-- Run Edit Run fleet, 2026-11-17: maintenance cancellation, reinstatement and notice timing. -->

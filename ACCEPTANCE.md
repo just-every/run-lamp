@@ -740,6 +740,7 @@ Core · published · **done**
 1. Fifteen minutes after its end, an In progress maintenance shows Running longer than planned beside its original end on the public page.
 2. The indication remains until an operator completes it or extends the window.
 3. Extension preserves start, changes end and removes the overrun indication.
+4. Once its end has passed, a publishing operator can close Scheduled or In progress work without telling anybody. Pages and history show it completed, and no subscriber, channel or feed gets a notice. Work that never started in Lamp keeps its completion time unconfirmed. Its automatic start cannot be turned on again unless it gets new dates.
 
 **Evidence.** `tests/e2e/publishing-contract.test.mjs` (owner schedules, announces, starts, extends and completes maintenance without losing window or calendar history): root and permalink have no overrun before fifteen minutes, retain the original end beside the later warning, clear it on extension and completion, and preserve the start while updating the end.
 **Gap.** None.

@@ -2,6 +2,7 @@
 const actionLabels: Record<string, string> = {
   published: "Published an incident update",
   "notice-published": "Published a maintenance notice",
+  "closed-silently": "Closed maintenance without telling anybody",
   "text-customers-included": "Texted customers an agent could not",
   invited: "Invited an operator",
   "access-revoked": "Revoked operator access",

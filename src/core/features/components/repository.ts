@@ -27,7 +27,7 @@ import { reorderComponentPage, reorderComponents, type ComponentOrderKind } from
 
 export type StoredComponent = typeof components.$inferSelect;
 export type CurrentComponentClaim = { componentId: string; state: ComponentState; causeType: "standing-claim" | "incident" | "maintenance" | "vendor" };
-export type StateClaimCause = { publication?: true | { maintenanceNotice: string }; type: "standing-claim" | "incident" | "maintenance" | "correction"; id: string | null; operatorId: string | null };
+export type StateClaimCause = { /** Followers of component changes hear nothing about it. */ silent?: true; publication?: true | { maintenanceNotice: string }; type: "standing-claim" | "incident" | "maintenance" | "correction"; id: string | null; operatorId: string | null };
 export type StoredComponentGroup = typeof componentGroups.$inferSelect & { description?: string };
 export type ComponentHistoryEntry = Pick<typeof componentStateHistory.$inferSelect, "id" | "previousState" | "newState" | "causeType" | "causeId" | "operatorId" | "changedAt" | "createdAt" | "sourceName" | "sourceUrl">;
 export type ComponentHistoryCorrection = Pick<typeof componentStateCorrections.$inferSelect, "id" | "historyId" | "state" | "startsAt" | "endsAt" | "reason" | "operatorId" | "createdAt">;
@@ -298,7 +298,7 @@ export function createComponentRepository(binding: D1Database): ComponentReposit
     async appendCurrentStateHistory(input) {
       const [history] = await binding.batch<{ previousState: ComponentState; newState: ComponentState }>([
         currentStateHistoryStatement(binding, input),
-        ...componentNotificationStatements(binding, input.id, input.createdAt, input.cause.publication),
+        ...(input.cause.silent ? [] : componentNotificationStatements(binding, input.id, input.createdAt, input.cause.publication)),
       ]);
       return history.results[0] ?? null;
     },

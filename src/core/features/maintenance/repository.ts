@@ -59,6 +59,8 @@ export interface MaintenanceRepository {
   writeReminder(input: MaintenanceNotice, startsAt: string, notificationStatements: D1PreparedStatement[]): Promise<boolean>;
   listNotices(maintenanceId: string): Promise<MaintenanceNotice[]>;
   wasAnnouncedAtSource(maintenanceId: string): Promise<boolean>;
+  /** Completes work whose end has passed without a notice. Says no when it changed since the caller read it. */
+  closeSilently(window: StoredMaintenance, completedAt: string, operatorId: string, at: string): Promise<boolean>;
 }
 
 const TEXT_COLUMNS = { title: "title", affectedAudience: "affected_audience", customerImpact: "customer_impact" } as const;
@@ -256,6 +258,17 @@ export function createMaintenanceRepository(binding: D1Database): MaintenanceRep
       return (await binding.prepare("SELECT id,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id=? ORDER BY published_at DESC,id").bind(maintenanceId).all<ImportedMaintenanceUpdate>()).results;
     },
     wasAnnouncedAtSource: (maintenanceId) => wasAnnouncedAtSource(binding, maintenanceId),
+    async closeSilently(window, completedAt, operatorId, at) {
+      const [closed] = await binding.batch<{ id: string }>([
+        binding.prepare(`UPDATE maintenance SET state='Completed',completed_at=?1,updated_at=?2 WHERE id=?3 AND state=?4 AND updated_at=?5
+          AND starts_at=?6 AND ends_at=?7 AND julianday(ends_at)<=julianday(?2) RETURNING id`)
+          .bind(completedAt, at, window.id, window.state, window.updatedAt, window.startsAt, window.endsAt),
+        binding.prepare(`INSERT INTO audit_entries (id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at)
+          SELECT ?,'maintenance',?,'closed-silently',?,?,?,? WHERE changes()=1`)
+          .bind(createUlid(), window.id, operatorId, JSON.stringify({ previousState: window.state }), at, at),
+      ]);
+      return closed!.results.length === 1;
+    },
     async listNotices(maintenanceId) {
       const result = await binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt, author_operator_id AS authorOperatorId, created_at AS createdAt, updated_at AS updatedAt FROM maintenance_notices WHERE maintenance_id = ? ORDER BY published_at DESC, id DESC`).bind(maintenanceId).all<MaintenanceNotice>();
       return result.results;

@@ -657,6 +657,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. Fifteen minutes after its end, an In progress maintenance shows Running longer than planned beside its original end on the public page.
 2. The indication remains until an operator completes it or extends the window.
 3. Extension preserves start, changes end and removes the overrun indication.
+4. Once its end has passed, a publishing operator can close Scheduled or In progress work without telling anybody. Pages and history show it completed, and no subscriber, channel or feed gets a notice. Work that never started in Lamp keeps its completion time unconfirmed. Its automatic start cannot be turned on again unless it gets new dates.
 
 #### MAINT-005 — Reminders
 
