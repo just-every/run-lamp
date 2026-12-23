@@ -99,7 +99,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
   return { cases, answer: {
     basis: "replay", period: options.period, ran_at: options.ranAt, cases: cases.length,
     headline: cases.length
-      ? `${unconnected}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.`
+      ? `${unconnected}${replayed.unshown ? `${plural(replayed.unshown, "subscriber")} would hear nothing at all, because Lamp has or shows none of the components they chose. ` : ""}Lamp would have shown ${number(shown)} of ${plural(cases.length, "event")}${oldTold ? ` and told ${Math.floor(100 * sum(kept) / oldTold)}% of the people the old page told` : ""}${unconnected ? `. Leaving ${named(replayed.disconnected.map(({ channel }) => channelNames[channel]))} aside` : ""}: the old page did better on ${losses}, Lamp on ${won("new").length}, and ${won("same").length} came out the same.`
       : "The old page published nothing in this period, so there is nothing to compare.",
     measures: cases.length ? [
       measure("Events shown on the page", cases.length, shown, "higher"),
