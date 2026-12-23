@@ -5,6 +5,12 @@ import { AuthError, type Session } from '@runeditrun/rer/modules/operator-auth';
 import type { OwnerClaimConfig } from '../../../../modules/owner-claim/index.mjs';
 import { sessionAuthority } from '../../platform/auth/authority';
 import type { AppBindings } from '../../app/types';
+import { importState, importSwitch } from '../../../../modules/owner-claim/import-switch.mjs';
+
+/** The permanent door key of an installation that has not stored one yet. */
+export const newDoorKey = (bindings: AppBindings) => bindings.RER_OWNER_CLAIM_INSTALLATION_ID?.trim() || 'lamp';
+/** The door's own setting, which decides while the installation has no Business link. */
+export const storedDoor = (key: string) => ({ sql: 'COALESCE((SELECT enabled FROM ik_door_settings WHERE installation_id=?),0)', params: [key] });
 
 export function createImportDoorRepository(db: D1Database) {
   async function allowed(authority: D1Sql) {
@@ -21,18 +27,19 @@ export function createImportDoorRepository(db: D1Database) {
      * when one is configured, otherwise Lamp's own fixed key. */
     async key(bindings: AppBindings) {
       const stored = await db.prepare('SELECT installation_id FROM ik_door_settings ORDER BY rowid LIMIT 1').first<{installation_id:string}>();
-      return stored?.installation_id ?? (bindings.RER_OWNER_CLAIM_INSTALLATION_ID?.trim() || 'lamp');
+      return stored?.installation_id ?? newDoorKey(bindings);
     },
-    /** Whether a key the owner revoked signed this read, and whether Business imports are on for the door key. */
-    async rerReadState(installationId: string, kid: string, owner: { id: string; version: number }) {
+    /** Whether a key the owner revoked signed this read, and whether Business imports are open. */
+    async rerReadState(installationId: string, kid: string, owner: { id: string; version: number }, setting?: string) {
+      const { open } = importSwitch({ setting, unpaired: storedDoor(installationId) });
       const row = await db.prepare(`SELECT EXISTS(SELECT 1 FROM lamp_sign_in_owner WHERE id=? AND version=?) AS current,
         EXISTS(SELECT 1 FROM ik_door_revoked_keys WHERE installation_id=? AND kid=?) AS revoked,
-        COALESCE((SELECT enabled FROM ik_door_settings WHERE installation_id=?),0) AS enabled`).bind(owner.id,owner.version,installationId,kid,installationId).first<{current:number;revoked:number;enabled:number}>();
+        (${open.sql}) AS enabled`).bind(owner.id,owner.version,installationId,kid,...open.params).first<{current:number;revoked:number;enabled:number}>();
       return {revoked:row?.current!==1 || row?.revoked===1,enabled:row?.enabled===1};
     },
-    /** Pins the door key with Business grants off, under the owner's authority. */
-    async ensureSettings(key: string, authority: D1Sql) {
-      if (!await db.prepare('SELECT 1 FROM ik_door_settings WHERE installation_id=?').bind(key).first()) await writeImportDoorSettings(db,key,{enabled:false},authority);
+    /** Pins the door key without a choice about Business imports, under the caller's authority. */
+    async ensureSettings(key: string, authority: D1Sql, setting?: string) {
+      if (!await db.prepare('SELECT 1 FROM ik_door_settings WHERE installation_id=?').bind(key).first()) await writeImportDoorSettings(db,key,{},authority,setting);
     },
     /** Preserve the approval's original email when the same installation
      * resumes its reviewed operation after a profile change. */
@@ -42,18 +49,21 @@ export function createImportDoorRepository(db: D1Database) {
         .bind(planId,key,namespace,actor.email,actor.id,principal).first<{owner:string}>();
       return row?.owner ?? actor.email;
     },
-    async settings(key: string, claim: OwnerClaimConfig | null, actor: Session) {
+    /** The owner's side of the import switch: a pause of all agents does not change what the owner chose here. */
+    async settings(key: string, claim: OwnerClaimConfig | null, actor: Session, setting?: string) {
       await assertOwner(actor);
       if (!claim) return {configured:false,enabled:false,keys:[]};
-      const [settings,revoked] = await Promise.all([
+      const [state,settings,revoked] = await Promise.all([
+        importState(db,{setting}),
         db.prepare('SELECT enabled FROM ik_door_settings WHERE installation_id=?').bind(key).first<{enabled:number}>(),
         db.prepare('SELECT kid FROM ik_door_revoked_keys WHERE installation_id=?').bind(key).all<{kid:string}>(),
       ]);
       await assertOwner(actor);
-      return {configured:true,enabled:settings?.enabled===1,keys:[...new Set([...Object.keys(claim.publicKeys),...revoked.results.map(row=>row.kid)])].sort().map(kid=>({kid,revoked:revoked.results.some(row=>row.kid===kid)}))};
+      const enabled = state === null ? setting !== 'off' && settings?.enabled === 1 : state === 'open' || state === 'paused';
+      return {configured:true,enabled,keys:[...new Set([...Object.keys(claim.publicKeys),...revoked.results.map(row=>row.kid)])].sort().map(kid=>({kid,revoked:revoked.results.some(row=>row.kid===kid)}))};
     },
-    async save(key: string, actor: Session, changes: {enabled:boolean;revokedKids?:string[]}) {
-      await writeImportDoorSettings(db,key,changes,sessionAuthority(actor));
+    async save(key: string, actor: Session, changes: {enabled?:boolean;revokedKids?:string[]}, setting?: string) {
+      await writeImportDoorSettings(db,key,changes,sessionAuthority(actor),setting);
     },
     /** Mirrors a retained approval after the door applies a batch. Keeping this
      * in Lamp's writer avoids a trigger from excluded import custody into the

@@ -50,6 +50,7 @@ import { registerBriefRoutes } from "../features/brief";
 import { registerStatuspageImportRoutes } from "../features/statuspage-import";
 import { registerDryRunRoutes } from "../features/dry-run/routes";
 import { registerImportDoor } from '../features/statuspage-import/door';
+import { refuseClosedAgentImports } from '../features/statuspage-import/import-switch';
 import { registerOwnerClaimStatus } from '../features/owner-claim/status';
 import { registerRerCutoverStatus } from '../features/statuspage-import/rer-cutover-status';
 import { registerRerSourceCapture } from '../features/statuspage-import/rer-source-capture';
@@ -103,7 +104,7 @@ function createAppRouter(
   for (const path of ["/auth/*", "/signin", "/.well-known/rer-*"]) app.all(path, context => authResponse(context.req.raw, bindings, services));
   registerHealthRoutes(app, healthService, bindings);
   registerSetupRoutes(app, services);
-  app.use("/api/app/*", requireOperator(services.auth, request => authorizedReads.get(request)));
+  app.use("/api/app/*", requireOperator(services.auth, request => authorizedReads.get(request)), refuseClosedAgentImports(bindings));
   registerManagementApiRoutes(app, createManagementApiService(bindings.DB, services.auth), services.metrics, publicWriteLimiter, services.components, {incidents:{
     request:async(input,origin,operatorId,authority)=>{const result=await services.subscribers.requestIncidentSubscription(input,publicPageOrigin(origin,bindings.LAMP_PAGE_HOST),authority,operatorId);return {subscriberId:result.subscriberId,created:result.created};},
     list:(id,limit=100,offset=0)=>services.subscribers.listIncident(id,limit,offset),

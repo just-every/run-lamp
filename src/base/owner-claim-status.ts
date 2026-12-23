@@ -25,6 +25,8 @@ export interface OwnerClaimStatusOptions {
   doorKey: string
   /** Whether the Business import door is open; defaults to the door's stored switch. */
   importDoor?: OwnerClaimStatusSql
+  /** Why that door is closed, or null without a Business link: named in the answer's `rer-import-switch` header. */
+  importState?: () => Promise<'open' | 'off' | 'paused' | 'ended' | 'deployment' | null>
   deployment: Parameters<typeof deploymentHealth>[0]
 }
 
@@ -38,6 +40,7 @@ const doorError = (error: unknown): error is { code: string, status: number } =>
  * signed for this exact installation, owner and origin is answered with
  * `{v:1, installationId, appOrigin, email, challenge, owner:{id, role:'owner', status:'active'}, importDoor:{enabled}, deployment}`,
  * where `challenge` is the grant's `jti` and `owner.id` the active owner operator whose email is the configured owner.
+ * The answer's `rer-import-switch` header says why imports are open or closed: open, off, paused, ended, deployment or unlinked.
  * A repeatable read: nothing is written. Refusals carry no owner data: 405 not POST, 404 not paired, 401 unsigned,
  * 403 any other grant or a key the owner revoked, 400 a body other than `{}`, 409 no native owner yet.
  */
@@ -62,9 +65,13 @@ export async function ownerClaimStatusResponse(request: Request, options: OwnerC
       .first<{ revoked: number, owner_id: string | null, enabled: number }>()
     if (!state || state.revoked) return answer({ error: 'invalid_grant' }, 403)
     if (!state.owner_id) return answer({ error: 'native_owner_unavailable' }, 409)
+    let named: string = 'open'
+    if (state.enabled !== 1) named = await options.importState?.() ?? 'unlinked'
+    // The owner opened imports again for the app's own agents: the Business whose link ended stays out.
+    if (state.enabled !== 1 && named === 'open') named = 'ended'
     return answer({ v: 1, installationId: trust.installationId, appOrigin: trust.appOrigin, email: trust.expectedEmail,
       challenge: grant.jti, owner: { id: state.owner_id, role: 'owner', status: 'active' },
-      importDoor: { enabled: state.enabled === 1 }, deployment: deploymentHealth(options.deployment).deployment }, 200)
+      importDoor: { enabled: state.enabled === 1 }, deployment: deploymentHealth(options.deployment).deployment }, 200, { 'rer-import-switch': named })
   } catch (error) {
     if (doorError(error)) return answer({ error: error.code }, error.status)
     // A malformed trust or an unavailable store never exposes its inputs.

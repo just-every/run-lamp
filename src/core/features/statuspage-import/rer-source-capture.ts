@@ -6,6 +6,7 @@ import { businessOwnerTrust } from '../../platform/auth/claim';
 import type { AppBindings, AppEnv } from '../../app/types';
 import { createImportDoorRepository } from './door.repository';
 import { readDoorExport } from './door-plan';
+import { closedImports } from './import-switch';
 import { fetchSorryPublicResponses, SorryReadError, type SorryFailure } from './sorry';
 import { publicUrl } from './sorry/schema';
 
@@ -55,8 +56,8 @@ async function selection(request: Request) {
  * POST /api/rer/source-capture: Run Edit Run's signed read of a public Sorry
  * page, for its managed runner when the owner has no computer. The grant is an
  * RER-signed `source-capture` grant for this installation and its owner under
- * the owner-claim key ring; a key the owner revoked, or Business imports left
- * off, is refused. Lamp reads the page keylessly, as the owner's own Move in
+ * the owner-claim key ring; a key the owner revoked, or closed Business
+ * imports, is refused. Lamp reads the page keylessly, as the owner's own Move in
  * does, checks the answer with its own Sorry reader and answers the bundle the
  * import door's uploads and plan take. It writes nothing, keeps nothing and
  * logs nothing, and every refusal is a code alone. Managed hosting answers it
@@ -70,9 +71,12 @@ export function registerRerSourceCapture(app: Hono<AppEnv>, bindings: AppBinding
       if (!trust?.owner) return c.json({ error: 'not_found' }, 404, headers);
       const { kid } = await verifyRerGrant(c.req.raw, trust.claim, 'source-capture');
       const repository = createImportDoorRepository(bindings.DB);
-      const door = await repository.rerReadState(await repository.key(bindings), kid, trust.owner);
+      const door = await repository.rerReadState(await repository.key(bindings), kid, trust.owner, bindings.RER_IMPORT_DOOR);
       if (door.revoked) return c.json({ error: 'invalid_grant' }, 403, headers);
-      if (!door.enabled) return c.json({ error: 'import_door_off' }, 404, headers);
+      if (!door.enabled) {
+        const closed = await closedImports(bindings, true);
+        return closed ? c.json(closed, 403, headers) : c.json({ error: 'import_door_off' }, 404, headers);
+      }
     } catch (error) {
       if (error instanceof DoorError) return c.json({ error: error.code }, error.status as ContentfulStatusCode, headers);
       throw error;

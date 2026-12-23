@@ -54,7 +54,7 @@ export function runtimeOptions<T extends RuntimeConfiguration>(options: T): T & 
 export function createDoorHandler(prefix: string, database: D1Database,
   admit: (request: Request, action: DoorAction, database: D1Database) => Promise<DoorRequest | null>,
   review: (request: DoorRequest, input: Record<string, unknown>) => Promise<DoorRequest> = async request => request,
-  available: (database: D1Database) => Promise<boolean> = async () => true,
+  available: (database: D1Database, request: Request, action: DoorAction) => Promise<boolean> = async () => true,
 ): (request: Request)=>Promise<Response|null> {
   return async request => {
     const url = new URL(request.url);
@@ -63,8 +63,8 @@ export function createDoorHandler(prefix: string, database: D1Database,
     let admitted: DoorRequest | null = null;
     try {
       const budgeted = requestDatabase(database);
-      if (!await available(budgeted)) return Response.json({error:'not_found'},{status:404,headers});
       const action = url.pathname.slice(prefix.length) as DoorAction;
+      if (!await available(budgeted,request,action)) return Response.json({error:'not_found'},{status:404,headers});
       if (!Object.hasOwn(routes,action) || (prefix !== '/api/rer/import/' && GRANT_ONLY_ACTIONS.includes(action))) return Response.json({error:'not_found'},{status:404,headers});
       if (request.method!=='POST') return Response.json({error:'method_not_allowed'},{status:405,headers:{...headers,Allow:'POST'}});
       if (url.search || url.hash) throw new DoorError('query_transport_forbidden',400);

@@ -3,15 +3,32 @@ import { runtimeOptions } from './handler.ts';
 import { DoorError, verifyImportGrant, type DoorAction } from './grants.ts';
 import { doorFence, erasures, sql, transact } from './store.ts';
 import { importDoorSchemaCheck } from './schema.ts';
+import { importsClosed, importSwitch, pinImportKey } from '../../../owner-claim/import-switch.mjs';
 
 /** The storage key; grants are still verified against `claim.installationId`. */
 export const doorKey = (options: ImportDoorOptions): string => options.installationId ?? options.claim.installationId;
-/** Opt-in and schema state in one read. A door whose seed has not applied the
- * door migrations must refuse loudly rather than misbehave. */
-export async function enabled(options: ImportDoorOptions): Promise<boolean> {
-  const row = await options.database.prepare(`SELECT (SELECT enabled FROM ik_door_settings WHERE installation_id=?) AS enabled,(${importDoorSchemaCheck}) AS current`)
-    .bind(doorKey(options)).first();
-  if (row?.enabled !== 1) return false;
+/** These read, undo or drop an earlier import. The owner's "off" and a pause leave them open. */
+const AFTER_IMPORT: readonly DoorAction[] = ['status', 'reconcile', 'undo', 'cancel'];
+/** The Business link's switch, or the stored setting of an app without a link. */
+function switchRule(options: ImportDoorOptions, action: DoorAction) {
+  const rules = importSwitch({setting: options.setting,
+    unpaired: sql('COALESCE((SELECT enabled FROM ik_door_settings WHERE installation_id=?),0)', doorKey(options))});
+  return AFTER_IMPORT.includes(action) ? rules.undo : rules.open;
+}
+/** Switch and schema state in one read. A door whose seed has not applied the
+ * door migrations must refuse loudly rather than misbehave. A closed switch
+ * says who can open it, and where, to the holder of a valid grant alone. */
+export async function enabled(options: ImportDoorOptions, request: Request, action: DoorAction): Promise<boolean> {
+  const rule = switchRule(options, action);
+  const row = await options.database.prepare(`SELECT (${rule.sql}) AS enabled,(${importDoorSchemaCheck}) AS current`)
+    .bind(...rule.params).first();
+  if (row?.enabled !== 1) {
+    const closed = await importsClosed(options.database, {setting: options.setting, signed: true, app: options.appName, origin: options.claim.appOrigin});
+    const authorization = request.headers.get('Authorization');
+    if (!closed || !authorization?.startsWith('Bearer ')) return false;
+    try { await verifyImportGrant(authorization.slice(7), options.claim); } catch { return false; }
+    throw new DoorError(closed.code, 403, {message: closed.message, next: closed.next});
+  }
   if (row.current !== 1) throw new DoorError('import_door_schema_outdated', 503);
   return true;
 }
@@ -33,11 +50,13 @@ export async function admit(options: ImportDoorOptions, request: Request, action
   const runtime = await source(options, grant.namespace);
   const key = doorKey(options), epoch = await erasures(options.database, options.destination);
   const fence = doorFence(key, grant.namespace, options.destination, epoch);
-  const basic = sql(`(${fence.sql}) AND EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1)
+  const rule = switchRule(options, action);
+  const basic = sql(`(${fence.sql}) AND (${rule.sql})=1
     AND NOT EXISTS(SELECT 1 FROM ik_door_revoked_keys WHERE installation_id=? AND kid=?)
-    AND unixepoch() < ?`, ...fence.params ?? [], key, key, kid, grant.exp);
+    AND unixepoch() < ?`, ...fence.params ?? [], ...rule.params, key, kid, grant.exp);
   try {
-    await transact(options.database, basic, [sql('INSERT INTO ik_door_grants(installation_id,jti,action,namespace,kid,expires) VALUES(?,?,?,?,?,?)', key, grant.jti, action, grant.namespace, kid, grant.exp)]);
+    // The key is stored before its first grant: a used grant would make a stored 0 read as the owner's choice.
+    await transact(options.database, basic, [pinImportKey(key, options.setting), sql('INSERT INTO ik_door_grants(installation_id,jti,action,namespace,kid,expires) VALUES(?,?,?,?,?,?)', key, grant.jti, action, grant.namespace, kid, grant.exp)]);
   } catch {
     if (await erasures(options.database, options.destination) !== epoch) throw new DoorError('erased_during_request', 410);
     throw new DoorError('grant_replayed_revoked_or_expired');

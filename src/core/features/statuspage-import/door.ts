@@ -12,12 +12,13 @@ import { stageInput } from './sorry/preference-batch';
 import { businessOwnerTrust, ownerClaimConfig } from '../../platform/auth/claim';
 import { authOrigin } from '../../platform/auth/config';
 import { readInstallationOwner } from '../../platform/auth/owner-profile.repository';
-import { sessionAuthority, importAgentAuthority } from '../../platform/auth/authority';
+import { sessionAuthority, importAgentAuthority, RER_AGENT_EMAIL } from '../../platform/auth/authority';
 import type { AppBindings, AppEnv } from '../../app/types';
 import type { StatuspageImportService } from './service';
 import { attributedStatuspageTargets } from './targets';
 import { createImportDoorRepository } from './door.repository';
 import { openDoorAtFirstClaim } from './door-claim';
+import { agentImportRule, closedImports } from './import-switch';
 import { importLimits } from './source';
 import { isImportSource } from './adapters';
 import { refusal } from './routes';
@@ -151,7 +152,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
 
   app.get('/api/app/import-door/settings',async c=> {
     c.header('Cache-Control','no-store');
-    return c.json(await repository.settings(await repository.key(bindings),(await businessOwnerTrust(bindings))?.claim ?? null,c.get('operatorSession')));
+    return c.json(await repository.settings(await repository.key(bindings),(await businessOwnerTrust(bindings))?.claim ?? null,c.get('operatorSession'),bindings.RER_IMPORT_DOOR));
   });
   app.put('/api/app/import-door/settings',async c=> {
     c.header('Cache-Control','no-store');
@@ -159,12 +160,15 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (!input.success) return c.json({error:'Choose whether to allow Business imports and which grant keys to revoke.'},400);
     const claim = (await businessOwnerTrust(bindings))?.claim;
     if (!claim) return c.json({error:'The installation has no configured Business grant keys.'},409);
-    const key = await repository.key(bindings);
-    await repository.save(key,c.get('operatorSession'),input.data);
-    return c.json(await repository.settings(key,claim,c.get('operatorSession')));
+    const setting = bindings.RER_IMPORT_DOOR, key = await repository.key(bindings);
+    if (setting === 'off' && input.data.enabled) return c.json({error:'RER_IMPORT_DOOR=off is set where Lamp is deployed. Whoever deploys it can set RER_IMPORT_DOOR=on there and deploy again.'},409);
+    const { revokedKids } = input.data, current = await repository.settings(key,claim,c.get('operatorSession'),setting);
+    // Revoking a key sends the setting along. Only a change of it is the owner's choice.
+    await repository.save(key,c.get('operatorSession'),revokedKids && input.data.enabled === current.enabled ? { revokedKids } : input.data,setting);
+    return c.json(await repository.settings(key,claim,c.get('operatorSession'),setting));
   });
 
-  // Business grants: off until the owner opts in, and only with RER's key ring.
+  // Business grants: open with the Business link until the owner turns imports off, and only with RER's key ring.
   app.all('/api/rer/import/*',async c=> {
     const trust = await businessOwnerTrust(bindings);
     if (!trust?.owner) return c.json({error:'not_found'},404);
@@ -186,7 +190,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         return prepareBytes(key, bytes,namespace,owner,owner,authority,true);
       })();
     };
-    const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,ownerPrincipalId:owner,destination:'lamp',
+    const handle = createImportDoorHandler({database:bindings.DB,targets:attributedStatuspageTargets(owner),claim,installationId:key,setting:bindings.RER_IMPORT_DOOR,appName:'Lamp',ownerPrincipalId:owner,destination:'lamp',
       format:'json',limits:doorLimits,reversalPolicy:'preserve-conflicts',fullSizeCatchupNamespaces:['statuspage'],
       // Resolved once the grant is verified and before it is recorded: a Business
       // plan or apply of a dry run past its review window is refused and writes nothing.
@@ -238,19 +242,22 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (!session) return c.json({error:'owner_required'},401);
     if (c.req.header('Origin') !== authOrigin(bindings)) return c.json({error:'origin_required'},403);
     const name = c.req.header('X-Import-Source') ?? '';
-    const agent = session.operator.role === 'member' && session.operator.email === 'operator@rer.invalid';
+    const action = c.req.path.slice(operatorPrefix.length);
+    const agent = session.operator.role === 'member' && session.operator.email === RER_AGENT_EMAIL;
     const key = await repository.key(bindings);
-    const trust = agent && ['statuspage', 'sorry'].includes(name) && bindings.RER_IMPORT_DOOR === 'on' ? await businessOwnerTrust(bindings) : null;
+    const trust = agent && ['statuspage', 'sorry'].includes(name) ? await businessOwnerTrust(bindings) : null;
     const authority = agent
-      ? trust?.owner && importAgentAuthority(session,key,trust.owner)
+      ? trust?.owner && importAgentAuthority(session,trust.owner,agentImportRule(bindings,key,action))
       : sessionAuthority(session);
     if (!authority || !await repository.allowed(authority)) {
-      return agent ? c.json({error:'import_authority_required'},403) : c.json({error:'owner_required'},401);
+      if (!agent) return c.json({error:'owner_required'},401);
+      // Only the installation's own agent learns why the switch is closed.
+      const known = trust?.owner && await repository.allowed(importAgentAuthority(session,trust.owner,{sql:'1'}));
+      return c.json(known && await closedImports(bindings) || {error:'import_authority_required'},403,{'Cache-Control':'no-store'});
     }
     if (!isImportSource(name)) return c.json({error:'unknown_import_source'},400);
     const principal = trust?.owner?.id ?? (await readInstallationOwner(bindings.DB))?.id;
     if (!principal) return c.json({error:'owner_required'},409);
-    const action = c.req.path.slice(operatorPrefix.length);
     if (name === 'sorry' && c.req.method === 'POST' && ['preferences-review', 'preferences-undo'].includes(action)) {
       // An agent reviews a private batch with its own consent, through the agent door.
       if (agent) return c.json({ error: 'owner_required' }, 403);
@@ -273,11 +280,9 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       }
     }
     // On a Business-provisioned install the owner's claim opens the door; Move in
-    // never records it closed first.
-    if (!agent) {
-      await openDoorAtFirstClaim(bindings);
-      await repository.ensureSettings(key, authority);
-    }
+    // never records it closed first. The key then outlives a new installation id.
+    await openDoorAtFirstClaim(bindings);
+    await repository.ensureSettings(key, authority, bindings.RER_IMPORT_DOOR);
     const read = c.req.method === 'POST' && ['plan', 'apply', 'undo'].includes(action) ? await readFirst(c.req.raw) : undefined;
     if (read === null) return c.json({error:'request_too_large'},413);
     const input = read?.input ?? null, request = read?.request ?? c.req.raw;
