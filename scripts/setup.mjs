@@ -8,6 +8,7 @@ import { assertMailDns } from "./mail-dns.mjs";
 import { deploymentOwnership } from "./deployment-ownership.mjs";
 import { nativeWorkerCpuLimit } from "./deployment-cpu-limit.mjs";
 import { inZonePageRoute } from "./page-host-zone.mjs";
+import { plannedAddresses } from "./installed-addresses.mjs";
 import { assertWorkersDevRoutes } from "./workers-dev-routes.mjs";
 
 import { applyOwnerMigrations } from "./owner-migrations.mjs";
@@ -88,12 +89,15 @@ async function provision(config, names, recordPath, restoreFrom) {
   const api = ownership.api;
   const cpuLimitMs = await nativeWorkerCpuLimit(api);
   if (config.hosting === "workers-dev") await checkWorkersDevSetup(api, config, names);
-  const zoneRoute = config.hosting === "custom-domain" && !config.pageHostRoute ? await inZonePageRoute(api, config.pageHost) : undefined;
+  await ownership.checkWorkers();
+  const addresses = await plannedAddresses(ownership, config);
+  for (const note of addresses.notes) console.log(note);
+  config = addresses.config;
+  const zoneRoute = config.hosting === "custom-domain" && config.attach?.page !== false && !config.pageHostRoute ? await inZonePageRoute(api, config.pageHost) : undefined;
   if (zoneRoute) {
     console.log(`Page host ${config.pageHost} already has its own DNS record in ${zoneRoute.zone}, where Cloudflare refuses a custom domain: Lamp attaches it as the Workers route ${config.pageHost}/* on ${zoneRoute.zone}.`);
     config = { ...config, pageHostRoute: { zone: zoneRoute.zone } };
   }
-  await ownership.checkWorkers();
   const { databaseId, created } = await ensureD1(ownership, names);
   await ensureBucket(ownership, names);
   await ensureQueue(ownership, names);

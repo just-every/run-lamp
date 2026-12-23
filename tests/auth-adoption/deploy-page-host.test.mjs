@@ -15,6 +15,7 @@ import { cloudflareEdge, edgeFetch } from '../helpers/cloudflare-edge.mjs';
 import { deploymentOwnership } from '../../scripts/deployment-ownership.mjs';
 import { identityVars } from '../../scripts/deployment-identity.mjs';
 import { awaitPageHostSnapshot } from '../../scripts/page-host-readiness.mjs';
+import { plannedAddresses } from '../../scripts/installed-addresses.mjs';
 import { commandAdapter } from '../../scripts/installer/local.mjs';
 import { lampDeploy } from '../../scripts/installer/deploy.mjs';
 import { claimDeploymentOwner } from '../../scripts/installer/deploy-owner.mjs';
@@ -491,6 +492,49 @@ test('Native workers.dev setup and dry run read zone routes only to move an inst
     assert.equal(clearPlan.code, 0, clearPlan.output);
     assert.ok(routeReads().length, 'a move is admitted after the routes are cleared');
   } finally { proxy.closeAllConnections(); await new Promise(resolve => proxy.close(resolve)); await edge.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('A deploy of an installed Lamp writes no route, custom domain or DNS record unless its settings change an address', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'lamp-kept-addresses-')), cwd = process.cwd(), originalFetch = globalThis.fetch;
+  const credentials = { CLOUDFLARE_ACCOUNT_ID: randomBytes(16).toString('hex'), CLOUDFLARE_API_TOKEN: `synthetic-${hex()}` };
+  const worker = 'lamp-production', zone = { id: randomBytes(16).toString('hex'), name: 'example.test' }, domains = [];
+  const edge = await cloudflareEdge({ accountId: credentials.CLOUDFLARE_ACCOUNT_ID, token: credentials.CLOUDFLARE_API_TOKEN, subdomain: 'synthetic-owner', zones: [zone], domains, workerHost: { host: 'unused.example.test', name: 'unused' }, app: () => new Response('unused') });
+  t.after(async () => { globalThis.fetch = originalFetch; process.chdir(cwd); await edge.close(); await rm(directory, { recursive: true, force: true }); });
+  process.chdir(directory);
+  globalThis.fetch = edgeFetch({ edge: edge.origin, hosts: ['api.cloudflare.com'], fetch: originalFetch });
+  const settings = { ...inputs(), LAMP_HOSTING: 'custom-domain', LAMP_APP_HOST: 'app.example.test', LAMP_PAGE_HOST: 'status.example.test' };
+  const resources = { ...resourceNames('production'), databaseId: randomBytes(16).toString('hex') };
+  const plan = async (patch = {}) => {
+    const config = deploymentConfig({ ...settings, ...patch });
+    const planned = await plannedAddresses(deploymentOwnership(config, credentials), config);
+    const file = join(directory, 'wrangler.toml');
+    await writeFile(file, renderWranglerToml(planned.config, resources));
+    return { ...planned, written: unstable_readConfig({ config: file }).routes, said: planned.notes.join('\n') };
+  };
+  const domain = hostname => ({ hostname, service: worker });
+  const both = ['status.example.test', 'app.example.test'].map(pattern => ({ pattern, custom_domain: true }));
+  assert.deepEqual((await plan()).written, both, 'a first deploy attaches both addresses');
+
+  const config = deploymentConfig(settings), identity = { source: 'synthetic-installed-build', fingerprint: hex() };
+  await deploymentOwnership(config, credentials).upload(false, identity, async () => edge.upload(worker, { secrets: {}, database: resources.databaseId, message: identityVars(identity).at(-1),
+    vars: { LAMP_APP_HOST: config.appHost, LAMP_PAGE_HOST: config.pageHost, RER_DEPLOY_FINGERPRINT: identity.fingerprint } }));
+  zone.routes = [{ pattern: 'status.example.test/*', script: worker }];
+  domains.push(domain('app.example.test'));
+  const kept = await plan();
+  assert.equal(kept.kept, true);
+  assert.equal(kept.written, undefined);
+  assert.match(kept.said, /status\.example\.test is the Workers route status\.example\.test\/\* on example\.test/);
+  assert.match(kept.said, /app\.example\.test is a custom domain/);
+
+  const moved = await plan({ LAMP_APP_HOST: 'ops.example.test' });
+  assert.deepEqual(moved.written, [{ pattern: 'status.example.test/*', zone_name: 'example.test' }, { pattern: 'ops.example.test', custom_domain: true }], 'a changed app host keeps the page route as it is');
+
+  zone.refuse = { status: 403, message: 'No access to the specified resource.' };
+  domains.length = 0;
+  const unread = await plan();
+  assert.equal(unread.written, undefined, 'a key that cannot read the addresses still updates, and leaves them alone');
+  assert.match(unread.said, /could not read what serves status\.example\.test \(GET .*HTTP 403/);
+  await assert.rejects(plan({ LAMP_APP_HOST: 'ops.example.test' }), /could not read what serves status\.example\.test.*Nothing was changed/);
 });
 
 // Native teardown is a public process door; only Cloudflare's network edge is

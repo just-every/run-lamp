@@ -6,13 +6,14 @@
 // page host as a zone Workers route `{ pattern = "<host>/*", zone_name = "<zone>" }` on the zone the
 // account holds: the record and the zone's certificate serve it, and no certificate is issued.
 // Every other page host keeps the custom domain, which creates its record and certificate.
+// This is for an address that is being attached. An installed one stays as it is (installed-addresses.mjs).
 
 const ADDRESS_TYPES = new Set(["CNAME", "A", "AAAA"]);
 // A token can list a zone without reading its records; the read is made only where the token holds it.
 const grants = (zone, permission) => Array.isArray(zone?.permissions) && zone.permissions.includes(permission);
 
 /** The zone the deploy account holds for `host`: the longest suffix of `host` that is a zone in the account. */
-async function heldZone(api, host) {
+export async function heldZone(api, host) {
   const labels = host.split(".");
   for (let index = 0; index < labels.length - 1; index += 1) {
     const name = labels.slice(index).join(".");
