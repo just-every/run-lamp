@@ -54,8 +54,11 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     const most = lost.reduce((left, right) => total(right.missed) > total(left.missed) ? right : left);
     const without = most.missed.filter(({ channel }) => !channelNames[channel]).map(({ channel }) => channel);
     worse.push(`${most.lamp!.status}: the old page told more people, ${list(most.missed)}.${without.length ? ` Lamp has no ${named(without)} channel.` : ""}`);
+    const post = lost.find(row => row.lamp!.status === "Report")?.missed.filter(({ channel }) => channel === "slack" || channel === "teams") ?? [];
+    if (post.length) worse.push(`Lamp sends a report by email, webhook and SMS, not to ${named(post.map(({ channel }) => channelNames[channel]))}.`);
     const silenced = lost.filter(({ old }) => item.datedBack.includes(old!.at)).map(({ lamp }) => lamp!.status);
-    if (silenced.length) worse.push(`Lamp sends no notice of an update that is dated back${item.datedBack.length < item.rows.filter(({ old }) => old).length ? "" : ", nor of any update of an incident whose first one was"}. Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
+    const history = item.rows.every(({ old }) => !old || old.status === "Report" || item.datedBack.includes(old.at));
+    if (silenced.length) worse.push(`Lamp sends no notice of an update that is dated back${history ? ", nor of any update of an incident whose first one was" : ""}. Here people would have missed: ${silenced.join(", ")}. Publish it at the present time and they hear of it.`);
   }
   const widerWhere = (fits: (old: NonNullable<DryRunRow["old"]>) => boolean) => item.rows.filter(row => row.old && fits(row.old) && row.extra.length)
     .toSorted((left, right) => total(right.extra) - total(left.extra)).at(0);

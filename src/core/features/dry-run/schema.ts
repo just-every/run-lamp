@@ -7,6 +7,7 @@ import type { SubscriberChannel } from "../subscribers/limits";
 /** The replay's work grows with events times groups. These keep one run well inside a Worker's CPU limit. */
 export const dryRunLimits = { events: 100, updates: 500, groups: 100, days: 92 } as const;
 export const lampChannels = ["email", "webhook", "slack", "teams", "sms"] as const satisfies readonly SubscriberChannel[];
+const INCIDENT_NOTICES = [...INCIDENT_LIFECYCLES, "Report"] as const;
 export const MAINTENANCE_NOTICES = ["Scheduled", "Rescheduled", "Reminder", "Started", "Update", "Completed", "Cancelled"] as const;
 
 const instant = z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString());
@@ -18,8 +19,8 @@ const reached = z.array(z.strictObject({ channel, count: people })).max(10)
 
 const update = z.strictObject({
   at: instant.describe("When the old page published it, with its offset."),
-  status: z.enum([...INCIDENT_LIFECYCLES, ...MAINTENANCE_NOTICES])
-    .describe("Investigating, Identified, Monitoring or Resolved for an incident. The rest are for maintenance."),
+  status: z.enum([...INCIDENT_NOTICES, ...MAINTENANCE_NOTICES])
+    .describe("Investigating, Identified, Monitoring, Resolved, or Report for its post-incident report, for an incident. The rest are for maintenance."),
   components: z.array(z.strictObject({ name, state: z.enum(INCIDENT_CLAIM_STATES) })).max(100).optional()
     .describe("Incidents only: component states this update changed. Components left out keep theirs."),
   starts_at: instant.optional().describe("Rescheduled only: the new start. Where the history lost an earlier window, leave both times out of every Rescheduled and give the event the final window."),
@@ -47,7 +48,7 @@ const event = z.strictObject({
   if (!incident && (!row.starts_at || !row.ends_at || row.ends_at <= row.starts_at)) fail("Maintenance gives a planned start and a later end.");
   for (const entry of row.updates) {
     if (entry.shown_at && (!incident || entry.shown_at > entry.at)) fail("Only an incident update is dated back, and shown_at is not after at.");
-    if ((INCIDENT_LIFECYCLES as readonly string[]).includes(entry.status) !== incident) fail(`${entry.status} does not belong to ${row.kind}.`);
+    if ((INCIDENT_NOTICES as readonly string[]).includes(entry.status) !== incident) fail(`${entry.status} does not belong to ${row.kind}.`);
   }
   const moves = row.updates.filter(entry => entry.status === "Rescheduled"), timed = moves.filter(entry => entry.starts_at && entry.ends_at);
   if (timed.length ? timed.length < moves.length : moves.some(entry => entry.starts_at || entry.ends_at || entry.at >= row.starts_at!)) {

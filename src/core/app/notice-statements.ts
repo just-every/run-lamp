@@ -5,6 +5,7 @@ import type { createChannelRepository } from "../features/channels/repository";
 import type { IncidentPublicationStatements } from "../features/incidents/service";
 import type { createResponderRepository } from "../features/intake/responder-repository";
 import type { MaintenanceNotificationStatements } from "../features/maintenance/service";
+import type { ReportsNotificationStatements } from "../features/reports/service";
 import type { createSmsRepository } from "../features/sms/repository";
 import type { createSocialRepository } from "../features/social/repository";
 
@@ -18,8 +19,12 @@ export interface NoticeSources {
 /** Who each public notice is captured for. The running app and a dry run
  * compose their services with this same selection. */
 export function noticeStatements(db: D1Database, { responders, social, sms, channels }: NoticeSources, allowedIncidentChannels: ReadonlySet<DeliveryChannel>):
-IncidentPublicationStatements & Pick<MaintenanceNotificationStatements, "forMaintenanceNotice" | "textMaintenanceNotice"> {
+IncidentPublicationStatements & Pick<MaintenanceNotificationStatements, "forMaintenanceNotice" | "textMaintenanceNotice"> & ReportsNotificationStatements {
   return {
+    forIncidentReport: async (input) => [
+      ...notificationPublicationStatements(db, { eventId: input.eventId, eventType: "incident-report", incidentReportId: input.eventId, componentIds: input.componentIds, channels: input.channels.filter((channel): channel is "email" | "webhook" => channel !== "sms"), followChannels: [...allowedIncidentChannels], queuedAt: input.queuedAt }),
+      ...sms.publicationStatements({ eventId: input.eventId, kind: "incident-report", incidentReportId: input.eventId, componentIds: input.componentIds, queuedAt: input.queuedAt, ordinaryEnabled: input.channels.includes("sms") }),
+    ],
     forAttachedComponents: async (input) => incidentCatchupStatements(db, input),
     textIncidentUpdate: input => sms.publicationStatements({ ...input, eventId: input.updateId, kind: "incident-update", incidentUpdateId: input.updateId }),
     forIncidentUpdate: async (input) => [
