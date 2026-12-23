@@ -85,7 +85,8 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   const early = item.rows.find(({ old, lamp }) => !old && lamp?.status === "Reminder" && !final(lamp.at))?.lamp;
   if (early) aside.push(`Lamp would also have reminded people ${publicTime(early.at, timezone)}, before the work moved.`);
   if (ours && !theirs && imported) aside.push("Lamp would have sent a reminder the day before. The import does not keep whether the old page sent one.");
-  else if (ours && !theirs) improved.push("Lamp would have sent a reminder the day before.");
+  // The old page may have had its reminder switched off, which Lamp cannot do.
+  else if (ours && !theirs) aside.push("Lamp would have sent a reminder the day before, and the old page sent none. Lamp cannot switch it off. Which is better is for the owner to say.");
   if (ours && theirs && item.startsAt) {
     const [oldLead, lampLead] = [theirs, ours].map(at => minutesBetween(at, item.startsAt!));
     if (Math.abs(oldLead - lampLead) > 60) aside.push(`The old page reminded people ${lengthText(oldLead)} before the start, Lamp ${lengthText(lampLead)} before. Which is better is for the owner to say.`);
@@ -155,7 +156,7 @@ export function compare(replayed: Replay, options: { period: DryRunInput["period
       measure("People the other page told and this one did not, by notice", sum(item => total(item.rows.flatMap(row => row.extra))), sum(item => total(item.rows.flatMap(row => row.missed))), "lower"),
       measure("Messages sent", sum(item => total(item.rows.flatMap(oldReached))), sum(item => item.rows.reduce((amount, row) => amount + (row.lamp?.messages ?? 0), 0)), null),
       options.imported ? { label: "Maintenance windows with a reminder", old: "Not kept by the import", new: number(reminded("lamp")), better: null }
-        : measure("Maintenance windows with a reminder", reminded("old"), reminded("lamp"), "higher"),
+        : measure("Maintenance windows with a reminder", reminded("old"), reminded("lamp"), null),
       measure("Subscribers each page could reach", replayed.oldAudience, replayed.lampAudience, "higher"),
     ] : [],
     examples: picked.map(item => ({
