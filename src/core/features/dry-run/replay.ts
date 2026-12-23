@@ -31,6 +31,8 @@ export interface ReplayedCase {
   visible: boolean; refused: string | null; rows: DryRunRow[];
   /** The last window's start, and when the start last moved. `windowLost`: the history no longer says from when. */
   startsAt?: string; movedAt?: string; windowLost: boolean;
+  /** When the old page closed an incident without a word. Lamp has no way to. */
+  closedAt?: string;
   /** When the updates went out that the live rules keep quiet: those dated back, and every one of an incident whose first was. */
   datedBack: string[];
   /** Messages Lamp would have refused at their length. They are replayed in short words, since a person has to shorten them. */
@@ -272,7 +274,7 @@ export async function replay(storage: DurableObjectStorage, { copy, audience, ev
       title: event.title, kind: event.kind, at: updates[0].at, visible: attempt.id !== null && attempt.shown.length > 0 && onPage.has(attempt.id), refused,
       datedBack: updates.filter(update => update.status !== "Report" && (isDatedBack(update) || isDatedBack(updates[0]))).map(({ at }) => at),
       startsAt: updates.findLast(update => update.starts_at)?.starts_at ?? event.starts_at,
-      movedAt: moves.at(-1), windowLost,
+      closedAt: event.closed_at, movedAt: moves.at(-1), windowLost,
       tooLong: updates.filter(({ status, characters }) => status !== "Report" && characters && characters > wordingLimit[event.kind]).map(({ status, characters }) => ({ status, characters: characters!, limit: wordingLimit[event.kind] })),
       // A component a later update brought in belongs to the event too.
       components: [...new Map([...event.components, ...updates.flatMap(update => update.components ?? [])].map(({ name }) => {

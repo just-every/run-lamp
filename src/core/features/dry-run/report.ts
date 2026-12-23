@@ -46,6 +46,7 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
     const unreminded = !ours && other.some(({ old }) => old!.status === "Reminder");
     worse.push(`Lamp would have published nothing for: ${other.map(({ old }) => old!.status).join(", ")}.${unreminded ? " It reminds people 24 hours before the start, unless it announced or moved the work after that." : ""}`);
   }
+  if (item.closedAt && item.visible) worse.push(`The old page closed this ${publicTime(item.closedAt, timezone)} without an update. Lamp keeps it open, and its components in trouble, until somebody publishes Resolved.`);
   // A channel nobody has connected yet would decide every event alike, so the headline says it once.
   // It still decides an event that Lamp would have told nobody about.
   const heard = item.rows.some(row => row.lamp?.reached.length);

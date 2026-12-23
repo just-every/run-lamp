@@ -40,6 +40,7 @@ const event = z.strictObject({
   ends_at: instant.optional().describe("Maintenance only: the planned end."),
   auto_start: z.boolean().optional().describe("Maintenance only: whether it started by itself at the planned time. Left out, Lamp's own default counts."),
   auto_complete: z.boolean().optional().describe("Maintenance only: whether it completed by itself at the planned end. Left out, Lamp's own default counts."),
+  closed_at: instant.optional().describe("Incidents only: when the old page closed it without publishing Resolved."),
   updates: z.array(update).min(1).max(100),
 }).superRefine((row, context) => {
   const incident = row.kind === "incident";
@@ -50,6 +51,7 @@ const event = z.strictObject({
     if (entry.shown_at && (!incident || entry.shown_at > entry.at)) fail("Only an incident update is dated back, and shown_at is not after at.");
     if ((INCIDENT_NOTICES as readonly string[]).includes(entry.status) !== incident) fail(`${entry.status} does not belong to ${row.kind}.`);
   }
+  if (row.closed_at && (!incident || row.updates.some(entry => entry.status === "Resolved"))) fail("closed_at is for an incident without a Resolved update.");
   const moves = row.updates.filter(entry => entry.status === "Rescheduled"), timed = moves.filter(entry => entry.starts_at && entry.ends_at);
   if (timed.length ? timed.length < moves.length : moves.some(entry => entry.starts_at || entry.ends_at || entry.at >= row.starts_at!)) {
     fail("Every Rescheduled gives the new start and end. If the history lost them, none does, all come before the start, and the event gives the final window.");
