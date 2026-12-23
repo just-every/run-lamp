@@ -230,9 +230,9 @@ rer signin --as operator --json | node scripts/move-in-statuspage.mjs \
 
 Add `--preview` to stop after the dry run. The output counts every kind of record
 and lists under `notCarried` each record that stays behind, with its Statuspage ID
-and the reason. The command works where a connected Business has turned on this
-installation's import door. Elsewhere it answers `import_authority_required`, and
-the Owner gives the same files to Move in. Enable the SMS countries your
+and the reason. The command works where this installation's
+[import door is on for your Business](#turn-the-import-door-on). Elsewhere it
+answers `import_authority_required`, and the Owner gives the same files to Move in. Enable the SMS countries your
 subscribers use in **Settings → SMS** first: numbers from a country that is off are
 skipped, and the same files read as already imported afterwards. After enabling a
 country later, take a fresh export and run that. Running the same move again returns its
@@ -552,8 +552,9 @@ See the [REST API](https://docs.sorryapp.com/v1),
 
 #### Let the agent bring it in
 
-Where a connected Business has turned on this installation's import door, the
-agent can load the saved copy with the same sign-in as [Statuspage](#statuspage).
+Where this installation's
+[import door is on for your Business](#turn-the-import-door-on), the agent can
+load the saved copy with the same sign-in as [Statuspage](#statuspage).
 The owner first confirms that the page and its history are public.
 
 ```sh
@@ -1137,14 +1138,36 @@ Business imports** in Settings → Export and restore. It starts off; uploads an
 Business plan, it also sets `RER_IMPORT_DOOR=on`, and the owner's first claim turns
 the door on (Lamp still claims its owner with the setup token there). The owner can
 turn it off and on again in the same settings row; a later claim or sign-in never
-reopens a door the owner turned off. `rer deploy` never sets the variable, so a
-self-hosted Lamp's door stays off until its owner turns it on. The trusted grant key selector
+reopens a door the owner turned off. On your own deployment nothing sets the
+variable for you: see [Turn the import door on](#turn-the-import-door-on). The trusted grant key selector
 in that same settings row permanently revokes a key immediately. Re-enabling the
 door does not restore a revoked key; provisioning must rotate to a new key id.
 The door uses the installation ID, issuer, app origin and ES256 public keys from
 owner-claim trust. After setup, Business import grants must name the stored
 Owner's current sign-in email. Move in keeps using the same stored owner ID after
 an email change. It never accepts an operator cookie as an import grant.
+
+### Turn the import door on
+
+For a Lamp you deploy yourself, whoever deploys it does this once, after Lamp is
+[connected to your Business](deployment-reference.md#apply-a-first-business-trust):
+
+1. Add `RER_IMPORT_DOOR=on` to the private hosting input file, beside the five
+   Business values. Without those values the deploy refuses it.
+2. Run the standard `rer deploy --environment production --env-file <input file>`.
+   `--version-only` cannot change this setting. It refuses with "different
+   installed pairing or import settings", which can come after it has applied the
+   release's migrations; the earlier version keeps serving. Run the standard
+   deploy then.
+3. Have your agent call `app.verify_owner` in the Business, so that it reads the
+   new setting. If the answer still says that imports are off, call it once more.
+
+An owner who used Move in before step 2 already has a saved setting, and it says
+off. A deploy never changes a saved setting, so the owner then turns on **Allow
+Business imports** in Settings → Export and restore. Without the import door, an
+owner or admin can always load the same files in **Settings → Move in**.
+
+### What Business sends
 
 Business uploads the same UTF-8 JSON envelope as Move in: `source`
 (`statuspage`, `betterstack`, `instatus` or `sorry`), `files` (the unchanged

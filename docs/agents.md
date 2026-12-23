@@ -123,6 +123,8 @@ What a history often holds, and how to give it:
 - **Maintenance that a person started or completed.** Give `auto_start` or
   `auto_complete` as false. Lamp has the same two switches for each window.
   Left out, Lamp's default starts and completes the work at the planned times.
+  A `Started` before the planned start needs neither: a person can begin work
+  early in Lamp too.
 - **Work that moved.** `starts_at` and `ends_at` are the window as first
   announced, and each `Rescheduled` gives the new one. Many exports keep only
   the final window. Take the earlier ones from the notices' own words if they
