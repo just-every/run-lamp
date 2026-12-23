@@ -58,12 +58,15 @@ function judge(item: ReplayedCase, position: number, disconnected: string[], tim
   const widerWhere = (notified: boolean) => item.rows.filter(row => row.old?.notified === notified && row.extra.length)
     .toSorted((left, right) => total(right.extra) - total(left.extra));
   // Telling people more than the old page chose to is not an improvement.
-  const quiet = widerWhere(false), wider = widerWhere(true).at(0);
+  // The two reminders go out at different times, so a wider one is a difference and not an advantage.
+  const isReminder = (row: DryRunRow) => row.old!.status === "Reminder", louder = widerWhere(true);
+  const quiet = widerWhere(false), wider = louder.find(row => !isReminder(row)), reminded = louder.find(isReminder);
   if (quiet.length) {
     const statuses = item.rows.filter(row => quiet.includes(row)).map(row => row.old!.status).join(", ");
     worse.push(`${statuses}: the old page chose to tell nobody. Lamp would still have told ${list(quiet[0].extra)}${item.kind === "maintenance" ? ", because it cannot publish maintenance quietly." : ", who follow component changes."}`);
   }
   if (wider) improved.push(`${wider.old!.status}: Lamp would have told more people, ${list(wider.extra)}.`);
+  if (reminded) aside.push(`Lamp’s reminder would also have gone to ${list(reminded.extra)}.`);
   if (stale && unreminded) worse.push(`Lamp would have reminded people ${publicTime(ours.at, timezone)}, before the work moved, and not again for the final time. The old page did.`);
   else if (item.windowLost) unsure.push("The history no longer says when the work was planned before it moved. Lamp reminds only once, so nobody can tell whether its reminder would have named the final time.");
   else if (stale) aside.push(`Lamp would have reminded people ${publicTime(ours.at, timezone)}, before the work moved, and not again for the final time.`);
