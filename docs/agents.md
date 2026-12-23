@@ -653,8 +653,9 @@ already started, by itself or by a person, returns
 
 ### When maintenance overruns
 
-With automatic completion on, Lamp tells customers at the planned end that
-the work is completed. If it will take longer, act before that:
+Leave out `auto_start` and `auto_complete` to use the page's own defaults. The
+approval shows both. With automatic completion on, Lamp tells customers at the
+planned end that the work is completed. If it will take longer, act before that:
 
 1. Read the current `revision` with `lamp.maintenance.list`.
 2. Call `lamp.maintenance.extend` with a later `ends_at`. Add
@@ -714,18 +715,26 @@ incident that also affects a visible component stays public. Only a person
 can delete it, with a reason, from the incident in Lamp. An owner or admin
 deletes a component in **Components**. Mail already sent cannot be recalled.
 
+### While an approval waits
+
 Signed Business policy can hold a customer-visible action. Follow the returned
 approval link and sign in to review the exact request. It also waits on the
-Overview of everyone who may read it. People may subscribe or
-leave while it waits. The approval names the most subscriptions the notice may
-reach, the next round number from today's count and never below 10. That number
-is also the measure company policy checks. Whoever is subscribed when it is
-published is told, up to that number. If the audience passes it, or anything
-else in the request changes first, the call returns
-`approval_evidence_changed` and nobody is told. Make the call again with a new
-idempotency key and ask for a new approval. Lamp also applies its
-native publication review and recovery rules. Subscriber reporting is
-aggregate.
+Overview of everyone who may read it. Times there are on the status page's
+clock. Approving it carries out the request, so do not call the tool again.
+Repeating the same call with the same key only returns the receipt.
+
+People may subscribe or leave meanwhile. The approval names the most
+subscriptions the notice may reach, the next round number from today's count
+and never below 10. Company policy measures that number, and the public page as
+one more. Whoever is subscribed when it is published is told, up to that number.
+
+If the audience passes it, or anything else in the request changes first, the
+approval page says "Not done". The call then returns
+`approval_evidence_changed`, and nobody is told. Make the call again with a new
+idempotency key and ask for a new approval.
+
+Lamp also applies its native publication review and recovery rules. Subscriber
+reporting is aggregate.
 
 An agent cannot send a paid text message. Incident publication refuses an
 action that would send one to someone who follows that incident by SMS. In
