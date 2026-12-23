@@ -65,6 +65,10 @@ test('INCIDENT-010 INCIDENT-011 NOTIFY-006 NOTIFY-016 AGENT-002 — a communicat
     const escalated = j.messages.filter(row => row.subject.includes(incident.reference) && /communication escalation/i.test(row.subject));
     assert.equal(escalated.length, 2);
     assert.deepEqual(new Set(escalated.flatMap(row => row.to)), new Set([owner.email, replacementEmail]));
+    for (const mail of escalated) {
+      assert.match(mail.text, /Everybody who can sign in to Lamp gets this mail/);
+      assert.doesNotMatch(mail.text, /\b[A-Z]+-0\d\d\b/, 'no contract clause IDs in an operator mail');
+    }
     const publicPage = await j.publicText(`/incidents/${incident.reference}`);
     assert.ok(publicPage.includes(new Date(revised).toISOString()));
     for (const identity of [owner.displayName, replacement.displayName]) assert.ok(!publicPage.includes(identity));
