@@ -184,8 +184,9 @@ export const statuspageTargets: D1TargetAdapter & { preparePreservedUndo(db: D1D
         const citers = citing(table, id);
         guards.push({ sql: `(SELECT json_group_array(id) FROM (SELECT ${citerIdentity(table)} AS id FROM ${table} WHERE ${column}=? ORDER BY id))=?`, params: [id, JSON.stringify(citers.map(citer => citer.id))] });
         // Restoring a replaced group, component or incident updates the existing parent row.
-        // Its incoming references survive even when the citer predates this catch-up.
-        if ((["group", "component", "incident"].includes(kind) || stop) && effect.provenance.before) continue;
+        // Its incoming references survive even when the citer predates this catch-up. So do the deliveries of a
+        // subscriber the copy changed, for example by bringing back somebody who had stopped.
+        if (["group", "component", "incident", "subscriber"].includes(kind) && effect.provenance.before) continue;
         for (const { id: cited, lapsed } of citers) {
           // An imported citer reverses first; a native citer keeps this record.
           const related = effects.find((candidate) => ownsRow(candidate, table, cited));
