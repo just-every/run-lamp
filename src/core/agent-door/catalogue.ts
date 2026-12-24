@@ -16,6 +16,7 @@ import { maintenanceTools } from "./maintenance.ts";
 import { emptyInput, requireOperatorAction, standard } from "./catalogue-schema.ts";
 import { subscriberChangesTool } from "./subscriber-changes.ts";
 import { subscriberSilenceTools } from "./subscriber-silence.ts";
+import { subscriberStopsTool } from "./subscriber-stops.ts";
 import { configuredUptimeMonitors } from "./uptime-monitors.repository";
 import { refusal } from "./refusals";
 
@@ -76,6 +77,6 @@ export function catalogueTools(runtime: ReturnType<typeof createApp>, publicOrig
   const { components, maintenance, communicationPerformance, availabilityReports, dryRuns, pageSettings } = runtime.services;
   return [...componentTools(components), componentUptimeTool(availabilityReports), incidentHistoryTool(components, publicOrigin), incidentInspectTool(components),
     incidentReachTool(communicationPerformance), uptimeMonitors,
-    ...maintenanceTools(maintenance, components, () => pageClock(pageSettings), publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool,
+    ...maintenanceTools(maintenance, components, () => pageClock(pageSettings), publicOrigin, waitUntil), maintenanceReachTool, subscriberCounts, subscriberChangesTool, subscriberStopsTool,
     ...subscriberSilenceTools(runtime.services.subscriberSilence), dryRunTool(dryRuns)];
 }

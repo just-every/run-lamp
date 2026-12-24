@@ -421,6 +421,19 @@
       "description": "Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Opening + joined - left = closing. Totals count pending and active subscriptions. Null is unknown, never zero. For the current split by state use lamp.subscribers.counts."
     },
     {
+      "name": "lamp.subscribers.stopped",
+      "scope": "lamp:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "HIST-007",
+        "AGENT-008"
+      ],
+      "description": "Read who gets no news from Lamp now, latest first: subscriber ID, channel, when they stopped and the cause. It never returns an address. Use it before and after an import, an undo or a restore to check that whoever stopped stays stopped."
+    },
+    {
       "name": "lamp.subscribers.silence",
       "scope": "lamp:read",
       "readOnly": true,
@@ -1069,6 +1082,16 @@
           "pointer": "/to"
         }
       },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "audience-stopped",
+      "tool": "lamp.subscribers.stopped",
+      "args": {},
       "expect": [
         {
           "class": "standard"

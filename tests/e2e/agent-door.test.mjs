@@ -32,7 +32,7 @@ const catalogue = [
   'lamp.incidents.declare', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read', 'lamp.incidents.resolve', 'lamp.incidents.update',
   'lamp.maintenance.cancel', 'lamp.maintenance.complete', 'lamp.maintenance.extend', 'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.maintenance.schedule', 'lamp.maintenance.start',
   'lamp.moving.dry_run',
-  'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.silence', 'lamp.subscribers.silence.set', 'lamp.subscribers.stage_sorry_inactive',
+  'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.preflight_sorry_inactive', 'lamp.subscribers.reconcile_sorry_inactive', 'lamp.subscribers.review_sorry_inactive', 'lamp.subscribers.silence', 'lamp.subscribers.silence.set', 'lamp.subscribers.stage_sorry_inactive', 'lamp.subscribers.stopped',
 ];
 
 async function addSubscriber(j, component, email = 'synthetic-lamp-door-subscriber@example.test') {
@@ -118,7 +118,7 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
   assert.equal(restricted.status, 200);
   assert.deepEqual(restricted.result.tools.map(tool => tool.name), [
     'lamp.alerts.list_uptime_mappings', 'lamp.alerts.uptime_monitors', 'lamp.components.list', 'lamp.components.prepare', 'lamp.components.uptime', 'lamp.incidents.discard', 'lamp.incidents.draft', 'lamp.incidents.drafts', 'lamp.incidents.inspect', 'lamp.incidents.list', 'lamp.incidents.reach', 'lamp.incidents.read',
-    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.moving.dry_run', 'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.silence',
+    'lamp.maintenance.list', 'lamp.maintenance.reach', 'lamp.moving.dry_run', 'lamp.subscribers.changes', 'lamp.subscribers.counts', 'lamp.subscribers.silence', 'lamp.subscribers.stopped',
   ]);
   const counts = await client.tool('lamp.subscribers.counts', {}, { token: draftToken });
   assert.equal(counts.result.isError, false, errorCode(counts));

@@ -523,6 +523,23 @@ not a second join. An import counts as joins on the day it ran.
 - \`no_confirmation_record\` joined and took effect without a dated
   confirmation, for example an import or a page whose mail relay holds consent.
 
+## Who stopped news, and how?
+
+\`lamp.subscribers.stopped\` lists who gets no news from Lamp now, latest first:
+the subscriber's ID, the channel, \`stopped_at\` and a \`cause\`. It returns no
+address; an operator finds that under **Subscribers**. Pass \`next\` back as
+\`after\` to read on. People an operator deleted are not in the list.
+
+- \`unsubscribed\` stopped here, by a link, their mail program or a text.
+- \`left_at_old_service\` and \`quarantined_at_old_service\` came with an import.
+- \`bounced\`, \`complained\` and \`failing_destination\` are addresses Lamp stopped.
+- \`follow_ended\` followed one incident that is over.
+- \`not_carried\` and \`held_after_restore\` never had news from this Lamp: their
+  old choice does not fit here, or they still have to confirm after a restore.
+
+Read it before and after you import a list, undo an import or restore a page.
+Whoever was in it stays in it, unless they subscribed again themselves.
+
 ## Is Lamp silent?
 
 A company whose customers follow another status page can turn on **Send nothing

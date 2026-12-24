@@ -99,7 +99,15 @@ export async function agentAudience(t, pairBusiness) {
   assert.deepEqual(await changed(), expected);
   const counts = await facts('lamp.subscribers.counts', {});
   assert.equal(counts.counts.filter(row => row.state !== 'deactivated').reduce((sum, row) => sum + row.count, 0), expected.closing);
+  // Who stopped and how, by ID. Somebody erased is no longer there to name.
+  const idOf = name => people.find(row => row.destination === address(name)).id;
+  const first = await facts('lamp.subscribers.stopped', { limit: 2 }), rest = await facts('lamp.subscribers.stopped', { limit: 2, after: first.next });
+  const stops = [...first.stops, ...rest.stops];
+  assert.deepEqual(stops.map(row => [row.id, row.channel, row.cause]).toSorted(), [[idOf('leaves'), 'email', 'unsubscribed'],
+    [idOf('never-confirms'), 'email', 'unsubscribed'], [idOf('bounces'), 'email', 'bounced']].toSorted());
+  assert.deepEqual([stops.map(row => row.stopped_at), rest.next], [stops.map(row => row.stopped_at).toSorted().toReversed(), null]);
   await join('leaves');
+  assert.ok(!(await facts('lamp.subscribers.stopped', {})).stops.some(row => row.id === idOf('leaves')), 'whoever subscribes again is off the list');
   assert.deepEqual(await changed(), { ...expected, joined: 6, closing: 2, confirmed: 5, left_by: { ...expected.left_by, unsubscribed: 1, unrecorded: 1 } },
     'a returning reader overwrites why they left, so that cause is unknown');
   const earlier = await facts('lamp.subscribers.changes', { from: '2026-01-01', to: '2026-01-08' });
