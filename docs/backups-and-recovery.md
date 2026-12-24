@@ -87,6 +87,14 @@ one to are deleted, address and all, 30 days after the restore. To send these
 confirmations, the target installation must have email configured and enabled.
 With email off, the send action is unavailable.
 
+The file knows only who had stopped news when it was saved. Whoever stopped after that
+is subscribed again on the new page, or held like the others, and Lamp cannot tell who
+they are. Restore your newest file. If you have only an older one, turn on **Settings →
+Notifications → Send nothing to subscribers** before you publish, compare it with the
+subscribers of the old page, and remove whoever stopped there. A full archive made
+before somebody stopped has the same limit when you
+[restore it hosted](#restore-a-hosted-installation).
+
 Webhook subscribers keep their saved state when you restore page data. When you
 add a webhook under **Subscribers → Add subscriber**, Lamp requires a contact
 email and sends a confirmation to that address. The webhook starts receiving

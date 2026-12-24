@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Hono } from 'hono';
@@ -91,6 +91,7 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     ]);
     const sourceHistory = await captureArchiveHistory(current.env);
     await db.prepare("UPDATE oa_auth_settings SET idp_sign_in=1,required_provider='google' WHERE singleton=1").run();
+    const reading = (await db.prepare("SELECT count(*) AS n FROM subscribers WHERE state='active'").first()).n;
     await current.dispose(); current = null;
     const archivePath = join(directory, 'installation.rer');
     await command(source, 'export', '--output', archivePath);
@@ -211,8 +212,21 @@ test('SUB-019 AUTO-001 HIST-004 PORT-001 ACCESS-001 ACCESS-002 INTAKE-009 INTAKE
     assert.ok(original);
     assert.equal(original.httpMetadata.contentType,'image/png');
     await restoredRole(restored, roleRecord, cookie);
-    // Somebody deleted after a backup never comes back from it when the later backup is named beside it.
-    await createSubscriberRepository(restored).anonymizeAndDeactivate('portable-reader', actor.operator.id, new Date().toISOString());
+    // Somebody who stopped news after a backup stays stopped when the later backup is named beside it.
+    await createSubscriberRepository(restored).deactivateSubscriber('portable-reader', 'unsubscribed', '2026-10-05T00:00:00.000Z');
+    await current.dispose(); current = null;
+    const stopped = join(target, 'exports/stopped.rer'), older = join(directory, 'older');
+    await command(target, 'export', '--output', stopped);
+    await checkout(root, older);
+    await copyFile(stopped, join(older, 'stopped.rer'));
+    await command(older, 'import', '--input', archivePath, '--journal', join(older, 'stopped.rer'), '--yes');
+    current = await proxy(older);
+    assert.deepEqual({ ...await current.env.DB.prepare("SELECT state,deactivation_reason,deactivated_at FROM subscribers WHERE id='portable-reader'").first() },
+      { state: 'deactivated', deactivation_reason: 'unsubscribed', deactivated_at: '2026-10-05T00:00:00.000Z' });
+    assert.equal((await current.env.DB.prepare("SELECT count(*) AS n FROM subscribers WHERE state='active'").first()).n, reading - 1, 'everybody else is restored as they were');
+    await current.dispose(); current = await proxy(target);
+    // Somebody deleted after a backup never comes back from it either.
+    await createSubscriberRepository(current.env.DB).anonymizeAndDeactivate('portable-reader', actor.operator.id, new Date().toISOString());
     await current.dispose(); current = null;
     await command(target, 'export', '--output', join(target, 'exports/later.rer'));
     await assert.rejects(command(target, 'import', '--input', archivePath, '--journal', join(target, 'exports/later.rer'), '--yes'), /erasure_epoch.*1 subscriber was deleted.*Nothing was changed/);

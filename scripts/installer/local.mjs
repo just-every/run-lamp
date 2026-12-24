@@ -18,7 +18,7 @@ import {savedSetupAnswers} from '@runeditrun/rer/internal/cli/setup-answers.mjs'
 import {companyFirstRun, pageProfileFields} from './first-run.mjs';
 import {validateAnswers} from './validation.mjs';
 import {localHosts} from './local-hosts.mjs';
-import {keepDeleted} from './restore.mjs';
+import {keepDeletedAndStopped} from './restore.mjs';
 import * as model from './ui/seed.mjs';
 
 const exists=path=>access(path).then(()=>true,()=>false);
@@ -88,7 +88,7 @@ export const adapter=localInstaller({
 // install (rer adds --remote --environment production --out FILE).
 // A RER Managed destination keeps Platform's ledger: core-<file> by hash, plus the
 // per-installation page initializer, which seeds data and has no schema file.
-const nativeTransfer=keepDeleted(localPortability({database:'DB',platformMigrations:{prefix:coreMigrationPrefix,dataOnly:[pageInitializer]},buckets:{SNAPSHOTS:'SNAPSHOTS'},policyModule:new URL('./archive-policy.mjs',import.meta.url),transient:['move-in import custody (resume and undo stay on the original installation)','operator sessions and one-use sign-in links','queued job deliveries in flight','public snapshot cache (rebuilt from D1 and R2)']}));
+const nativeTransfer=keepDeletedAndStopped(localPortability({database:'DB',platformMigrations:{prefix:coreMigrationPrefix,dataOnly:[pageInitializer]},buckets:{SNAPSHOTS:'SNAPSHOTS'},policyModule:new URL('./archive-policy.mjs',import.meta.url),transient:['move-in import custody (resume and undo stay on the original installation)','operator sessions and one-use sign-in links','queued job deliveries in flight','public snapshot cache (rebuilt from D1 and R2)']}));
 const transfer={
  ...nativeTransfer,
  hostedExport:['node','scripts/export.mjs'],

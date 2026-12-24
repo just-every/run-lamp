@@ -129,16 +129,18 @@ rer setup
 rer dev
 ```
 
-An older backup still holds the people deleted after it was made. When you restore
-one, name your newest backup of the same Lamp too:
+An older backup still holds the people deleted after it was made, and still counts as
+subscribed whoever stopped news since. When you restore one, name your newest backup
+of the same Lamp too:
 
 ```sh
 rer import --input exports/older.rer --journal exports/newest.rer --yes
 ```
 
 If a subscriber was deleted or an operator erased in between, Lamp refuses, changes
-nothing and asks you to restore the newest one instead. Without `--journal` it cannot
-know, and those people are back: delete them again.
+nothing and asks you to restore the newest one instead. Whoever stopped news in between
+stays stopped, and the restore says how many they are. Without `--journal` it cannot
+know, and all those people are back: remove them again before you publish.
 
 A backup from an earlier Lamp restores the same way, including one made before
 Lamp 1.8.0: the restore adds the audit entry migration 0033 writes for each
