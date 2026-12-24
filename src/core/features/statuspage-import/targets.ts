@@ -1,10 +1,12 @@
-import type { D1Database, D1Sql, D1TargetAdapter, D1UndoDependency, D1UndoEffect, TargetRow } from "../../../../modules/import-kit/src/d1/index.ts";
+import type { D1Database, D1Sql, D1TargetAdapter, D1UndoDependency, D1UndoEffect, D1UndoObservation, D1UndoSnapshot, TargetRow } from "../../../../modules/import-kit/src/d1/index.ts";
 import { insertJsonRows } from "../../../../modules/import-kit/src/d1/sets.ts";
 import { entityTables, type EntityKind, type NativeValue, type Row } from "./rows";
 import { allMarkers, fixedNativeColumns, markerTable, markerWhere, optionalNativeTables, sealedDefaults, tablesOf } from "./native-tables";
 import { createUlid, nowIso } from "../../shared/ids";
 import { undoImportPageSettings, writeImportPageSettings } from "./page-settings.repository";
 import { matchesAll } from "./target-digest";
+import { stopInUndo, stoppedSql } from "./stopped-subscribers";
+import { STAYS_STOPPED } from "./move-in-client";
 
 const kinds = Object.keys(entityTables) as EntityKind[];
 const valueOf = (row: TargetRow) => row.value as unknown as NativeValue;
@@ -80,15 +82,18 @@ const citingTables = (kind: string) => kind === "group" ? [["components", "group
   // A carried subscriber that has been sent an update is cited by its delivery records, which keep it (ON DELETE RESTRICT).
   : kind === "subscriber" ? [["sms_deliveries", "subscriber_id"], ["notification_deliveries", "subscriber_id"], ["component_notification_deliveries", "subscriber_id"], ["report_notification_deliveries", "subscriber_id"]] : [];
 const citerIdentity = (table: string) => table === "incident_subscriptions" ? "subscriber_id" : "id";
+/** The component choices of an imported subscriber who stopped keep no component on the page. */
+const lapsedChoice = (table: string) => table === "subscriber_components" ? `EXISTS(SELECT 1 FROM subscribers s JOIN statuspage_import_targets t ON t.kind='subscriber' AND t.id=s.id WHERE s.id=subscriber_components.subscriber_id AND ${stoppedSql("s")})` : "0";
+interface Citer { id: string; lapsed: number }
 async function readCiting(db: D1Database, effects: D1UndoEffect[]) {
-  const cited = new Map<string, string[]>();
+  const cited = new Map<string, Citer[]>();
   const of = (key: string) => { let ids = cited.get(key); if (!ids) cited.set(key, ids = []); return ids; };
   for (const kind of ["group", "component", "incident", "template", "update-template", "subscriber"]) {
     const ids = effects.filter((effect) => effect.expected.targetKind === kind).map((effect) => effect.expected.targetId);
     if (!ids.length) continue;
     for (const [table, column] of citingTables(kind)) {
-      const rows = (await db.prepare(`SELECT ${column} AS cited,${citerIdentity(table)} AS id FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?)) ORDER BY id`).bind(JSON.stringify(ids)).all<{ cited: string; id: string }>()).results;
-      for (const row of rows) of(`${table}:${row.cited}`).push(row.id);
+      const rows = (await db.prepare(`SELECT ${column} AS cited,${citerIdentity(table)} AS id,${lapsedChoice(table)} AS lapsed FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?)) ORDER BY id`).bind(JSON.stringify(ids)).all<Citer & { cited: string }>()).results;
+      for (const { cited: id, ...citer } of rows) of(`${table}:${id}`).push(citer);
     }
   }
   return (table: string, id: string) => cited.get(`${table}:${id}`) ?? [];
@@ -97,7 +102,7 @@ async function readCiting(db: D1Database, effects: D1UndoEffect[]) {
 /** Native writes for a Statuspage move-in. Every effect is one whole entity
  * (an incident with its updates, a component with its derived history), so
  * apply and undo commit or refuse it atomically with the kit's journal. */
-export const statuspageTargets: D1TargetAdapter = {
+export const statuspageTargets: D1TargetAdapter & { preparePreservedUndo(db: D1Database, destination: string, effects: D1UndoEffect[], stops?: Map<string, TargetRow>): Promise<D1UndoSnapshot> } = {
   async read(db, destination, kind, id) {
     return (await readTargets(db, destination, [{ targetKind: kind, targetId: id }]))[0];
   },
@@ -111,7 +116,7 @@ export const statuspageTargets: D1TargetAdapter = {
       sql: row ? `EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql} AND revision=?)` : `NOT EXISTS(SELECT 1 FROM ${markerTable(kind)} WHERE ${where.sql})`,
       params: row ? [...where.params, id, row.revision] : [...where.params, id],
     }];
-    for (const [table, column] of Object.entries(tablesOf(kind))) parts.push(!row && kind === "subscriber" && table === "subscribers" ? anonymisedOnly(id) : exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
+    for (const [table, column] of Object.entries(tablesOf(kind))) if (!(kind === "subscriber" && table === "subscriber_components" && row && !valueOf(row).tables[table])) parts.push(!row && kind === "subscriber" && table === "subscribers" ? anonymisedOnly(id) : exactRows(table, column, id, row ? valueOf(row).tables[table] ?? [] : []));
     return parts;
   },
   write(row) {
@@ -155,29 +160,38 @@ export const statuspageTargets: D1TargetAdapter = {
   matchesMany(rows) {
     return matchesAll(rows);
   },
-  async preparePreservedUndo(db: D1Database, destination: string, effects: D1UndoEffect[]) {
-    const observations = [], dependencies: D1UndoDependency[] = [], guards: D1Sql[] = [];
+  async preparePreservedUndo(db: D1Database, destination: string, effects: D1UndoEffect[], stops?: Map<string, TargetRow>) {
+    const observations: D1UndoObservation[] = [], dependencies: D1UndoDependency[] = [], guards: D1Sql[] = [];
     const rows = new Map((await readTargets(db, destination, effects.map((effect) => effect.expected))).map((row) => [`${row.targetKind}:${row.targetId}`, row]));
     const citing = await readCiting(db, effects);
     for (const effect of effects) {
       const { targetKind: kind, targetId: id } = effect.expected;
-      const current = rows.get(`${kind}:${id}`);
-      observations.push({ effectId: effect.provenance.id, current: current ?? null, entity: { table: Object.keys(tablesOf(kind))[0], recordId: id } });
-      guards.push(...this.matchesParts!(current ?? null, destination, kind, id));
+      const current = rows.get(`${kind}:${id}`), stop = stopInUndo(effect, current);
+      const entity = { table: Object.keys(tablesOf(kind))[0], recordId: id };
+      if (stop && stops) {
+        // Nothing the kit restores or removes here may subscribe somebody again. A stop that has a copy before it, or
+        // ends with its incident, reads as undoable; `stops` then writes and checks the stopped row in place of the old one.
+        stops.set(stopKey(id, effect.expected.revision), stop.here);
+        if (stop.after) stops.set(stopKey(id, stop.after.revision), stop.after);
+        observations.push({ effectId: effect.provenance.id, current: stop.does === "kept" ? stop.here : effect.expected, entity,
+          guard: this.matches(stop.here, destination, kind, id), evidence: stop.does === "ends" ? null : { reason: STAYS_STOPPED } });
+        if (stop.does === "kept") dependencies.push({ requiredEffectId: effect.provenance.id, cause: entity, evidence: { reason: STAYS_STOPPED } });
+      } else observations.push({ effectId: effect.provenance.id, current: current ?? null, entity });
+      guards.push(...this.matchesParts!(stop?.here ?? current ?? null, destination, kind, id));
       // An imported target stays while a native record still cites it.
       // Saving a vendor template is an owner choice, outside the import.
       for (const [table, column] of citingTables(kind)) {
         const citers = citing(table, id);
-        guards.push({ sql: `(SELECT json_group_array(id) FROM (SELECT ${citerIdentity(table)} AS id FROM ${table} WHERE ${column}=? ORDER BY id))=?`, params: [id, JSON.stringify(citers)] });
+        guards.push({ sql: `(SELECT json_group_array(id) FROM (SELECT ${citerIdentity(table)} AS id FROM ${table} WHERE ${column}=? ORDER BY id))=?`, params: [id, JSON.stringify(citers.map(citer => citer.id))] });
         // Restoring a replaced group, component or incident updates the existing parent row.
         // Its incoming references survive even when the citer predates this catch-up.
-        if (["group", "component", "incident"].includes(kind) && effect.provenance.before) continue;
-        for (const cited of citers) {
+        if ((["group", "component", "incident"].includes(kind) || stop) && effect.provenance.before) continue;
+        for (const { id: cited, lapsed } of citers) {
           // An imported citer reverses first; a native citer keeps this record.
           const related = effects.find((candidate) => ownsRow(candidate, table, cited));
           // Owned child rows reverse with this effect; they cannot depend on
           // their own reversal. Their query and equality guards still apply.
-          if (related === effect) continue;
+          if (related === effect || lapsed && (!related || stopInUndo(related, rows.get(`subscriber:${related.expected.targetId}`)))) continue;
           dependencies.push({ requiredEffectId: effect.provenance.id, ...(related ? { dependentEffectId: related.provenance.id } : {}), cause: { table, recordId: cited }, evidence: { reason: `Cited by ${table}.` } as never });
         }
       }
@@ -185,6 +199,8 @@ export const statuspageTargets: D1TargetAdapter = {
     return { observations, dependencies, guards: guards.length ? guards : [{ sql: "(SELECT count(*) FROM statuspage_import_targets)>=0" }] };
   },
 };
+
+const stopKey = (id: string, revision: string) => `${id}:${revision}`;
 
 function ownsRow(effect: D1UndoEffect, table: string, rowId: string) {
   const value = effect.expected.value as unknown as NativeValue | undefined;
@@ -204,9 +220,14 @@ export function attributedStatuspageTargets(operatorId: string): D1TargetAdapter
       params: [createUlid(), kind, id, action, operatorId, at, at, id],
     };
   }
+  // Per undo: the row that stands for each stopped subscriber, by the revision the kit asks for.
+  const stops = new Map<string, TargetRow>();
+  const standing = <T extends TargetRow | null>(row: T) => (row?.targetKind === "subscriber" && stops.get(stopKey(row.targetId, row.revision)) || row) as T;
   return {
     ...statuspageTargets,
-    write(row) { return [audit(row.targetKind, row.targetId, "replaced"), ...statuspageTargets.write(row)]; },
+    matchesParts(row, destination, kind, id) { return statuspageTargets.matchesParts!(standing(row), destination, kind, id); },
+    preparePreservedUndo(db, destination, effects) { stops.clear(); return statuspageTargets.preparePreservedUndo.call(this, db, destination, effects, stops); },
+    write(row) { return [audit(row.targetKind, row.targetId, "replaced"), ...statuspageTargets.write(standing(row))]; },
     remove(destination, kind, id) { return [audit(kind, id, "deleted"), ...statuspageTargets.remove(destination, kind, id)]; },
   };
 }

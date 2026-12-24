@@ -1,11 +1,11 @@
 import { parseArgs } from 'node:util';
 import { savedFiles } from './sorry-saved.mjs';
-import { agentClient, moveFiles, run } from './move-in-agent.mjs';
+import { agentClient, moveFiles, run, undoMove } from './move-in-agent.mjs';
 
 const labels = { instatus: 'Instatus', betterstack: 'Better Stack' };
 const usage = 'node --experimental-strip-types scripts/move-in-saved.mjs --source instatus --page-id PAGE --responses DIRECTORY --history-is-public [--preview]\n'
   + 'node --experimental-strip-types scripts/move-in-saved.mjs --source betterstack --responses DIRECTORY --history-is-public [--preview]\n'
-  + 'node --experimental-strip-types scripts/move-in-saved.mjs --source instatus|betterstack --undo PLAN_ID\n'
+  + 'node --experimental-strip-types scripts/move-in-saved.mjs --source instatus|betterstack --undo PLAN_ID [--preview]\n'
   + 'Pipe rer signin --as operator --json into each command.\n'
   + '--responses: a directory only you can open, holding the saved API responses or the one file from Download these saved responses in Move in.\n'
   + 'The command takes no API key: the owner enters it in Move in, and Lamp makes the reads.\n'
@@ -25,10 +25,10 @@ async function main() {
   if (values.help) { console.log(usage); return; }
   const { source } = values, pageId = values['page-id'];
   const complete = values.responses && values['history-is-public'] && Boolean(pageId) === (source === 'instatus');
-  if (!Object.hasOwn(labels, source ?? '') || (values.undo ? Object.keys(values).length > 2 : !complete)) throw new Error(usage);
+  if (!Object.hasOwn(labels, source ?? '') || (values.undo ? Object.keys(values).some(key => !['source', 'undo', 'preview'].includes(key)) : !complete)) throw new Error(usage);
   const files = values.undo ? [] : await savedCopy(source, values.responses);
   const client = await agentClient(source, labels[source]);
-  console.log(JSON.stringify(values.undo ? await client.undo(values.undo) : await moveFiles(client, {
+  console.log(JSON.stringify(values.undo ? await undoMove(client, values.undo, values.preview) : await moveFiles(client, {
     source, files, publicAccessAcknowledged: true, ...(pageId ? { pageId } : {}),
   }, values.preview), null, 2));
 }

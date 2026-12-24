@@ -577,6 +577,8 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
         assert.deepEqual(await importedRecordInventory(runtime), records, 'removing the other namespace preserves the original identity');
         t.diagnostic('PROBE MOVE-003 2: later Statuspage bundles naming owned records -> planned and applied as the catch-up: owned record with a new creation time listed as a conflict, unchanged records kept, corrected record replaced in place, one new component, silent, repeat stable, undo restores; reviewed new-only bundle -> one new component; other namespace stays distinct');
       }
+      // Read before the two flows below, which leave people who stopped news stopped.
+      if (source !== 'statuspage') await carriedSubscribersFlow({ runtime, api, source, priorIds });
       if (source === 'instatus') await instatusCatchUpFlow({ runtime, apply, moveIn, input });
       if (source !== 'statuspage') await leftAndReturnedFlow({ runtime, source, apply, moveIn, input });
       const edited = incidents.find(row => row.title === sourceHistory(source, files)[0].title);
@@ -584,7 +586,8 @@ test('SUB-019 MOVE-001 MOVE-002 MOVE-003 MOVE-004 MOVE-005 MOVE-009 MOVE-011 MOV
       assert.equal(draft.status, 200, JSON.stringify(draft.body));
       const published = await api(`/api/app/incidents/${edited.id}/publish`, { channels: [] }, { 'If-Match': `${draft.body.draft.id}:${edited.updates.length}` });
       assert.equal(published.status, 200, JSON.stringify(published.body));
-      await carriedSubscribersFlow({ runtime, api, source, priorIds, notify: source === 'statuspage' });
+      if (source === 'statuspage') await carriedSubscribersFlow({ runtime, api, source, priorIds, notify: true });
+      else await runtime.tick(Date.now());
       const beforeUndo = await undoNotificationInventory(runtime);
       const undone = await moveIn.undo(result.door); assert.equal(undone.status, 200, JSON.stringify(undone.body));
       assert.equal(undone.body.job.state, 'undone');
@@ -1408,23 +1411,26 @@ test('MOVE-003 — a page catch-up stops prior delivery when a withdrawal omits 
     const csvStates = async () => (await directory()).filter(row => csvRecipients.has(row.id)).map(row => row.state);
     assert.deepEqual(await csvStates(), Array(3).fill('active'));
     const duplicate = row => ({ ...row, id: `${row.id}-again` });
-    const withdrawFromCsv = () => apply({
+    const withdrawFromCsv = (again = false) => apply({
       subscribers: [unaffected, apiReader],
       'subscribers-unsubscribed': [csvReader, duplicate(csvReader), csvSms, csvWebhook],
     }, preview => {
       for (const row of [csvReader, csvSms, csvWebhook]) {
         const withdrawal = preview.report.items.find(item => item.sourceId === row.id);
-        assert.equal(withdrawal?.outcome, 'changed');
-        assert.equal(withdrawal.subscriberState, 'deactivated');
+        // Whoever an undo kept stopped is Lamp's own record by then, and the copy leaves it as it is.
+        assert.equal(withdrawal?.outcome, again ? 'rejected' : 'changed');
+        if (!again) assert.equal(withdrawal.subscriberState, 'deactivated');
       }
       assert.equal(preview.report.items.find(item => item.sourceId === duplicate(csvReader).id)?.outcome, 'skipped');
     });
     const apiCatchup = await withdrawFromCsv();
     assert.deepEqual(await csvStates(), Array(3).fill('deactivated'),
       'an API withdrawal stops delivery for each recipient initially imported from CSV');
-    assert.equal((await move.undo(apiCatchup.body.door)).body.job.state, 'undone');
-    assert.deepEqual(await csvStates(), Array(3).fill('active'));
-    await withdrawFromCsv();
+    const undone = await move.undo(apiCatchup.body.door);
+    assert.deepEqual([undone.body.job.state, undone.body.staysStopped], ['undone', 3]);
+    assert.deepEqual(await csvStates(), Array(3).fill('deactivated'), 'undoing the withdrawal subscribes nobody again');
+    await withdrawFromCsv(true);
+    assert.deepEqual(await csvStates(), Array(3).fill('deactivated'));
     // These subscriptions first arrive in a catch-up whose page itself is unchanged.
     await apply({ subscribers: [left, quarantined, audienceOnly, unknown, missing, overlapping, changedAddress, changedMode, disabledSms, unaffected, ownerIdFirst, ownerIdLast] });
     const before = await directory();

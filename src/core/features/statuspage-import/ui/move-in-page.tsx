@@ -10,6 +10,7 @@ import { Button } from "../../../app/client/ui/button";
 import { EmptyState } from "../../../app/client/ui/lit-states";
 import { FormError } from "../../../app/client/ui/states";
 import type { MoveInReport } from "../planning";
+import { STAYS_STOPPED, stopsStay } from "../move-in-client";
 import { moveInDoor } from "./door-client";
 import { usePublication } from "./use-publication";
 import type { WebsiteRecord } from "../../website/repository";
@@ -18,8 +19,8 @@ type SavedFile = { name: string; text: string };
 type Preview = { report: MoveInReport; jobId?: string; files?: SavedFile[]; planId: string; fingerprint: string };
 /** A door import carries its plan; an import from before the door has none. */
 type DoorPlan = { planId?: string | null; fingerprint?: string | null; namespace?: string };
-type Job = DoorPlan & { approvalCaption?: string; canResume?: boolean; id: string; state: string; checkpoint: number; total: number };
-type Result = { job: Job; door: DoorPlan | null; report: MoveInReport; undo?: { dispositions: Array<{ disposition: string; targetKind?: string; reason?: string }>; expiredSubscribers: number } };
+type Job = DoorPlan & { approvalCaption?: string; canResume?: boolean; staysStopped?: number; id: string; state: string; checkpoint: number; total: number };
+type Result = { job: Job; door: DoorPlan | null; report: MoveInReport; undo?: { dispositions: Array<{ disposition: string; targetKind?: string; reason?: string; evidence?: { reason?: string } | null }>; expiredSubscribers: number }; staysStopped?: number };
 
 const kindLabels: Record<string, string> = { group: "Component groups", component: "Components", incident: "Incidents", maintenance: "Maintenance", subscriber: "Subscribers", postmortem: "Postmortems", template: "Incident templates" };
 
@@ -217,13 +218,14 @@ export function MoveInPage() {
       {publishing && <p>This usually takes about a minute. This screen will update when the public page and feed are ready.</p>}
     </div>
       <p><a className="text-link" href={`/app/cutover?job=${encodeURIComponent(result.job.id)}`}>Read Cutover</a>{result.job.state === "completed" && <> · <a className="text-link" href="#import-history">Undo this import in Your imports</a></>}</p><ReportTable report={result.report} /><ReportItems report={result.report} /><FieldLedger report={result.report} />
-      {result.undo && <p>{result.undo.dispositions.filter((item) => item.disposition === "retained").length} record(s) changed since the import stayed.</p>}
+      {result.undo && <p>{result.undo.dispositions.filter((item) => item.disposition === "retained" && item.evidence?.reason !== STAYS_STOPPED).length} record(s) changed since the import stayed.</p>}
       {result.undo?.expiredSubscribers ? <p>{result.undo.expiredSubscribers} imported subscriber(s) were already gone before this undo.</p> : null}
+      {result.job.state === "undone" && result.staysStopped !== undefined && <p>{stopsStay(result.staysStopped)}</p>}
       {(result.job.state === "applying") && <Button type="button" disabled={busy} onClick={() => act({ id: result.job.id, ...result.door }, "resume")}>Continue</Button>}
       {result.job.state === "undoing" && <Button type="button" disabled={busy} onClick={() => act({ id: result.job.id, ...result.door }, "undo")}>Continue undo</Button>}
     </section>}
     <section className="data-card" id="import-history" aria-labelledby="move-in-history"><h2 id="move-in-history">Your imports</h2>
-      {jobs.data?.jobs.length ? <ul className="move-in-jobs">{jobs.data.jobs.map((job) => <li key={job.id}><a href={`/app/cutover?job=${encodeURIComponent(job.id)}`}>Cutover</a><span>{({ statuspage: "Statuspage", betterstack: "Better Stack", instatus: "Instatus", sorry: "Sorry" } as Record<string, string>)[job.namespace ?? "statuspage"]} · {job.id.slice(0, 12)} · {publishing && result?.job.id === job.id ? "publishing" : job.state} · {job.checkpoint}/{job.total}{job.approvalCaption && <small style={{display:"block",overflowWrap:"anywhere"}}>{job.approvalCaption}</small>}</span>{job.namespace === "sorry" && job.state === "completed" && <Button type="button" variant="secondary" disabled={busy} onClick={() => run(() => read(job.id), value => {
+      {jobs.data?.jobs.length ? <ul className="move-in-jobs">{jobs.data.jobs.map((job) => <li key={job.id}><a href={`/app/cutover?job=${encodeURIComponent(job.id)}`}>Cutover</a><span>{({ statuspage: "Statuspage", betterstack: "Better Stack", instatus: "Instatus", sorry: "Sorry" } as Record<string, string>)[job.namespace ?? "statuspage"]} · {job.id.slice(0, 12)} · {publishing && result?.job.id === job.id ? "publishing" : job.state} · {job.checkpoint}/{job.total}{job.approvalCaption && <small style={{display:"block",overflowWrap:"anywhere"}}>{job.approvalCaption}</small>}{job.staysStopped !== undefined && <small style={{display:"block"}}>If you undo it: {stopsStay(job.staysStopped)}</small>}</span>{job.namespace === "sorry" && job.state === "completed" && <Button type="button" variant="secondary" disabled={busy} onClick={() => run(() => read(job.id), value => {
         setResult(value);
         requestAnimationFrame(() => document.getElementById("move-in-result")?.focus());
       })}>View report</Button>}{job.state === "completed" && <Button type="button" variant="secondary" disabled={busy} onClick={() => act(job, "undo")}>Undo</Button>}{job.canResume && <Button type="button" variant="secondary" disabled={busy} onClick={() => act(job, "resume")}>Continue</Button>}{job.state === "undoing" && <Button type="button" variant="secondary" disabled={busy} onClick={() => act(job, "undo")}>Continue undo</Button>}</li>)}</ul> : <EmptyState>No imports yet.</EmptyState>}

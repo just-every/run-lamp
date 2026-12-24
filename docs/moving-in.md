@@ -236,9 +236,15 @@ confirmed subscribers stay, with their reason shown. Aliases stay for surviving
 imported incidents or maintenance and are removed when the imported target is
 removed. Undo sends no mail. A subscriber who was already sent an update from Lamp
 stays subscribed: before you go back, turn on **Send nothing to subscribers** or delete
-them under Subscribers. Undoing a later copy also subscribes again whoever that
-copy stopped because they had left the old service. Run the copy again before you
-publish news, so that they hear nothing.
+them under Subscribers.
+
+An undo subscribes nobody who stopped news. It does not matter who stopped it: the
+person, the old service, you, an agent or a failing address. Their record stays under
+Subscribers as stopped, so that no later copy takes them for new. **Your imports** says
+beside each import how many people stay stopped if you undo it, and the result says it
+again; an agent reads the same number with `--undo PLAN_ID --preview`, which undoes
+nothing. Somebody who subscribes again on your page is subscribed. Only people a copy
+itself brought as already stopped go with that copy.
 
 Moving from another Lamp page? Download your page data from **Settings → Export and restore** there and
 restore the file on the new page; see [Backups and recovery](backups-and-recovery.md#export-your-page-data-from-the-app).
@@ -294,7 +300,8 @@ subscribers use in **Settings → SMS** first: numbers from a country that is of
 skipped, and the same files read as already imported afterwards. After enabling a
 country later, take a fresh export and run that. Running the same move again returns its
 original job. To undo it, issue a fresh agent sign-in and pass the printed plan ID
-to `node scripts/move-in-statuspage.mjs --undo PLAN_ID`. Undo works in
+to `node scripts/move-in-statuspage.mjs --undo PLAN_ID`. Add `--preview` to read only how
+many people stay stopped. Undo works in
 batches and can take minutes; if it stops, the same command carries on. The agent uses its own
 Lamp member account and the installation's Move in permission. Turning imports off on
 the **Agents** page also closes that entry; undo stays open.

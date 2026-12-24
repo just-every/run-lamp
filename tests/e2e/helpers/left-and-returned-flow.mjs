@@ -19,14 +19,16 @@ const lists = {
  * somebody changes nothing. Later the first two subscribe there again, each under a new record. */
 export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, input }) {
   const list = lists[source], file = input.files.find(row => row.name === list.file), body = JSON.parse(file.text);
-  const [gone, marked, stays] = ['gone', 'marked', 'stays'].map(name => `${name}@kund.example.com`);
+  // Whoever stopped stays stopped for every service, so each service has its own people.
+  const home = `${source}.example.com`;
+  const [gone, marked, stays] = ['gone', 'marked', 'stays'].map(name => `${name}@${home}`);
   const capture = rows => ({ ...input, files: input.files.map(row => row === file ? { ...row, text: JSON.stringify(list.withRows(body, rows)) } : row) });
-  const people = async () => (await runtime.db.prepare("SELECT destination,state FROM subscribers WHERE destination LIKE '%@kund.example.com' ORDER BY destination").all()).results.map(row => [row.destination, row.state]);
+  const people = async () => (await runtime.db.prepare("SELECT destination,state FROM subscribers WHERE destination LIKE '%@'||? ORDER BY destination").bind(home).all()).results.map(row => [row.destination, row.state]);
   const kept = list.rows(body);
   const everybody = [[gone, '9001'], [marked, '9002'], [stays, '9003']].reduce((rows, [email, id]) => list.add(rows, id, email), kept);
   const before = await undoNotificationInventory(runtime), done = [];
   const bring = async rows => { const { review, result } = await apply(capture(rows)); done.unshift(result.door); differ = review.report.subscriberChanges; return review.report.items.filter(item => item.kind === 'subscriber'); };
-  const ours = changes => Object.fromEntries(Object.entries(changes).map(([kind, rows]) => [kind, rows.filter(row => row.address.endsWith('@kund.example.com'))]));
+  const ours = changes => Object.fromEntries(Object.entries(changes).map(([kind, rows]) => [kind, rows.filter(row => row.address.endsWith(`@${home}`))]));
   const nobody = { joined: [], left: [], leftHere: [], onlyHere: [] };
   let differ;
 
@@ -43,15 +45,15 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
   assert.deepEqual(ours(differ), { ...nobody, joined: [{ address: gone, note: 'came back' }, { address: marked, note: 'came back' }] });
 
   // Lamp's own changes since: one leaves here, one subscribes here. Only looked at, not imported.
-  const { db } = runtime, itself = 'itself@kund.example.com';
+  const { db } = runtime, itself = `itself@${home}`, late = `new@${home}`;
   const row = await db.prepare('SELECT * FROM subscribers WHERE destination=?').bind(stays).first(), added = { ...row, id: '01J0000000000000000000KUND', destination: itself, token_hash: 'own', selection_mode: 'selected' };
   const chosen = await db.prepare('SELECT id,name FROM components ORDER BY id LIMIT 1').first();
   await db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='unsubscribed',deactivated_at=updated_at WHERE id=?").bind(row.id).run();
   await db.prepare(`INSERT INTO subscribers(${Object.keys(added)}) VALUES(${Object.keys(added).map(() => '?')})`).bind(...Object.values(added)).run();
   await db.prepare("INSERT INTO subscriber_components(id,subscriber_id,component_id,created_at,updated_at) VALUES('01J0000000000000000000CHSN',?,?,?,?)").bind(added.id, chosen.id, added.created_at, added.created_at).run();
-  const looked = await moveIn.preview(capture(list.add(returned, '9020', 'new@kund.example.com')));
+  const looked = await moveIn.preview(capture(list.add(returned, '9020', late)));
   assert.equal(looked.status, 200, JSON.stringify(looked.body));
-  assert.deepEqual(ours(looked.body.report.subscriberChanges), { joined: [{ address: 'new@kund.example.com' }], left: [],
+  assert.deepEqual(ours(looked.body.report.subscriberChanges), { joined: [{ address: late }], left: [],
     leftHere: [{ address: stays, note: 'unsubscribed' }], onlyHere: [{ address: itself, note: `subscribed in Lamp · only ${chosen.name}` }] }, `${source}: the owner reads who differs on both sides, and what they chose here`);
   const unchanged = await moveIn.preview(capture(returned));
   assert.deepEqual([unchanged.body.report.state, ours(unchanged.body.report.subscriberChanges)], ['already imported', { ...nobody,
@@ -60,6 +62,14 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
   await db.prepare('DELETE FROM subscribers WHERE id=?').bind(added.id).run();
   await db.prepare("UPDATE subscribers SET state='active',deactivation_reason=NULL,deactivated_at=NULL WHERE id=?").bind(row.id).run();
   await assertNoNewNotificationWork(runtime, before, `${source} leaving and returning`);
-  for (const door of done) assert.equal((await moveIn.undo(door)).status, 200);
-  assert.deepEqual(await people(), []);
+  // Every undo, down to the first, leaves both who had left there stopped, and says so.
+  const stopped = [];
+  for (const door of done) {
+    const undone = await moveIn.undo(door);
+    assert.equal(undone.status, 200, JSON.stringify(undone.body));
+    stopped.push(undone.body.staysStopped);
+    assert.deepEqual((await people()).slice(0, 2), [[gone, 'deactivated'], [marked, 'deactivated']], `${source}: no undo subscribes somebody who stopped`);
+  }
+  assert.deepEqual(stopped, [2, 2, 2]);
+  assert.deepEqual((await people()).map(([address]) => address), [gone, marked], `${source}: whoever never stopped goes with the import that brought them`);
 }

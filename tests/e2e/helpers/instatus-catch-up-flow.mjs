@@ -37,7 +37,8 @@ export async function instatusCatchUpFlow({ runtime, apply, moveIn, input }) {
   assert.ok((await publicAliasInventory(runtime)).some(row => row.path === `/incident/${incident.id}`), 'the public history keeps the old incident link');
   const undone = await moveIn.undo(result.door);
   assert.equal(undone.status, 200, JSON.stringify(undone.body));
-  assert.equal(await stateOf(leaver), 'active');
+  assert.equal(await stateOf(leaver), 'deactivated', 'the undo subscribes nobody who had left');
+  assert.equal(undone.body.staysStopped, 1);
   assert.equal(await stateOf(joiner), undefined);
   assert.equal(await named('Renamed in Lamp'), 1, 'the name given in Lamp outlives the import and its undo');
   await rename(renamed.name, 'Renamed in Lamp');

@@ -1191,6 +1191,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. Undo removes every unchanged record created by the import.
 2. A record an operator or subscriber changed, and every record it still needs, survives undo with a named explanation.
 3. Undo sends no notification.
+4. Undo never subscribes somebody who stopped news, whoever stopped it. Before the undo and in its result, Lamp says how many people stay stopped.
 
 #### MOVE-005 — Old public addresses
 

@@ -27,6 +27,7 @@ import type { SavedFile, SourceSubscriber } from "./source";
 import { withInstatusAddresses } from "./instatus/api";
 import { statuspageSubscriberAddress } from "./statuspage-subscribers";
 import { countChanges, subscriberChanges } from "./subscriber-changes";
+import { countStopped } from "./stopped-subscribers";
 import type { StatusFeedVendor } from "../../platform/status-feeds/index.ts";
 import { attributedStatuspageTargets } from "./targets";
 import { doorMapping, moveInPlan, readDoorExport } from './door-plan';
@@ -58,7 +59,8 @@ type SubscriberInput = { sourceId: string; raw?: SourceSubscriber };
 export type MoveInActor = Session;
 /** A door import's plan, for Move in's resume and undo through the door. */
 export interface MoveInDoorPlan { planId: string; fingerprint: string; namespace: string }
-export interface MoveInResult { job: ImportJob; door: MoveInDoorPlan | null; report: MoveInReport; undo?: Awaited<ReturnType<typeof readD1ImportUndoReport>> & { expiredSubscribers: number } }
+export interface MoveInResult { job: ImportJob; door: MoveInDoorPlan | null; report: MoveInReport; undo?: Awaited<ReturnType<typeof readD1ImportUndoReport>> & { expiredSubscribers: number };
+  /** People of this import who stopped news: an undo leaves them stopped. */ staysStopped?: number }
 export interface MoveInHooks {
   publicDataChanged(): Promise<void>;
 }
@@ -276,7 +278,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
     report.unavailableAddresses = [...new Set([...report.unavailableAddresses, ...cutover.unavailable])];
     await assertAuthority(context);
     // A door import's job reads as its source, as Move in's history lists it.
-    return { job: door ? { ...job, namespace: door.namespace } : job, door, report, ...(job.state === "undone" ? { undo: await undoReport(job.id, context) } : {}) };
+    return { job: door ? { ...job, namespace: door.namespace } : job, door, report, ...(job.state === "undone" ? { undo: await undoReport(job.id, context) } : {}),
+      ...(["completed", "undoing", "undone"].includes(job.state) ? { staysStopped: await countStopped(db, job.id) } : {}) };
   }
 
   return {
@@ -405,6 +408,8 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
       await hooks.publicDataChanged();
       return result(id, actor);
     },
+    /** How many people of this import stay stopped when it is undone. */
+    staysStopped: (id: string) => countStopped(db, id),
     read: (id: string, actor: MoveInActor) => result(id, actor),
     /** Move in's history: every door import, the owner's own and Business's,
      * with the operator's imports from before the door. */
@@ -423,10 +428,14 @@ export function createStatuspageImportService(db: D1Database, hooks: MoveInHooks
         LEFT JOIN ik_door_apply_failures f ON f.plan_id=d.id
         WHERE j.destination=? AND ((d.id IS NULL AND j.principal_id=? AND j.namespace IN ${SOURCES}) OR d.namespace IN ${SOURCES})
         ORDER BY j.rowid DESC LIMIT 30`).bind(DESTINATION, actor.operator.id).all<Record<string, unknown>>()).results;
+      // Imports undo newest first, so only the newest one standing of each source can be next.
+      const next = rows.filter((job, index) => job.state === "completed" && index === rows.findIndex(row => row.state === "completed" && row.namespace === job.namespace));
+      const stopped = new Map(await Promise.all(next.map(async job => [job.id, await countStopped(db, String(job.id))] as const)));
       await assertAuthority(context);
       // An owner's approval reads "approved by …", Business's "approved via Business by …", and a failed apply says so.
       return rows.map(({ approved, owner, approved_at, approval_id, reviewer, failure, ...job }) => ({
         ...job,
+        ...(stopped.has(job.id) ? { staysStopped: stopped.get(job.id) } : {}),
         canResume: job.state === "applying" || (job.state === "queued" && approved !== null && failure === null),
         approver: owner ?? null,
         approvedAt: approved_at ?? null,

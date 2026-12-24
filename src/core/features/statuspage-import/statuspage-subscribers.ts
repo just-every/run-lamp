@@ -4,6 +4,7 @@ import { hasSafeWebhookDestination, normalizeEmail } from "../subscribers/destin
 import type { OwnedPageSubscriber } from "./ownership.repository";
 import type { Mapped, Row, Snapshot, stableId } from "./rows";
 import type { SourceSubscriber } from "./source";
+import { notCarried } from "./stopped-subscribers";
 
 const labels = { email: "Email", sms: "SMS / phone", webhook: "Webhook" } as const;
 
@@ -105,7 +106,7 @@ export function mapStatuspageSubscriber(
     const { sourceId: _sourceId, sms_kind, webhook_format, ...recipient } = owned;
     const deactivation = source.sourceCohort === "unsubscribed" ? "Unsubscribed at Statuspage"
       : source.sourceCohort === "quarantined" || source.quarantined_at || source.purge_at ? "Quarantined at Statuspage"
-      : "Source subscription cannot be carried";
+      : notCarried;
     return { kind: "subscriber", sourceId, retainedSourceId, accounting: [{ ...item, outcome: "changed", subscriberState: "deactivated",
       reason: `${reason} The previously imported page subscription is deactivated.` }], value: { tables: {
       subscribers: [{ ...recipient, ...(sms_kind ? { sms_kind } : {}), ...(webhook_format !== "lamp" ? { webhook_format } : {}),

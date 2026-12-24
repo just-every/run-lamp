@@ -61,6 +61,11 @@ export async function moveFiles(client, input, preview) {
   return { ...result, state: job.state, jobId: job.id, applySeconds: secondsSince(applyStart) };
 }
 
+/** Undoes one import or, as a preview, only says how many people stay stopped. */
+export async function undoMove(client, planId, preview) {
+  return preview ? client.previewUndo(planId) : client.undo(planId);
+}
+
 /** What stays behind and why, by the source's own IDs. Subscriber rows carry no address. */
 function notCarried(items) {
   const groups = new Map();

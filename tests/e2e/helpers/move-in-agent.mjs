@@ -117,6 +117,11 @@ export async function savedAgentMove({ runtime, client, post }, { source, pageId
   assert.deepEqual(later.report.subscriberChangeCounts, { joined: 0, left: people, leftHere: 0, onlyHere: 0 });
   assert.ok(!JSON.stringify(later).includes('@'), 'the agent reads how many left, never who');
   assert.deepEqual(await notificationInventory(runtime), quiet, 'nobody hears of the move');
+  // While somebody has stopped here, looking at the undo says so and undoes nothing.
+  await runtime.db.prepare("UPDATE subscribers SET state='deactivated',deactivation_reason='unsubscribed',deactivated_at=updated_at WHERE id=(SELECT min(id) FROM subscribers)").run();
+  assert.deepEqual(await move.previewUndo(review.planId), { planId: review.planId, staysStopped: 1, stops: '1 person who stopped news stays stopped.' });
+  assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, people);
+  await runtime.db.prepare("UPDATE subscribers SET state='active',deactivation_reason=NULL,deactivated_at=NULL WHERE state='deactivated'").run();
   assert.equal((await move.undo(review.planId)).state, 'undone');
   assert.equal((await runtime.db.prepare('SELECT count(*) AS n FROM subscribers').first()).n, 0);
 }

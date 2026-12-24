@@ -14,6 +14,12 @@ function base64(bytes: Uint8Array) {
 
 type DoorJob = { id: string; state: string };
 
+/** Why an undo leaves a stopped subscription as it is, in the undo's own report. */
+export const STAYS_STOPPED = "Stopped news, and stays stopped.";
+/** What an undo means for whoever stopped news, for the owner and the agent alike. */
+export const stopsStay = (count: number) => count === 0 ? "Nobody this import changed has stopped news."
+  : count === 1 ? "1 person who stopped news stays stopped." : `${count} people who stopped news stay stopped.`;
+
 export function createMoveInClient(source: string, call: <T>(action: string, body: unknown) => Promise<T>) {
   async function planned<T>(uploadId: string) {
     const request = { uploadId, stepped: true, catchup: false };
@@ -30,13 +36,14 @@ export function createMoveInClient(source: string, call: <T>(action: string, bod
     throw new Error("The dry run is still preparing. Run it again to continue.");
   }
   async function until(action: "apply" | "undo", body: unknown, working: string[]) {
-    let job: DoorJob | undefined;
+    let done: { job: DoorJob; staysStopped?: number } | undefined;
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      job = (await call<{ job: DoorJob }>(action, body)).job;
-      if (!working.includes(job.state)) break;
+      done = await call(action, body);
+      if (!working.includes(done!.job.state)) break;
     }
-    return job!;
+    return done!;
   }
+  const told = <T extends object>(result: T, staysStopped?: number) => staysStopped === undefined ? result : { ...result, staysStopped, stops: stopsStay(staysStopped) };
   return {
     /** Uploads the export and plans it. A source imported before is planned as
      * its catch-up; one imported and undone plans afresh. */
@@ -44,8 +51,10 @@ export function createMoveInClient(source: string, call: <T>(action: string, bod
       const uploadId = await uploadMoveIn(source, upload, body => call("uploads", body));
       return planned<T>(uploadId);
     },
-    apply: (planId: string, reviewedFingerprint: string) => until("apply", { planId, reviewedFingerprint }, ["queued", "applying"]),
-    undo: (planId: string) => until("undo", { planId }, ["undoing"]),
+    apply: async (planId: string, reviewedFingerprint: string) => (await until("apply", { planId, reviewedFingerprint }, ["queued", "applying"])).job,
+    undo: async (planId: string) => { const { job, staysStopped } = await until("undo", { planId }, ["undoing"]); return told(job, staysStopped); },
+    /** What an undo would leave stopped. Undoes nothing. */
+    previewUndo: async (planId: string) => { const { staysStopped, ...next } = await call<{ planId: string; staysStopped: number }>("undo", { planId, preview: true }); return told(next, staysStopped); },
   };
 }
 

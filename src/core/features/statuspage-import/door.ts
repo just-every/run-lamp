@@ -84,7 +84,7 @@ async function readFirst(request: Request) {
   }
   const bytes = new Uint8Array(size);
   chunks.reduce((offset, chunk) => { bytes.set(chunk, offset); return offset + chunk.byteLength; }, 0);
-  let input: { uploadId?: unknown; planId?: unknown; archiveId?: unknown } | null;
+  let input: { uploadId?: unknown; planId?: unknown; archiveId?: unknown; preview?: unknown } | null;
   try { input = JSON.parse(new TextDecoder().decode(bytes)); } catch { input = null; }
   return { input, request: new Request(request.url, { method: request.method, headers: request.headers, body: request.body ? bytes : null }) };
 }
@@ -120,6 +120,10 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
           : Promise.resolve().then(changed);
         after(publication.catch(cause => console.error('Lamp could not publish after an import; Cron retries it.', cause)));
       }
+    }
+    if (job?.state === 'undone' && path.endsWith('/undo')) {
+      const headers = new Headers(response.headers); headers.delete('Content-Length');
+      return new Response(JSON.stringify({ ...JSON.parse(body), staysStopped: await service.staysStopped(job.id) }), { status: response.status, headers });
     }
     return new Response(body, { status: response.status, headers: response.headers });
   };
@@ -365,6 +369,11 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
       if (!current) return c.json({ error: CHANGED }, 409);
     }
     if (action === 'undo' && typeof input?.planId === 'string') {
+      if (input.preview === true) {
+        try { await repository.assertNewest(input.planId, (await repository.unstartedPending(key, name))?.id); } catch (cause) { return c.json({ error: refusal(cause) }, 409); }
+        const job = await repository.completedJob(key, name, input.planId);
+        return job ? c.json({ planId: input.planId, staysStopped: await service.staysStopped(job) }, 200, { 'Cache-Control': 'no-store' }) : c.json({ error: 'There is no finished import to undo.' }, 404);
+      }
       try { await discardUnstarted({ planId: input.planId }); await repository.assertNewest(input.planId); }
       catch (cause) { return c.json({ error: refusal(cause) }, 409); }
     }

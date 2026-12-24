@@ -132,9 +132,13 @@ export function createImportDoorRepository(db: D1Database) {
       if (!row || !chunks.length) return null;
       return {plan:(JSON.parse(chunks.map(chunk=>chunk.body).join('')) as {plan:ImportPlan}).plan,jobId:row.job_id,previousJobId:row.previous_job};
     },
-    /** A namespace's snapshots undo newest first. */
-    async assertNewest(planId: string) {
-      const newer = await db.prepare(`SELECT 1 FROM ik_door_plans p JOIN ik_door_plans newer ON newer.installation_id=p.installation_id AND newer.namespace=p.namespace AND newer.rowid>p.rowid LEFT JOIN ik_jobs j ON j.id=newer.job_id WHERE p.id=? AND (newer.job_id IS NULL OR j.state NOT IN ('undone','rolled_back')) LIMIT 1`).bind(planId).first();
+    /** The finished import of a plan, which an undo would take back. */
+    async completedJob(installationId: string, namespace: string, planId: string) {
+      return db.prepare("SELECT j.id FROM ik_door_plans p JOIN ik_jobs j ON j.id=p.job_id WHERE p.id=? AND p.installation_id=? AND p.namespace=? AND j.state='completed'").bind(planId,installationId,namespace).first<string>('id');
+    },
+    /** A namespace's snapshots undo newest first. An undo discards the `unstarted` dry run, so that one never stands in its way. */
+    async assertNewest(planId: string, unstarted?: string) {
+      const newer = await db.prepare(`SELECT 1 FROM ik_door_plans p JOIN ik_door_plans newer ON newer.installation_id=p.installation_id AND newer.namespace=p.namespace AND newer.rowid>p.rowid AND newer.id IS NOT ? LEFT JOIN ik_jobs j ON j.id=newer.job_id WHERE p.id=? AND (newer.job_id IS NULL OR j.state NOT IN ('undone','rolled_back')) LIMIT 1`).bind(unstarted ?? null, planId).first();
       if (newer) throw new Error('Undo the newest import of this source first.');
     },
   };
