@@ -21,18 +21,6 @@
       "summary": "An undo subscribes nobody who stopped news.",
       "was": "Undoing a later import subscribed again whoever that import had stopped.",
       "now": "They stay stopped, whoever stopped them. Lamp says how many before the undo and in its result."
-    },
-    "HIST-007": {
-      "change": "changed",
-      "summary": "An agent can read who stopped news and how.",
-      "was": "An agent could read counts and daily changes only.",
-      "now": "With read access it lists subscriber ID, channel, time and cause, latest first, never an address."
-    },
-    "PORT-001": {
-      "change": "changed",
-      "summary": "A local restore keeps later stops.",
-      "was": "Restoring an older archive beside the newest one subscribed again whoever stopped in between.",
-      "now": "They stay stopped, and the restore says how many."
     }
   },
   "proseChanges": [],
