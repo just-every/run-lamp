@@ -1,5 +1,22 @@
 # DIVERGENCE.md
 
+## Whoever stopped news stays stopped — 2026-12-24 12:30:11 UTC
+
+An undo used to put back the record as the copy before had left it, and an older list still
+named people who had left since. Both subscribed them again, and the next notice reached them.
+Not writing to somebody who stopped counts for more than an exact undo.
+
+SUB-006, MOVE-003, MOVE-004 and PORT-001 now say so. An undo steps back past a stop and leaves
+it, whoever made it. A copy subscribes somebody who had left only for what they did at the old
+service after the stop. The cost is accepted: whoever a wrong list stopped stays stopped too.
+`src/core/features/statuspage-import/stopped-subscribers.ts` holds the rule.
+
+`/unsubscribe/` is answered on every host that leads to Lamp except the app's own. The signed
+token in the path says who stops, not the host.
+
+`src/base/run-site.ts` lets the run page say what Managed hosting does not offer yet, and says
+that a local copy sends no email, whatever provider is set.
+
 ## A renewal of a policy an older version stored is taken — 2026-12-23 17:42:45 UTC
 
 Up to v1.11.116 the agent door kept, beside the signed policy, the time its sequence was

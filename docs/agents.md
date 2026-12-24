@@ -516,6 +516,23 @@ not a second join. An import counts as joins on the day it ran.
 - `no_confirmation_record` joined and took effect without a dated
   confirmation, for example an import or a page whose mail relay holds consent.
 
+## Who stopped news, and how?
+
+`lamp.subscribers.stopped` lists who gets no news from Lamp now, latest first:
+the subscriber's ID, the channel, `stopped_at` and a `cause`. It returns no
+address; an operator finds that under **Subscribers**. Pass `next` back as
+`after` to read on. People an operator deleted are not in the list.
+
+- `unsubscribed` stopped here, by a link, their mail program or a text.
+- `left_at_old_service` and `quarantined_at_old_service` came with an import.
+- `bounced`, `complained` and `failing_destination` are addresses Lamp stopped.
+- `follow_ended` followed one incident that is over.
+- `not_carried` and `held_after_restore` never had news from this Lamp: their
+  old choice does not fit here, or they still have to confirm after a restore.
+
+Read it before and after you import a list, undo an import or restore a page.
+Whoever was in it stays in it, unless they subscribed again themselves.
+
 ## Is Lamp silent?
 
 A company whose customers follow another status page can turn on **Send nothing
@@ -774,7 +791,7 @@ approval page says "Not done". The call then returns
 idempotency key and ask for a new approval.
 
 Lamp also applies its native publication review and recovery rules. Subscriber
-reporting is aggregate.
+reporting is aggregate, apart from the IDs in `lamp.subscribers.stopped`.
 
 An agent cannot send a paid text message. Incident publication refuses an
 action that would send one to someone who follows that incident by SMS. In
@@ -817,6 +834,7 @@ includes them from then on, so changing that work then needs a person.
 - `lamp.maintenance.complete` — Finish maintenance that is in progress once the work has really ended. Lamp tells customers that it is completed and releases its components. A window with paid SMS recipients requires an operator. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.counts` — Read aggregate subscriber counts by channel and consent state. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.changes` — Read how the audience changed between two UTC days, per channel: totals at the start and end, joins, confirmations and departures by cause. Opening + joined - left = closing. Totals count pending and active subscriptions. Null is unknown, never zero. For the current split by state use lamp.subscribers.counts. Scope `lamp:read`. Policy classes standard.
+- `lamp.subscribers.stopped` — Read who gets no news from Lamp now, latest first: subscriber ID, channel, when they stopped and the cause. It never returns an address. Use it before and after an import, an undo or a restore to check that whoever stopped stays stopped. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.silence` — Read the switch “Send nothing to subscribers”: whether it is on, since when, and how many messages wait. Check it before you post on a page whose company uses another status page. Scope `lamp:read`. Policy classes standard.
 - `lamp.subscribers.silence.set` — Ask the owner to turn “Send nothing to subscribers” on or off. While it is on, no email, webhook, text, Slack, Teams or social message leaves for a subscriber, nobody can subscribe, and the public page says so. The owner’s own alerts go on. Turning it off sends nothing that waited: never_sent says how many messages will never go. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.subscribers.preflight_sorry_inactive` — Check the retained public Sorry import before collecting private files. No arguments. Returns status, a reason or group and component counts. Management parity stays unknown. Owner or admin sponsorship required. Scope `lamp:sorry-preflight`. Policy classes sensitive.
