@@ -734,6 +734,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 2. Both supported form encodings deactivate that subscription with a successful empty response, no redirect and no further interaction.
 3. The message signature covers both unsubscribe headers.
 4. One token's rate allowance never consumes another token's allowance, including requests from one mailbox provider.
+5. After the page gets another hostname, the unsubscribe link in earlier mail works wherever the former name still leads to this Lamp.
 
 #### SUB-007 — Managing a subscription
 
@@ -2548,6 +2549,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 6. CSV equals the shown aggregates without destinations or subscriber identities.
 7. Technical archives preserve observed facts; older archives start a restore baseline, and earlier daily history stays unknown.
 8. With `lamp:read`, an agent reads joins, dated confirmations and departures by cause between two UTC days, reconciled with the totals at each end. Changes before tracking and causes no longer recorded are unknown, never zero.
+9. With `lamp:read`, an agent reads who gets no news now: subscriber ID, channel, time and cause, latest first, and never an address.
 
 #### HIST-008 — Complete browsable history
 
@@ -2865,6 +2867,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 2. An archive of every target entity restores equivalently under Base export conformance.
 3. API token hashes, SSO/SCIM secrets, Slack/Twilio/Plivo credentials and secondary-origin keys are absent from the archive.
 4. Each restored integration is disabled until reconnected and reauthorized.
+5. A local restore of an older archive that names the newest one beside it leaves stopped whoever stopped news in between, and says how many.
 
 #### PORT-002 — Erasure reaches every new identifier
 

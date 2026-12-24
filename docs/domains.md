@@ -18,6 +18,12 @@ distinct names, then follow [Deploy Lamp](deploy.md). Cloudflare provisions the
 Worker custom domains and TLS certificates. After deployment, open the public
 page and check `/health` on the app host.
 
+When you give the page another name later, mail that Lamp sent before still names the
+former one. As long as the former name leads to this Lamp, the unsubscribe link in that
+mail works there; everything else on it answers **Not found**. Keep the former name on
+Lamp while people may still use old mail. Once it has gone, remove whoever writes to
+you about it under **Subscribers** yourself.
+
 Later deploys leave both addresses as they are. See [Update an existing installation in
 place](deployment-reference.md#update-an-existing-installation-in-place).
 

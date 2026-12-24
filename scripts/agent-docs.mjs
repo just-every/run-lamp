@@ -798,7 +798,7 @@ approval page says "Not done". The call then returns
 idempotency key and ask for a new approval.
 
 Lamp also applies its native publication review and recovery rules. Subscriber
-reporting is aggregate.
+reporting is aggregate, apart from the IDs in \`lamp.subscribers.stopped\`.
 
 An agent cannot send a paid text message. Incident publication refuses an
 action that would send one to someone who follows that incident by SMS. In
