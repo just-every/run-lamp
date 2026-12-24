@@ -107,7 +107,7 @@ function cameBack(sourceId: string, row: SourceSubscriber | undefined, since: st
   const at = beganAt(row as { confirmed_at?: string; created_at?: string } | undefined), records = left?.records ?? new Set<string>();
   if (at > Date.parse(since)) return true;
   if (stops.seen.has(sourceId) || records.has(sourceId)) return false;
-  return ![...records].some(record => at <= stops.began.get(record)!);
+  return ![...records].some(record => at < stops.began.get(record)!);
 }
 
 /** A list saved before somebody stopped still names them. It never subscribes them again: only what they did there
