@@ -43,7 +43,7 @@ export interface RunPaths {
   product: string | null
   requirementsExtra?: string
   assisted?: { open?: boolean }
-  managed?: { open?: boolean }
+  managed?: { open?: boolean; /** What Managed hosting does not offer yet, said on its door. */ notYet?: string }
 }
 
 const npxStart = 'npx -y @runeditrun/rer '
@@ -81,7 +81,7 @@ export const PATHS = {
     copy: { idle: 'Copy', done: 'Copied', ms: 1600 },
     alt: 'Have Node 22 or later?',
     requirements: `macOS, Linux or Windows with WSL2. ${runRequirements}`,
-    email: 'This free copy runs only on your computer: nobody else can open it, and it sends no email until you set up a mail provider.',
+    email: 'This free copy runs only on your computer: nobody else can open it, and it sends no email.',
     guide: { label: 'Walk me through it', href: '/docs/getting-started' },
     start: 'You paste the line',
     steps: (n: string) => ['rer installs itself', `Gets ${n}`, 'Sets up its database', `Starts ${n} and prints a link that signs you in`],
@@ -119,7 +119,7 @@ export function checkRunData(run: RunData): RunData {
   if (requirementsExtra !== undefined && (typeof requirementsExtra !== 'string' || !requirementsExtra.trim() || /free|\$0/i.test(requirementsExtra))) throw new Error('Run data paths.requirementsExtra is a sentence without free or $0.')
   for (const id of ['assisted', 'managed'] as const) {
     const door = run.paths[id]
-    if (door !== undefined && (!door || typeof door !== 'object' || Array.isArray(door) || Object.keys(door).some(key => key !== 'open') || door.open !== undefined && typeof door.open !== 'boolean')) throw new Error(`Run data paths.${id} is { open?: boolean }.`)
+    if (door !== undefined && (!door || typeof door !== 'object' || Array.isArray(door) || Object.keys(door).some(key => key !== 'open' && !(id === 'managed' && key === 'notYet')) || door.open !== undefined && typeof door.open !== 'boolean' || 'notYet' in door && typeof door.notYet !== 'string')) throw new Error(`Run data paths.${id} is { open?: boolean${id === 'managed' ? '; notYet?: string' : ''} }.`)
   }
   return run
 }
@@ -207,7 +207,7 @@ export function runPageHtml(identity: EditionIdentity, run: RunData, contract?: 
   const doors = (['assisted', 'managed'] as const).map(id => {
     const path = PATHS[id], closed = PATHS.signups === 'request' || run.paths.product === null || run.paths[id]?.open === false
     return `<section class="door ${id}" aria-labelledby="${id}"><div class="door-heading"><h2 id="${id}">${escape(path.title)}</h2>${closed ? `<span class="chip">${escape(PATHS.closed.chip)}</span>` : ''}</div>`
-      + `<p class="door-body">${escape(path.lead + ' ' + (closed ? PATHS.closed.line : path.rest))}</p><p class="price">${escape(path.price(run))} · ${escape(PATHS.priceNote(run))}</p><p class="door-action">${action(PATHS.entry(id, product), closed ? PATHS.closed.action : path.action)}</p></section>`
+      + `<p class="door-body">${escape(path.lead + ' ' + (closed ? PATHS.closed.line : path.rest))}</p>${id === 'managed' && run.paths.managed?.notYet ? `<p class="door-body">${escape(run.paths.managed.notYet)}</p>` : ''}<p class="price">${escape(path.price(run))} · ${escape(PATHS.priceNote(run))}</p><p class="door-action">${action(PATHS.entry(id, product), closed ? PATHS.closed.action : path.action)}</p></section>`
   }).join('')
   const body = `${homepage?.html ?? header(identity, run, contract)}<main><div class="intro"><h1>${escape(PATHS.heading(run.name))}</h1>${run.leadLine !== undefined ? `<p class="sub">${escape(run.leadLine)}</p>` : ''}</div><div class="chooser">`
     + `<section class="self" aria-labelledby="self"><div class="self-heading"><span class="badge">${escape(self.badge)}</span><h2 id="self">${escape(self.title)}</h2><p class="self-body">${escape(self.body(run.name))}</p></div>`

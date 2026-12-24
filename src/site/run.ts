@@ -16,7 +16,8 @@ export const run: RunData = checkRunData({
   releaseCheckout,
   licence: 'MIT',
   docs: true,
-  paths: { product: null },
+  // core/app/hosting.ts: what needs an outbound connection says so in the product too.
+  paths: { product: null, managed: { notYet: 'Not on Managed yet: text messages, Slack and Teams, Google and Okta sign-in, social posts, AI suggestions and reading your website during setup.' } },
   pricing: runPricing,
 });
 
