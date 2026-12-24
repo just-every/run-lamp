@@ -1,5 +1,6 @@
 import { sorryIntake } from "./sorry/intake.ts";
 import type { Row } from "./rows";
+import { stoppedSql } from "./stopped-subscribers.ts";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
 import type { ImportPlan } from "../../../../modules/import-kit/src/types";
 
@@ -18,6 +19,10 @@ const deletedHere = `CASE p.target_kind
     ELSE 0 END`;
 /** Sorry's preference and archive paths name records by their first identity, so its copies keep it. */
 const comesAnew = `coalesce(d.namespace,j.namespace)<>'sorry' AND j.state IN ('undone','rolled_back') AND ${deletedHere}`;
+
+/** Somebody an undo kept because they stopped news. A later copy leaves them stopped, so it need not leave them out. */
+const keptStopped = `coalesce(d.namespace,j.namespace)<>'sorry' AND j.state IN ('undone','rolled_back') AND p.target_kind='subscriber'
+    AND EXISTS(SELECT 1 FROM subscribers s WHERE s.id=p.target_id AND ${stoppedSql("s")})`;
 
 /** How often a source record was kept by an undo and then deleted in Lamp, by `kind:sourceId`.
  * A later copy brings such a record as a new one, beside what the deletion left. */
@@ -52,7 +57,7 @@ export async function ownedWithoutBaseline(db: D1Database, destination: string, 
     SELECT DISTINCT json_extract(p.record_json,'$.sourceKind') AS kind, json_extract(p.record_json,'$.sourceId') AS sourceId, j.state
     FROM ik_provenance p JOIN ik_door_plans d ON d.job_id=p.job_id JOIN ik_jobs j ON j.id=p.job_id
     WHERE p.destination=? AND d.namespace=? AND p.reversed=0
-      AND (j.state IN ('undone','rolled_back') OR d.id NOT IN (SELECT id FROM baseline)) AND NOT (${comesAnew})
+      AND (j.state IN ('undone','rolled_back') OR d.id NOT IN (SELECT id FROM baseline)) AND NOT (${comesAnew}) AND NOT (${keptStopped})
       AND (json_extract(p.record_json,'$.sourceKind'),json_extract(p.record_json,'$.sourceId')) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?))`)
     .bind(namespace, namespace, destination, namespace, JSON.stringify(identities)).all<OwnedRecord>();
   return results;

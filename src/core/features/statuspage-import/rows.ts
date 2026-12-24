@@ -2,6 +2,7 @@ import { inactiveReason, type Exclusion } from "./sorry/subscribers";
 import { mergeComponentUptime, type StatuspageUptime } from "./component-uptime";
 import type { OwnedPageSubscriber, SourceSubscriberHere } from "./ownership.repository";
 import { mapStatuspageSubscriber, reconcileStatuspageSubscribers } from "./statuspage-subscribers";
+import { keepStopped, type Stops } from "./stopped-subscribers";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { mapPageSettings, type ImportedPageSettings } from "./page-settings";
 import { defaultMaintenanceAutomation } from "../maintenance/automation.repository";
@@ -29,6 +30,8 @@ export interface Snapshot {
   sourceSubscribers?: SourceSubscriberHere[];
   /** Those of them whose record the source's complete list no longer names, by address. */
   formerRecords?: Map<string, SourceSubscriberHere>;
+  /** Who of them stopped news. Sorry's inactive intake keeps opt-outs of its own. */
+  stops?: Stops;
   savedUptime?: Record<string, StatuspageUptime[]>;
   savedClaims?: Record<string, Claim[]>;
   smsCountries?: string[];
@@ -229,6 +232,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     const incident = subscriber.incident_id ? results.find(row => row.kind === "incident" && row.sourceId === subscriber.incident_id)?.value?.tables.incidents?.[0] : undefined;
     return mapStatuspageSubscriber(subscriber, components, snapshot, asOf, identify, seenStatuspageDestinations, suppliedPageSubscribers, incident);
   });
+  if (snapshot.stops) keepStopped(subscriberResults, data.subscribers, snapshot.stops);
   {
     const candidates = subscriberResults.flatMap(row => {
       const native = row.value?.tables.subscribers[0];

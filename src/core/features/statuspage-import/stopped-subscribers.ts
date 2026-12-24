@@ -1,13 +1,16 @@
 import type { D1UndoEffect, TargetRow } from "../../../../modules/import-kit/src/d1/index.ts";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
-import type { NativeValue, Row } from "./rows";
-import { inactiveReason } from "./sorry/subscribers";
+import type { Mapped, NativeValue, Row } from "./rows";
+import type { SourceSubscriber } from "./source";
+import { inactiveReason } from "./sorry/subscribers.ts";
 
 /** A subscription a later copy could not carry, for example because its components were missing. Nobody stopped it. */
 export const notCarried = "Source subscription cannot be carried";
 const nobodyStopped = [inactiveReason, notCarried, "incident-follow-ended"];
 /** The reasons a copy writes when the old service is where somebody stopped. */
 const stoppedThere = /^(?:Left|Unsubscribed|Quarantined) at /u;
+/** The ones of them that are the person's own doing. A quarantine ends when the old service lifts it. */
+const leftThere = /^(?:Left|Unsubscribed) at /u;
 
 const tablesOf = (row: TargetRow) => (row.value as unknown as NativeValue).tables;
 const sqlText = (values: string[]) => values.map(value => `'${value}'`).join(",");
@@ -39,6 +42,48 @@ export function stopInUndo(effect: D1UndoEffect, current: TargetRow | undefined)
   if (stopped(effect.expected)) return null;
   const { subscribers: [subscriber], incident_subscriptions: follow } = tablesOf(current);
   return { does: follow?.length && stoppedThere.test(String(subscriber.deactivation_reason)) ? "ends" : "kept", here };
+}
+
+/** Somebody this source brought earlier who is stopped here now. `held`: an import that was not undone still brings them. */
+interface StoppedHere { id: string; reason: string | null; since: string; held: number }
+export interface Stops { people: Map<string, StoppedHere>; /** Every record an import that stands has read there. */ seen: Set<string> }
+
+const recordId = (row: { id: string; incident_id?: string | null }) => row.incident_id ? `incident:${row.incident_id}:${row.id}` : row.id;
+
+export async function readStops(db: D1Database, namespace: string): Promise<Stops> {
+  const jobs = "ik_provenance p JOIN ik_jobs j ON j.id=p.job_id LEFT JOIN ik_door_plans d ON d.job_id=j.id";
+  const ours = "p.destination='lamp' AND p.target_kind='subscriber' AND p.reversed=0 AND coalesce(d.namespace,j.namespace)=?";
+  const { results } = await db.prepare(`SELECT s.id,s.deactivation_reason AS reason,coalesce(s.deactivated_at,s.updated_at) AS since,max(j.state='completed') AS held
+    FROM ${jobs} JOIN subscribers s ON s.id=p.target_id WHERE ${ours} AND ${stoppedSql("s")} GROUP BY s.id`).bind(namespace).all<StoppedHere>();
+  const people = new Map(results.map(row => [row.id, row])), seen = new Set<string>();
+  if (!results.some(row => row.held && leftThere.test(row.reason ?? ""))) return { people, seen };
+  const standing = (await db.prepare(`SELECT DISTINCT j.id,j.plan_json FROM ${jobs} WHERE ${ours} AND j.state='completed'`).bind(namespace).all<{ id: string; plan_json: string }>()).results;
+  for (const plan of (await loadPlans(standing, db as never)).values()) for (const { erased, source } of plan.entries) {
+    if (erased || source.kind !== "subscriber") continue;
+    const raw = (source.payload as { raw?: { id?: unknown; incident_id?: string | null } }).raw;
+    seen.add(source.sourceId);
+    if (raw?.id !== undefined) seen.add(recordId({ id: String(raw.id), incident_id: raw.incident_id }));
+  }
+  return { people, seen };
+}
+
+/** A list saved before somebody stopped still names them. It never subscribes them again: only what they did there
+ * since does, a new record or a later confirmation. A stop made in Lamp is the door's own conflict. */
+export function keepStopped(planned: Mapped[], subscribers: SourceSubscriber[], stops: Stops) {
+  const records = new Map(subscribers.map(row => [recordId(row), row]));
+  for (const entry of planned) {
+    const native = entry.value?.tables.subscribers[0], here = native && stops.people.get(String(native.id));
+    if (!here) continue;
+    if (here.held) {
+      if (native.state === "deactivated" || !leftThere.test(here.reason ?? "") || !stops.seen.has(entry.sourceId)) continue;
+      // A Statuspage download has no record IDs, so its confirmation date tells a return from an older list.
+      const record = records.get(entry.sourceId) as { confirmed_at?: string; created_at?: string } | undefined;
+      if (Date.parse(record?.confirmed_at || record?.created_at || "") > Date.parse(here.since)) continue;
+    }
+    delete entry.value;
+    entry.accounting = [{ ...entry.accounting[0], outcome: "skipped", subscriberState: undefined,
+      reason: "Stopped news, and stays stopped: this list still names them from before. They can subscribe again on this page." }];
+  }
 }
 
 /** How many people of this import are stopped now and stay stopped when it is undone. */

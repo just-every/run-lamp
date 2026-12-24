@@ -224,6 +224,13 @@ The dry run of a later copy from Statuspage, Instatus or Better Stack starts wit
 - who is subscribed in Lamp but not there, and the components they chose: they stay on
   here, so add them there with the same choice if you go back.
 
+A list saved before somebody left still names them. When a copy has already stopped them
+here, a later copy of that older list leaves them stopped, also after an undo, and the
+dry run says so beside their record. Subscribing again at the old service counts when it
+is newer than the stop: a new record there or, in a Statuspage subscriber file, a later
+confirmation. After you undo every import of a service, whoever stopped stays stopped
+whatever its next list says; they can subscribe again on your page.
+
 When nothing changed at the old service, the dry run says **Already imported** and
 still shows who joined or left in Lamp. A Statuspage upload can leave people out, so
 its lists name only people it holds. The
@@ -1427,8 +1434,8 @@ API key, and Lamp refuses an upload that carries one:
 
 The output counts each kind of record and lists under `notCarried` what stays behind,
 by the old service's IDs. The import sends nothing. Each later run needs a fresh
-copy: an old one brings back nobody who has joined since, and takes who left after it
-for subscribed. Undo with `--source instatus --undo PLAN_ID` and a fresh sign-in.
+copy: an old one brings back nobody who has joined since. Whoever Lamp knows to have left
+after it stays stopped. Undo with `--source instatus --undo PLAN_ID` and a fresh sign-in.
 
 ## Business import door
 

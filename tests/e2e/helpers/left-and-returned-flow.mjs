@@ -39,6 +39,9 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
   assert.deepEqual(said.filter(item => item.subscriberState === 'deactivated').map(item => item.sourceId).toSorted(), ['9001', '9002'], 'the dry run names both who left');
   assert.deepEqual(ours(differ), { ...nobody, left: [{ address: gone }, { address: marked }] }, `${source}: the owner reads who left, by address`);
   assert.deepEqual(await people(), [[gone, 'deactivated'], [marked, 'deactivated'], [stays, 'active']], `${source}: whoever left there hears nothing more from Lamp`);
+  const older = await bring(everybody.toReversed());
+  assert.deepEqual(older.filter(item => ['9001', '9002', '9003'].includes(item.sourceId) && item.outcome === 'skipped' && /stays stopped/u.test(item.reason)).map(item => item.sourceId).toSorted(), ['9001', '9002'], 'the dry run of an older list names who stays stopped');
+  assert.deepEqual(await people(), [[gone, 'deactivated'], [marked, 'deactivated'], [stays, 'active']], `${source}: a list saved before they left subscribes nobody again`);
   const returned = [[gone, '9011'], [marked, '9012']].reduce((rows, [email, id]) => list.add(rows, id, email), withoutTwo);
   await bring(returned);
   assert.deepEqual(await people(), [[gone, 'active'], [marked, 'active'], [stays, 'active']], `${source}: whoever subscribed there again is subscribed here again, once`);
@@ -70,6 +73,6 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
     stopped.push(undone.body.staysStopped);
     assert.deepEqual((await people()).slice(0, 2), [[gone, 'deactivated'], [marked, 'deactivated']], `${source}: no undo subscribes somebody who stopped`);
   }
-  assert.deepEqual(stopped, [2, 2, 2]);
+  assert.deepEqual(stopped, [2, 0, 2, 2], 'the older list changed nobody who stopped, so its undo has nobody to keep');
   assert.deepEqual((await people()).map(([address]) => address), [gone, marked], `${source}: whoever never stopped goes with the import that brought them`);
 }
