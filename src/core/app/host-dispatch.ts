@@ -97,6 +97,9 @@ export function createHostDispatch(bindings: HostDispatchBindings) {
     // secret (ok, the last check time, and the deployment's source, fingerprint and version ids).
     if (pathname === "/health" && requestHost === pageHost) return "page";
     if (pathname.startsWith(intakePathPrefix)) return requestHost === pageHost ? "page" : requestHost === appHost ? "app" : null;
+    // Mail keeps its links when the page gets another name. Wherever the former name still leads here, unsubscribing works:
+    // the signed token in the path says who stops, not the host.
+    if (pathname.startsWith("/unsubscribe/") && requestHost !== appHost) return "page";
     if (matches(pathname, pageExactPaths, pagePathPrefixes)) {
       return requestHost === pageHost ? "page" : null;
     }
