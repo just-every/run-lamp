@@ -1,3 +1,4 @@
+import { componentStateLabel } from '../../../core/shared/component-state-label';
 import { Glyph } from './Glyph';
 import { Plate } from './Plate';
 import { StatusBand } from './StatusBand';
@@ -6,7 +7,7 @@ import { UpdateBlock } from './UpdateBlock';
 import { COMPONENTS, HOST, INC14, TIMEZONE, groups, inc14Updates } from './sample';
 import './status-page-plate.css';
 
-const LABEL = 'Drawing of a Lamp status page. Overall status: Partially unavailable. Checkout is partially unavailable, card payments only; Website, Sign-in and Email receipts are operational. Current incident INC-14, Card payments failing, identified: customers paying by card at checkout are affected; about one in five card payments is declined; browsing, baskets and gift card payments still work; next update by 13:45.';
+const LABEL = 'Drawing of a Lamp status page. Current status: Partly down. Checkout is partly down, card payments only; Website, Sign-in and Email receipts are working. Current incident INC-14, Card payments failing, identified: customers paying by card at checkout are affected; about one in five card payments is declined; browsing, baskets and gift card payments still work; next update by 13:45.';
 
 // Plate A: the public status page as served, its status band over the component list and the public record, ending
 // where the current update ends.
@@ -18,7 +19,7 @@ export function StatusPagePlate() {
       <div className="lamp-status__overview">
         {COMPONENTS.slice(0, 2).map((component) => <div className="lamp-status__service" key={component.id}>
           <Glyph kind={component.state === 'Operational' ? 'check' : 'alert'} />
-          <div><span className="lamp-plate__small lamp-plate__muted">{component.name}</span><strong>{component.state}</strong>{component.note ? <span className="lamp-plate__small">{component.note}</span> : null}</div>
+          <div><span className="lamp-plate__small lamp-plate__muted">{component.name}</span><strong>{componentStateLabel(component.state)}</strong>{component.note ? <span className="lamp-plate__small">{component.note}</span> : null}</div>
         </div>)}
       </div>
     </div>
@@ -32,7 +33,7 @@ export function StatusPagePlate() {
           <span className="lamp-plate__eyebrow">{group.name}</span>
           {group.components.map((component) => <div className="lamp-status__row" key={component.id}>
             <span className="lamp-status__name">{component.name}</span>
-            <span className="lamp-status__state"><span className={component.state === 'Operational' ? 'lamp-plate__dot' : 'lamp-plate__dot lamp-plate__dot--down'} />{component.state}</span>
+            <span className="lamp-status__state"><span className={component.state === 'Operational' ? 'lamp-plate__dot' : 'lamp-plate__dot lamp-plate__dot--down'} />{componentStateLabel(component.state)}</span>
             {component.note ? <span className="lamp-status__note lamp-plate__small">{component.note}</span> : null}
           </div>)}
         </div>)}

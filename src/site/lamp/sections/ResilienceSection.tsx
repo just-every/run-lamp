@@ -11,7 +11,7 @@ export function ResilienceSection() {
   return <section data-moment id="resilience" className="lamp-section lamp-resilience" aria-labelledby="lamp-resilience-title">
     <div className="lamp-resilience__panel">
       <SectionText id="lamp-resilience-title" eyebrow="Resilience" title="Down, not dark." className="lamp-resilience__text">
-        <p className="lamp-section__sentence">Even with Lamp’s own database down, your page still answers and says how old it is.</p>
+        <p className="lamp-section__sentence">Even with Lamp’s database and page storage down, your page still answers and says how old it is.</p>
       </SectionText>
       <div className="lamp-resilience__stage">
         <StaticLamp className="lamp-resilience__lamp" />

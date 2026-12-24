@@ -4,13 +4,13 @@ import { SectionText } from './SectionText';
 import './section.css';
 import './record.css';
 
-// Section 5, the record, in two halves: the text over one component's 90-day availability, and an incident page that
-// keeps every update it published.
+// Section 5, the record, in two halves: the text over one component's 90-day availability, and an incident page with
+// the updates it published.
 export function RecordSection() {
   return <section data-moment id="history" className="lamp-section lamp-record-section" aria-labelledby="lamp-record-title">
     <div className="lamp-record-section__half">
-      <SectionText id="lamp-record-title" eyebrow="History" title="Written in ink." className="lamp-record-section__text">
-        <p className="lamp-section__sentence">Updates are never rewritten, and uptime is never rounded up.</p>
+      <SectionText id="lamp-record-title" eyebrow="History" title="On the record." className="lamp-record-section__text">
+        <p className="lamp-section__sentence">Reworded updates keep their old wording in your audit log, and uptime is never rounded up.</p>
       </SectionText>
       <div className="lamp-section__plates lamp-record-section__uptime"><UptimePlate /></div>
     </div>

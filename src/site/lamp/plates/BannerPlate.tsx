@@ -3,7 +3,7 @@ import { Plate } from './Plate';
 import { OVERALL, OWNER_SITE, widgetLines } from './sample';
 import './banner-plate.css';
 
-const LABEL = 'Drawing of the Lamp banner on your own website: Partially unavailable, Card payments failing, followed by the same update.';
+const LABEL = 'Drawing of the Lamp banner on your own website: Partly down, Card payments failing, followed by the same update.';
 
 // Plate B2: the site banner the product's widget renders on an origin the owner listed. The widget's own dot is
 // #d66a1f, outside this page's palette, so it is drawn amber, as the current state (plates/sample.ts).

@@ -7,6 +7,7 @@ import { renderedUpdate, updateSummary, updateText } from '../../../core/feature
 import { dateLabel, formatTime } from '../../../core/features/public-snapshot/format';
 import { defaultPublicSnapshotPolicies } from '../../../core/features/public-snapshot/policies';
 import type { PublicSnapshotSource } from '../../../core/features/public-snapshot/repository';
+import { componentStateLabel } from '../../../core/shared/component-state-label';
 import { computeUptime } from '../../../core/features/public-snapshot/uptime';
 
 export const HOST = 'status.example.com';
@@ -25,7 +26,7 @@ export const COMPONENTS = [
   { id: '01KT1A0K6T4Y1A7X3BVD9R5KF2', name: 'Email receipts', groupName: 'Accounts', groupOrder: 2, displayOrder: 4, state: 'Operational', note: '' },
 ] as const;
 export const CHECKOUT = COMPONENTS[1];
-export const OVERALL = 'Partially unavailable';
+export const OVERALL = componentStateLabel('Partially unavailable');
 export const groups = ['Storefront', 'Accounts'].map((name) => ({ name, components: COMPONENTS.filter((component) => component.groupName === name) }));
 
 type Update = { id: string; lifecycle: string; affectedAudience: string; customerImpact: string; whatStillWorks: string; details: string; nextUpdateAt: string | null; publishedAt: string };
@@ -92,9 +93,8 @@ export const inc11Updates = newestFirst(INC11).map((update) => publicUpdate(INC1
 export const summary = updateSummary(INC14, current);
 export const generatedTime = time(GENERATED_AT);
 
-/** The notification email: the product's renderer with the email's own time format (deliveries/service.ts). */
-export const EMAIL_NEXT_UPDATE = '9 Oct 2026, 13:45 GMT+01:00';
-export const email = renderIncidentUpdate({ incidentReference: INC14.reference, incidentTitle: INC14.title, lifecycle: 'Identified', affectedAudience: current.affectedAudience, customerImpact: current.customerImpact, whatStillWorks: current.whatStillWorks, details: current.details, nextUpdateAt: current.nextUpdateAt, nextUpdateDisplay: EMAIL_NEXT_UPDATE }).email;
+/** The notification email: the product's renderer (deliveries/service.ts). */
+export const email = renderIncidentUpdate({ incidentReference: INC14.reference, incidentTitle: INC14.title, lifecycle: 'Identified', affectedAudience: current.affectedAudience, customerImpact: current.customerImpact, whatStillWorks: current.whatStillWorks, details: current.details, nextUpdateAt: current.nextUpdateAt, nextUpdateDisplay: time(current.nextUpdateAt!) }).email;
 export const emailLines = email.plainText.split('\n\n');
 /** The line all three surfaces share, highlighted in section 2. */
 export const SAME_WORDS = `Customer impact: ${current.customerImpact}`;
@@ -116,16 +116,16 @@ export const UPTIME_METHOD_LEAD = 'Availability days use Europe/London. Uptime u
 /** The stale response's banner (public-snapshot/routes.ts labelledStaleResponse). */
 export const STALE_BANNER = `Last known state — content generated at ${GENERATED_AT}; current state could not be verified.`;
 
-/** SCH-6 on the page and in its reminder email (renderMaintenanceNotice, with the email's time format). */
+/** SCH-6 on the page and in its reminder email (renderMaintenanceNoticeEmail). */
 export const maintenanceWindow = `${time(SCH6.startsAt)} – ${time(SCH6.endsAt)}`;
 export const maintenanceNotices = SCH6.notices.map((notice) => ({ kind: notice.kind, time: time(notice.publishedAt), body: notice.body }));
 export const reminder = {
-  subject: `[${SCH6.reference}] Reminder: ${SCH6.title}`,
-  lines: [`${SCH6.reference}: ${SCH6.title}`, `Status: ${SCH6.state}`, 'Notice: Reminder', 'Start: 14 Oct 2026, 22:00 GMT+01:00', 'End: 15 Oct 2026, 00:30 GMT+01:00', SCH6.notices[0].body],
+  subject: `Reminder: ${SCH6.title}`,
+  lines: [SCH6.title, `Status: ${SCH6.state}`, 'Notice: Reminder', `Start: ${time(SCH6.startsAt)}`, `End: ${time(SCH6.endsAt)}`, 'Who is affected: Customers paying by card at checkout.', 'Customer impact: Card payments are unavailable during the upgrade.'],
 };
 
-/** The operator Alerts screen's configured source: its authentication and its deduplication path. */
-export const ALERT_SOURCE = { name: 'Payments monitor', authentication: 'HMAC-SHA256 signed request', dedupe: ['Deduplication path', '$.alert.id'] };
+/** The operator's own monitor as an alert source: two of its fields, with the product's labels and defaults. */
+export const ALERT_SOURCE = { name: 'Payments monitor', fields: [['Signature header', 'x-lamp-signature'], ['Alert ID path', '$.alert.id']] };
 
 /** One signed webhook delivery (sendWebhook), its body in the product's shape and key order. The two signatures are
  * HMAC-SHA256 in base64url over `{id}.{timestamp}.{body}` with the sample secrets `sample-secret-previous` and
@@ -148,15 +148,14 @@ export const webhookEvent = webhook.body.slice(0, webhook.body.indexOf(',') + 1)
 export const shortId = `${webhook.id.slice(0, 8)}…${webhook.id.slice(-4)}`;
 export const shortSignatures = webhook.signatures.map((signature) => `v1=${signature.slice(3, 7)}…${signature.slice(-4)}`).join(' ');
 
-/** The operator Deliveries screen's rows: destination, channel, outcome. */
+/** The delivery log's rows: destination, channel, outcome. A provider that sends Lamp no receipts leaves it at accepted. */
 export const DELIVERIES = [
-  ['ops@example.com', 'email', 'delivered'],
-  ['https://hooks.example.com/status', 'webhook', 'delivered'],
-  ['old@example.com', 'email', 'bounced'],
+  ['ops@example.com', 'Email', 'Accepted by SendGrid'],
+  ['support@example.com', 'Email', 'Accepted by SendGrid'],
 ];
 
-/** The operator Settings screen's first two public page fields, in the product's order. */
-export const SETTINGS = [['Host name', HOST], ['Accent colour', '#18221b']];
+/** The operator Settings screen's accent colour. */
+export const ACCENT_COLOUR = '#18221b';
 
 /** The hosted dry run, deployment and backup in the Cloudflare guide. */
 export const TERMINAL = [

@@ -12,7 +12,7 @@ export function OwnershipSection() {
         <p className="lamp-section__sentence">It never phones home and exports in full.</p>
         <ol className="lamp-ownership__steps">
           <li><strong>Check your settings.</strong> The <a href="/docs/deploy">deploy guide</a> walks you through the dry run.</li>
-          <li><strong>Deploy.</strong> Lamp provisions your resources and checks your page is live.</li>
+          <li><strong>Deploy to your Cloudflare account.</strong> Lamp provisions your resources and checks your page is live.</li>
           <li><strong>Use your own domain,</strong> like status.yourcompany.com.</li>
         </ol>
       </SectionText>

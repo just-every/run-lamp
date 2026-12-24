@@ -3,10 +3,9 @@ import { UpdateBlock } from './UpdateBlock';
 import { HOST, INC11, inc11Updates } from './sample';
 import './incident-record-plate.css';
 
-const LABEL = 'Drawing of incident INC-11, Slow checkout pages, resolved, with its published updates kept as written, newest first: resolved at 09:54, monitoring at 09:47 and identified at 09:31 on 2 September 2026, and earlier ones below.';
+const LABEL = 'Drawing of incident INC-11, Slow checkout pages, resolved, with its published updates, newest first: resolved at 09:54, monitoring at 09:47 and identified at 09:31 on 2 September 2026, and earlier ones below.';
 
-// Plate E2: the incident's own page, its main column: the heading, then its published updates, newest first, kept as
-// written. It ends at an entry boundary, after Identified; a short rail fading out says the record runs on.
+// Plate E2: the incident's own page, its main column: the heading, then its published updates, newest first. It ends at an entry boundary, after Identified; a short rail fading out says the record runs on.
 export function IncidentRecordPlate() {
   return <Plate label={LABEL} className="lamp-record" strip={`${HOST}/incidents/${INC11.reference}`}>
     <span className="lamp-plate__small lamp-plate__muted">Status / {INC11.reference}</span>

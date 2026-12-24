@@ -2,7 +2,7 @@ import { MailBody } from './MailBody';
 import { Plate } from './Plate';
 import { MAIL_FROM, reminder } from './sample';
 
-const LABEL = 'Drawing of the reminder email for SCH-6, starting 14 October 2026 at 22:00 and ending 15 October at 00:30, GMT+01:00.';
+const LABEL = 'Drawing of the reminder email for SCH-6, starting 14 October 2026 at 22:00 and ending 15 October at 00:30, UTC+01:00, with who is affected and what customers will notice.';
 
 // Plate F2: the reminder email subscribers get the day before, whole.
 export function ReminderEmailPlate() {

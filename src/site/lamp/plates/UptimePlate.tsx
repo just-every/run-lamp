@@ -1,3 +1,4 @@
+import { componentStateLabel } from '../../../core/shared/component-state-label';
 import { Plate } from './Plate';
 import { UptimeStrip } from './UptimeStrip';
 import { CHECKOUT, HOST, UPTIME_METHOD_LEAD, uptimePercentage, uptimeWindow } from './sample';
@@ -15,7 +16,7 @@ export function UptimePlate() {
     <span className="lamp-plate__eyebrow lamp-uptime__group">{CHECKOUT.groupName}</span>
     <div className="lamp-uptime__row">
       <span className="lamp-uptime__name">{CHECKOUT.name}</span>
-      <span className="lamp-uptime__state"><span className="lamp-plate__dot lamp-plate__dot--down" />{CHECKOUT.state}</span>
+      <span className="lamp-uptime__state"><span className="lamp-plate__dot lamp-plate__dot--down" />{componentStateLabel(CHECKOUT.state)}</span>
       <span className="lamp-plate__small lamp-uptime__note">{CHECKOUT.note}</span>
     </div>
     <div className="lamp-uptime__measure">

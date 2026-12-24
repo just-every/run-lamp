@@ -9,7 +9,7 @@ import './same-words.css';
 export function SameWordsSection() {
   return <section data-moment id="updates" className="lamp-section lamp-same" aria-labelledby="lamp-same-title">
     <SectionText id="lamp-same-title" eyebrow="Updates" title="Say it once, everywhere." className="lamp-section__text--side lamp-same__text">
-      <p className="lamp-section__sentence">Page, email, site banner and feed carry the same words.</p>
+      <p className="lamp-section__sentence">Page, email, site banner and feed carry the same words. Email goes out through your own mail provider.</p>
     </SectionText>
     <div className="lamp-section__plates lamp-same__cluster">
       <AtomPlate />
