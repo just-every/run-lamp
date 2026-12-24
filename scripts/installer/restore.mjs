@@ -6,17 +6,17 @@ import { tombstone } from '@runeditrun/rer/modules/portability/journal';
 import { sqlDatabase, wranglerDatabase } from '../signin-link/database.mjs';
 
 /** The manifest of an archive and its subscribers: the IDs Lamp had deleted when it was made, the ones who had stopped
- * news and how, and the others. */
+ * news and how, by ID and by address, and the address of everybody not deleted. */
 async function contents(path) {
-  const found = { manifest: null, deleted: new Set(), stopped: new Map(), present: new Set() };
+  const found = { manifest: null, deleted: new Set(), stopped: new Map(), stoppedAt: new Map(), present: new Map() };
   try {
     for await (const record of fileRecords(path)) {
       if (record.kind === 'manifest') found.manifest = record;
       if (record.kind === 'part') for (const item of record.items) if (item.kind === 'row' && item.table === 'subscribers') {
         const { id, destination, state, deactivation_reason: reason, deactivated_at: at } = item.row;
         if (destination === `deleted:${id}`) { found.deleted.add(id); continue; }
-        found.present.add(id);
-        if (state === 'deactivated') found.stopped.set(id, { id, reason, at });
+        found.present.set(id, destination);
+        if (state === 'deactivated') { found.stopped.set(id, { reason, at }); found.stoppedAt.set(destination, { reason, at }); }
       }
     }
   } catch (error) {
@@ -67,7 +67,11 @@ export const keepDeletedAndStopped = portability => ({ ...portability, async imp
   const related = older.manifest && later.manifest && older.manifest.sourceIdentity === later.manifest.sourceIdentity;
   if (related) await refuseOlderThanDeletion(older, later);
   const restored = await portability.import(context);
-  const stopped = related ? [...later.stopped.values()].filter(({ id }) => older.present.has(id) && !older.stopped.has(id)) : [];
+  // Somebody can have stopped under another ID, after an undone import and a new subscription of the same address.
+  const stopped = related ? [...older.present].flatMap(([id, address]) => {
+    const stop = !older.stopped.has(id) && (later.stopped.get(id) ?? later.stoppedAt.get(address));
+    return stop ? [{ id, ...stop }] : [];
+  }) : [];
   if (stopped.length) await keepStopped(context, stopped);
   return restored;
 } });
