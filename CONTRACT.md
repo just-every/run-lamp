@@ -1183,7 +1183,7 @@ The primary journey: An operator sets up the page and components, accepts eviden
 1. Repeating the same source reports already imported, preserves record counts and public aliases, and creates no notification work.
 2. A record already imported is not imported again from another source.
 3. A component, group or incident an undo kept stops a later copy of its source, by name, while it exists. Once the operator deletes it in Lamp, a later Statuspage, Instatus or Better Stack copy brings it in once as a new record, and the deleted one stays deleted.
-4. A list from Statuspage, Instatus or Better Stack saved before somebody left there never subscribes them again once Lamp has stopped them, also after an undo. The dry run names them as stopped. Subscribing again there after the stop does.
+4. A list from Statuspage, Instatus or Better Stack saved before somebody left there never subscribes them again once an import has shown Lamp that they left, also after an undo. The dry run names them as stopped. Subscribing again there after the stop does.
 
 #### MOVE-004 — Undo
 
@@ -3198,11 +3198,11 @@ Lamp is US-first: USD, TCPA and CTIA SMS consent with 10DLC or toll-free registr
 | 2 | Who’s affected, and what still works. | PAGE-001, UPDATE-001 |
 | 3 | Every update leads with impact, in plain words. | UPDATE-001 |
 | 4 | Say it once, everywhere. | UPDATE-002 |
-| 5 | Page, email, site banner and feed carry the same words. | UPDATE-002, PAGE-010, PAGE-011 |
+| 5 | Page, email, site banner and feed carry the same words. Email goes out through your own mail provider. | UPDATE-002, PAGE-010, PAGE-011 |
 | 6 | Customers hear only what they follow. | SUB-004, NOTIFY-001 |
 | 7 | They pick components, and leave in one click. | SUB-004, SUB-006 |
-| 8 | Even with Lamp’s own database down, your page still answers and says how old it is. | PAGE-006 |
-| 9 | Updates are never rewritten, and uptime is never rounded up. | INCIDENT-004, UPTIME-001 |
+| 8 | Even with Lamp’s database and page storage down, your page still answers and says how old it is. | PAGE-006 |
+| 9 | Reworded updates keep their old wording in your audit log, and uptime is never rounded up. | INCIDENT-004, UPTIME-001 |
 | 10 | Maintenance runs itself. | MAINT-002, MAINT-009, MAINT-011, MAINT-012, MAINT-013, MAINT-014, MAINT-015 |
 | 11 | It starts, finishes and tells subscribers, with no one at the desk. | MAINT-002, MAINT-009, MAINT-011, MAINT-012, MAINT-013, MAINT-014, MAINT-015, NOTIFY-001 |
 | 12 | Post-incident reports | INCIDENT-013 |
@@ -3214,7 +3214,7 @@ Lamp is US-first: USD, TCPA and CTIA SMS consent with 10DLC or toll-free registr
 | 18 | Your light, under your roof. | SETUP-001, PORT-001 |
 | 19 | It never phones home and exports in full. | PORT-001 |
 | 20 | Run the setup. It provisions Lamp. | SETUP-001, SETUP-002 |
-| 21 | Deploy. It checks your page is live before it finishes. | SETUP-001 |
+| 21 | Deploy to your Cloudflare account. Lamp provisions your resources and checks your page is live. | SETUP-001 |
 | 22 | Use your own domain, like status.yourcompany.com. | PAGE-015, PAGE-022, PAGE-023, PAGE-024 |
 | 23 | Set it up on a calm day. It’s ready for the bad one. | SETUP-001, PAGE-006 |
 | 24 | 100% free, open source alternative to Atlassian Statuspage, Instatus and Better Stack | DOCS-001, PAGE-001, PAGE-002, PAGE-003, PAGE-004, PAGE-005, PAGE-006, PAGE-007, PAGE-008, PAGE-009, PAGE-010, PAGE-011, PAGE-012, PAGE-013, PAGE-014, PAGE-015, PAGE-022, PAGE-023, PAGE-024, PAGE-016, PAGE-017, PAGE-018, PAGE-019, PAGE-020, PAGE-021, THEME-001, THEME-002, THEME-003, I18N-001, I18N-003, I18N-002, COMP-001, COMP-002, COMP-003, COMP-004, COMP-005, COMP-006, COMP-007, COMP-008, COMP-009, COMP-010, COMP-011, DEP-001, DEP-002, DEP-003, UPTIME-001, UPTIME-002, UPTIME-003, UPTIME-004, UPTIME-005, UPTIME-006, UPTIME-007, UPTIME-008, UPTIME-009, UPTIME-010, UPTIME-011, UPTIME-012, INCIDENT-001, INCIDENT-002, INCIDENT-003, INCIDENT-004, INCIDENT-005, INCIDENT-006, INCIDENT-007, INCIDENT-008, INCIDENT-009, INCIDENT-010, INCIDENT-011, INCIDENT-012, INCIDENT-014, INCIDENT-013, UPDATE-001, UPDATE-002, UPDATE-003, UPDATE-004, UPDATE-005, UPDATE-006, UPDATE-007, UPDATE-008, UPDATE-009, UPDATE-010, UPDATE-011, UPDATE-012, UPDATE-014, UPDATE-015, UPDATE-013, UPDATE-016, UPDATE-017, MAINT-001, MAINT-002, MAINT-003, MAINT-004, MAINT-005, MAINT-006, MAINT-007, MAINT-008, MAINT-009, MAINT-011, MAINT-012, MAINT-013, MAINT-014, MAINT-015, MAINT-010, SUB-001, SUB-002, SUB-003, SUB-004, SUB-005, SUB-006, SUB-007, SUB-008, SUB-009, SUB-010, SUB-011, SUB-012, SUB-013, SUB-021, SUB-014, SUB-015, SUB-016, SUB-017, SUB-018, SUB-019, SUB-022, SUB-020, SUB-023, NOTIFY-001, NOTIFY-002, NOTIFY-003, NOTIFY-004, NOTIFY-005, NOTIFY-006, NOTIFY-007, NOTIFY-008, NOTIFY-010, NOTIFY-009, NOTIFY-011, NOTIFY-012, NOTIFY-013, NOTIFY-014, NOTIFY-021, NOTIFY-015, NOTIFY-016, NOTIFY-017, NOTIFY-018, NOTIFY-019, NOTIFY-022, NOTIFY-020, NOTIFY-023, NOTIFY-024, INTAKE-001, INTAKE-002, INTAKE-003, INTAKE-004, INTAKE-005, INTAKE-006, INTAKE-007, INTAKE-008, INTAKE-009, INTAKE-015, INTAKE-010, INTAKE-011, INTAKE-016, INTAKE-012, INTAKE-013, INTAKE-017, INTAKE-018, INTAKE-014, INTAKE-019, AUTO-001, AUTO-002, AUTO-003, AUTO-004, DRAFT-001, DRAFT-002, DRAFT-004, DRAFT-003, TEAM-001, TEAM-002, TEAM-003, TEAM-004, TEAM-005, TEAM-006, TEAM-007, HIST-001, HIST-002, HIST-003, HIST-004, HIST-005, HIST-006, HIST-009, HIST-010, HIST-007, HIST-008, AUD-001, AUD-002, AUD-003, AUD-004, AUD-005, API-001, API-002, API-003, API-004, API-005, API-006, INTEG-001, INTEG-002, MOBILE-001, MOBILE-002, SETUP-001, SETUP-002, ACCESS-001, ACCESS-002, MOVE-001, MOVE-002, MOVE-013, MOVE-003, MOVE-004, MOVE-005, MOVE-006, MOVE-007, MOVE-008, MOVE-009, MOVE-010, MOVE-011, MOVE-014, MOVE-012, PORT-001, PORT-002, AGENT-001, AGENT-002, AGENT-003, AGENT-004, AGENT-005, AGENT-006, AGENT-007, AGENT-008, AGENT-009 |

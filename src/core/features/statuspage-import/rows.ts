@@ -232,7 +232,7 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
     const incident = subscriber.incident_id ? results.find(row => row.kind === "incident" && row.sourceId === subscriber.incident_id)?.value?.tables.incidents?.[0] : undefined;
     return mapStatuspageSubscriber(subscriber, components, snapshot, asOf, identify, seenStatuspageDestinations, suppliedPageSubscribers, incident);
   });
-  if (snapshot.stops) keepStopped(subscriberResults, data.subscribers, snapshot.stops);
+  if (snapshot.stops) keepStopped(subscriberResults, data.subscribers, snapshot.stops, occupiedDestinations);
   {
     const candidates = subscriberResults.flatMap(row => {
       const native = row.value?.tables.subscribers[0];

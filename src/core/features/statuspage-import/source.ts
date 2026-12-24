@@ -58,6 +58,8 @@ export type SourceIncident = Omit<z.infer<z.ZodObject<typeof shapes.incident>>, 
 export type SubscriberCohort = "active" | "unconfirmed" | "quarantined" | "unsubscribed" | "inactive" | "suspended";
 export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>> & {
   sourceCohort?: SubscriberCohort;
+  /** When they confirmed there, where the source says so. */
+  confirmed_at?: string;
   component_matrix?: boolean;
   /** Set by reconcileStatuspageSubscribers: the record that stands for this one's destination. */
   supersededBy?: string;

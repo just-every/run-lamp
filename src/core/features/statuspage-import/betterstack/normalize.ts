@@ -63,7 +63,7 @@ export function normalizeBetterStack(page: BetterPage, sections: z.infer<typeof 
     else if (!Array.isArray(a.status_page_resource_ids)) reason = "Missing component preferences; the subscription cannot safely be broadened to all components.";
     else if (a.status_page_resource_ids.some((id) => !componentIds.has(id))) reason = "An explicitly selected displayed resource is missing; the subscription cannot safely be broadened.";
     if (reason) accounting.push({ kind: "subscriber", sourceId: row.id, name: "Email subscriber", outcome: "skipped", reason, channels: [subscriberChannel(String(channel ?? (unsupportedDestination ? unsupportedDestination.replace(/_.*$/u, "") : "email")))] });
-    else data.subscribers.push({ id: row.id, mode: "email", email: a.email, components: a.status_page_resource_ids, created_at: a.created_at });
+    else data.subscribers.push({ id: row.id, mode: "email", email: a.email, components: a.status_page_resource_ids, created_at: a.created_at, confirmed_at: a.confirmed_at! });
   }
   return { data, accounting, people };
 }

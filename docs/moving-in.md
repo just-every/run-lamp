@@ -224,9 +224,9 @@ The dry run of a later copy from Statuspage, Instatus or Better Stack starts wit
 - who is subscribed in Lamp but not there, and the components they chose: they stay on
   here, so add them there with the same choice if you go back.
 
-A list saved before somebody left still names them. When a copy has already stopped them
-here, a later copy of that older list leaves them stopped, also after an undo, and the
-dry run says so beside their record. Subscribing again at the old service counts when it
+A list saved before somebody left still names them. Once a copy has shown Lamp that they
+left, a later copy of that older list does not subscribe them again, also after an undo and
+also when Lamp never had them, and the dry run says so beside their record. Subscribing again at the old service counts when it
 is newer than the stop: a new record there or, in a Statuspage subscriber file, a later
 confirmation. After you undo every import of a service, whoever stopped stays stopped
 whatever its next list says; they can subscribe again on your page.
@@ -250,8 +250,12 @@ person, the old service, you, an agent or a failing address. Their record stays 
 Subscribers as stopped, so that no later copy takes them for new. **Your imports** says
 beside each import how many people stay stopped if you undo it, and the result says it
 again; an agent reads the same number with `--undo PLAN_ID --preview`, which undoes
-nothing. Somebody who subscribes again on your page is subscribed. Only people a copy
-itself brought as already stopped go with that copy.
+nothing. Somebody who subscribes again on your page is subscribed. People a copy
+itself brought as already stopped go with that copy, and an older list does not
+subscribe them afterwards.
+
+That includes a mistake: whoever a wrong or incomplete list stopped stays stopped when
+you undo it. Read who left in the dry run before you copy a list.
 
 Moving from another Lamp page? Download your page data from **Settings → Export and restore** there and
 restore the file on the new page; see [Backups and recovery](backups-and-recovery.md#export-your-page-data-from-the-app).

@@ -1,5 +1,6 @@
 import type { D1UndoEffect, TargetRow } from "../../../../modules/import-kit/src/d1/index.ts";
 import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
+import type { PlanEntry } from "../../../../modules/import-kit/src/types";
 import type { Mapped, NativeValue, Row } from "./rows";
 import type { SourceSubscriber } from "./source";
 import { inactiveReason } from "./sorry/subscribers.ts";
@@ -46,40 +47,80 @@ export function stopInUndo(effect: D1UndoEffect, current: TargetRow | undefined)
 
 /** Somebody this source brought earlier who is stopped here now. `held`: an import that was not undone still brings them. */
 interface StoppedHere { id: string; reason: string | null; since: string; held: number }
-export interface Stops { people: Map<string, StoppedHere>; /** Every record an import that stands has read there. */ seen: Set<string> }
+/** An address that a list copied earlier, also one undone since, shows as having left: when, and under which records. */
+interface LeftThere { since: string; records: Set<string> }
+export interface Stops {
+  people: Map<string, StoppedHere>;
+  left: Map<string, LeftThere>;
+  /** Every record an import that stands has read there. */ seen: Set<string>;
+  /** When each record began there, where a list says so. */ began: Map<string, number>;
+}
 
+interface RawSubscriber { id?: unknown; incident_id?: string | null; attributes?: RawSubscriber; email?: unknown; created_at?: string; confirmed_at?: string;
+  unsubscribed?: unknown; unsubscribedAt?: string; deletedAt?: string; unsubscribed_at?: string; status?: unknown }
 const recordId = (row: { id: string; incident_id?: string | null }) => row.incident_id ? `incident:${row.incident_id}:${row.id}` : row.id;
+const beganAt = (row: { created_at?: string; confirmed_at?: string } | undefined) => Date.parse(row?.confirmed_at || row?.created_at || "");
+
+/** The address an entry shows as having left there. Instatus and Better Stack mark such a row, and Lamp never carries it. */
+function leaver(entry: PlanEntry, raw: RawSubscriber | undefined): { address: string; at?: unknown } | undefined {
+  const effect = entry.effects.find(row => row.targetKind === "subscriber") as TargetRow | undefined;
+  if (effect) {
+    const { state, deactivation_reason: reason, destination, deactivated_at: at } = tablesOf(effect).subscribers[0];
+    return state === "deactivated" && leftThere.test(String(reason ?? "")) ? { address: String(destination), at } : undefined;
+  }
+  const row = raw?.attributes ?? raw, at = row?.unsubscribedAt || row?.unsubscribed_at || row?.deletedAt;
+  return row?.email && (at || row.unsubscribed === true || row.status === "unsubscribed") ? { address: String(row.email).trim().toLowerCase(), at } : undefined;
+}
 
 export async function readStops(db: D1Database, namespace: string): Promise<Stops> {
-  const jobs = "ik_provenance p JOIN ik_jobs j ON j.id=p.job_id LEFT JOIN ik_door_plans d ON d.job_id=j.id";
-  const ours = "p.destination='lamp' AND p.target_kind='subscriber' AND p.reversed=0 AND coalesce(d.namespace,j.namespace)=?";
+  const jobs = "ik_jobs j LEFT JOIN ik_door_plans d ON d.job_id=j.id", ours = "j.destination='lamp' AND coalesce(d.namespace,j.namespace)=?";
   const { results } = await db.prepare(`SELECT s.id,s.deactivation_reason AS reason,coalesce(s.deactivated_at,s.updated_at) AS since,max(j.state='completed') AS held
-    FROM ${jobs} JOIN subscribers s ON s.id=p.target_id WHERE ${ours} AND ${stoppedSql("s")} GROUP BY s.id`).bind(namespace).all<StoppedHere>();
-  const people = new Map(results.map(row => [row.id, row])), seen = new Set<string>();
-  if (!results.some(row => row.held && leftThere.test(row.reason ?? ""))) return { people, seen };
-  const standing = (await db.prepare(`SELECT DISTINCT j.id,j.plan_json FROM ${jobs} WHERE ${ours} AND j.state='completed'`).bind(namespace).all<{ id: string; plan_json: string }>()).results;
-  for (const plan of (await loadPlans(standing, db as never)).values()) for (const { erased, source } of plan.entries) {
-    if (erased || source.kind !== "subscriber") continue;
-    const raw = (source.payload as { raw?: { id?: unknown; incident_id?: string | null } }).raw;
-    seen.add(source.sourceId);
-    if (raw?.id !== undefined) seen.add(recordId({ id: String(raw.id), incident_id: raw.incident_id }));
+    FROM ${jobs} JOIN ik_provenance p ON p.job_id=j.id JOIN subscribers s ON s.id=p.target_id
+    WHERE ${ours} AND p.target_kind='subscriber' AND p.reversed=0 AND ${stoppedSql("s")} GROUP BY s.id`).bind(namespace).all<StoppedHere>();
+  const stops: Stops = { people: new Map(results.map(row => [row.id, row])), left: new Map(), seen: new Set(), began: new Map() };
+  const copies = (await db.prepare(`SELECT DISTINCT j.id,j.plan_json,j.state FROM ${jobs} WHERE ${ours} AND j.state IN ('completed','undone','rolled_back')`)
+    .bind(namespace).all<{ id: string; plan_json: string; state: string }>()).results;
+  const plans = await loadPlans(copies, db as never);
+  for (const { id, state } of copies) {
+    const { entries } = plans.get(id)!;
+    const { asOf } = (entries.find(entry => entry.source.kind === "metadata")?.source.payload as { raw?: { asOf?: string } } | undefined)?.raw ?? {};
+    for (const entry of entries) {
+      if (entry.erased || entry.source.kind !== "subscriber") continue;
+      const { raw } = entry.source.payload as { raw?: RawSubscriber };
+      const names = [entry.source.sourceId, ...raw?.id === undefined ? [] : [recordId({ id: String(raw.id), incident_id: raw.incident_id })]];
+      const began = beganAt(raw?.attributes ?? raw), gone = leaver(entry, raw);
+      for (const name of names) {
+        if (state === "completed") stops.seen.add(name);
+        if (began) stops.began.set(name, began);
+      }
+      if (!gone) continue;
+      const since = Date.parse(String(gone.at ?? "")) ? String(gone.at) : asOf ?? "", known = stops.left.get(gone.address);
+      stops.left.set(gone.address, { since: known && Date.parse(known.since) > Date.parse(since) ? known.since : since, records: new Set([...known?.records ?? [], ...names]) });
+    }
   }
-  return { people, seen };
+  return stops;
+}
+
+/** Whether this record subscribed there after they had left: it began later, or it is a new one. A record that an
+ * import read already, or that began before the one they left, is what an older list still says. */
+function cameBack(sourceId: string, row: SourceSubscriber | undefined, since: string, left: LeftThere | undefined, stops: Stops) {
+  const at = beganAt(row as { confirmed_at?: string; created_at?: string } | undefined), records = left?.records ?? new Set<string>();
+  if (at > Date.parse(since)) return true;
+  if (stops.seen.has(sourceId) || records.has(sourceId)) return false;
+  return ![...records].some(record => at <= stops.began.get(record)!);
 }
 
 /** A list saved before somebody stopped still names them. It never subscribes them again: only what they did there
  * since does, a new record or a later confirmation. A stop made in Lamp is the door's own conflict. */
-export function keepStopped(planned: Mapped[], subscribers: SourceSubscriber[], stops: Stops) {
-  const records = new Map(subscribers.map(row => [recordId(row), row]));
+export function keepStopped(planned: Mapped[], subscribers: SourceSubscriber[], stops: Stops, subscribed: ReadonlySet<string>) {
+  const rows = new Map(subscribers.map(row => [recordId(row), row]));
   for (const entry of planned) {
-    const native = entry.value?.tables.subscribers[0], here = native && stops.people.get(String(native.id));
-    if (!here) continue;
-    if (here.held) {
-      if (native.state === "deactivated" || !leftThere.test(here.reason ?? "") || !stops.seen.has(entry.sourceId)) continue;
-      // A Statuspage download has no record IDs, so its confirmation date tells a return from an older list.
-      const record = records.get(entry.sourceId) as { confirmed_at?: string; created_at?: string } | undefined;
-      if (Date.parse(record?.confirmed_at || record?.created_at || "") > Date.parse(here.since)) continue;
-    }
+    const native = entry.value?.tables.subscribers[0];
+    if (!native || native.state === "deactivated" && !stops.people.has(String(native.id))) continue;
+    const here = stops.people.get(String(native.id)), left = stops.left.get(String(native.destination));
+    if (here?.held ? native.state === "deactivated" || !leftThere.test(here.reason ?? "") : !here && (!left || subscribed.has(String(native.destination)))) continue;
+    // Whom an undo kept stopped has no copy left to return through.
+    if ((!here || here.held) && cameBack(entry.sourceId, rows.get(entry.sourceId), here?.since ?? left!.since, left, stops)) continue;
     delete entry.value;
     entry.accounting = [{ ...entry.accounting[0], outcome: "skipped", subscriberState: undefined,
       reason: "Stopped news, and stays stopped: this list still names them from before. They can subscribe again on this page." }];

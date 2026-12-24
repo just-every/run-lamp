@@ -26,21 +26,23 @@ export async function leftAndReturnedFlow({ runtime, source, apply, moveIn, inpu
   const people = async () => (await runtime.db.prepare("SELECT destination,state FROM subscribers WHERE destination LIKE '%@'||? ORDER BY destination").bind(home).all()).results.map(row => [row.destination, row.state]);
   const kept = list.rows(body);
   const everybody = [[gone, '9001'], [marked, '9002'], [stays, '9003']].reduce((rows, [email, id]) => list.add(rows, id, email), kept);
+  // Somebody who had left before the first import, and whom only a list saved earlier still names as subscribed.
+  const [subscribed] = list.add([kept[0]], '9004', `early@${home}`).slice(-1);
   const before = await undoNotificationInventory(runtime), done = [];
   const bring = async rows => { const { review, result } = await apply(capture(rows)); done.unshift(result.door); differ = review.report.subscriberChanges; return review.report.items.filter(item => item.kind === 'subscriber'); };
   const ours = changes => Object.fromEntries(Object.entries(changes).map(([kind, rows]) => [kind, rows.filter(row => row.address.endsWith(`@${home}`))]));
   const nobody = { joined: [], left: [], leftHere: [], onlyHere: [] };
   let differ;
 
-  await bring(everybody);
+  await bring([...everybody, list.left(subscribed)]);
   assert.deepEqual(await people(), [[gone, 'active'], [marked, 'active'], [stays, 'active']]);
   const withoutTwo = everybody.filter(row => list.address(row) !== gone).map(row => list.address(row) === marked ? list.left(row) : row);
   const said = await bring(withoutTwo);
   assert.deepEqual(said.filter(item => item.subscriberState === 'deactivated').map(item => item.sourceId).toSorted(), ['9001', '9002'], 'the dry run names both who left');
   assert.deepEqual(ours(differ), { ...nobody, left: [{ address: gone }, { address: marked }] }, `${source}: the owner reads who left, by address`);
   assert.deepEqual(await people(), [[gone, 'deactivated'], [marked, 'deactivated'], [stays, 'active']], `${source}: whoever left there hears nothing more from Lamp`);
-  const older = await bring(everybody.toReversed());
-  assert.deepEqual(older.filter(item => ['9001', '9002', '9003'].includes(item.sourceId) && item.outcome === 'skipped' && /stays stopped/u.test(item.reason)).map(item => item.sourceId).toSorted(), ['9001', '9002'], 'the dry run of an older list names who stays stopped');
+  const older = await bring([...everybody.toReversed(), subscribed]);
+  assert.deepEqual(older.filter(item => ['9001', '9002', '9003', '9004'].includes(item.sourceId) && item.outcome === 'skipped' && /stays stopped/u.test(item.reason)).map(item => item.sourceId).toSorted(), ['9001', '9002', '9004'], 'the dry run of an older list names who stays stopped');
   assert.deepEqual(await people(), [[gone, 'deactivated'], [marked, 'deactivated'], [stays, 'active']], `${source}: a list saved before they left subscribes nobody again`);
   const returned = [[gone, '9011'], [marked, '9012']].reduce((rows, [email, id]) => list.add(rows, id, email), withoutTwo);
   await bring(returned);
