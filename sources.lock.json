@@ -10076,7 +10076,7 @@
       "executable": false
     },
     "src/site/lamp/head.ts": {
-      "sha256": "de49e25f01c3d972ae61bfdc9a0c113448aea016cd76212ca6d65f8ca2c6843f",
+      "sha256": "529188e084d388deb2644e139e5ac7215808af3930066236df1bdacebc0b3ac9",
       "executable": false
     },
     "src/site/lamp/header.css": {
@@ -10428,7 +10428,7 @@
       "executable": false
     },
     "src/site/lamp/sections/SiteFooter.tsx": {
-      "sha256": "f167426d5c5f302b7f2e9058a23ae14e3da93ccb632c6ea1833b200c3bca5e78",
+      "sha256": "951193ea1c7b56f492859c497191d62f09b2d2b066d588b2f1afd65d9821db84",
       "executable": false
     },
     "src/site/lamp/sections/static-lamp.css": {
@@ -10468,11 +10468,15 @@
       "executable": false
     },
     "src/site/pages.tsx": {
-      "sha256": "c65887ccbb6bdb7802d2901fc1d1f7c57ca248b524e032cec4235a637e87fa03",
+      "sha256": "e25180728103004a22389e7bdf0f8df3132e37f6b89b686602feb3ea3e9a93fe",
       "executable": false
     },
     "src/site/run.ts": {
       "sha256": "16ae1960680613d24a5fa80f2e5b1b61ab902e9849ef22f3050441531879b984",
+      "executable": false
+    },
+    "src/site/sitemap.ts": {
+      "sha256": "cbe4d0f61d914fc441b04830e1cc867158792235e1154006fb650ea25451d462",
       "executable": false
     },
     "test-budget.json": {

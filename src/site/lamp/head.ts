@@ -4,6 +4,7 @@
 // (scripts/lamp-site/mark.mjs): the SVG favicon, which shows the mark's reverse when the browser's chrome is dark, the
 // 32 and 16px PNGs for browsers without SVG favicons, and the touch icon. The intro's three sprites are preloaded with
 // the same AVIF srcset and sizes as their <source>s, so each loads once, before first paint needs it.
+import { identity } from '../../identity';
 import { lampFontPreload, lampIconLinks } from './head-shared';
 import { LAMP_SIZES, bulbGlow, lampOff, lampOn } from './sprites';
 
@@ -24,6 +25,7 @@ export const lampHead = () => ({
     { name: 'description', content: lampDescription },
   ],
   links: [
+    { rel: 'canonical', href: `${identity.runSite}/` },
     lampFontPreload,
     spritePreload(lampOff.avif),
     spritePreload(lampOn.avif),

@@ -10,6 +10,7 @@ import { lampHead } from './lamp/head';
 import { DocsArticle } from './docs/DocsArticle';
 import { DocsIndex } from './docs/DocsIndex';
 import { docsHead, docsPages } from './docs/pages';
+import { sitemap } from './sitemap';
 // The installed documents' root styles and faces (routes/__root.tsx), so the pages read here as they do there.
 import '../core/app/client/styles.css';
 import './lamp/fonts.css';
@@ -25,15 +26,16 @@ export async function sitePages({ styles, contract }: SiteContext): Promise<Site
       {(head.meta ?? []).map((row, index) => row.title ? <title key={index}>{row.title}</title> : <meta key={index} {...row} />)}
       {styles.map(href => <link key={href} rel="stylesheet" href={href} />)}
       {(head.links ?? []).map((link, index) => <link key={index} {...link} />)}</head><body>{body}</body></html>);
+  const pages = [
+    { path: '/', html: document(lampHead(), <LampHome />) },
+    { path: '/run', html: runPageHtml(identity, { ...run, publishedReleaseTag }, contract) },
+    ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),
+    { path: '/docs', html: document(docsHead(), <DocsIndex variant="site" />) },
+    ...docsPages.map(page => ({ path: `/docs/${page.slug}`, html: document(docsHead(page.slug), <DocsArticle slug={page.slug} body={bodies[page.slug]} variant="site" />) })),
+    { path: '/404', html: siteNotFoundHtml(identity, run, contract) },
+  ];
   return {
-    pages: [
-      { path: '/', html: document(lampHead(), <LampHome />) },
-      { path: '/run', html: runPageHtml(identity, { ...run, publishedReleaseTag }, contract) },
-      ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),
-      { path: '/docs', html: document(docsHead(), <DocsIndex variant="site" />) },
-      ...docsPages.map(page => ({ path: `/docs/${page.slug}`, html: document(docsHead(page.slug), <DocsArticle slug={page.slug} body={bodies[page.slug]} variant="site" />) })),
-      { path: '/404', html: siteNotFoundHtml(identity, run, contract) },
-    ],
+    pages: [...pages, { path: '/sitemap.xml', html: sitemap(identity.runSite, pages) }],
     assets: ['rer-theme.css', 'app-assets', 'brand'],
   };
 }
