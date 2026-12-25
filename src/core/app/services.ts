@@ -43,6 +43,7 @@ import { subscribersSilent } from "../features/subscriber-silence/repository";
 import { createSubscriberSilenceService } from "../features/subscriber-silence/service";
 import { createWebsiteRepository, createWebsiteService, websiteReader, statusPageReader, statusFeedCapture } from "../features/website";
 import { notificationOrigin } from "./mail";
+import { createMailSendRepository } from "../platform/mail";
 import { outboundUnavailable } from "./hosting";
 import { createOverviewService } from "../features/overview";
 import { createPageSettingsRepository, createPageSettingsService } from "../features/page-settings";
@@ -138,6 +139,7 @@ export function createAppServices(bindings: AppBindings, blobs: BlobStore, execu
     unavailable: outboundUnavailable(bindings, "Slack and Teams posts"),
   });
   const deliveries = createDeliveriesService(createDeliveryRepository(bindings.DB, { provider: bindings.MAIL_PROVIDER || "resend", receipts: configuredMailReceiptProviders(bindings) }), {
+    sends: createMailSendRepository(bindings.DB),
     subscriberTransportAuthority: subscriberTransportAuthority(bindings.DB),
     operatorChatAlert: input => channels.queueOperatorAlert({ ...input, appOrigin: authOrigin(bindings) }),
     pageStatusRollup: extensions.publicSnapshotPolicies.pageStatusRollup,

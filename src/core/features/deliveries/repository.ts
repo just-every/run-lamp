@@ -1,5 +1,5 @@
 import { RETRY_DELAYS_MS } from "./retry-policy";
-import { staleSmsReasonSql } from "../sms/freshness";
+import { smsReasonSql, unconfirmedSmsSql } from "../sms/freshness";
 import { subscribersSilent, subscribersSilentSql } from "../subscriber-silence/repository";
 import { incidentResolutionAcceptanceStatements, incidentResolutionReceiptStatements } from "../subscribers/incident-lifecycle.repository";
 import { incidentDispatchAllowedSql, incidentFinalDeliverySql } from "./subscriber-eligibility";
@@ -20,7 +20,7 @@ export type DeliveryLogChannel = "email" | "webhook" | "sms";
 export type DeliveryRow = Omit<typeof deliveryRecords.$inferSelect, "channel"> & { incidentReportId: string | null; channel: DeliveryLogChannel; providerOutcome?: "delivered" | "undelivered" | "failed" | null; destination: string; subscriberState: "pending" | "active" | "deactivated"; providerAcceptedAt: string | null; acceptingProvider: string | null; latestError: string | null; localCaptureId: string | null; localCapturedAt: string | null; maintenanceReference: string | null; maintenanceTitle: string | null; maintenanceNoticeKind: string | null; incidentReference: string | null; incidentTitle: string | null; incidentLifecycle: string | null };
 
 /** A confirmation or other subscription email, sent outside notification deliveries (subscribers/service.ts). */
-export interface SubscriptionMailRow { id: string; subscriberId: string; destination: string; subscriberState: "pending" | "active" | "deactivated"; kind: "confirmation" | "already-subscribed" | "subscribed"; outcome: "accepted" | "suppressed" | "failed"; sentAt: string }
+export interface SubscriptionMailRow { id: string; subscriberId: string; destination: string; subscriberState: "pending" | "active" | "deactivated"; kind: "confirmation" | "already-subscribed" | "subscribed"; outcome: "accepted" | "suppressed" | "uncertain" | "failed"; sentAt: string }
 
 export interface DispatchableDelivery {
   componentEventId: string | null;
@@ -232,13 +232,13 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
       const ordinary = input.channel === "sms" ? [] : await (prefix === undefined ? query.all() : query.limit(prefix).all());
       const sms = input.channel && input.channel !== "sms" ? [] : (await binding.prepare(`
         SELECT d.id,d.subscriber_id AS subscriberId,d.incident_update_id AS incidentUpdateId,d.incident_report_id AS incidentReportId,d.maintenance_id AS maintenanceId,
-          'sms' AS channel,CASE WHEN d.outcome IN ('sending','sent') THEN 'queued' WHEN d.outcome='undelivered' THEN 'failed' ELSE d.outcome END AS outcome,
+          'sms' AS channel,CASE WHEN ${unconfirmedSmsSql("d")} THEN 'failed' WHEN d.outcome IN ('sending','sent') THEN 'queued' WHEN d.outcome='undelivered' THEN 'failed' ELSE d.outcome END AS outcome,
           CASE WHEN d.outcome IN ('delivered','undelivered','failed') THEN d.outcome END AS providerOutcome,d.queued_at AS queuedAt,
           CASE WHEN d.outcome IN ('sending','sent','queued') THEN NULL ELSE d.outcome_at END AS outcomeAt,
           d.queued_at AS createdAt,COALESCE(d.outcome_at,d.queued_at) AS updatedAt,s.destination,s.state AS subscriberState,
           NULL AS providerAcceptedAt,
           CASE WHEN d.provider_message_id IS NOT NULL THEN 'twilio' ELSE NULL END AS acceptingProvider,
-          ${staleSmsReasonSql("d")} AS latestError,NULL AS localCaptureId,NULL AS localCapturedAt,
+          ${smsReasonSql("d")} AS latestError,NULL AS localCaptureId,NULL AS localCapturedAt,
           m.reference AS maintenanceReference,m.title AS maintenanceTitle,n.kind AS maintenanceNoticeKind,
           i.reference AS incidentReference,i.title AS incidentTitle,u.lifecycle AS incidentLifecycle
         FROM sms_deliveries d JOIN subscriber_directory s ON s.id=d.subscriber_id
@@ -247,7 +247,7 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
         LEFT JOIN incidents i ON i.id=COALESCE(u.incident_id,r.incident_id)
         LEFT JOIN maintenance m ON m.id=d.maintenance_id LEFT JOIN maintenance_notices n ON n.id=d.event_id
         WHERE (? IS NULL OR d.incident_update_id=?)
-          AND (? IS NULL OR CASE WHEN d.outcome IN ('sending','sent') THEN 'queued' WHEN d.outcome='undelivered' THEN 'failed' ELSE d.outcome END=?)
+          AND (? IS NULL OR CASE WHEN ${unconfirmedSmsSql("d")} THEN 'failed' WHEN d.outcome IN ('sending','sent') THEN 'queued' WHEN d.outcome='undelivered' THEN 'failed' ELSE d.outcome END=?)
         ORDER BY d.queued_at,d.id LIMIT ?
       `).bind(input.incidentUpdateId ?? null,input.incidentUpdateId ?? null,input.outcome ?? null,input.outcome ?? null,prefix ?? -1).all<DeliveryRow>()).results;
       const rows: DeliveryRow[] = [...ordinary,...sms];

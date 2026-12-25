@@ -5,9 +5,16 @@ import { openSubscriberManagementFixture, eventuallySubscriber } from './subscri
  * competing dispatches all traverse the native HTTP and Worker Queue doors. */
 export async function webhookAtMostOnceFlow() {
   let acknowledge, receiverEntered = false;
+  const slack = 'https://hooks.slack.com/services/synthetic-lamp-21/synthetic-lamp-22/synthetic-lamp-23', slackPosts = [];
   const acknowledgement = new Promise(resolve => { acknowledge = resolve; });
   const fixture = await openSubscriberManagementFixture({
     workerEntry: 'tests/e2e/helpers/status-journey.worker.ts',
+    // Slack takes the post, and its answer is lost on the way back.
+    providerEdge: async request => {
+      if (request.url !== slack) return;
+      slackPosts.push(await request.text());
+      return new Response(null, { status: 504 });
+    },
     webhookReceiver: async () => {
       // Let a duplicate finish so the competing Queue call exposes it promptly.
       if (!receiverEntered) {
@@ -112,6 +119,22 @@ export async function webhookAtMostOnceFlow() {
     assert.equal(received.headers['webhook-id'], deliveryId);
     assert.equal(received.body.deliveryId, deliveryId);
     assert.deepEqual(received.body.updates.map(row => row.id), [updateId], 'the one wire request carries the committed update');
+
+    // Slack drops no doubles, so a post that may be in the channel is not made again, and the log says so.
+    const slackContact = ['synthetic-lamp-slack-once', 'example.test'].join('@');
+    const slackAdded = await fixture.post('/api/app/subscribers', { channel: 'webhook', destination: slack, contactEmail: slackContact, componentIds: [component.id], eventKinds: ['incidents'] });
+    assert.equal(slackAdded.status, 201, slackAdded.text);
+    await fixture.confirm(slackContact);
+    const next = await fixture.api(`/api/app/incidents/${incidentId}/draft`, {
+      method: 'PUT', body: JSON.stringify({ lifecycle: 'Monitoring', affectedAudience: 'Synthetic Lamp readers', customerImpact: 'Requests recover.', whatStillWorks: '', details: '', nextUpdateAt: new Date(Date.now() + 3_600_000).toISOString() }),
+    });
+    assert.equal(next.status, 200, next.text);
+    const second = await fixture.post(`/api/app/incidents/${incidentId}/publish`, { channels: ['webhook'] });
+    assert.equal(second.status, 200, second.text);
+    const slackRow = async () => (await fixture.api(`/api/app/deliveries?incidentUpdateId=${second.body.update.id}`)).body.deliveries.find(row => row.destination.startsWith('https://hooks.slack.com'));
+    const lost = await eventuallySubscriber(slackRow, row => row?.outcome === 'failed', 'a lost Slack answer ends the delivery');
+    assert.match(lost.latestError, /may be in the channel/);
+    assert.equal(slackPosts.length, 1);
   } finally {
     acknowledge();
     await Promise.allSettled(pending);

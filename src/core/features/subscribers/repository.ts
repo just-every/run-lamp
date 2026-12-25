@@ -24,6 +24,7 @@ export type StoredSubscriber = typeof subscribers.$inferSelect;
 export type StoredSubscriberComponent = typeof subscriberComponents.$inferSelect & { name: string | null };
 export type StoredSubscriberToken = typeof subscriberTokens.$inferSelect;
 export type SubscriptionMailKind = "confirmation" | "already-subscribed" | "subscribed";
+export type SubscriptionMailOutcome = "accepted" | "suppressed" | "uncertain" | "failed";
 
 export interface SubscriberRepository extends SubscriberTransitions {
   incidentLifecycle: ReturnType<typeof createIncidentSubscriptionLifecycleRepository>;
@@ -53,7 +54,7 @@ export interface SubscriberRepository extends SubscriberTransitions {
   deleteExpiredPending(cutoff: string, custodyErasures: number): Promise<void>;
   recordConfirmationSendIfAllowed(emailHash: string, cutoff: string, now: string): Promise<boolean>;
   /** An audit entry on the subscriber: no address is copied, so erasure of the subscriber erases what it shows. */
-  recordSubscriptionMail(subscriberId: string, kind: SubscriptionMailKind, outcome: "accepted" | "suppressed" | "failed", now: string): Promise<void>;
+  recordSubscriptionMail(subscriberId: string, kind: SubscriptionMailKind, outcome: SubscriptionMailOutcome, now: string): Promise<void>;
 }
 
 export function createSubscriberRepository(binding: D1Database): SubscriberRepository {

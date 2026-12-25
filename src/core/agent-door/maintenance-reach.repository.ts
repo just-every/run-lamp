@@ -21,7 +21,7 @@ const countsSql = `
         -- A webhook has no provider in between. Its endpoint's answer is both the acceptance and the delivery.
         OR (d.channel='webhook' AND d.outcome='delivered') AS accepted,
       CASE WHEN d.outcome='queued' THEN 'pending'
-        WHEN d.channel='email' AND d.outcome='failed' AND EXISTS (
+        WHEN d.outcome='failed' AND EXISTS (
           SELECT 1 FROM notification_delivery_attempts a JOIN mail_send_ledger m ON m.id=a.provider_message_id
           WHERE a.delivery_id=d.id AND a.error IS NOT NULL AND m.state IN ('sending','uncertain')) THEN 'uncertain'
         ELSE d.outcome END AS outcome

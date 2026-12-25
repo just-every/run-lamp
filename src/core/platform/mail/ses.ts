@@ -1,4 +1,4 @@
-import { MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
+import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
 import type { MailSendRepository } from './repository';
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -11,7 +11,7 @@ function base64(value: string) {
   let bytes='';for(const byte of text(value))bytes+=String.fromCharCode(byte);return btoa(bytes);
 }
 function reject(message: string, retryable = false, providerMessageId?: string) {
-  return Object.assign(new Error(message),{retryable,...(providerMessageId?{providerMessageId}:{})});
+  return Object.assign(new Error(message),{retryable,...(providerMessageId?{providerMessageId,uncertain:true}:{})});
 }
 interface SesCredentials { accessKeyId: string; secretAccessKey: string; sessionToken?: string }
 function credentials(value: string | undefined): SesCredentials | null {
@@ -104,6 +104,7 @@ export class SesMailSender implements MailSender {
       throw reject('SES acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);
     }
     if(!response.ok){
+      if(mailMayHaveLeft(message,response.status)){await this.repository.finish(id,'uncertain');throw reject('SES acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);}
       if(response.status===429||response.status>=500){await this.repository.releaseRejected(id);throw Object.assign(reject(`SES rejected mail with ${response.status}.`,true),{failoverSafe:true});}
       await this.repository.finish(id,'rejected');throw reject(`SES rejected mail with ${response.status}.`);
     }

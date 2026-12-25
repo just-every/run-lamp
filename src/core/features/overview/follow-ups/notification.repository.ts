@@ -30,6 +30,6 @@ UNION ALL
 SELECT 'notification-delivery:' || d.id,'notification-delivery','Failed ' || d.channel || ' notification',
   NULL,NULL,COALESCE(d.outcome_at,d.updated_at),
   'Resolve the failed notification or dismiss it with a reason.',
-  'Notification delivery failed.',COALESCE(d.outcome_at,d.updated_at),'/app/subscribers?view=log',
+  'Notification delivery failed or was not confirmed.',COALESCE(d.outcome_at,d.updated_at),'/app/subscribers?view=log',
   json_array(d.id,d.outcome_at,d.updated_at,(SELECT COUNT(*) FROM notification_attempt_records a WHERE a.delivery_id=d.id))
 FROM notification_delivery_records d WHERE d.outcome='failed'`;

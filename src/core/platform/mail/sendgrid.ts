@@ -7,7 +7,7 @@ async function hash(value: string) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 function failure(message: string, retryable: boolean, providerMessageId?: string) {
-  return Object.assign(new Error(message), { retryable, ...(providerMessageId ? { providerMessageId } : {}) });
+  return Object.assign(new Error(message), { retryable, ...(providerMessageId ? { providerMessageId, uncertain: true } : {}) });
 }
 
 export class SendGridMailSender implements MailSender {

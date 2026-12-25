@@ -52,7 +52,7 @@ export function createCommunicationPerformanceRepository(db: D1Database): Commun
         // report deliveries CHECK it NULL), so the cohort seeks its own rows.
         db.prepare(`${cohort}, facts AS MATERIALIZED (
           SELECT d.incident_update_id,d.channel,d.subscriber_id,d.outcome,u.incident_id,
-            CASE WHEN d.channel = 'email' AND d.outcome = 'failed' THEN EXISTS (
+            CASE WHEN d.outcome = 'failed' THEN EXISTS (
               SELECT 1 FROM notification_delivery_attempts a JOIN mail_send_ledger m ON m.id = a.provider_message_id
               WHERE a.delivery_id = d.id AND a.error IS NOT NULL AND m.state IN ('sending','uncertain')
             ) ELSE 0 END AS uncertainFailure,

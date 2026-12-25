@@ -5,6 +5,7 @@ import { requirePost } from '@runeditrun/rer/internal/modules/operator-auth/http
 import { z } from 'zod';
 import { isLocalMailExecution, productMailOff } from '../../app/mail';
 import type { AppBindings } from '../../app/types';
+import { isUncertain } from '../../shared/lost-answer';
 import type { MailSender } from '../mail';
 import { createPublicWriteRateLimiter } from '../security/rate-limiter';
 import { authConfig } from './config';
@@ -108,9 +109,12 @@ export function ownerProfile(env: AppBindings, auth: OperatorAuth, mail?: MailSe
             text: `To change your Lamp sign-in email to ${email}, open this one-time link in the same browser session that requested it. If someone is handing you the account, give this confirmation link to the current Owner.\n\n${link.href}\n\nThe link expires in 10 minutes. ${pending.revokeAccess ? 'If email sign-in is available, Lamp will send a separate sign-in link to this address after confirmation.' : retainedAccess}`,
             headers: { 'Auto-Submitted': 'auto-generated' }, idempotencyKey: `owner-email-confirmation/${pending.id}` });
           if (result.disposition === 'suppressed') throw new Error('Confirmation mail was suppressed');
-        } catch {
-          await cancelOwnerEmail(db, session, pending.id);
-          throw new AuthError('mail_unavailable', 503);
+        } catch (cause) {
+          // The mail may have arrived: its link stays good, as for a sign-in link.
+          if (!isUncertain(cause)) {
+            await cancelOwnerEmail(db, session, pending.id);
+            throw new AuthError('mail_unavailable', 503);
+          }
         }
       }
       return { operator: session.operator, pending: pendingView(pending),

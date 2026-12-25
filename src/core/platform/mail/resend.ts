@@ -1,4 +1,4 @@
-import { MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from "./sender";
+import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from "./sender";
 
 interface ResendResponse {
   id?: string;
@@ -39,13 +39,16 @@ export class ResendMailSender implements MailSender {
       result = await response.json().catch(() => ({})) as ResendResponse;
     } catch (error) {
       if (!submitted) throw new MailPreparationError(error);
-      throw error;
+      throw Object.assign(error as Error, { uncertain: true });
     } finally { clearTimeout(timeout); }
     if (!response.ok || !result.id) {
-      const error = new Error(result.message ?? result.name ?? `Resend rejected mail with ${response.status}.`);
+      // The same key repeats safely here, but another provider does not know it.
+      const mayHaveLeft = mailMayHaveLeft(message, response.status);
+      const error = new Error(mayHaveLeft ? `Resend did not confirm the mail (HTTP ${response.status}). It may have been sent.` : result.message ?? result.name ?? `Resend rejected mail with ${response.status}.`);
       // Resend treats an idempotency key with a changed payload as a permanent
       // 409. Only an in-flight request bearing the same key is retryable.
-      (error as Error & { failoverSafe?: boolean }).failoverSafe = response.status === 408 || response.status === 429 || response.status >= 500;
+      if (mayHaveLeft) Object.assign(error, { uncertain: true });
+      (error as Error & { failoverSafe?: boolean }).failoverSafe = !mayHaveLeft && (response.status === 408 || response.status === 429 || response.status >= 500);
       (error as Error & { retryable?: boolean }).retryable = response.status === 408 || response.status === 429 || response.status >= 500 || result.name === "concurrent_idempotent_requests";
       throw error;
     }

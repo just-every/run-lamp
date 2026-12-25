@@ -59,6 +59,6 @@ export function SocialSettings() {
     </form>
     {(error || resource.error) && <FormError>{error || resource.error}</FormError>}
     {message && <p role="status">{message}</p>}
-    {resource.data?.posts.length ? <details><summary>Social delivery log</summary><ul className="channel-posts">{resource.data.posts.map(post => <li key={post.id}>{post.reference} → {post.account} ({post.network}): {post.state} · {post.attempts} attempts · Queued {post.queuedAt}{post.outcomeAt ? ` · Outcome ${post.outcomeAt}` : ""}{post.postId ? <> · Post ID: {post.postId}</> : null}</li>)}</ul></details> : null}
+    {resource.data?.posts.length ? <details><summary>Social delivery log</summary><ul className="channel-posts">{resource.data.posts.map(post => <li key={post.id}>{post.reference} → {post.account} ({post.network}): {post.state === "uncertain" ? "not confirmed, may be public" : post.state} · {post.attempts} attempts · Queued {post.queuedAt}{post.outcomeAt ? ` · Outcome ${post.outcomeAt}` : ""}{post.postId ? <> · Post ID: {post.postId}</> : null}</li>)}</ul></details> : null}
   </section>;
 }

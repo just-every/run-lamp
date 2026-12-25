@@ -1,9 +1,9 @@
-import { MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
+import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
 import type { MailSendRepository } from './repository';
 
 const encode = (value: ArrayBuffer) => [...new Uint8Array(value)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 const hash = async (value: string) => encode(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
-const failure = (message: string, retryable = false, providerMessageId?: string) => Object.assign(new Error(message), { retryable,  ...(providerMessageId ? { providerMessageId } : {}) });
+const failure = (message: string, retryable = false, providerMessageId?: string) => Object.assign(new Error(message), { retryable,  ...(providerMessageId ? { providerMessageId, uncertain: true } : {}) });
 
 /** Mailgun has no send idempotency key. A durable claim therefore survives every
  * ambiguous submission; only an explicit HTTP rejection permits another send. */
@@ -43,6 +43,10 @@ export class MailgunMailSender implements MailSender {
       throw failure('Mailgun acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.', false, id);
     }
     if (!response.ok) {
+      if (mailMayHaveLeft(message, response.status)) {
+        await this.repository.finish(id, 'uncertain');
+        throw failure('Mailgun acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.', false, id);
+      }
       // Mailgun documents 429 and 5xx as retryable rejections. A response with
       // no successful receipt is recorded before its durable claim is released.
       if (response.status === 429 || response.status >= 500) {

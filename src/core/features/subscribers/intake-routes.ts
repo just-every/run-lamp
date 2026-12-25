@@ -6,6 +6,7 @@ import type { AppEnv } from "../../app/types";
 import { notificationOrigin } from "../../app/mail";
 import { MailUnavailableError } from "../../platform/mail";
 import { ulidSchema } from "../../shared/ids";
+import { isUncertain } from "../../shared/lost-answer";
 import { SubscriberIntakeError, subscriberAddSchema } from "./intake-schema";
 import type { SubscribersService } from "./service";
 
@@ -18,6 +19,7 @@ export function subscriberIntakeFailure(context:Context<AppEnv>,cause:unknown) {
   if(cause instanceof SubscriberLimitError)return context.json({error:cause.message},409);
   if(cause instanceof SubscriberIntakeError)return context.json({error:cause.message},cause.status);
   if(cause instanceof MailUnavailableError)return context.json({error:"Confirmation mail is not configured."},503);
+  if(isUncertain(cause))return context.json({error:"The subscriber is saved, but the confirmation message was not confirmed as sent. It may have arrived. Do not add them again: ask them, or look at your sending service first.",uncertain:true},503);
   // Raw transport exceptions can carry a destination. Never return or log it.
   return context.json({error:"Subscriber intake could not complete. No existing subscription was changed."},503);
 }

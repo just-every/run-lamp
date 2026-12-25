@@ -44,5 +44,6 @@ export async function smsWaitingFlow({ api, post, runtime, db, flush, messages, 
   provider.refusal = null;
   await flush();
   const settled = await eventuallySubscriber(() => log(updateId), rows => rows.every(row => row.acceptingProvider === 'twilio' || row.outcome === 'failed'), 'the other texts settle');
+  assert.ok(settled.filter(row => row.outcome === 'failed').every(row => /may have been sent/.test(row.latestError)), 'the log says that the text may have arrived');
   assert.deepEqual(texts('synthetic-lamp-uncertain'), settled.filter(row => row.outcome !== 'failed').map(row => row.destination).sort(), 'an uncertain text is never sent a second time');
 }

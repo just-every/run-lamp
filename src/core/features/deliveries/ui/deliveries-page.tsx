@@ -69,7 +69,7 @@ function SubscriptionMail({ rows, providerName, localMail, localConfirmationAllo
         <tbody role="rowgroup">{rows.map((row) => <tr role="row" key={row.id}>
           <td role="cell" data-label="Destination" className="subscriber-destination"><strong>{subscriberDestinationLabel(row.destination)}</strong><small>{row.subscriberState} subscriber</small></td>
           <td role="cell" data-label="Email">{MAIL_KINDS[row.kind]}</td>
-          <td role="cell" data-label="Outcome"><span className={`state-pill state-${row.outcome}`}>{row.outcome === "suppressed" ? "Not sent locally" : row.outcome === "accepted" ? `Accepted by ${providerName}` : "Failed"}</span></td>
+          <td role="cell" data-label="Outcome"><span className={`state-pill state-${row.outcome}`}>{row.outcome === "suppressed" ? "Not sent locally" : row.outcome === "accepted" ? `Accepted by ${providerName}` : row.outcome === "uncertain" ? "Not confirmed, may have arrived" : "Failed"}</span></td>
           <td role="cell" data-label={localMail ? "Recorded" : "Sent"}>{formatOperatorTime(row.sentAt)}</td>
           {localConfirmationAllowed && <td role="cell" className="subscriber-actions">{row.kind === "confirmation" && row.outcome === "suppressed" && row.subscriberState === "pending" && <Button type="button" variant="secondary" className="table-action" disabled={confirming !== null} onClick={() => void confirm(row.subscriberId)}>{confirming === row.subscriberId ? "Confirming…" : "Confirm locally"}</Button>}</td>}
         </tr>)}</tbody>

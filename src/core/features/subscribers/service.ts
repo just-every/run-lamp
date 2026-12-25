@@ -12,7 +12,8 @@ import { createOpaqueToken, hashOpaqueToken } from "../../platform/security/opaq
 import { createUlid, nowIso } from "../../shared/ids";
 import { defaultSubscriberEvents, type SubscriberEvents } from "./events";
 import { defaultSubscriberConfirmationPolicy, type SubscriberConfirmationPolicy } from "./policies";
-import type { StoredSubscriber, StoredSubscriberComponent, SubscriberRepository, SubscriptionMailKind } from "./repository";
+import type { StoredSubscriber, StoredSubscriberComponent, SubscriberRepository, SubscriptionMailKind, SubscriptionMailOutcome } from "./repository";
+import { isUncertain } from "../../shared/lost-answer";
 import { SubscriberTokenCodec, type SubscriberTokenScope } from "./tokens";
 import { confirmationAllowanceKey, hasSafeWebhookDestination, normalizeEmail } from "./destination";
 import { createSubscriberIntakeService, type SmsIntake } from "./intake.service";
@@ -153,11 +154,15 @@ export function createSubscribersService(
   // Subscription mail goes straight to the provider, outside notification
   // deliveries; its outcome is recorded so Deliveries can show it.
   async function sendSubscriptionMail(mail: MailSender, subscriberId: string, kind: SubscriptionMailKind, message: MailMessage) {
-    let outcome: "accepted" | "suppressed" | "failed" = "failed";
+    let outcome: SubscriptionMailOutcome = "failed";
     try {
       outcome = (await mail.send({ ...message, html: renderEmailDocument(message.subject, `<h1>${escapeHtml(message.subject)}</h1><div style="white-space:pre-wrap;overflow-wrap:anywhere">${renderUpdateHtml(message.text)}</div>`) }))?.disposition === "suppressed" ? "suppressed" : "accepted";
+    } catch (cause) {
+      if (isUncertain(cause)) outcome = "uncertain";
+      throw cause;
     } finally {
-      await repository.recordSubscriptionMail(subscriberId, kind, outcome, nowIso());
+      // What became of the mail stays the answer, also when this record cannot be saved.
+      await repository.recordSubscriptionMail(subscriberId, kind, outcome, nowIso()).catch(() => console.error("Lamp could not record the outcome of a subscription email."));
     }
   }
 

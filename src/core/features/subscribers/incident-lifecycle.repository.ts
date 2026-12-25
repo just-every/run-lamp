@@ -1,3 +1,4 @@
+import { unconfirmedSmsSql } from "../sms/freshness";
 /** Terminal facts share the publisher/receipt transaction, so no later event can
  * slip between the end of a follow and its subscriber state transition. */
 export function finishIncidentSubscriptionStatements(db: D1Database, now: string): D1PreparedStatement[] {
@@ -91,7 +92,7 @@ export function createIncidentSubscriptionLifecycleRepository(db: D1Database) {
           OR EXISTS(SELECT 1 FROM notification_delivery_records d WHERE d.subscriber_id=x.subscriber_id AND d.notification_event_id=x.final_event_id
             AND d.outcome IN ('delivered','failed','suppressed','bounced','complained'))
           OR EXISTS(SELECT 1 FROM sms_deliveries d WHERE d.subscriber_id=x.subscriber_id AND d.event_id=x.final_event_id
-            AND d.outcome IN ('delivered','failed','undelivered','suppressed')))
+            AND (d.outcome IN ('delivered','failed','undelivered','suppressed') OR ${unconfirmedSmsSql("d")})))
         ORDER BY x.ended_at,x.subscriber_id LIMIT 1000`).bind(dayCutoff).all<{ id: string }>()).results.map(row => row.id);
     },
   };

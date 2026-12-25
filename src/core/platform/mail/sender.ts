@@ -1,3 +1,5 @@
+import { answerLost } from "../../shared/lost-answer";
+
 export interface MailMessage {
   from: string;
   to: string;
@@ -57,3 +59,7 @@ export class UnavailableMailSender implements MailSender {
     throw new MailUnavailableError();
   }
 }
+
+/** A gateway answered in the provider's place, so the mail may have left. An operator alert is still repeated:
+ * a second copy is a smaller harm than an alert nobody gets. */
+export const mailMayHaveLeft = (message: MailMessage, status: number) => answerLost(status) && !message.idempotencyKey.startsWith('operator-alert/');

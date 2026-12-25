@@ -10,7 +10,7 @@ export { MailUnavailableError, MailPreparationError, isMailPreparationError, Una
 export type { MailMessage, MailSender, SentMail } from "./sender";
 export { SendGridMailSender } from "./sendgrid";
 export { RerMailSender } from "./rer";
-export { createMailSendRepository } from "./repository";
+export { createMailSendRepository, type MailSendRepository } from "./repository";
 export { verifySendGridWebhook } from "./sendgrid-webhooks";
 export { developmentMail } from "./development";
 export { RelaySubscriberMail, type RelayBusy, type RelayConfirmAnswer, type RelaySubscriberState } from "./relay-subscribers";

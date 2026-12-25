@@ -10,7 +10,7 @@ import { parsePublishedComponentChanges } from "../../shared/incident-component-
 import { renderNotificationUpdate } from "../../shared/update-renderer";
 import { impactLabel } from "../../shared/incident-impact";
 import { brandEmail, defaultEmailBranding, type EmailBranding } from "../../shared/email-branding";
-import { type MailMessage, type MailSender, type RelaySubscriberMail } from "../../platform/mail";
+import { type MailMessage, type MailSender, type MailSendRepository, type RelaySubscriberMail } from "../../platform/mail";
 import { hmacSha256 } from "../../platform/security/opaque-tokens";
 import { hasSafeWebhookDestination as isSafeWebhookDestination } from "../subscribers/destination";
 import { SubscriberTokenCodec } from "../subscribers/tokens";
@@ -67,6 +67,11 @@ function permanentDeliveryError(message: string) {
   return error;
 }
 
+/** Slack drops no doubles, so a post that may be in the channel is not made again. */
+function unconfirmedSlackPost(receipt: string) {
+  return Object.assign(permanentDeliveryError("Slack did not confirm this message. It may be in the channel, so Lamp does not post it again."), { providerMessageId: receipt });
+}
+
 function parseFrozenMailPayload(value: string): FrozenMailPayload {
   const payload = JSON.parse(value) as Partial<FrozenMailPayload>;
   if (typeof payload.frozenAt !== "string" || typeof payload.from !== "string" || typeof payload.to !== "string" || typeof payload.subject !== "string" || typeof payload.text !== "string" || typeof payload.idempotencyKey !== "string" || !payload.headers || typeof payload.headers !== "object") throw permanentDeliveryError("Stored delivery envelope is invalid.");
@@ -115,7 +120,7 @@ function renderMaintenanceNotice(delivery: DispatchableDelivery) {
 
 export function createDeliveriesService(
   repository: DeliveryRepository,
-  options: { subscriberTransportAuthority?: (delivery: DispatchableDelivery, destination: string) => Promise<boolean>; operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents } = {},
+  options: { sends: MailSendRepository; subscriberTransportAuthority?: (delivery: DispatchableDelivery, destination: string) => Promise<boolean>; operatorChatAlert?: (input: { eventId: string; title: string; text: string }) => Promise<void>; pageStatusRollup?: PageStatusRollupPolicy; emailBranding?: () => Promise<{ branding: EmailBranding; hasLogo: boolean }>; pageName?: () => Promise<string>; effectsPaused?: boolean; mail?: MailSender; relaySubscribers?: RelaySubscriberMail; fromAddress?: string | (() => Promise<string>); appOrigin?: string; subscriberTokenSecret?: string; webhookSigningSecret?: string | string[]; events?: DeliveryEvents },
 ): DeliveriesService {
   const tokens = options.subscriberTokenSecret ? new SubscriberTokenCodec(options.subscriberTokenSecret) : null;
   const events = options.events ?? defaultDeliveryEvents;
@@ -336,19 +341,45 @@ export function createDeliveriesService(
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = (await Promise.all(secrets.map(async (secret) => `v1=${await hmacSha256(secret, `${delivery.id}.${timestamp}.${body}`)}`))).join(" ");
     if (!await maySend(delivery, delivery.destination)) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
-    try {
-      const response = await fetch(destination, { method: "POST", redirect: "manual", signal: controller.signal, headers: { "Content-Type": "application/json", "webhook-id": delivery.id, "webhook-timestamp": timestamp, "webhook-signature": signature }, body });
-      if (slack) {
-        const outcome = classifySlackIncomingWebhook({ status: response.status, headers: { "retry-after": response.headers.get("retry-after") ?? "" }, body: await response.text() });
-        if (outcome.kind !== "accepted") throw new Error(`Slack webhook did not accept the message (${outcome.code}).`);
-      } else if (response.status < 200 || response.status >= 300) throw new Error(`Webhook destination returned ${response.status}.`);
+    const recordDelivered = async () => {
       const now = nowIso();
       const attempt = (await repository.getAttemptCount(delivery.id)) + 1;
       await repository.recordAttempt({ id: createUlid(), deliveryId: delivery.id, attemptNumber: attempt, attemptedAt: now, providerMessageId: null, error: null, createdAt: now });
       await repository.markOutcome(delivery.id, "delivered", now, now);
+    };
+    const headers = { "Content-Type": "application/json", "webhook-id": delivery.id, "webhook-timestamp": timestamp, "webhook-signature": signature };
+    if (slack) return postToSlack(delivery.id, destination, { headers, body }, recordDelivered);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+    try {
+      const response = await fetch(destination, { method: "POST", redirect: "manual", signal: controller.signal, headers, body });
+      if (response.status < 200 || response.status >= 300) throw new Error(`Webhook destination returned ${response.status}.`);
+      await recordDelivered();
     } finally { clearTimeout(timeout); }
+  }
+
+  /** The claim is saved before the post leaves. Only an answer in which Slack refuses it opens the claim again. */
+  async function postToSlack(deliveryId: string, url: string, message: { headers: Record<string, string>; body: string }, recordDelivered: () => Promise<void>) {
+    const receipt = `slack-${deliveryId}`;
+    if (!await options.sends.claim(receipt, deliveryId, nowIso())) {
+      if ((await options.sends.get(receipt))?.state !== "accepted") throw unconfirmedSlackPost(receipt);
+      return recordDelivered();
+    }
+    let outcome: ReturnType<typeof classifySlackIncomingWebhook> | null = null;
+    try {
+      const response = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(30_000), ...message });
+      outcome = classifySlackIncomingWebhook({ status: response.status, headers: { "retry-after": response.headers.get("retry-after") ?? "" }, body: await response.text() });
+    } catch { /* No answer: the post may be in the channel. */ }
+    if (!outcome || outcome.kind === "uncertain") {
+      await options.sends.finish(receipt, "uncertain");
+      throw unconfirmedSlackPost(receipt);
+    }
+    if (outcome.kind !== "accepted") {
+      await options.sends.releaseRejected(receipt);
+      throw new Error(`Slack webhook did not accept the message (${outcome.code}).`);
+    }
+    await options.sends.finish(receipt, "accepted");
+    await recordDelivered();
   }
 
   async function dispatchOperatorAlert(job: { id: string; aggregateId: string; payloadJson: string }) {
@@ -366,12 +397,17 @@ export function createDeliveriesService(
       const active = new Set((await repository.listActiveOperatorEmails()).map(email => email.toLowerCase()));
       recipients = recipients.filter(recipient => active.has(recipient.toLowerCase()));
     }
+    // One address that fails never keeps the alert from the others. What a later run can still send decides the result.
+    const failures: unknown[] = [];
     for (const recipient of recipients) {
-      await options.mail.send({
-        from, to: recipient, subject: payload.title, text: payload.text,
-        headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `operator-alert/${job.id}/${recipient}`,
-      });
+      try {
+        await options.mail.send({
+          from, to: recipient, subject: payload.title, text: payload.text,
+          headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `operator-alert/${job.id}/${recipient}`,
+        });
+      } catch (error) { failures.push(error); }
     }
+    if (failures.length) throw failures.find(error => (error as { retryable?: boolean } | null)?.retryable !== false) ?? failures[0];
   }
 
   async function applyProviderEvent(delivery: { id: string; subscriberId: string; channel: "email" | "webhook" }, event: { eventType: "delivered" | "bounced" | "complained"; hardBounce: boolean }, now: string) {

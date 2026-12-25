@@ -94,7 +94,7 @@ export function createSocialService(db:D1Database,options:{webhookSecret?:string
         }
       }
       await delivery.dispatchDue(limit);
-      for(const failed of await repository.failed())await options.operatorAlert({eventId:`delivery-failed/${failed.id}`,title:'Lamp could not deliver a social post',text:'A social account failed to accept a published update. Review the social delivery log in Settings.'});
+      for(const failed of await repository.failed())await options.operatorAlert({eventId:`delivery-failed/${failed.id}`,title:'Lamp could not deliver a social post',text:failed.uncertain?'A social account did not confirm a published update. The post may be public, so Lamp does not post it again. Look at the account before you post it yourself.':'A social account failed to accept a published update. Review the social delivery log in Settings.'});
     },
   };
 }

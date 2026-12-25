@@ -1,7 +1,7 @@
-import { MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
+import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
 import type { MailSendRepository } from './repository';
 const hash=async(value:string)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
-const failure=(message:string,retryable=false,providerMessageId?:string)=>Object.assign(new Error(message),{retryable,...(providerMessageId?{providerMessageId}:{})});
+const failure=(message:string,retryable=false,providerMessageId?:string)=>Object.assign(new Error(message),{retryable,...(providerMessageId?{providerMessageId,uncertain:true}:{})});
 
 /** Postmark's server API has no send idempotency key. A local send claim stays
  * closed after any unconfirmed submission; tracking is explicitly disabled. */
@@ -28,6 +28,7 @@ export class PostmarkMailSender implements MailSender {
     try{response=await fetch('https://api.postmarkapp.com/email',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(20_000),headers:{'X-Postmark-Server-Token':this.configuration.apiKey!,'Content-Type':'application/json',Accept:'application/json'},body});}
     catch{await this.repository.finish(id,'uncertain');throw failure('Postmark acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);}
     if(!response.ok){
+      if(mailMayHaveLeft(message,response.status)){await this.repository.finish(id,'uncertain');throw failure('Postmark acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);}
       if(response.status===429||response.status>=500){await this.repository.releaseRejected(id);throw Object.assign(failure(`Postmark rejected mail with ${response.status}.`,true),{failoverSafe:true});}
       await this.repository.finish(id,'rejected');throw failure(`Postmark rejected mail with ${response.status}.`);
     }

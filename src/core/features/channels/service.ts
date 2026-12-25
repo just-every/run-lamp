@@ -1,3 +1,4 @@
+import { answerLost } from "../../shared/lost-answer";
 import type { DeliveryProtocol, Envelope, WireRequest } from "../../../../modules/integrations/core/types.ts";
 import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { publicDispatchAllowed } from "../deliveries/agent-dispatch";
@@ -65,7 +66,10 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
     repository: integrations, transport: { async send(wire) {
       const envelope = envelopeByWire.get(wire);
       if (!envelope || await resolve(envelope.destinationId) !== wire.url || !await canDeliver(envelope)) throw new Error("Channel publication is held.");
-      return transport.send(wire);
+      const response = await transport.send(wire);
+      // The post may be in the channel. A thrown answer is never repeated; an operator alert is, because a second one is better than none.
+      if (envelope.event !== "operator.alert" && answerLost(response.status)) throw new Error("channel_answer_lost");
+      return response;
     } },
     protocols: [alertConsent(createLampSlackProtocol(resolve)), alertConsent(createTeamsProtocol(resolve))],
   });
@@ -99,16 +103,20 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
       const text = `Test post from Lamp. Published incident updates for ${destination.selectionMode === "all" ? "every visible component" : "this channel's components"} will appear in ${destination.name}.`;
       const body = destination.kind === "slack" ? JSON.stringify(renderLampSlackMessage(text, [text])) : teamsTestCard(text);
       const provider = destination.kind === "slack" ? "Slack" : "Teams";
+      const unconfirmed = { sent: false, message: `${provider} did not confirm the test post. It may be in ${destination.name}: look there before you test again.` };
+      let submitted = false;
       try {
         const url = await resolve(id);
+        submitted = true;
         const response = await transport.send({ url, headers: { "content-type": "application/json; charset=utf-8" }, body });
+        if (answerLost(response.status)) return unconfirmed;
         const accepted = response.status >= 200 && response.status < 300 && (destination.kind !== "slack" || response.body === "ok");
         const providerError = destination.kind === "slack" && response.body ? `: ${response.body.replaceAll(url, "[webhook URL]")}` : "";
         return accepted
           ? { sent: true, message: `${provider} accepted the test post. Check ${destination.name} for it.` }
           : { sent: false, message: `${provider} refused the test post (HTTP ${response.status}${providerError}). Create a new webhook URL, remove this channel and add it again.` };
       } catch {
-        return { sent: false, message: `Lamp could not reach ${provider}. Check the webhook URL and try again.` };
+        return submitted ? unconfirmed : { sent: false, message: `Lamp could not reach ${provider}. Check the webhook URL and try again.` };
       }
     },
     /** Only explicitly opted-in operator channels receive private operational alerts, never subscriber destinations.
@@ -118,7 +126,7 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
       const failure = input.eventId.startsWith("delivery-failed/");
       // Provider failures can contain a destination, subscriber id or arbitrary provider text.
       // Keep that detail only in the private delivery log, never in a channel message.
-      const text = failure ? "A subscriber notification could not be delivered. Review the private delivery log." : input.text;
+      const text = failure ? "A subscriber notification could not be delivered or confirmed. Review the private delivery log." : input.text;
       const path = input.eventId.startsWith("subscriber-limit/") ? "/app/subscribers" : failure ? "/app/subscribers?view=log" : "/app";
       const link = new URL(path,input.appOrigin).href;
       const fields = [input.title,text,link];

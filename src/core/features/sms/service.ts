@@ -1,5 +1,6 @@
 import type { SubscriberWriteAuthority } from "../subscribers/incident-authority";
 import { createUlid,nowIso } from "../../shared/ids";
+import { isUncertain } from "../../shared/lost-answer";
 import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { createSubscriberRepository } from "../subscribers/repository";
 import { SubscriberTokenCodec } from "../subscribers/tokens";
@@ -143,6 +144,7 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
         if(!await repository.claim(delivery.id,nowIso())||delivery.subscriberState!=='active')continue;
         const link=new URL(delivery.kind==='maintenance-notice'?`/maintenance/${delivery.maintenanceReference}`:`/incidents/${delivery.reference}`,origin).href;
         // Say what happened first, in the same words as the email and the page: the rest of the notice reads the same each time.
+        let submitted=false;
         const text=delivery.kind==='maintenance-notice'?`${pageName}: Maintenance ${delivery.noticeKind}. ${delivery.body??''}`:delivery.kind==='incident-report'?`${pageName}: ${delivery.title??''}. ${delivery.reportSummary??''} ${delivery.reportTimeline??''} ${delivery.reportCause??''} ${delivery.reportRemediation??''}`:`${pageName}: ${delivery.title??''}. ${delivery.wording??''}`;
         try {
           if (!await repository.maySend(delivery)) {
@@ -150,9 +152,11 @@ export function createSmsService(db:D1Database,options:SmsSubscriberConfiguratio
             continue;
           }
           const sid=await send(delivery.destination,renderSmsMessage(text,link),new URL('/api/public/sms/status',origin).href);
+          submitted=true;
           await repository.accepted(delivery.id,sid,nowIso());
         } catch(cause) {
           if(cause instanceof SmsProviderBusy)await repository.requeue(delivery.id);
+          else if(submitted||isUncertain(cause))await repository.unconfirmed(delivery.id);
           else await repository.failed(delivery.id,nowIso());
           throw cause;
         }

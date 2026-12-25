@@ -1,3 +1,4 @@
+import { answerLost } from "../../shared/lost-answer";
 import { validateDestination } from "../../../../modules/integrations/core/destination.ts";
 import type { Outcome, TrustedTransport, WireRequest, WireResponse } from "../../../../modules/integrations/core/types.ts";
 
@@ -96,6 +97,8 @@ export function extractSocialReceipt(network: SocialNetwork, response: WireRespo
 
 export function classifySocialResponse(network: SocialNetwork, response: WireResponse, now = Date.now()): Outcome {
   if (extractSocialReceipt(network, response)) return { kind: "accepted", code: "social_post_accepted", status: response.status };
+  // X drops no doubles. The other two know a repeat by its key.
+  if (network === "x" && answerLost(response.status)) return { kind: "uncertain", code: "social_answer_lost", status: response.status };
   if (response.status === 429 || response.status >= 500) {
     const value = response.headers["retry-after"];
     const seconds = value && /^\d+$/.test(value) ? Number(value) : null;
