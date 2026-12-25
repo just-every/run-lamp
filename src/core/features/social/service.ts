@@ -12,6 +12,8 @@ import { openCredential, sealCredential } from "./sealing";
 
 const namespace="lamp-social";
 const retryDelaysMs=[60_000,300_000,900_000,1_200_000,1_200_000];
+/** Longer than all retries of the post before it. */
+const STALE_POST_MS=2*3_600_000;
 const view=({sealedCredential:_sealed,identifier:_identifier,...account}:SocialAccount)=>account;
 const pathFor=(network:SocialNetwork)=>network==='x'?'/2/tweets':network==='bluesky'?'/xrpc/com.atproto.repo.createRecord':'/api/v1/statuses';
 export function createSocialService(db:D1Database,options:{webhookSecret?:string;effectsPaused?:boolean;developmentReceiver?:string;publicOrigin:()=>Promise<string>;unavailable?:string|null;operatorAlert:(input:{eventId:string;title:string;text:string})=>Promise<void>}) {
@@ -75,6 +77,7 @@ export function createSocialService(db:D1Database,options:{webhookSecret?:string
       if(options.effectsPaused||options.unavailable||await subscribersSilent(db))return;
       const origin=await options.publicOrigin();
       await repository.markQueued();
+      await repository.closeStale(new Date(Date.now()-STALE_POST_MS).toISOString());
       for(const pending of await repository.pending(limit)) {
         try {
           const account=await accountFor(pending.accountId);

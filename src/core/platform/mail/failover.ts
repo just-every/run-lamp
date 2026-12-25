@@ -29,14 +29,18 @@ export class FailoverMailSender implements MailSender {
       if (!route) throw fail('Mail submission is already in progress.',true);
     }
     const sender = route.selected_provider === this.primary.provider ? this.primary.sender : this.secondary.sender;
+    let left = false;
     try {
       const result = await sender.send(message);
       if (result.disposition === 'suppressed') throw fail('A hosted failover provider suppressed the message.');
+      left = true;
       await this.repository.accepted(key,route.selected_provider,result.providerMessageId,new Date().toISOString());
       return result;
     } catch (error) {
       const safe = Boolean(error && typeof error === 'object' && 'retryable' in error && error.retryable === true && 'failoverSafe' in error && error.failoverSafe === true);
-      await this.repository.failed(key,safe,new Date().toISOString());
+      // A route that keeps its claim is taken up again later, by the same provider only.
+      await this.repository.failed(key,safe,new Date().toISOString()).catch(()=>console.error('Lamp could not record the outcome of a mail route.'));
+      if(left)throw Object.assign(fail('Lamp could not record that this mail was sent. The same provider is asked again under the same key.',true),{uncertain:true,cause:error});
       if(safe&&enabled&&route.selected_provider===this.primary.provider)Object.assign(error as Error,{mailFailoverAt:new Date(Date.parse(route.first_retryable_failure_at??new Date().toISOString())+5*60_000).toISOString()});
       throw error;
     }

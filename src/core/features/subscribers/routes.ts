@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { AppEnv } from "../../app/types";
 import { productMailOff } from "../../app/mail";
 import { MailUnavailableError } from "../../platform/mail";
+import { isUncertain } from "../../shared/lost-answer";
 import type { PublicWriteRateLimiter } from "../../platform/security/rate-limiter";
 import { hashOpaqueToken } from "../../platform/security/opaque-tokens";
 import { bodyLimit } from "hono/body-limit";
@@ -106,7 +107,8 @@ export function registerSubscriberRoutes(app: Hono<AppEnv>, service: Subscribers
         }
       } else if (await options.check?.(context.req.raw, body)) {
         const preferences = formPreferences(body);
-        await service.requestEmailSubscription(parsed.data.email, new URL(context.req.url).origin, componentIds, preferences);
+        // An email whose answer was lost may have arrived, so the reader is told to look for it.
+        await service.requestEmailSubscription(parsed.data.email, new URL(context.req.url).origin, componentIds, preferences).catch(cause => { if (!isUncertain(cause)) throw cause; });
       }
       // Preserve the same response for active, pending and suppressed requests.
       if (!context.req.header("Accept")?.includes("text/html")) return options.localMail

@@ -41,6 +41,14 @@ export function createSocialRepository(db:D1Database) {
         WHERE id IN (SELECT p.id FROM social_posts p INDEXED BY social_posts_unqueued WHERE p.enqueued_at IS NULL
           AND EXISTS(SELECT 1 FROM integration_deliveries d WHERE d.namespace='lamp-social' AND d.id=p.id))`).run();
     },
+    /** A post that has waited hours behind one without a clear answer is old news: it closes as not sent. Earlier versions left such posts waiting. */
+    async closeStale(queuedBy:string) {
+      await db.prepare(`UPDATE social_posts SET enqueued_at=? WHERE id IN (SELECT p.id FROM social_posts p INDEXED BY social_posts_unqueued
+        WHERE p.enqueued_at IS NULL AND p.post_id IS NULL AND p.queued_at<=?
+          AND NOT EXISTS(SELECT 1 FROM integration_deliveries d WHERE d.namespace='lamp-social' AND d.id=p.id)
+          AND EXISTS(SELECT 1 FROM social_posts earlier JOIN integration_deliveries d ON d.namespace='lamp-social' AND d.id=earlier.id
+            WHERE earlier.incident_id=p.incident_id AND earlier.account_id=p.account_id AND earlier.queued_at<=p.queued_at AND earlier.post_id IS NULL AND d.state='uncertain'))`).bind(nowIso(),queuedBy).run();
+    },
     async pending(limit:number) {
       // Earlier unresolved posts serialize each account's incident thread. Other
       // accounts keep moving even when one provider is down. A post without a clear

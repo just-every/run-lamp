@@ -5,6 +5,7 @@ import type { AppEnv } from "../../app/types";
 import { ulidSchema } from "../../shared/ids";
 import { requestNetworkSubject, type PublicWriteRateLimiter } from "../../platform/security/rate-limiter";
 import { MailUnavailableError } from "../../platform/mail";
+import { isUncertain } from "../../shared/lost-answer";
 import { SubscriberLimitError } from "./limits";
 import { IncidentSubscriptionUnavailableError } from "./incident.repository";
 import { renderSubscriberTokenPage, type SubscribersService } from "./service";
@@ -40,7 +41,8 @@ export function registerIncidentSubscriberRoutes(app:Hono<AppEnv>,service:Subscr
       if(input.data.channel!=="sms") {
         // Email follows and webhook contacts confirm in Lamp's own mail, which MAIL_RECIPIENTS=subscribers does not send.
         if(options.relaySubscribers)return result("Subscriptions unavailable","Subscriptions are not configured for this channel.",503);
-        if(await options.check?.(context.req.raw,body))await service.requestIncidentSubscription(input.data,new URL(context.req.url).origin);
+        // An email whose answer was lost may have arrived, so the reader is told to look for it.
+        if(await options.check?.(context.req.raw,body))await service.requestIncidentSubscription(input.data,new URL(context.req.url).origin).catch(cause=>{if(!isUncertain(cause))throw cause;});
         return options.localMail
           ? result("Local subscription","No email was sent on this computer. The local owner can confirm pending subscribers in Subscribers → Delivery log.",202)
           : result("Check your inbox","Check your email to confirm or manage this incident subscription.",202);
