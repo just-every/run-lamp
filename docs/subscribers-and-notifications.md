@@ -89,8 +89,8 @@ Lamp sends a text within an hour or not at all. When Twilio is briefly too busy
 or unavailable (HTTP 429 or 503), the text waits and the next run tries again.
 Texts that have waited an hour, for example from before you connected Twilio,
 are not sent. **Subscribers → Delivery log** shows them as **Suppressed** with
-the reason. A text that failed in any other way is not repeated, because the
-subscriber may already have received it.
+the reason. A text without a clear answer from Twilio is not repeated, because the
+subscriber may already have received it: see [When an answer is lost](#when-an-answer-is-lost).
 
 ## Before you launch
 
@@ -328,6 +328,43 @@ Resend uses `RESEND_WEBHOOK_SECRET`. Configure the selected provider's verificat
 and signed webhook in [Owner inputs](../OPERATIONS.md#owner-inputs) to receive
 delivered, bounced or complained updates. Delivered records the provider's
 delivery report, never an open or proof that a person read the message.
+
+## When an answer is lost
+
+A service can take a message while its answer to Lamp gets lost. Lamp then cannot
+know whether the message arrived. It does not send it a second time, so a
+subscriber may miss that message.
+
+| Where it goes | Lamp tries again after | Lamp sends once and says it may have arrived after |
+|---|---|---|
+| Email through Postmark, Mailgun or Amazon SES | 429 and server errors such as 500 and 503 | no answer, no receipt, 502, 504, 520, 524 |
+| Email through SendGrid or Managed | 429 | no answer, any server error |
+| Email through Resend | 429, 408, any server error, no answer: always under one key, by which Resend recognises a repeat | |
+| A Slack address added as a webhook subscriber | 429 and a refusal that names its reason | any other answer, or none |
+| Other Slack channels | 429 with a waiting time | any answer that is neither acceptance nor a named refusal, or none |
+| Teams channels | 429 with a waiting time, server errors such as 500 and 503 | no answer, 502, 504, 520, 524 |
+| X | 429 and server errors such as 500 and 503 | no answer, no post ID, 502, 504, 520, 524 |
+| Bluesky and Mastodon | 429 and any server error, under one key | no answer, no post ID |
+| Text messages | 429 and 503 | no answer, no receipt, any other server error |
+| A subscriber's own webhook | any failure, always with the same `webhook-id`, by which the receiver recognises a repeat | |
+
+502, 504, 520 and 524 are the answers Lamp takes for a gateway that gave up
+waiting for the service. A gateway that answers in another way can still lead to
+a repeated message.
+
+Operator alerts are different: a second copy is better than none. Lamp sends an
+alert again after a gateway error, by email and in Teams. After no answer at all,
+only Resend is asked again. An address that fails does not keep the alert from
+the other operators.
+
+To check a message without a clear answer:
+
+1. Open **Subscribers → Delivery log** and choose **Failed**. The reason says that
+   the service did not confirm it. Posts are listed under **Settings → Connected tools**.
+2. Look in your mail service's log, the Slack or Teams channel, the social account
+   or the Twilio message log.
+3. If it is not there, tell the person another way or publish the next update.
+   Later updates, the all-clear included, are sent as usual.
 
 ## See the reach of an update
 

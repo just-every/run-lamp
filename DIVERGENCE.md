@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## A message without a clear answer is sent once — 2026-12-25 23:46:08 UTC
+
+A gateway's 502, 504, 520 or 524, no answer and a lost record all leave open whether a message
+left. Most services drop no doubles, so repeating reached subscribers up to six times. Missing one
+message is the smaller harm for a subscriber, and the log says that it may have arrived.
+`src/core/shared/lost-answer.ts` holds the list of statuses.
+
+A post to a subscriber's Slack address is claimed in `mail_send_ledger` before it leaves, as mail is.
+Operator alerts keep repeating after a gateway error: two copies are better than none.
+
+A sign-in or email-change link ends only when its mail was clearly refused. A post on X or a first
+Managed message without a clear answer no longer holds back the later updates of its incident.
+
 ## Whoever stopped news stays stopped — 2026-12-24 12:30:11 UTC
 
 An undo used to put back the record as the copy before had left it, and an older list still

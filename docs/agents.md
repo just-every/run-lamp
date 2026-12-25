@@ -471,9 +471,12 @@ use the incident ID and the ID of its nested update. Repeat this read with
 `lamp:read` as receipts arrive. Email and webhook counts are separate.
 
 - `pending` includes queued retries and accepted email awaiting a receipt.
-- `uncertain` counts unconfirmed mail submissions closed to automatic
-  resending. The operator delivery log includes these in failed attempts.
-- `failed` excludes those uncertain submissions. Bounces, complaints and
+- `uncertain` counts emails, and posts to a subscriber's Slack address, that
+  may have arrived without a clear answer. Lamp does not send them again. Look
+  at the service before you tell anybody another way. The operator delivery
+  log lists them as failed, with that reason. With Resend, an email still
+  unclear after every repeat counts in `failed`.
+- `failed` excludes those uncertain sends. Bounces, complaints and
   suppressed sends have their own counts.
 - `provider_accepted` overlaps outcomes. Only `delivered` counts a confirmed
   delivery. A webhook succeeds when its endpoint accepts it.
