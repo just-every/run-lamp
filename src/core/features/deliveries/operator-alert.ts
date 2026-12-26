@@ -29,6 +29,11 @@ async function recoverAlert(job: OutboxJob, repository: DeliveryRepository, keys
   const singleGap = job.attempts === 1 && !job.lockedAt && evidence.filter(item => !item.state).length === 1;
   const changedProvider = evidence.some(item => !item.route && item.ledger && item.ledger !== repository.mailProvider)
     || (response && response.provider !== repository.mailProvider);
+  // Direct Resend left no claims. After a provider change, an empty ledger
+  // alone cannot establish that SendGrid or Managed mail refused the alert.
+  const claimedHere = evidence.some(item => !item.route && item.ledger === repository.mailProvider);
+  const rateLimitedHere = (repository.mailProvider === "sendgrid" && job.lastError === "SendGrid rate limit rejected the request.")
+    || (repository.mailProvider === "rer" && job.lastError === "Managed mail is rate limited. Lamp has queued another attempt.");
   const reconcileSince = Date.parse(job.createdAt);
   return evidence.map(({ route, state }) => {
     if (state === "accepted") return "accepted";
@@ -39,10 +44,13 @@ async function recoverAlert(job: OutboxJob, repository: DeliveryRepository, keys
     if (provider === "postmark" || provider === "mailgun" || provider === "ses") {
       return singleGap && refusedBy === provider ? "retry" : "uncertain";
     }
+    if (!route && provider !== "resend" && !claimedHere && !rateLimitedHere) return "uncertain";
     // No per-address clock survives. Bound the original Resend key by the
     // earliest possible submission, including an interruption before settlement.
     if (provider === "resend" && (!Number.isFinite(reconcileSince) || Date.now() - reconcileSince >= RESEND_IDEMPOTENCY_WINDOW_MS)) return "uncertain";
-    return { reconcileSince };
+    // A restart can occur during the very first replay. Bind every remaining
+    // reconciliation to this configuration before contacting any provider.
+    return { reconcileSince, provider: repository.mailProvider };
   });
 }
 

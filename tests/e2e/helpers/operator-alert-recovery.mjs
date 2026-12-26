@@ -8,7 +8,7 @@ const minute = 60_000;
 // Optional prior is the dist directory of the earlier build. The
 // scheduled Worker, including its D1 and provider adapters, owns all writes.
 export async function alertJourney({ prior, rollback, provider = 'postmark', status = 504, interrupt = false, expire = false, secondary = false,
-  replies = [200, status, 429, 200], stopEarly = false, retryBeforeUpgrade = false, resume } = {}) {
+  replies = [200, status, 429, 200], stopEarly = false, retryBeforeUpgrade = false, resume, changeTo, interruptRecovery = false } = {}) {
   const requests = [], posts = [], accepted = new Map();
   const bindings = { MAIL_PROVIDER: provider };
   const keyed = provider === 'resend';
@@ -23,15 +23,21 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
       posts.push(await request.text());
       return new Response(null, { status: posts.length === 1 ? status : 202 });
     }
-    if (!['https://api.postmarkapp.com/email', 'https://api.resend.com/emails'].includes(request.url)) return;
+    const transport = {
+      'https://api.postmarkapp.com/email': 'postmark',
+      'https://api.resend.com/emails': 'resend',
+      'https://api.sendgrid.com/v3/mail/send': 'sendgrid',
+    }[request.url];
+    if (!transport) return;
     const body = await request.clone().text();
     const message = JSON.parse(body);
     if (!/maintenance start is due/i.test(message.Subject ?? message.subject)) return;
-    const to = message.To ?? message.to[0], text = message.TextBody ?? message.text;
+    const to = message.To ?? message.to?.[0] ?? message.personalizations[0].to[0].email;
+    const text = message.TextBody ?? message.text ?? message.content.find(part => part.type === 'text/plain').value;
     const key = request.headers.get('Idempotency-Key');
     const first = !requests.some(r => r.to === to && r.text === text);
     const position = new Set(requests.map(r => r.to)).size;
-    requests.push({ to, text, key, body });
+    requests.push({ to, text, key, body, transport });
     const initial = text === requests[0].text && first;
     // On a second .120 pass the refused address succeeds, while a new
     // refusal hides the lost answer for the only address still missing.
@@ -41,8 +47,10 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
     const identity = key ?? requests.length;
     if (!accepted.has(identity)) accepted.set(identity, { to, id: 'synthetic-receipt-' + requests.length });
     if (initial && interrupt && position + 1 === pauseAt) await barrier;
+    if (interruptRecovery && requests.length === 5) await barrier;
     if (code === 504) return new Response(null, { status: code });
     const { id } = accepted.get(identity);
+    if (transport === 'sendgrid') return new Response(null, { status: 202, headers: { 'x-message-id': id } });
     return Response.json(key ? { id } : { ErrorCode: 0, MessageID: id });
   } });
   try {
@@ -74,7 +82,7 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
     const row = () => j.db.prepare(`SELECT attempts,last_error,locked_at,failed_at,completed_at,available_at,
       json_type(payload_json,'$.alertProgress') AS progress FROM notification_outbox
       WHERE kind='operator-alert' AND aggregate_id LIKE ?`).bind('maintenance-start-due/' + work.id + '/%').first();
-    const claims = async () => (await j.db.prepare("SELECT state,provider_receipt FROM mail_send_ledger WHERE id LIKE 'postmark-%' ORDER BY id").all()).results;
+    const claims = async () => (await j.db.prepare("SELECT state,provider_receipt FROM mail_send_ledger ORDER BY id").all()).results;
     const acceptances = () => recipients.map(to => [...accepted.values()].filter(r => r.to === to).length);
     const counts = id => recipients.map(to => requests.filter(r => r.to === to && r.text.includes(id)).length);
     await j.restart({ bindings });
@@ -100,13 +108,15 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
       assert.equal(before.progress, null);
       assert.equal(before.attempts, interrupt ? 0 : retryBeforeUpgrade ? 2 : 1);
       if (interrupt) assert.equal(before.last_error, null);
+      else if (provider === 'sendgrid') assert.equal(before.last_error, 'SendGrid rate limit rejected the request.');
       else if (!keyed) assert.equal(before.last_error, 'Postmark rejected mail with ' + replies.find(code => code !== 200) + '.');
       if (!keyed) assert.deepEqual(ledger.map(r => r.state).sort(), retryBeforeUpgrade
         ? ['accepted', 'accepted', 'accepted'] : replies.slice(0, requests.length)
         .flatMap((code, i) => interrupt && i + 1 === pauseAt ? ['sending'] : code === 200 ? ['accepted'] : []));
     }
+    if (changeTo && !interruptRecovery) bindings.MAIL_PROVIDER = changeTo;
     await j.restart({ bindings, dist: 'dist' });
-    release();
+    if (!interruptRecovery) release();
     await tick;
     await run(start + (retryBeforeUpgrade ? 3 : 1) * minute);
     assert.deepEqual(counts(work.id), first, 'neither the retry nor an expired lease is due yet');
@@ -118,7 +128,17 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
       assert.deepEqual(await row(), before);
       await pause(false);
     }
-    if (rollback) {
+    if (interruptRecovery) {
+      // Interrupt the first same-key replay. The remaining legacy gaps have
+      // already been checkpointed but have not been reconciled yet.
+      const recovery = run(start + delay).catch(error => error);
+      await eventually(() => requests.length, n => n === 5, 'first same-key replay');
+      assert.ok((await row()).locked_at);
+      bindings.MAIL_PROVIDER = changeTo;
+      await j.restart({ bindings });
+      release();
+      await recovery;
+    } else if (rollback) {
       // 1.11.119 ignores the new checkpoints and stops at the uncertain
       // ledger entry. The 429 still needs work when the fix returns.
       await j.restart({ bindings, dist: rollback });
@@ -129,7 +149,7 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
     } else await run(start + delay);
     await run(start + delay + 6 * minute);
     const ambiguous = Boolean(prior && !resume);
-    const uncertain = prior ? ambiguous : expire || (lost && !keyed);
+    const uncertain = prior ? ambiguous || interruptRecovery : expire || (lost && !keyed);
     // Older direct Resend had no local acceptance checkpoint. Its same-key
     // reconciliation can repeat an HTTP request but cannot add an acceptance.
     const expected = prior ? resume ?? first : [1, !lost || (keyed && !expire) ? 2 : 1, 2, 1];
@@ -145,7 +165,8 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
       assert.deepEqual(acceptances(), initial);
       assert.equal(after.attempts, before.attempts, 'no invented attempt');
     }
-    if (!ambiguous) assert.deepEqual(acceptances(), [1, 1, 1, 1]);
+    const acceptedByOperator = acceptances();
+    assert.deepEqual(acceptedByOperator, ambiguous || interruptRecovery ? initial : [1, 1, 1, 1]);
     if (secondary) assert.deepEqual(requests.filter(r => Boolean(r.key) !== keyed).map(r => r.to),
       ambiguous ? [] : [recipients[replies.indexOf(429)]], 'only an identifiable 429 permits failover');
     if (keyed) {
@@ -172,7 +193,8 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
     await run(laterAt);
     assert.deepEqual(counts(next.id), [1, 1, 1, 1], 'the next alert reaches every operator');
     assert.deepEqual(counts(work.id), expected);
-    assert.deepEqual(acceptances(), (ambiguous ? initial : [1, 1, 1, 1]).map(n => n + 1), 'one new acceptance per operator');
+    assert.deepEqual(acceptances(), acceptedByOperator.map(n => n + 1), 'one new acceptance per operator');
+    if (changeTo) assert.ok(requests.slice(-4).every(r => r.transport === changeTo), 'new alert uses the replacement provider');
     if (!interrupt) assert.ok(posts.at(-1).includes(next.id));
     if (prior) {
       await j.restart({ bindings, dist: prior });
@@ -181,7 +203,8 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
       assert.deepEqual(counts(next.id), [1, 1, 1, 1]);
       assert.deepEqual(await row(), after);
     }
-    return { provider, replies, interrupt, expire, secondary, first, resumed: counts(work.id), later: counts(next.id), accepted: accepted.size, uncertain };
+    return { provider, changeTo, replies, interrupt, interruptRecovery, expire, secondary, first, resumed: counts(work.id),
+      acceptedByOperator, missed: acceptedByOperator.filter(n => !n).length, later: counts(next.id), acceptedIncludingLater: accepted.size, uncertain };
   } finally { release(); await j.close(); }
 }
 
@@ -201,6 +224,11 @@ if (import.meta.main) {
     const refusal = { prior, replies: [200, 429, 200, 200], resume: [1, 2, 1, 1] };
     for (const options of [
       mixed, { prior }, { ...mixed, interrupt: true }, { ...mixed, retryBeforeUpgrade: true },
+      { ...mixed, changeTo: 'resend' },
+      { ...mixed, provider: 'resend', changeTo: 'sendgrid' },
+      // The same empty ledger is safe when SendGrid itself refused all four.
+      { prior, provider: 'sendgrid', status: 429, replies: [429, 429, 429, 429], resume: [2, 2, 2, 2] },
+      { ...mixed, provider: 'resend', interruptRecovery: true, changeTo: 'postmark', resume: [2, 1, 1, 1] },
       { prior, replies: [200, 429, 429, 200] },
       // Same surviving evidence as 1.11.119 stopping at the 503 above.
       { prior, replies: [200, 503, 504, 503] },
