@@ -21,7 +21,7 @@ import { defaultPageStatusRollup, type PageStatusRollupPolicy } from "../public-
 
 import { RETRY_DELAYS_MS } from "./retry-policy";
 import { MAIL_SENDER_UNAVAILABLE, SUBSCRIBER_NOTICE_PREFIX } from "./mail-off";
-import { dispatchOperatorAlert, legacyGatewayErrors } from "./operator-alert";
+import { dispatchOperatorAlert } from "./operator-alert";
 import { settleHeldOperatorAlerts } from "./held-alerts";
 const MAIL_OFF_NOTICE = "Lamp has no mail sender bound, so operator alert emails are not queued until one is.";
 let mailOffLogged = false;
@@ -449,16 +449,14 @@ export function createDeliveriesService(
         const lockedAt = nowIso();
         if (!await repository.claimOutbox(job, lockedAt, new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString())) continue;
         const alert = job.kind === "operator-alert" && !job.aggregateId.startsWith(SUBSCRIBER_NOTICE_PREFIX);
-        if (alert && job.lastError && legacyGatewayErrors.includes(job.lastError)) {
-          // Preserve the original response and attempt count. No send was made on this pass.
-          await repository.retryOutbox(job.id, { lockedAt, attempts: job.attempts, availableAt: job.availableAt, now: lockedAt, failed: true, error: job.lastError });
-          continue;
-        }
         try {
           if (job.kind === "operator-alert") {
             if (!options.mail?.configured) throw new Error(MAIL_SENDER_UNAVAILABLE);
-            await dispatchOperatorAlert(job, lockedAt, repository, options.mail, configuredFromAddress);
-            await repository.completeOutbox(job.id, nowIso(), lockedAt);
+            const result = await dispatchOperatorAlert(job, lockedAt, repository, options.mail, configuredFromAddress);
+            if (result === "unresolved") {
+              // No send was attempted. Keep even a missing answer and a zero attempt count.
+              await repository.retryOutbox(job.id, { lockedAt, attempts: job.attempts, availableAt: job.availableAt, now: lockedAt, failed: true, error: job.lastError });
+            } else await repository.completeOutbox(job.id, nowIso(), lockedAt);
             continue;
           }
           const payload = JSON.parse(job.payloadJson) as { eventId?: string };

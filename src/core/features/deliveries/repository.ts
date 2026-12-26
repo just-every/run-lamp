@@ -88,7 +88,14 @@ export type NotificationTokenCandidates = Record<"manage" | "unsubscribe", { id:
 
 export type OutboxJob = typeof notificationOutbox.$inferSelect;
 
+interface AlertMailEvidence {
+  route: string | null;
+  ledger: string | null;
+  state: "accepted" | "sending" | "uncertain" | "rejected" | null;
+}
+
 export interface DeliveryRepository {
+  alertMailEvidence(keys: string[]): Promise<AlertMailEvidence[]>;
   readonly mailProvider?: string;
   statuspage:ReturnType<typeof createStatuspageWebhookRepository>;
   hasMailSendClaim(providerMessageId: string): Promise<boolean>;
@@ -114,7 +121,7 @@ export interface DeliveryRepository {
   saveAlertProgress(id: string, lockedAt: string, progress: string): Promise<void>;
   completeOutbox(id: string, now: string, lockedAt: string): Promise<void>;
   rescheduleOutboxForEvent(eventId: string, now: string): Promise<string | null>;
-  retryOutbox(id: string, input: { lockedAt?: string; attempts: number; availableAt: string; error: string; now: string; failed: boolean }): Promise<void>;
+  retryOutbox(id: string, input: { lockedAt?: string; attempts: number; availableAt: string; error: string | null; now: string; failed: boolean }): Promise<void>;
   enqueueOperatorAlert(input: { id: string; eventId: string; payloadJson: string; now: string }): Promise<void>;
   listActiveOperatorEmails(): Promise<string[]>;
   isProviderWebhookNew(input: { providerEventId: string; providerMessageId: string; eventType: "delivered" | "bounced" | "complained"; hardBounce: boolean; now: string }): Promise<boolean>;
@@ -376,6 +383,22 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
           AND (kind <> 'operator-alert' OR (updated_at = ? AND payload_json = ?))`)
         .bind(now, now, job.id, now, reclaimBefore, job.updatedAt, job.payloadJson).run();
       return result.meta.changes === 1;
+    },
+    async alertMailEvidence(keys) {
+      // Match only these frozen alert identities. A failover route may have
+      // selected a different provider, or retained a receipt of its own.
+      const hashes = await Promise.all(keys.map(async key => {
+        const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+        return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+      }));
+      return (await binding.prepare(`SELECT r.selected_provider AS route,
+          substr(l.id,1,instr(l.id,'-')-1) AS ledger,
+          CASE WHEN r.state='accepted' THEN 'accepted' ELSE l.state END AS state
+        FROM json_each(?) k
+        LEFT JOIN mail_provider_routes r ON r.message_key=k.value
+        LEFT JOIN mail_send_ledger l ON l.id IN ('postmark-'||k.value,'mailgun-'||k.value,'ses-'||k.value,
+          'sendgrid-'||k.value,'rer-'||k.value)
+        ORDER BY k.key`).bind(JSON.stringify(hashes)).all<AlertMailEvidence>()).results;
     },
     async saveAlertProgress(id, lockedAt, progress) {
       // Only the current lease may checkpoint. Never replace the frozen recipient list or undo an erasure.

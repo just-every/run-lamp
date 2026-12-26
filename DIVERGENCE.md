@@ -11,6 +11,13 @@ it. When an old record cannot distinguish missed recipients from possible
 sends, keep the evidence and warn operators on Overview. Subscriber policy
 is unchanged.
 
+In 1.11.120 a saved refusal for one operator could hide a lost answer for
+another. Two missing claims after a 429 can mean two refusals or a refusal
+and a send. An interrupted run can leave no error at all. A 1.11.119 run
+that stopped early can leave the same gaps. Never use the order of the
+addresses to decide who was missed. Retry an identifiable refusal, keep
+confirmed sends closed and leave unresolved sends for operator review.
+
 ## A message without a clear answer is sent once — 2026-12-25 23:46:08 UTC
 
 A gateway's 502, 504, 520 or 524, no answer and a lost record all leave open whether a message

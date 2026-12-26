@@ -1,14 +1,10 @@
 import { z } from "zod";
 import type { MailSender } from "../../platform/mail";
-import { gatewayStatuses, isUncertain } from "../../shared/lost-answer";
+import { RESEND_IDEMPOTENCY_WINDOW_MS } from "../../platform/mail/resend";
+import { answerLost, isUncertain } from "../../shared/lost-answer";
 import { HELD_RELEASED_AT, SUBSCRIBER_NOTICE_PREFIX } from "./mail-off";
 import type { DeliveryRepository, OutboxJob } from "./repository";
 
-// Older senders deleted the claim on these responses. One version stopped
-// at the first failure, another continued and saved only one error. Neither
-// recorded which gaps were unattempted. Do not guess from recipient order.
-export const legacyGatewayErrors = ["Postmark", "Mailgun", "SES"].flatMap(provider =>
-  gatewayStatuses.map(status => `${provider} rejected mail with ${status}.`));
 export const UNCONFIRMED_ALERT = "Mail was not confirmed for every operator. Some messages may have arrived. Check the mail log before contacting operators.";
 
 const progressSchema = z.object({
@@ -19,6 +15,37 @@ const progressSchema = z.object({
     z.object({ reconcileSince: z.number(), provider: z.string().optional() }),
   ])),
 });
+type Outcome = z.infer<typeof progressSchema>["outcomes"][number];
+
+// 1.11.119 stopped on failure. 1.11.120 continued but recorded only the
+// first retryable error. Both deleted the same claims on a refusal and on
+// a gateway timeout. Neither a gap nor a failover deadline proves refusal.
+async function recoverAlert(job: OutboxJob, repository: DeliveryRepository, keys: string[],
+  response: { provider: string; status: number } | null): Promise<Outcome[]> {
+  const evidence = await repository.alertMailEvidence(keys);
+  if (evidence.length !== keys.length) return keys.map(() => "uncertain");
+  const refusedBy = response && !answerLost(response.status) ? response.provider : null;
+  // A later attempt can obscure an earlier lost answer, even for a sole gap.
+  const singleGap = job.attempts === 1 && !job.lockedAt && evidence.filter(item => !item.state).length === 1;
+  const changedProvider = evidence.some(item => !item.route && item.ledger && item.ledger !== repository.mailProvider)
+    || (response && response.provider !== repository.mailProvider);
+  const reconcileSince = Date.parse(job.createdAt);
+  return evidence.map(({ route, state }) => {
+    if (state === "accepted") return "accepted";
+    if (state === "rejected") return "failed";
+    if (state) return "uncertain";
+    if (!route && changedProvider) return "uncertain";
+    const provider = route ?? repository.mailProvider;
+    if (provider === "postmark" || provider === "mailgun" || provider === "ses") {
+      return singleGap && refusedBy === provider ? "retry" : "uncertain";
+    }
+    // No per-address clock survives. Bound the original Resend key by the
+    // earliest possible submission, including an interruption before settlement.
+    if (provider === "resend" && (!Number.isFinite(reconcileSince) || Date.now() - reconcileSince >= RESEND_IDEMPOTENCY_WINDOW_MS)) return "uncertain";
+    return { reconcileSince };
+  });
+}
+
 const envelope = z.object({
   from: z.string(), recipients: z.array(z.string()), title: z.string(), text: z.string(),
   [HELD_RELEASED_AT]: z.unknown().optional(), alertProgress: progressSchema.optional(),
@@ -45,21 +72,24 @@ export async function dispatchOperatorAlert(job: OutboxJob, lockedAt: string, re
   }
   const active = payload[HELD_RELEASED_AT] !== undefined
     ? new Set((await repository.listActiveOperatorEmails()).map(email => email.toLowerCase())) : null;
-  // A legacy row has no per-address clock. Bound any keyed replay by
-  // the earliest possible attempt without asserting that it took place.
-  const progress: z.infer<typeof progressSchema> = payload.alertProgress ?? {
-    from,
-    outcomes: recipients.map(() => job.attempts || job.lockedAt
-      ? { reconcileSince: Date.parse(job.createdAt) } : "pending"),
-  };
+  // Only the older loop wrote raw provider rejections. After a rollback
+  // it could do so without updating a newer Worker's checkpoints.
+  const match = /^(Postmark|Mailgun|SES) rejected mail with (429|5[0-9]{2})\.$/.exec(job.lastError ?? "");
+  const response = match && { provider: match[1]!.toLowerCase(), status: Number(match[2]) };
+  const legacy = response !== null || (!payload.alertProgress && (job.attempts > 0 || job.lockedAt !== null));
+  const progress: z.infer<typeof progressSchema> = legacy
+    ? { from, outcomes: await recoverAlert(job, repository, recipients.map(to => message(to).idempotencyKey), response) }
+    : payload.alertProgress ?? { from, outcomes: recipients.map(() => "pending") };
   const { outcomes } = progress;
   if (outcomes.length !== recipients.length) throw terminal("Stored operator alert progress is invalid.");
+  const pending = (state: Outcome) => state === "pending" || state === "retry" || typeof state === "object";
+  if (legacy && outcomes.includes("uncertain") && !outcomes.some(pending)) return "unresolved";
   const checkpoint = () => repository.saveAlertProgress(job.id, lockedAt, JSON.stringify(progress));
   let retry = false;
   let mailFailoverAt: string | undefined;
   for (const [index, to] of recipients.entries()) {
     const previous = outcomes[index]!;
-    if (previous !== "pending" && previous !== "retry" && typeof previous !== "object") continue;
+    if (!pending(previous)) continue;
     if (active && !active.has(to.toLowerCase())) {
       outcomes[index] = "suppressed";
       continue;

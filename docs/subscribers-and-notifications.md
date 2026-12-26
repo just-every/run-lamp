@@ -359,11 +359,14 @@ timeout, only Resend can be asked again, with the same message and key within
 24 hours. Lamp never switches providers to repeat an uncertain message.
 
 For an operator alert, check **Overview → Follow-ups**. Check your mail
-provider's log or the channel before contacting anyone again. An older email
-alert may have only one gateway error for the whole list. Lamp stops that
-alert because it cannot tell who may already have received it or who was
-missed. Check every intended recipient, contact anyone missed another way,
-then dismiss the follow-up with a reason. Later alerts go out as usual.
+provider's log or the channel before contacting anyone again. Older email
+alerts can show one refusal for the whole list, even when a later message
+was accepted but the answer was lost. An interruption can leave no answer
+at all. Lamp retries a refusal it can match to one operator. If it cannot
+tell who may already have received a message, it stops automatic attempts
+for those recipients. Check each intended recipient, contact anyone missed
+another way, then dismiss the follow-up with a reason. Later alerts go out
+as usual.
 
 To check a subscriber message without a clear answer:
 

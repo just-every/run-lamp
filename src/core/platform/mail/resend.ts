@@ -1,5 +1,7 @@
 import { mailMayHaveLeft, type MailAttempt, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from "./sender";
 
+export const RESEND_IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60_000;
+
 interface ResendResponse {
   id?: string;
   message?: string;
@@ -20,7 +22,7 @@ export class ResendMailSender implements MailSender {
   async send(message: MailMessage, attempt?: MailAttempt): Promise<SentMail> {
     if (!this.configuration.apiKey || !this.configuration.fromAddress) throw new MailUnavailableError();
 
-    if (attempt?.reconcileSince !== undefined && Date.now() - attempt.reconcileSince >= 24 * 60 * 60_000) {
+    if (attempt?.reconcileSince !== undefined && Date.now() - attempt.reconcileSince >= RESEND_IDEMPOTENCY_WINDOW_MS) {
       throw Object.assign(new Error("Resend can no longer recognise this earlier attempt."), { retryable: false, uncertain: true });
     }
     let timeout: ReturnType<typeof setTimeout> | undefined;

@@ -1,4 +1,4 @@
-import { legacyGatewayErrors, UNCONFIRMED_ALERT } from "../../deliveries/operator-alert";
+import { UNCONFIRMED_ALERT } from "../../deliveries/operator-alert";
 import { dismissedOperatorAlertSql, heldOperatorAlertSql, SUBSCRIBER_NOTICE_PREFIX } from "../../deliveries/mail-off";
 import { subscribersSilentSql } from "../../subscriber-silence/repository";
 
@@ -13,8 +13,10 @@ SELECT 'notification-dispatch:' || n.id AS id,'notification-dispatch' AS kind,
   NULL AS owner_id,NULL AS owner_name,n.available_at AS due_at,
   CASE WHEN ${operatorMail} AND n.failed_at IS NOT NULL THEN 'Automatic attempts have stopped. Check the mail log and dismiss with a reason.'
     ELSE 'Complete notification dispatch or dismiss this failure with a reason.' END AS stop_condition,
-  CASE WHEN ${operatorMail} AND n.last_error IN (${legacyGatewayErrors.map(error => `'${error}'`).join(",")})
-      THEN 'An earlier gateway error left delivery uncertain. Some operators may have been missed. Check the mail log before contacting them.'
+  CASE WHEN ${operatorMail} AND (n.failed_at IS NOT NULL OR n.attempts>0)
+      AND CASE WHEN json_valid(n.payload_json) THEN json_type(n.payload_json,'$.recipients')='array'
+        AND (json_type(n.payload_json,'$.alertProgress') IS NULL OR n.last_error GLOB '* rejected mail with [45][0-9][0-9].') END
+      THEN 'Earlier delivery is uncertain. Some messages may have arrived and some operators may have been missed. Check the mail log before contacting them.'
     WHEN ${operatorMail} AND n.last_error='${UNCONFIRMED_ALERT}' THEN '${UNCONFIRMED_ALERT}'
     WHEN ${operatorMail} AND n.failed_at IS NOT NULL THEN 'Operator alert dispatch failed. Check the mail log.'
     WHEN n.failed_at IS NOT NULL OR n.last_error IS NOT NULL THEN 'Notification dispatch failed; delivery remains pending.' END AS failure_message,
