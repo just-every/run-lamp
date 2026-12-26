@@ -135,7 +135,9 @@ export async function subscriberLimitsFlow() {
     // Each native group represents one visitor within the real write allowance,
     // even when every request shares the same frozen minute.
     const subscribe = (email, network = '192.0.2.41') => submitPublicSubscriptionAt(fixture.raw, pageOrigin + '/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html', 'CF-Connecting-IP': network }, body: new URLSearchParams({ email }) }, now);
-    const inventory = async () => JSON.parse((await fixture.databaseState()).get('subscribers')).map(row => JSON.parse(row));
+    // Capacity reconciliation needs every subscriber row. Refusal checks
+    // below still compare the full database, including sidecars and audit.
+    const inventory = async () => (await db.prepare('SELECT * FROM subscribers').all()).results;
     const retainedIds = new Set((await inventory()).map(row => row.id));
     const seeded = all.limit - all.count - 2;
     await seedSubscriberLimitFixture(db, 1, seeded);

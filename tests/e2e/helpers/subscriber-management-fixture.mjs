@@ -108,10 +108,15 @@ export async function openSubscriberManagementFixture({ webhookReceiver, pageHos
     // D1 owns _cf_* tables and refuses reads of their storage. Snapshot every
     // application table, including the audit and intake sidecars, not D1 internals.
     const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*' ORDER BY name").all()).results;
-    const result = new Map();
-    for (const { name } of tables) {
+    // Read the complete snapshot in one D1 batch instead of making a
+    // separate Worker round trip for each table on every comparison.
+    const snapshot = await db.batch(tables.map(({ name }) => {
       const identifier = `"${name.replaceAll('"', '""')}"`;
-      const rows = (await db.prepare(`SELECT * FROM ${identifier}`).all()).results;
+      return db.prepare(`SELECT * FROM ${identifier}`);
+    }));
+    const result = new Map();
+    for (const [index, { name }] of tables.entries()) {
+      const rows = snapshot[index].results;
       result.set(name, JSON.stringify(rows.map(row => JSON.stringify(Object.fromEntries(Object.entries(row).sort(([a], [b]) => a.localeCompare(b))))).sort()));
     }
     return result;
