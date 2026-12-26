@@ -21,6 +21,8 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
   const j = await openStatusJourney({ builtWorker: true, providerEdge: async request => {
     if (request.url === teams) {
       posts.push(await request.text());
+      // Teams only retries a rate limit with a valid delay.
+      if (posts.length === 1 && status === 429) return new Response(null, { status, headers: { 'Retry-After': '120' } });
       return new Response(null, { status: posts.length === 1 ? status : 202 });
     }
     const transport = {
