@@ -20,7 +20,8 @@ import { statuspageWebhookBody } from "./statuspage-webhook";
 import { defaultPageStatusRollup, type PageStatusRollupPolicy } from "../public-snapshot/policies";
 
 import { RETRY_DELAYS_MS } from "./retry-policy";
-import { HELD_RELEASED_AT, MAIL_SENDER_UNAVAILABLE, SUBSCRIBER_NOTICE_PREFIX } from "./mail-off";
+import { MAIL_SENDER_UNAVAILABLE, SUBSCRIBER_NOTICE_PREFIX } from "./mail-off";
+import { dispatchOperatorAlert, legacyGatewayErrors } from "./operator-alert";
 import { settleHeldOperatorAlerts } from "./held-alerts";
 const MAIL_OFF_NOTICE = "Lamp has no mail sender bound, so operator alert emails are not queued until one is.";
 let mailOffLogged = false;
@@ -382,34 +383,6 @@ export function createDeliveriesService(
     await recordDelivered();
   }
 
-  async function dispatchOperatorAlert(job: { id: string; aggregateId: string; payloadJson: string }) {
-    if (!options.mail?.configured) throw new Error(MAIL_SENDER_UNAVAILABLE);
-    type Envelope = { from?: unknown; recipients?: unknown; title?: unknown; text?: unknown; [HELD_RELEASED_AT]?: unknown };
-    let payload: Envelope;
-    try { payload = JSON.parse(job.payloadJson) as Envelope; } catch { throw permanentDeliveryError("Stored operator alert envelope is invalid."); }
-    if (typeof payload.from !== "string" || !Array.isArray(payload.recipients) || !payload.recipients.every((recipient) => typeof recipient === "string") || typeof payload.title !== "string" || typeof payload.text !== "string") throw permanentDeliveryError("Stored operator alert envelope is invalid.");
-    // Alerts held while no sender was bound froze no From; the bound sender names it now.
-    // A distinct error keeps such a row from being released again as "no sender".
-    const from = payload.from || await configuredFromAddress().catch(() => { throw new Error("Lamp has no From address for operator alert email."); });
-    // A held alert goes only to recipients who are still operators; the subscriber's own notice keeps its contact.
-    let recipients: string[] = payload.recipients;
-    if (payload[HELD_RELEASED_AT] !== undefined && !job.aggregateId.startsWith(SUBSCRIBER_NOTICE_PREFIX)) {
-      const active = new Set((await repository.listActiveOperatorEmails()).map(email => email.toLowerCase()));
-      recipients = recipients.filter(recipient => active.has(recipient.toLowerCase()));
-    }
-    // One address that fails never keeps the alert from the others. What a later run can still send decides the result.
-    const failures: unknown[] = [];
-    for (const recipient of recipients) {
-      try {
-        await options.mail.send({
-          from, to: recipient, subject: payload.title, text: payload.text,
-          headers: { "Auto-Submitted": "auto-generated" }, idempotencyKey: `operator-alert/${job.id}/${recipient}`,
-        });
-      } catch (error) { failures.push(error); }
-    }
-    if (failures.length) throw failures.find(error => (error as { retryable?: boolean } | null)?.retryable !== false) ?? failures[0];
-  }
-
   async function applyProviderEvent(delivery: { id: string; subscriberId: string; channel: "email" | "webhook" }, event: { eventType: "delivered" | "bounced" | "complained"; hardBounce: boolean }, now: string) {
     // Provider events are monotone: a late accepted/delivered callback cannot
     // replace a bounce or complaint already recorded for the same delivery.
@@ -473,11 +446,19 @@ export function createDeliveriesService(
         await settleHeldOperatorAlerts(repository.heldAlerts, { activeOperatorEmails: await repository.listActiveOperatorEmails(), appOrigin: options.appOrigin, now: new Date() });
       }
       for (const job of await repository.listOutbox(limit, nowIso(), { operatorAlerts: mailBound })) {
-        if (!await repository.claimOutbox(job.id, nowIso(), new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString())) continue;
+        const lockedAt = nowIso();
+        if (!await repository.claimOutbox(job, lockedAt, new Date(Date.now() - DELIVERY_CLAIM_MS).toISOString())) continue;
+        const alert = job.kind === "operator-alert" && !job.aggregateId.startsWith(SUBSCRIBER_NOTICE_PREFIX);
+        if (alert && job.lastError && legacyGatewayErrors.includes(job.lastError)) {
+          // Preserve the original response and attempt count. No send was made on this pass.
+          await repository.retryOutbox(job.id, { lockedAt, attempts: job.attempts, availableAt: job.availableAt, now: lockedAt, failed: true, error: job.lastError });
+          continue;
+        }
         try {
           if (job.kind === "operator-alert") {
-            await dispatchOperatorAlert(job);
-            await repository.completeOutbox(job.id, nowIso());
+            if (!options.mail?.configured) throw new Error(MAIL_SENDER_UNAVAILABLE);
+            await dispatchOperatorAlert(job, lockedAt, repository, options.mail, configuredFromAddress);
+            await repository.completeOutbox(job.id, nowIso(), lockedAt);
             continue;
           }
           const payload = JSON.parse(job.payloadJson) as { eventId?: string };
@@ -489,7 +470,14 @@ export function createDeliveriesService(
           if (job.kind === "delivery-dispatch" && error && typeof error === "object" && "retryAt" in error) continue;
           const attempts = job.attempts + 1;
           const failoverAt=pendingMailFailover(error),plannedAt=Date.parse(retryAt(attempts));
-          await repository.retryOutbox(job.id, { attempts, availableAt: new Date(failoverAt===null?plannedAt:Math.min(plannedAt,failoverAt)).toISOString(), error: error instanceof Error ? error.message : "Notification dispatch failed.", now: nowIso(), failed: attempts > RETRY_DELAYS_MS.length && failoverAt===null });
+          const terminal = alert && (error as { retryable?: boolean } | null)?.retryable === false;
+          const failed = terminal || (attempts > RETRY_DELAYS_MS.length && failoverAt === null);
+          const now = nowIso();
+          await repository.retryOutbox(job.id, {
+            attempts, lockedAt: alert ? lockedAt : undefined, now, failed,
+            availableAt: alert && failed ? now : new Date(failoverAt === null ? plannedAt : Math.min(plannedAt, failoverAt)).toISOString(),
+            error: error instanceof Error ? error.message : "Notification dispatch failed.",
+          });
         }
       }
       await repository.setAsideUnmatchedProviderEvents(new Date(Date.now() - UNMATCHED_PROVIDER_CALLBACK_MS).toISOString(), nowIso());

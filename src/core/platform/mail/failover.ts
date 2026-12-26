@@ -1,4 +1,4 @@
-import { type MailMessage, type MailSender, type SentMail } from './sender';
+import { type MailAttempt, type MailMessage, type MailSender, type SentMail } from './sender';
 import type { MailRouteRepository } from './failover.repository';
 
 export type DirectMailProvider = 'resend' | 'sendgrid' | 'mailgun' | 'ses' | 'postmark';
@@ -14,7 +14,7 @@ export class FailoverMailSender implements MailSender {
     if (primary.provider === secondary.provider) throw new Error('The secondary mail provider must differ from the primary.');
     this.configured = primary.sender.configured && secondary.sender.configured;
   }
-  async send(message: MailMessage): Promise<SentMail> {
+  async send(message: MailMessage, attempt?: MailAttempt): Promise<SentMail> {
     const key=await hash(message.idempotencyKey),configurationHash=await hash(this.configurationIdentity);
     let route,enabled=false;
     {
@@ -25,13 +25,16 @@ export class FailoverMailSender implements MailSender {
       if(route.configuration_hash!==configurationHash||route.primary_provider!==this.primary.provider||route.secondary_provider!==this.secondary.provider)throw fail('Mail routing changed for an unconfirmed submission.');
       enabled=await this.repository.secondaryEnabled(this.secondary.provider);
       if(!enabled&&route.selected_provider!==this.primary.provider)throw fail('The selected secondary provider is disabled; an unconfirmed send cannot return to the primary.');
-      route = await this.repository.claim(key,new Date().toISOString(),new Date(Date.now()-5*60_000).toISOString(),new Date(Date.now()-30_000).toISOString(),enabled);
+      // Old Resend routes could record a lost gateway answer as a refusal.
+      // Only the original provider can recognise the key in that case.
+      const reconcileResend = attempt?.reconcileSince !== undefined && route.selected_provider === 'resend';
+      route = await this.repository.claim(key,new Date().toISOString(),new Date(Date.now()-5*60_000).toISOString(),new Date(Date.now()-30_000).toISOString(),enabled && !reconcileResend);
       if (!route) throw fail('Mail submission is already in progress.',true);
     }
     const sender = route.selected_provider === this.primary.provider ? this.primary.sender : this.secondary.sender;
     let left = false;
     try {
-      const result = await sender.send(message);
+      const result = await sender.send(message, attempt);
       if (result.disposition === 'suppressed') throw fail('A hosted failover provider suppressed the message.');
       left = true;
       await this.repository.accepted(key,route.selected_provider,result.providerMessageId,new Date().toISOString());
@@ -53,9 +56,9 @@ export class FailoverMailSender implements MailSender {
 export class MailRouteGuardSender implements MailSender {
   readonly configured:boolean;
   constructor(private readonly sender:MailSender,private readonly repository:MailRouteRepository){this.configured=sender.configured;}
-  async send(message:MailMessage):Promise<SentMail>{
+  async send(message: MailMessage, attempt?: MailAttempt):Promise<SentMail>{
     const previous=await this.repository.get(await hash(message.idempotencyKey));
-    if(!previous)return this.sender.send(message);
+    if(!previous)return this.sender.send(message, attempt);
     if(previous.envelope_hash!==await hash(JSON.stringify(message)))throw fail('Mail envelope changed for an existing idempotency key.');
     if(previous.state==='accepted'&&previous.provider_message_id)return {providerMessageId:previous.provider_message_id};
     throw fail('The original secondary configuration is required to reconcile an unconfirmed mail submission.');

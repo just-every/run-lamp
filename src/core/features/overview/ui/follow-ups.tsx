@@ -54,7 +54,8 @@ function FollowUpRow({ item, onChanged }: { item: FollowUp; onChanged: () => voi
     <p>{item.stopCondition}</p>
     {item.failure ? <>
       <p className="overdue-note">{item.kind === "maintenance-start" ? <>Didn’t start at {dueTime}. Open maintenance to start or cancel it.</> : item.kind === "maintenance-end" ? <>Didn’t finish at {dueTime}. Complete it now in maintenance.</> : <><strong>Failed:</strong> {item.failure.message}</>}</p>
-      {item.kind === "notification-dispatch" ? <Button type="button" variant="secondary" disabled={pending} onClick={() => void retry()}>Retry notification dispatch</Button> : null}
+      {/* Only subscriber dispatches have a manual retry command. */}
+      {item.kind === "notification-dispatch" && item.link.startsWith("/app/subscribers") ? <Button type="button" variant="secondary" disabled={pending} onClick={() => void retry()}>Retry notification dispatch</Button> : null}
       <details><summary>Dismiss failed follow-up</summary><form className="incident-note-form" onSubmit={dismiss}>
         <label className="form-label" htmlFor={reasonId}>Reason for dismissal</label>
         <textarea id={reasonId} value={reason} onChange={event => setReason(event.target.value)} required maxLength={1000} disabled={pending} />

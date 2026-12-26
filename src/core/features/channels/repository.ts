@@ -1,3 +1,4 @@
+import { gatewayStatuses } from "../../shared/lost-answer";
 import { beforePublicationPolicy, operatorEvent } from "../deliveries/agent-dispatch";
 import { incidentThresholdSql } from "../deliveries/subscriber-eligibility";
 import { subscribersSilentSql, withheldDeliverySql } from "../subscriber-silence/repository";
@@ -97,6 +98,15 @@ export function createChannelRepository(db: D1Database) {
           WHERE i.namespace='lamp-channels' AND i.state='queued' AND NOT ${beforePublicationPolicy}
             AND ${channelPublicationSuppressed("i")}`).bind(now),
       ]);
+    },
+    // Earlier Teams alerts saved gateway timeouts as retryable. The attempt
+    // belongs to one destination, so only that post needs to stop.
+    async holdUnconfirmedAlerts(now: number) {
+      await db.prepare(`UPDATE integration_deliveries AS i SET state='uncertain'
+        WHERE i.namespace='lamp-channels' AND i.state='queued' AND i.next_at<=? AND i.attempts>0
+          AND json_extract(i.envelope,'$.event')='operator.alert'
+          AND EXISTS (SELECT 1 FROM integration_attempts a WHERE a.namespace=i.namespace AND a.delivery_id=i.id
+            AND json_extract(a.outcome,'$.status') IN (${gatewayStatuses.join(",")}))`).bind(now).run();
     },
     async due(now: number, limit: number) {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid delivery batch limit");

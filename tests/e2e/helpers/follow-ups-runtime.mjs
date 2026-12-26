@@ -35,7 +35,7 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
   const sessions = new Map();
   const consumedSignInMessages = new Set();
   try {
-    const production = builtWorker ? await (await import('./reach-built-worker.mjs')).reachBuiltWorkerOptions() : null;
+    let production = builtWorker ? await (await import('./reach-built-worker.mjs')).reachBuiltWorkerOptions() : null;
     const built = production ? null : await build({
       entryPoints: [workerEntry], bundle: true,
       format: "esm", platform: "browser", write: false,
@@ -199,9 +199,10 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
     return {
       get runtime() { return runtime; }, get db() { return db; },
       /** A new Worker over the same storage; `bindings` replace the ones it started with, as a deploy does. */
-      async restart({ bindings = {} } = {}) {
+      async restart({ bindings = {}, dist } = {}) {
         await runtime.dispose();
         runtime = undefined;
+        if (dist) production = await (await import('./reach-built-worker.mjs')).reachBuiltWorkerOptions(dist);
         runtime = await startRuntime(bindings, appPort);
         db = await runtime.getD1Database("DB");
       },

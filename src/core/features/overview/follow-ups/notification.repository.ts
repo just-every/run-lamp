@@ -1,5 +1,8 @@
-import { dismissedOperatorAlertSql, heldOperatorAlertSql } from "../../deliveries/mail-off";
+import { legacyGatewayErrors, UNCONFIRMED_ALERT } from "../../deliveries/operator-alert";
+import { dismissedOperatorAlertSql, heldOperatorAlertSql, SUBSCRIBER_NOTICE_PREFIX } from "../../deliveries/mail-off";
 import { subscribersSilentSql } from "../../subscriber-silence/repository";
+
+const operatorMail = `n.kind='operator-alert' AND n.aggregate_id NOT LIKE '${SUBSCRIBER_NOTICE_PREFIX}%'`;
 
 /** Neither stored envelopes, destinations nor raw provider errors leave this projection.
  * Operator alerts held while no mail sender is bound fold into one mail-off line; ones an operator dismissed
@@ -8,10 +11,15 @@ export const notificationFollowUpsSql = `
 SELECT 'notification-dispatch:' || n.id AS id,'notification-dispatch' AS kind,
   CASE WHEN n.kind='operator-alert' THEN 'Operator alert dispatch' ELSE 'Subscriber notification dispatch' END AS title,
   NULL AS owner_id,NULL AS owner_name,n.available_at AS due_at,
-  'Complete notification dispatch or dismiss this failure with a reason.' AS stop_condition,
-  CASE WHEN n.failed_at IS NOT NULL OR n.last_error IS NOT NULL THEN 'Notification dispatch failed; delivery remains pending.' END AS failure_message,
+  CASE WHEN ${operatorMail} AND n.failed_at IS NOT NULL THEN 'Automatic attempts have stopped. Check the mail log and dismiss with a reason.'
+    ELSE 'Complete notification dispatch or dismiss this failure with a reason.' END AS stop_condition,
+  CASE WHEN ${operatorMail} AND n.last_error IN (${legacyGatewayErrors.map(error => `'${error}'`).join(",")})
+      THEN 'An earlier gateway error left delivery uncertain. Some operators may have been missed. Check the mail log before contacting them.'
+    WHEN ${operatorMail} AND n.last_error='${UNCONFIRMED_ALERT}' THEN '${UNCONFIRMED_ALERT}'
+    WHEN ${operatorMail} AND n.failed_at IS NOT NULL THEN 'Operator alert dispatch failed. Check the mail log.'
+    WHEN n.failed_at IS NOT NULL OR n.last_error IS NOT NULL THEN 'Notification dispatch failed; delivery remains pending.' END AS failure_message,
   CASE WHEN n.failed_at IS NOT NULL OR n.last_error IS NOT NULL THEN COALESCE(n.failed_at,n.updated_at) END AS failure_at,
-  '/app/subscribers?view=log' AS link,
+  CASE WHEN ${operatorMail} THEN '/app/settings#notifications' ELSE '/app/subscribers?view=log' END AS link,
   json_array(n.id,n.attempts,n.available_at,n.failed_at,n.last_error IS NOT NULL,n.updated_at) AS occurrence
 FROM notification_outbox n
 WHERE n.completed_at IS NULL AND ((n.kind='operator-alert' AND NOT (${heldOperatorAlertSql("n")})) OR NOT ${subscribersSilentSql} AND EXISTS(

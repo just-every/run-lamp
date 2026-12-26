@@ -1,4 +1,4 @@
-import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from "./sender";
+import { mailMayHaveLeft, type MailAttempt, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from "./sender";
 
 interface ResendResponse {
   id?: string;
@@ -17,9 +17,12 @@ export class ResendMailSender implements MailSender {
     this.configured = Boolean(configuration.apiKey && configuration.fromAddress);
   }
 
-  async send(message: MailMessage): Promise<SentMail> {
+  async send(message: MailMessage, attempt?: MailAttempt): Promise<SentMail> {
     if (!this.configuration.apiKey || !this.configuration.fromAddress) throw new MailUnavailableError();
 
+    if (attempt?.reconcileSince !== undefined && Date.now() - attempt.reconcileSince >= 24 * 60 * 60_000) {
+      throw Object.assign(new Error("Resend can no longer recognise this earlier attempt."), { retryable: false, uncertain: true });
+    }
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let submitted = false;
     let response: Response;
@@ -43,13 +46,14 @@ export class ResendMailSender implements MailSender {
     } finally { clearTimeout(timeout); }
     if (!response.ok || !result.id) {
       // The same key repeats safely here, but another provider does not know it.
-      const mayHaveLeft = mailMayHaveLeft(message, response.status);
+      const missingAlertReceipt = response.ok && message.idempotencyKey.startsWith("operator-alert/") && !attempt?.webhookDeactivation;
+      const mayHaveLeft = missingAlertReceipt || mailMayHaveLeft(attempt, response.status);
       const error = new Error(mayHaveLeft ? `Resend did not confirm the mail (HTTP ${response.status}). It may have been sent.` : result.message ?? result.name ?? `Resend rejected mail with ${response.status}.`);
       // Resend treats an idempotency key with a changed payload as a permanent
       // 409. Only an in-flight request bearing the same key is retryable.
       if (mayHaveLeft) Object.assign(error, { uncertain: true });
       (error as Error & { failoverSafe?: boolean }).failoverSafe = !mayHaveLeft && (response.status === 408 || response.status === 429 || response.status >= 500);
-      (error as Error & { retryable?: boolean }).retryable = response.status === 408 || response.status === 429 || response.status >= 500 || result.name === "concurrent_idempotent_requests";
+      (error as Error & { retryable?: boolean }).retryable = missingAlertReceipt || response.status === 408 || response.status === 429 || response.status >= 500 || result.name === "concurrent_idempotent_requests";
       throw error;
     }
     return { providerMessageId: result.id };

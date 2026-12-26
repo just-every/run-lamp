@@ -21,9 +21,9 @@ export const workerClockSource = `
 
 // Use the shipped Worker and assets for the existing Reach screen. The wrapper
 // controls only time and the same paused-effects boundary as status journeys.
-export async function reachBuiltWorkerOptions() {
-  await readBuiltWorkerArtifact();
-  const options = unstable_getMiniflareWorkerOptions(resolve('dist/server/wrangler.json'));
+export async function reachBuiltWorkerOptions(dist) {
+  const { path } = await readBuiltWorkerArtifact(dist);
+  const options = unstable_getMiniflareWorkerOptions(resolve(path));
   const { modulesRules, ...workerOptions } = options.workerOptions;
   async function files(directory) {
     const result = [];

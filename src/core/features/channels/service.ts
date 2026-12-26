@@ -67,8 +67,8 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
       const envelope = envelopeByWire.get(wire);
       if (!envelope || await resolve(envelope.destinationId) !== wire.url || !await canDeliver(envelope)) throw new Error("Channel publication is held.");
       const response = await transport.send(wire);
-      // The post may be in the channel. A thrown answer is never repeated; an operator alert is, because a second one is better than none.
-      if (envelope.event !== "operator.alert" && answerLost(response.status)) throw new Error("channel_answer_lost");
+      // The post may already be in the channel, including a private operator alert.
+      if (answerLost(response.status)) throw new Error("channel_answer_lost");
       return response;
     } },
     protocols: [alertConsent(createLampSlackProtocol(resolve)), alertConsent(createTeamsProtocol(resolve))],
@@ -146,6 +146,8 @@ export function createChannelsService(db: D1Database, options: { effectsPaused?:
     async dispatchPending(limit = 25) {
       await repository.suppressUnattributedQueued(Date.now());
       if (options.effectsPaused || options.unavailable) return;
+      await delivery.recoverExpired();
+      await repository.holdUnconfirmedAlerts(Date.now());
       const origin = await options.publicOrigin();
       await repository.markQueued();
       const silent = await subscribersSilent(db);

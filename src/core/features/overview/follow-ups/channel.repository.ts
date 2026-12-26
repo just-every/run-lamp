@@ -19,4 +19,14 @@ LEFT JOIN oa_operators o ON o.id=d.created_by_operator_id AND o.status='active'
 LEFT JOIN integration_deliveries x ON x.namespace='lamp-channels' AND x.id=p.id
 WHERE d.removed_at IS NULL AND i.deleted_at IS NULL AND (x.id IS NULL OR x.state<>'accepted')
   -- What the owner's switch holds back is no unfinished work, nor what it settled.
-  AND NOT (${subscribersSilentSql} AND COALESCE(x.state,'queued')='queued') AND NOT ${withheldPostSql}`;
+  AND NOT (${subscribersSilentSql} AND COALESCE(x.state,'queued')='queued') AND NOT ${withheldPostSql}
+UNION ALL
+SELECT 'channel-notification:' || x.id,'channel-notification','Operator alert in ' || d.name,
+  NULL,NULL,strftime('%Y-%m-%dT%H:%M:%fZ',x.next_at/1000.0,'unixepoch'),
+  'Check the channel before contacting operators. Dismiss with a reason.',
+  'The channel did not confirm this alert. It may already be there.',
+  strftime('%Y-%m-%dT%H:%M:%fZ',x.next_at/1000.0,'unixepoch'),
+  '/app/settings#tools',json_array(x.id,x.state,x.attempts,x.next_at)
+FROM integration_deliveries x JOIN channel_destinations d ON d.id=json_extract(x.envelope,'$.destinationId')
+WHERE x.namespace='lamp-channels' AND x.state='uncertain' AND json_extract(x.envelope,'$.event')='operator.alert'
+  AND d.removed_at IS NULL AND d.operator_alerts=1`;

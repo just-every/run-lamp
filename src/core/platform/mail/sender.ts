@@ -24,11 +24,17 @@ export type SentMail = {
   disposition: "suppressed";
 };
 
+/** Local attempt metadata is outside the frozen wire envelope and its fingerprint. */
+export interface MailAttempt {
+  reconcileSince?: number;
+  webhookDeactivation?: boolean;
+}
+
 export interface MailSender {
   readonly configured: boolean;
   /** Throw MailPreparationError only if no transport/capture was attempted.
    * All other failures, including uncertain prior submissions, retain claims. */
-  send(message: MailMessage): Promise<SentMail>;
+  send(message: MailMessage, attempt?: MailAttempt): Promise<SentMail>;
 }
 
 // The shared brand also works when an extension bundles its own API import.
@@ -60,6 +66,5 @@ export class UnavailableMailSender implements MailSender {
   }
 }
 
-/** A gateway answered in the provider's place, so the mail may have left. An operator alert is still repeated:
- * a second copy is a smaller harm than an alert nobody gets. */
-export const mailMayHaveLeft = (message: MailMessage, status: number) => answerLost(status) && !message.idempotencyKey.startsWith('operator-alert/');
+// The webhook contact's own notice shares the outbox kind but keeps its existing retry policy.
+export const mailMayHaveLeft = (attempt: MailAttempt | undefined, status: number) => !attempt?.webhookDeactivation && answerLost(status);

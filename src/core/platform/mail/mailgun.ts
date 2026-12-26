@@ -1,4 +1,4 @@
-import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
+import { mailMayHaveLeft, type MailAttempt, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
 import type { MailSendRepository } from './repository';
 
 const encode = (value: ArrayBuffer) => [...new Uint8Array(value)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -12,7 +12,7 @@ export class MailgunMailSender implements MailSender {
   constructor(private readonly configuration: { apiKey?: string; fromAddress?: string; region?: 'us' | 'eu' }, private readonly repository: MailSendRepository) {
     this.configured = Boolean(configuration.apiKey && configuration.fromAddress);
   }
-  async send(message: MailMessage): Promise<SentMail> {
+  async send(message: MailMessage, attempt?: MailAttempt): Promise<SentMail> {
     if (!this.configured) throw new MailUnavailableError();
     let id: string, fingerprint: string, body: URLSearchParams, claimed: boolean;
     try {
@@ -43,7 +43,7 @@ export class MailgunMailSender implements MailSender {
       throw failure('Mailgun acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.', false, id);
     }
     if (!response.ok) {
-      if (mailMayHaveLeft(message, response.status)) {
+      if (mailMayHaveLeft(attempt, response.status)) {
         await this.repository.finish(id, 'uncertain');
         throw failure('Mailgun acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.', false, id);
       }

@@ -352,12 +352,20 @@ subscriber may miss that message.
 waiting for the service. A gateway that answers in another way can still lead to
 a repeated message.
 
-Operator alerts are different: a second copy is better than none. Lamp sends an
-alert again after a gateway error, by email and in Teams. After no answer at all,
-only Resend is asked again. An address that fails does not keep the alert from
-the other operators.
+Operator alerts follow the email and channel rules above. Lamp keeps each
+operator's result separately. A temporary refusal can be retried without
+repeating a confirmed send or holding up another operator. After a gateway
+timeout, only Resend can be asked again, with the same message and key within
+24 hours. Lamp never switches providers to repeat an uncertain message.
 
-To check a message without a clear answer:
+For an operator alert, check **Overview → Follow-ups**. Check your mail
+provider's log or the channel before contacting anyone again. An older email
+alert may have only one gateway error for the whole list. Lamp stops that
+alert because it cannot tell who may already have received it or who was
+missed. Check every intended recipient, contact anyone missed another way,
+then dismiss the follow-up with a reason. Later alerts go out as usual.
+
+To check a subscriber message without a clear answer:
 
 1. Open **Subscribers → Delivery log** and choose **Failed**. The reason says that
    the service did not confirm it. Posts are listed under **Settings → Connected tools**.

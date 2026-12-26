@@ -1,5 +1,16 @@
 # DIVERGENCE.md
 
+## Each operator alert survives a restart independently — 2026-12-26
+
+This supersedes the operator exception of 25 December. A gateway can lose
+the answer after accepting an alert. NOTIFY-006 requires one email per
+obligation, so uncertainty for one operator must neither cause a duplicate
+nor prevent a safe attempt for another. Retry definite temporary refusals.
+Repeat an uncertain request only when the same provider can still recognise
+it. When an old record cannot distinguish missed recipients from possible
+sends, keep the evidence and warn operators on Overview. Subscriber policy
+is unchanged.
+
 ## A message without a clear answer is sent once — 2026-12-25 23:46:08 UTC
 
 A gateway's 502, 504, 520 or 524, no answer and a lost record all leave open whether a message

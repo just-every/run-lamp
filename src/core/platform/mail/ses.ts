@@ -1,4 +1,4 @@
-import { mailMayHaveLeft, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
+import { mailMayHaveLeft, type MailAttempt, MailPreparationError, MailUnavailableError, type MailMessage, type MailSender, type SentMail } from './sender';
 import type { MailSendRepository } from './repository';
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -73,7 +73,7 @@ export class SesMailSender implements MailSender {
     const feedback=new Set(enabled.filter(destination=>destination.SnsDestination?.TopicArn===this.configuration.topicArn).flatMap(destination=>destination.MatchingEventTypes!));
     if(!['DELIVERY','BOUNCE','COMPLAINT'].every(type=>feedback.has(type)))throw new Error('Connect SES delivery, bounce and complaint events to the configured SNS topic before sending.');
   }
-  async send(message:MailMessage):Promise<SentMail>{
+  async send(message: MailMessage, attempt?: MailAttempt):Promise<SentMail>{
     if(!this.configured||!this.credentials)throw new MailUnavailableError();
     let id:string,body:string,fingerprint:string,claimed:boolean;
     try{
@@ -104,7 +104,7 @@ export class SesMailSender implements MailSender {
       throw reject('SES acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);
     }
     if(!response.ok){
-      if(mailMayHaveLeft(message,response.status)){await this.repository.finish(id,'uncertain');throw reject('SES acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);}
+      if(mailMayHaveLeft(attempt, response.status)){await this.repository.finish(id,'uncertain');throw reject('SES acceptance is unconfirmed; automatic resend is disabled to prevent duplicate mail.',false,id);}
       if(response.status===429||response.status>=500){await this.repository.releaseRejected(id);throw Object.assign(reject(`SES rejected mail with ${response.status}.`,true),{failoverSafe:true});}
       await this.repository.finish(id,'rejected');throw reject(`SES rejected mail with ${response.status}.`);
     }

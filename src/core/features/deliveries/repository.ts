@@ -86,7 +86,10 @@ export interface PendingProviderEvent {
 
 export type NotificationTokenCandidates = Record<"manage" | "unsubscribe", { id: string; tokenHash: string }>;
 
+export type OutboxJob = typeof notificationOutbox.$inferSelect;
+
 export interface DeliveryRepository {
+  readonly mailProvider?: string;
   statuspage:ReturnType<typeof createStatuspageWebhookRepository>;
   hasMailSendClaim(providerMessageId: string): Promise<boolean>;
   listDeliveries(input: { limit?: number; offset?: number; channel?: DeliveryLogChannel; outcome?: DeliveryRow["outcome"]; incidentUpdateId?: string }): Promise<DeliveryRow[]>;
@@ -103,14 +106,15 @@ export interface DeliveryRepository {
   markProviderOutcome(deliveryId: string, outcome: "delivered" | "bounced" | "complained", now: string): Promise<boolean>;
   freezeMailPayload(deliveryId: string, payloadJson: string): Promise<string>;
   ensureNotificationTokens(subscriberId: string, candidates: NotificationTokenCandidates, now: string): Promise<{ manage: string; unsubscribe: string } | null>;
-  listOutbox(limit: number, now: string, include: { operatorAlerts: boolean }): Promise<Array<typeof notificationOutbox.$inferSelect>>;
+  listOutbox(limit: number, now: string, include: { operatorAlerts: boolean }): Promise<OutboxJob[]>;
   /** The owner's switch "Send nothing to subscribers". */
   subscribersSilent(): Promise<boolean>;
   heldAlerts: HeldAlertsRepository;
-  claimOutbox(id: string, now: string, reclaimBefore: string): Promise<boolean>;
-  completeOutbox(id: string, now: string): Promise<void>;
+  claimOutbox(job: OutboxJob, now: string, reclaimBefore: string): Promise<boolean>;
+  saveAlertProgress(id: string, lockedAt: string, progress: string): Promise<void>;
+  completeOutbox(id: string, now: string, lockedAt: string): Promise<void>;
   rescheduleOutboxForEvent(eventId: string, now: string): Promise<string | null>;
-  retryOutbox(id: string, input: { attempts: number; availableAt: string; error: string; now: string; failed: boolean }): Promise<void>;
+  retryOutbox(id: string, input: { lockedAt?: string; attempts: number; availableAt: string; error: string; now: string; failed: boolean }): Promise<void>;
   enqueueOperatorAlert(input: { id: string; eventId: string; payloadJson: string; now: string }): Promise<void>;
   listActiveOperatorEmails(): Promise<string[]>;
   isProviderWebhookNew(input: { providerEventId: string; providerMessageId: string; eventType: "delivered" | "bounced" | "complained"; hardBounce: boolean; now: string }): Promise<boolean>;
@@ -205,6 +209,7 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
     return binding.prepare("SELECT id, event_type AS eventType, hard_bounce AS hardBounce FROM mail_provider_webhook_events WHERE provider_message_id = ? AND applied_at IS NULL ORDER BY received_at ASC, id ASC").bind(providerMessageId);
   }
   return {
+    mailProvider: mailReceipts?.provider,
     statuspage:createStatuspageWebhookRepository(binding),
     async listDeliveries(input) {
       const conditions = [];
@@ -364,14 +369,25 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
     },
     subscribersSilent: () => subscribersSilent(binding),
     heldAlerts: createHeldAlertsRepository(binding),
-    async claimOutbox(id, now, reclaimBefore) {
+    async claimOutbox(job, now, reclaimBefore) {
       const result = await binding.prepare(`UPDATE notification_outbox SET locked_at = ?, updated_at = ?
         WHERE id = ? AND completed_at IS NULL AND failed_at IS NULL AND available_at <= ?
-          AND (locked_at IS NULL OR locked_at < ?)`)
-        .bind(now, now, id, now, reclaimBefore).run();
+          AND (locked_at IS NULL OR locked_at < ?)
+          AND (kind <> 'operator-alert' OR (updated_at = ? AND payload_json = ?))`)
+        .bind(now, now, job.id, now, reclaimBefore, job.updatedAt, job.payloadJson).run();
       return result.meta.changes === 1;
     },
-    async completeOutbox(id, now) { await database.update(notificationOutbox).set({ completedAt: now, lockedAt: null, updatedAt: now }).where(eq(notificationOutbox.id, id)); },
+    async saveAlertProgress(id, lockedAt, progress) {
+      // Only the current lease may checkpoint. Never replace the frozen recipient list or undo an erasure.
+      const result = await binding.prepare(`UPDATE notification_outbox SET payload_json=json_set(payload_json,'$.alertProgress',json(?))
+        WHERE id=? AND kind='operator-alert' AND locked_at=? AND completed_at IS NULL AND failed_at IS NULL`)
+        .bind(progress, id, lockedAt).run();
+      if (!result.meta.changes) throw new Error("Operator alert lease expired.");
+    },
+    async completeOutbox(id, now, lockedAt) {
+      await database.update(notificationOutbox).set({ completedAt: now, lockedAt: null, updatedAt: now })
+        .where(and(eq(notificationOutbox.id, id), eq(notificationOutbox.lockedAt, lockedAt)));
+    },
     async rescheduleOutboxForEvent(eventId, now) {
       // The job's aggregate is its event; its attempts are read through its own deliveries.
       const eventAttempts = attemptsOfEvent("notification_outbox.aggregate_id");
@@ -393,7 +409,10 @@ export function createDeliveryRepository(binding: D1Database, mailReceipts?: { p
       const job = stored.results[0];
       return job && !job.completedAt ? job.availableAt : null;
     },
-    async retryOutbox(id, input) { await database.update(notificationOutbox).set({ attempts: input.attempts, availableAt: input.availableAt, lastError: input.error, failedAt: input.failed ? input.now : null, lockedAt: null, updatedAt: input.now }).where(eq(notificationOutbox.id, id)); },
+    async retryOutbox(id, input) {
+      await database.update(notificationOutbox).set({ attempts: input.attempts, availableAt: input.availableAt, lastError: input.error, failedAt: input.failed ? input.now : null, lockedAt: null, updatedAt: input.now })
+        .where(and(eq(notificationOutbox.id, id), input.lockedAt ? eq(notificationOutbox.lockedAt, input.lockedAt) : undefined));
+    },
     async enqueueOperatorAlert(input) {
       await binding.prepare("INSERT OR IGNORE INTO notification_outbox (id, kind, aggregate_id, payload_json, available_at, attempts, locked_at, completed_at, failed_at, last_error, created_at, updated_at) VALUES (?, 'operator-alert', ?, ?, ?, 0, NULL, NULL, NULL, NULL, ?, ?)")
         .bind(input.id, input.eventId, input.payloadJson, input.now, input.now, input.now).run();
