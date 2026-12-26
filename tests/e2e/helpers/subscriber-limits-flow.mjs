@@ -7,11 +7,19 @@ import { moveInDoor, importedRecordInventory, notificationInventory } from "../.
  * operator messages and recovery below are exercised through product doors. */
 export async function seedSubscriberLimitFixture(db,start,count,channel="email") {
   const now=new Date().toISOString();
-  await db.prepare(`WITH RECURSIVE sequence(n) AS (SELECT ? UNION ALL SELECT n+1 FROM sequence WHERE n<?)
+  const populate = db.prepare(`WITH RECURSIVE sequence(n) AS (SELECT ? UNION ALL SELECT n+1 FROM sequence WHERE n<?)
     INSERT INTO subscribers(id,channel,chat_kind,destination,contact_email,state,selection_mode,token_hash,created_at,updated_at)
     SELECT '01JLIMIT' || printf('%018d',n),?,?,CASE WHEN ?='email' THEN 'synthetic-lamp-limit-' || n || '@example.test'
       ELSE 'https://receiver.example.test/synthetic-lamp-limit-' || n END,NULL,'active','all','synthetic-lamp-limit-token-' || n,?,? FROM sequence`)
-    .bind(start,start+count-1,channel === "slack" || channel === "teams" ? "webhook" : channel,channel === "slack" || channel === "teams" ? channel : null,channel,now,now).run();
+    .bind(start,start+count-1,channel === "slack" || channel === "teams" ? "webhook" : channel,channel === "slack" || channel === "teams" ? channel : null,channel,now,now);
+  // The capacity trigger checks every earlier destination for each insert.
+  // Cover that scan only during bulk setup. All triggers run, and the same
+  // transaction restores the shipped schema before any product request.
+  await db.batch([
+    db.prepare("CREATE INDEX fixture_capacity_seed ON subscribers(state, destination)"),
+    populate,
+    db.prepare("DROP INDEX fixture_capacity_seed"),
+  ]);
 }
 const address = name => [name, "example.test"].join("@");
 const sourceComponent = "synthetic-lamp-limit-component";
