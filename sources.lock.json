@@ -7984,7 +7984,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/badges.ts": {
-      "sha256": "625df79fde8dfc925f190fcfdc4971df7d557018457f128c0ad021b67e3a5a06",
+      "sha256": "6e5200552db10c0ee91de0f2c12985d0982e1ceee12c3bed930cedbb7227a18f",
       "executable": false
     },
     "src/core/features/public-snapshot/brand-tokens.ts": {
@@ -8120,7 +8120,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/page-refresh.js": {
-      "sha256": "0584dc508c38b131cb07f79eaac32dac55824d4e80c0483d3a81506adfe6fff9",
+      "sha256": "d1e22e5977ca890259dee52ac7312fdc16d778069a90c721932d74cdcf861fd5",
       "executable": false
     },
     "src/core/features/public-snapshot/policies.ts": {
@@ -8176,7 +8176,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/renderer.ts": {
-      "sha256": "dc34e6782fbeb109ea80c0f94bd40392eca251b5238b9489709b2de605e3a893",
+      "sha256": "9829f25f114b08b10f1b4377902567f5f4d3c6d836abb233776df7639ca0ae07",
       "executable": false
     },
     "src/core/features/public-snapshot/report-markup.ts": {
