@@ -1,3 +1,4 @@
+import { accentInk } from "../../shared/accent-ink";
 import { componentStateLabel } from "../../shared/component-state-label";
 import type { ComponentState } from "../../shared/domain";
 import type { PublicSnapshotModel, SnapshotArtifact } from "./renderer";
@@ -13,7 +14,7 @@ function badge(label: string, message: string, color: string): string {
   const right = Math.max(42, Array.from(message).length * 7 + 12);
   const width = left + right;
   // Visible text also supplies the accessible name without duplicating prose.
-  const body = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20" viewBox="0 0 ${width} 20" role="img" aria-labelledby="label value"><rect width="${width}" height="20" rx="3" fill="#44544c"/><path d="M${left} 0h${right - 3}q3 0 3 3v14q0 3-3 3H${left}z" fill="${color}"/><g fill="#fff" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="11"><text id="label" x="${left / 2}" y="14">${escapeXml(label)}</text><text id="value" x="${left + right / 2}" y="14">${escapeXml(message)}</text></g></svg>`;
+  const body = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20" viewBox="0 0 ${width} 20" role="img" aria-labelledby="label value"><rect width="${width}" height="20" rx="3" fill="#44544c"/><path d="M${left} 0h${right - 3}q3 0 3 3v14q0 3-3 3H${left}z" fill="${color}"/><g text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="11"><text id="label" fill="#fff" x="${left / 2}" y="14">${escapeXml(label)}</text><text id="value" fill="${accentInk(color)}" x="${left + right / 2}" y="14">${escapeXml(message)}</text></g></svg>`;
   if (new TextEncoder().encode(body).byteLength > 2048) throw new Error("A public status badge exceeds the 2 KiB limit.");
   return body;
 }

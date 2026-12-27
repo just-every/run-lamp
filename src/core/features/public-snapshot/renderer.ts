@@ -159,7 +159,7 @@ function footerResources(model: PublicSnapshotModel) {
   const vpat = model.protectedPage ? "/docs/accessibility/vpat" : model.theme.publicFooter?.accessibilityUrl || publicAccessibilityReportPath;
   const components = model.visibleComponents.map(component => {
     const resources = publicComponentResources(component);
-    return `<li>${escapeHtml(component.name)}: <a href="${resources.atom}">Atom</a> · <a href="${resources.rss}">RSS</a> · <a href="${resources.badge}">Status badge</a> · <a href="${resources.uptime}">Uptime badge</a></li>`;
+    return `<li><span data-resource-name>${escapeHtml(component.name)}</span>: <a href="${resources.atom}">Atom</a> · <a href="${resources.rss}">RSS</a> · <a href="${resources.badge}">Status badge</a> · <a href="${resources.uptime}">Uptime badge</a></li>`;
   }).join("");
   return `<details class="footer-resources"><summary>Feeds and badges</summary><p><a href="/feed.atom">Atom feed</a> · <a href="/feed.rss">RSS feed</a> · <a href="/maintenance.ics">Maintenance calendar</a> · <a href="${escapeHtml(vpat)}">Accessibility (VPAT)</a> · <a href="/badge.svg">Status badge</a></p>${components ? `<ul>${components}</ul>` : ""}</details>`;
 }
