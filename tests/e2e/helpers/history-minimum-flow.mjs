@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
 import { openStatusJourney, eventually } from './status-journey.mjs';
 import { historyLinks } from './history-assertions.mjs';
 
@@ -6,18 +7,22 @@ import { historyLinks } from './history-assertions.mjs';
 // (and the front page's recent history) at 5 minutes, a 7-minute one stays, an open one always shows, and every figure, permalink and feed is unchanged.
 export async function historyMinimumFlow() {
   const j = await openStatusJourney({ pageHost: 'localhost', workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
+  let browser;
   const clock = async instant => {
     const response = await j.raw('/test/clock', { method: 'PUT', body: JSON.stringify({ now: Date.parse(instant) }) });
     assert.equal(response.status, 204, await response.text());
   };
   try {
+    await clock('2031-06-06T00:00:00.000Z');
+    await j.signIn(undefined, { fresh: true });
+    const daily = await j.component('Synthetic Lamp daily record');
     await clock('2031-06-09T08:00:00.000Z');
     await j.signIn(undefined, { fresh: true });
     const component = await j.component('Synthetic Lamp minimum checkout');
     await clock('2031-06-10T12:00:00.000Z');
     await j.signIn(undefined, { fresh: true });
-    const resolved = async (title, openedAt, minutes) => {
-      const incident = await j.incident(title, [component], { openedAt });
+    const resolved = async (title, openedAt, minutes, affected = component) => {
+      const incident = await j.incident(title, [affected], { openedAt });
       const resolvedAt = new Date(Date.parse(openedAt) + minutes * 60_000).toISOString();
       for (const [lifecycle, publishedAt] of [['Investigating', openedAt], ['Resolved', resolvedAt]]) {
         await j.save(incident.id, { lifecycle, details: `${title}: ${lifecycle}.`, nextUpdateAt: lifecycle === 'Resolved' ? null : '2031-06-10T13:00:00.000Z' });
@@ -25,6 +30,8 @@ export async function historyMinimumFlow() {
       }
       return { title, reference: incident.reference, href: `/incidents/${incident.reference}` };
     };
+    const spanning = await resolved('Synthetic Lamp overnight loss', '2031-06-06T23:48:00.000Z', 24, daily);
+    const isolated = await resolved('Synthetic Lamp four-minute loss', '2031-06-08T09:00:00.000Z', 4, daily);
     const short = await resolved('Synthetic Lamp three-minute blip', '2031-06-09T09:00:00.000Z', 3);
     const long = await resolved('Synthetic Lamp seven-minute outage', '2031-06-09T10:00:00.000Z', 7);
     const open = await j.incident('Synthetic Lamp open control', [component]);
@@ -44,6 +51,45 @@ export async function historyMinimumFlow() {
       feed: await j.publicText('/feed.atom'), permalink: await j.publicText(short.href),
     });
 
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
+    const page = await browser.newPage();
+    const bar = page.getByRole('list', { name: `90-day uptime record for ${daily.name}` });
+    const pop = page.locator('#mark-pop');
+    const dailyDetails = async filtered => {
+      await page.goto(j.publicOrigin);
+      const mark = bar.locator('[aria-label^="Jun 8, 2031:"]');
+      const detail = '99.72% up · 4 weighted minutes lost · Worst state: Down';
+      assert.ok((await mark.getAttribute('aria-label')).includes(detail));
+      assert.equal(await mark.getAttribute('title'), await mark.getAttribute('aria-label'));
+      await bar.locator('[tabindex="0"]').focus();
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await pop.locator('.mark-pop-detail').innerText(), 'No time lost');
+      await page.keyboard.press('ArrowLeft');
+      assert.ok(await mark.evaluate(node => node === document.activeElement));
+      const check = async () => {
+        assert.equal(await pop.locator('.mark-pop-detail').innerText(), detail);
+        if (filtered) {
+          assert.equal(await pop.locator('a').count(), 0);
+          assert.equal(await mark.getAttribute('data-notices'), null);
+          assert.equal(await pop.locator('.mark-pop-none').innerText(), 'No visible notices for this period.');
+          for (const value of [isolated.title, isolated.reference]) assert.ok(!(await bar.innerHTML()).includes(value));
+        } else {
+          assert.equal(await pop.getByRole('link', { name: isolated.title }).getAttribute('href'), isolated.href);
+        }
+      };
+      await check();
+      await page.keyboard.press('Escape');
+      await mark.hover();
+      await check();
+      await bar.locator('[aria-label^="Jun 6, 2031:"]').hover();
+      assert.match(await pop.locator('.mark-pop-detail').innerText(), /99\.16% up · 12 weighted minutes lost/);
+      assert.equal(await pop.getByRole('link', { name: spanning.title }).getAttribute('href'), spanning.href);
+      assert.match(await pop.locator('.mark-pop-meta').innerText(), /Full incident: Down for 24 min/);
+      await bar.locator('[aria-label^="Jun 5, 2031:"]').hover();
+      assert.equal(await pop.locator('.mark-pop-detail').innerText(), 'No record yet');
+      assert.equal(await pop.locator('.mark-pop-none, a').count(), 0);
+    };
+
     // Off (0, the default): every resolved incident is listed and named in the bars' details.
     assert.equal((await j.json('/api/app/page-settings')).settings.historyMinIncidentMinutes, 0);
     await j.visible('/history', long.title);
@@ -51,6 +97,7 @@ export async function historyMinimumFlow() {
     for (const html of [off.history, off.month]) assert.deepEqual([short.href, long.href].filter(href => historyLinks(html).includes(href)), [short.href, long.href]);
     assert.deepEqual([short.title, long.title, open.title].filter(title => notices(off.page).includes(title)), [short.title, long.title, open.title]);
     assert.ok(figures(off.page).allTime.length && figures(off.page).uptime.length && figures(off.page).marks.length, 'the page shows its figures');
+    await dailyDetails(false);
 
     const settings = (await j.json('/api/app/page-settings')).settings;
     const saved = (await j.json('/api/app/page-settings', 'PUT', {
@@ -70,5 +117,6 @@ export async function historyMinimumFlow() {
     assert.ok(on.incidents.includes(short.reference));
     assert.ok(on.permalink.includes(short.title), 'the short incident keeps its permalink');
     assert.ok(on.feed.includes(short.title), 'the feed still carries the short incident');
-  } finally { await j.close(); }
+    await dailyDetails(true);
+  } finally { await browser?.close(); await j.close(); }
 }

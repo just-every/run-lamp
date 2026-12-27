@@ -71,7 +71,7 @@
     const notices = mark.dataset.notices ? JSON.parse(mark.dataset.notices) : [];
     if (mark.classList.contains('no-data')) return;
     if (!notices.length) {
-      pop.append(element('p', 'mark-pop-none', mark.classList.contains('good') ? 'Nothing was reported.' : 'No notice was published for this period.'));
+      pop.append(element('p', 'mark-pop-none', 'No visible notices for this period.'));
       return;
     }
     const list = element('ul');
@@ -79,7 +79,7 @@
       const item = element('li');
       const link = element('a', '', title);
       link.href = '/incidents/' + encodeURIComponent(reference);
-      item.append(link, element('span', 'mark-pop-meta', opened + ' · ' + happened));
+      item.append(link, element('span', 'mark-pop-meta', opened + ' · Full incident: ' + happened));
       list.append(item);
     }
     pop.append(list);

@@ -21,6 +21,7 @@ import { publicIsolationFlow } from './helpers/public-isolation-flow.mjs';
 import { conditionalComponentFlow } from './helpers/conditional-component-flow.mjs';
 import { snapshotReleaseRebuildFlow } from './helpers/snapshot-release-rebuild-flow.mjs';
 import { uptimeCorrectionJourney } from './helpers/uptime-correction-journey.mjs';
+import { availabilityCalendar } from './helpers/availability-calendar.mjs';
 import { widgetInstallations, installWidget, openWidgetHost } from './helpers/widget-privacy-flow.mjs';
 
 test('HIST-008 — reviewed imported history stays completely browsable without scripts', { timeout: 120_000 }, browsableHistoryFlow);
@@ -811,6 +812,7 @@ test('SUB-019 PAGE-001 PAGE-002 PAGE-003 PAGE-004 PAGE-007 PAGE-008 PAGE-009 PAG
   await widgetVariantsJourney();
   await statedUptimeMethodJourney();
   await conditionalComponentFlow();
+  await availabilityCalendar();
   await uptimeCorrectionJourney();
   const j = await openStatusJourney({ pageHost: 'localhost' });
   let browser;
