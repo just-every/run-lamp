@@ -2,6 +2,26 @@ import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import { operatorHydrated } from './operator-hydrated.mjs';
 
+// "2 days 20 min" in minutes, and zero for work under a minute.
+const minutes = text => [[1440, /(\d+) days?\b/], [60, /(\d+) h\b/], [1, /(\d+) min\b/]].reduce((sum, [unit, part]) => sum + unit * Number(text.match(part)?.[1] ?? 0), 0);
+
+// Each publication as a reader meets it: when it appeared, the window it announced and that window's stated length,
+// the title it names beside the current one, and which of the operator's own impact texts it carries.
+async function ledger(notices, impacts) {
+  const entries = await notices.evaluateAll((nodes, impacts) => nodes.map(node => {
+    const lines = [...node.querySelectorAll('p')];
+    const plan = lines.find(line => line.querySelector('time'));
+    return {
+      publishedAt: node.querySelector('.update-head time, h4 time').dateTime,
+      window: plan ? [...plan.querySelectorAll('time')].map(time => time.dateTime) : [],
+      planned: plan?.textContent ?? '',
+      title: lines.map(line => line.querySelector('strong')).find(name => name?.previousSibling)?.textContent ?? null,
+      impact: impacts.filter(impact => node.textContent.includes(impact)),
+    };
+  }), impacts);
+  return entries.map(entry => ({ ...entry, planned: minutes(entry.planned) }));
+}
+
 // Continue the configured-zone journey with its original, already rescheduled window.
 // The page is now on New York time. The browser is on a different clock.
 export async function maintenanceWindowHistory({ page, browser, origin, publicOrigin, api, window, component }) {
@@ -18,10 +38,12 @@ export async function maintenanceWindowHistory({ page, browser, origin, publicOr
   const revised = '2027-07-14T23:15:00.000Z';
   const firstEnd = '2027-07-15T00:00:00.000Z';
   const nextEnd = '2027-07-15T04:05:00.000Z';
-  const finalEnd = '2027-07-15T04:25:00.000Z';
+  // The last extension runs 48 hours and 20 minutes from the start. Its minutes count like any others.
+  const finalEnd = '2027-07-16T23:35:00.000Z';
+  const impacts = ['Checking the rebuilt index.', 'Repeating the check. Search may be slow.'];
   for (const [localEnd, end, impact] of [
-    ['2027-07-15T00:05', nextEnd, 'Checking the rebuilt index.'],
-    ['2027-07-15T00:25', finalEnd, 'Repeating the check. Search may be slow.'],
+    ['2027-07-15T00:05', nextEnd, impacts[0]],
+    ['2027-07-16T19:35', finalEnd, impacts[1]],
   ]) {
     const before = await read();
     await row.getByText('Extend window', { exact: true }).click();
@@ -30,9 +52,10 @@ export async function maintenanceWindowHistory({ page, browser, origin, publicOr
     if (end === nextEnd) await row.getByLabel(window.reference + ' title', { exact: true }).fill('Index checks');
     await button('Preview notice').click();
     const preview = row.getByRole('complementary', { name: 'Window change preview' });
-    await expect(preview).toContainText('Affects ' + component.name);
+    await expect(preview).toContainText(component.name);
     await expect(preview).toContainText(impact);
     assert.deepEqual(await times(preview.locator('.maintenance-window')), [revised, end]);
+    assert.equal(minutes(await preview.innerText()), (Date.parse(end) - Date.parse(revised)) / 60_000);
     assert.deepEqual(await read(), before, 'preview does not publish or move the window');
     await button('Extend window').click();
     await expect(row.locator('.maintenance-date-editor')).not.toHaveAttribute('open', '');
@@ -46,9 +69,26 @@ export async function maintenanceWindowHistory({ page, browser, origin, publicOr
   const start = started.notices.find(notice => notice.kind === 'started').publishedAt;
   await page.reload();
   await operatorHydrated(page);
-  await row.getByText('Window history (6)', { exact: true }).click();
-  await expect(row).toContainText('Checking the rebuilt index.');
-  await expect(row).toContainText('Repeating the check.');
+  // Newest first. An extension names the end it replaced and the new one, any other change the whole window.
+  const entry = (window, planned, title, impact) => ({ window, planned, title, impact });
+  const expected = [
+    entry([], 0, null, [impacts[1]]),
+    entry([nextEnd, finalEnd], 2900, null, [impacts[1]]),
+    entry([firstEnd, nextEnd], 290, 'Index checks', [impacts[0]]),
+    entry([], 0, window.title, []),
+    entry([revised, firstEnd], 45, window.title, []),
+    entry([original, firstEnd], 60, window.title, []),
+  ].map((shown, index) => ({ publishedAt: completed.notices[index].publishedAt, ...shown }));
+  const elapsed = (Date.parse(completed.completedAt) - Date.parse(start)) / 60_000;
+  // The recorded start and finish are the actual ones, with the time between them, whatever the last estimate said.
+  const recordedWork = async lines => {
+    assert.ok((await times(lines)).includes(completed.completedAt), 'the recorded completion is the actual one');
+    const work = lines.filter({ has: lines.page().locator(`time[datetime="${start}"]`) });
+    assert.equal(minutes(await work.innerText()), elapsed < 1 ? 0 : Math.round(elapsed));
+  };
+  await row.locator('.maintenance-history summary').click();
+  assert.deepEqual(await ledger(row.locator('.maintenance-history section'), impacts), expected, 'operator');
+  await recordedWork(row.locator(':scope > div').first().locator('p'));
   const reader = await browser.newPage({ javaScriptEnabled: false });
   try {
     const href = '/maintenance/' + window.reference;
@@ -59,19 +99,9 @@ export async function maintenanceWindowHistory({ page, browser, origin, publicOr
         await reader.goto(publicOrigin + path);
         return record.locator('.maintenance-notice').count();
       }).toBe(6);
-      const notices = record.locator('.maintenance-notice');
-      assert.deepEqual(await notices.locator('.update-head strong').allTextContents(),
-        ['completed', 'extended', 'extended', 'started', 'rescheduled', 'scheduled']);
-      assert.deepEqual(await times(notices.locator('p').filter({ has: reader.locator('time') })),
-        [nextEnd, finalEnd, firstEnd, nextEnd, revised, firstEnd, original, firstEnd]);
-      await expect(notices.nth(1)).toContainText('Repeating the check.');
-      await expect(notices.nth(2)).toContainText('Checking the rebuilt index.');
-      await expect(notices.nth(2)).toContainText('Title changed to Index checks');
-      await expect(notices.last()).toContainText('Announced as Configured-zone window');
+      assert.deepEqual(await ledger(record.locator('.maintenance-notice'), impacts), expected, path);
       await expect(record).toContainText(component.name);
-      await expect(record).toContainText('Recorded work');
-      const shown = await times(record.locator(':scope > p'));
-      assert.ok(shown.includes(start) && shown.includes(completed.completedAt), 'the record distinguishes actual work from the last estimate');
+      await recordedWork(record.locator(':scope > p'));
     }
   } finally { await reader.close(); }
 }

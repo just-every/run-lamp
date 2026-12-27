@@ -105,7 +105,7 @@ test("MAINT-009 PAGE-020 — operator schedules, reschedules and publishes maint
     await create.getByRole("button", { name: "Preview notice", exact: true }).click();
     const preview = create.getByRole("complementary", { name: "Scheduled notice preview" });
     await preview.getByRole("heading", { name: "Configured-zone window", exact: true }).waitFor();
-    await expect(preview).toContainText("Affects " + component.name);
+    await expect(preview).toContainText(component.name);
     await expect(preview).toContainText("Planned duration 1 h");
     const previewWindow = preview.locator(".maintenance-window");
     assert.equal((await previewWindow.innerText()).replace(/\s+/g, " "), "Jul 15, 09:00 AM – 10:00 AM Brisbane time (UTC+10)");

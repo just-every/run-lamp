@@ -107,14 +107,14 @@ export function dateLabel(value: string, timezone: string) {
   return dateLabelFormatter(timezone).format(validDate(value));
 }
 
-/** How long something lasted, as the page says it everywhere: "under a minute", "2 min", "4 h 58 min", "3 days 2 h". */
+/** How long something lasted, as the page says it everywhere: "under a minute", "2 min", "4 h 58 min", "3 days 2 h 20 min". */
 export function lengthText(minutes: number) {
   if (minutes < 1) return "under a minute";
   const whole = Math.round(minutes);
   if (whole < 60) return `${whole} min`;
   if (whole < 48 * 60) return `${Math.floor(whole / 60)} h${whole % 60 ? ` ${whole % 60} min` : ""}`;
-  const hours = Math.round(whole / 60);
-  return `${Math.floor(hours / 24)} days${hours % 24 ? ` ${hours % 24} h` : ""}`;
+  const hours = Math.floor(whole / 60) % 24;
+  return `${Math.floor(whole / (24 * 60))} days${hours ? ` ${hours} h` : ""}${whole % 60 ? ` ${whole % 60} min` : ""}`;
 }
 
 export function durationText(startsAt: string, endsAt: string) {
