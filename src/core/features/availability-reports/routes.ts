@@ -11,7 +11,9 @@ const querySchema = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).refine(year).optional(),
   quarter: z.string().regex(/^\d{4}-Q[1-4]$/).refine(year).optional(),
   format: z.enum(["csv", "pdf", "json"]).optional(),
-}).strict().refine(query => Boolean(query.month) !== Boolean(query.quarter));
+  filename: z.literal("dated").optional(),
+}).strict().refine(query => Boolean(query.month) !== Boolean(query.quarter))
+  .refine(query => !query.filename || (query.format ?? "csv") === "csv");
 
 /** Register after the existing /api/app operator authentication middleware. */
 export function registerAvailabilityReportRoutes(app: Hono<AppEnv>, service: AvailabilityReportService) {
@@ -28,8 +30,13 @@ export function registerAvailabilityReportRoutes(app: Hono<AppEnv>, service: Ava
       context.header("Content-Disposition", `attachment; filename="${filename}.pdf"`);
       return context.body(availabilityPdf(report).buffer);
     }
+    // A closed period's observation cutoff stays fixed across corrections.
+    // Use one sortable UTC format and keep the original name for existing callers.
+    const suffix = query.data.filename === "dated"
+      ? `-generated-${new Date(report.generatedAt).toISOString().replaceAll(":", "-")}`
+      : "";
     context.header("Content-Type", "text/csv; charset=utf-8");
-    context.header("Content-Disposition", `attachment; filename="${filename}.csv"`);
+    context.header("Content-Disposition", `attachment; filename="${filename}${suffix}.csv"`);
     return context.body(availabilityCsv(report));
   });
 }
