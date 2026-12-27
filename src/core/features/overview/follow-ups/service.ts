@@ -1,4 +1,5 @@
 import type { JobDispatcher } from "../../../platform/jobs";
+import { readOperatorMail } from "./operator-mail.repository";
 import type { FollowUpsRepository } from "./repository";
 import type { FollowUpRetryRepository } from "./retry.repository";
 import type { FollowUp, FollowUpRow } from "./types";
@@ -25,7 +26,15 @@ function queueError(cause: unknown): string {
 
 export function createFollowUpsService(repository: FollowUpsRepository, retries: FollowUpRetryRepository) {
   return {
-    async list(includeReminders: boolean): Promise<FollowUp[]> { return (await repository.list(new Date().toISOString(),includeReminders)).map(project); },
+    async list(includeReminders: boolean): Promise<FollowUp[]> {
+      const rows = await repository.list(new Date().toISOString(), includeReminders);
+      const mail = await readOperatorMail(rows.flatMap(row => row.alert_id ? [row.alert_id] : []));
+      return rows.map(row => {
+        const item = project(row);
+        if (row.alert_id) item.operatorMail = mail.get(row.alert_id) ?? [];
+        return item;
+      });
+    },
     async dismiss(input: {id:string;occurrence:string;reason:string}, operatorId: string, includeReminders: boolean): Promise<boolean> {
       const reason=input.reason.trim();
       if (!reason || reason.length>1000) return false;

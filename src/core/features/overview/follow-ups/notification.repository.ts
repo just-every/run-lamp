@@ -22,7 +22,8 @@ SELECT 'notification-dispatch:' || n.id AS id,'notification-dispatch' AS kind,
     WHEN n.failed_at IS NOT NULL OR n.last_error IS NOT NULL THEN 'Notification dispatch failed; delivery remains pending.' END AS failure_message,
   CASE WHEN n.failed_at IS NOT NULL OR n.last_error IS NOT NULL THEN COALESCE(n.failed_at,n.updated_at) END AS failure_at,
   CASE WHEN ${operatorMail} THEN '/app/settings#notifications' ELSE '/app/subscribers?view=log' END AS link,
-  json_array(n.id,n.attempts,n.available_at,n.failed_at,n.last_error IS NOT NULL,n.updated_at) AS occurrence
+  json_array(n.id,n.attempts,n.available_at,n.failed_at,n.last_error IS NOT NULL,n.updated_at) AS occurrence,
+  CASE WHEN ${operatorMail} AND (n.failed_at IS NOT NULL OR n.last_error IS NOT NULL) THEN n.id END AS alert_id
 FROM notification_outbox n
 WHERE n.completed_at IS NULL AND ((n.kind='operator-alert' AND NOT (${heldOperatorAlertSql("n")})) OR NOT ${subscribersSilentSql} AND EXISTS(
   SELECT 1 FROM notification_delivery_records d JOIN subscriber_directory s ON s.id=d.subscriber_id
@@ -32,7 +33,7 @@ UNION ALL
 SELECT 'mail-off:operator-alerts','mail-off',
   CASE WHEN held.n=1 THEN '1 operator alert' ELSE held.n || ' operator alerts' END,
   NULL,NULL,held.since,'When a mail sender is connected, alerts older than a day go as one summary per operator.',NULL,NULL,'/app/settings#notifications',
-  json_array(held.n,held.since)
+  json_array(held.n,held.since),NULL
 FROM (SELECT count(*) AS n,min(h.created_at) AS since FROM notification_outbox h
   WHERE ${heldOperatorAlertSql("h")} AND NOT ${dismissedOperatorAlertSql("h")}) held
 WHERE held.n>0
@@ -41,5 +42,5 @@ SELECT 'notification-delivery:' || d.id,'notification-delivery','Failed ' || d.c
   NULL,NULL,COALESCE(d.outcome_at,d.updated_at),
   'Resolve the failed notification or dismiss it with a reason.',
   'Notification delivery failed or was not confirmed.',COALESCE(d.outcome_at,d.updated_at),'/app/subscribers?view=log',
-  json_array(d.id,d.outcome_at,d.updated_at,(SELECT COUNT(*) FROM notification_attempt_records a WHERE a.delivery_id=d.id))
+  json_array(d.id,d.outcome_at,d.updated_at,(SELECT COUNT(*) FROM notification_attempt_records a WHERE a.delivery_id=d.id)),NULL
 FROM notification_delivery_records d WHERE d.outcome='failed'`;

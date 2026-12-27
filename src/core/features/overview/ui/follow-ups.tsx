@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import { appApi, useAppData } from "../../../app/client/ui/api";
 import { Button } from "../../../app/client/ui/button";
 import { FormError, useOperatorTime } from "../../../app/client/ui/states";
-import type { FollowUp } from "../follow-ups/types";
+import type { FollowUp, OperatorMailResult } from "../follow-ups/types";
 
 const endpoint = "/api/app/overview/follow-ups";
 
@@ -54,6 +54,7 @@ function FollowUpRow({ item, onChanged }: { item: FollowUp; onChanged: () => voi
     <p>{item.stopCondition}</p>
     {item.failure ? <>
       <p className="overdue-note">{item.kind === "maintenance-start" ? <>Didn’t start at {dueTime}. Open maintenance to start or cancel it.</> : item.kind === "maintenance-end" ? <>Didn’t finish at {dueTime}. Complete it now in maintenance.</> : <><strong>Failed:</strong> {item.failure.message}</>}</p>
+      {item.operatorMail && <OperatorMail results={item.operatorMail} />}
       {/* Only subscriber dispatches have a manual retry command. */}
       {item.kind === "notification-dispatch" && item.link.startsWith("/app/subscribers") ? <Button type="button" variant="secondary" disabled={pending} onClick={() => void retry()}>Retry notification dispatch</Button> : null}
       <details><summary>Dismiss failed follow-up</summary><form className="incident-note-form" onSubmit={dismiss}>
@@ -64,4 +65,28 @@ function FollowUpRow({ item, onChanged }: { item: FollowUp; onChanged: () => voi
     </> : null}
     {error ? <FormError>{error}</FormError> : null}
   </article>;
+}
+
+const mailStatus: Record<OperatorMailResult["status"], string> = {
+  accepted: "Provider accepted",
+  uncertain: "Acceptance unconfirmed. Check manually",
+  unknown: "No individual result. Check manually",
+  rejected: "Provider refused. Check manually",
+  failed: "Attempt failed. Check manually",
+  suppressed: "Sending suppressed",
+  pending: "Pending",
+  retry: "Marked for retry",
+  stopped: "Retries stopped. Check manually",
+};
+
+function OperatorMail({ results }: { results: OperatorMailResult[] }) {
+  if (!results.length) return <p>Recipient details unavailable. Check the provider’s mail log.</p>;
+  return <div>
+    <p>Provider acceptance does not confirm delivery to an inbox.</p>
+    {results.some(result => result.status === "unknown") &&
+      <p>Without an individual result, Lamp can’t tell a refusal from a lost response.</p>}
+    <ul aria-label="Latest operator mail results">{results.map(({ displayName, status }, index) =>
+      <li key={index}><strong>{displayName ?? `Unnamed recipient ${index + 1}`}</strong> — {mailStatus[status]}</li>
+    )}</ul>
+  </div>;
 }
