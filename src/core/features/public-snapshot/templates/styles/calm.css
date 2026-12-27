@@ -1,9 +1,9 @@
 /* Calm headline: one centred sentence, then components and history as type and hairlines. No cards, no boxes. */
 .calm-head { display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; padding-top: 30px; padding-bottom: 30px; }
 .calm-brand { display: flex; align-items: center; min-width: 0; }
-.calm-brand .tpl-brand { flex: none; }
 .calm-brand .tpl-tagline { max-width: 600px; margin-left: 24px; border-left: 1px solid var(--line-strong); padding: 4px 0 4px 24px; }
-.calm-actions { display: flex; flex: none; align-items: center; }
+/* Keep the page name in view when the script-free subscription link opens the form. */
+.calm-actions { display: flex; flex: none; max-width: 100%; align-items: center; scroll-margin-top: 25vh; }
 .calm-actions .tpl-subscribe { width: 272px; }
 .calm-actions .tpl-feeds { margin-left: 22px; border-left: 1px solid var(--line-strong); padding: 4px 0 4px 22px; }
 .tpl-calm .tpl-feeds .icon { display: none; }
@@ -62,19 +62,18 @@
 }
 
 @media (max-width: 640px) {
-  /* The brand and the subscribe field share the first line; the tagline sits under the name, cut to two lines. */
-  .calm-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand actions" "tagline tagline"; align-items: center; gap: 4px 12px; padding-top: 24px; padding-bottom: 6px; }
+  /* Give the notice or form its own row so it cannot squeeze the page name down to a single letter. */
+  .calm-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 24px; padding-bottom: 6px; }
   .calm-brand { display: contents; }
-  .tpl-calm .tpl-brand { grid-area: brand; gap: 10px; font-size: 17px; line-height: 1.25; }
+  .tpl-calm .tpl-brand { gap: 10px; font-size: 17px; line-height: 1.25; }
   .tpl-calm .tpl-mark { width: 34px; height: 34px; }
-  .calm-brand .tpl-tagline { grid-area: tagline; display: -webkit-box; max-width: none; margin: 0 0 0 44px; overflow: hidden; border: 0; padding: 0; font-size: 12.5px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .calm-actions { grid-area: actions; }
-  .calm-actions .tpl-subscribe { width: auto; border: 0; border-radius: 0; background: none; padding: 0; }
-  .calm-actions .tpl-subscribe input { width: 84px; height: 36px; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding: 0 1px; }
+  .calm-brand .tpl-tagline { display: -webkit-box; max-width: none; margin: 0 0 0 44px; overflow: hidden; border: 0; padding: 0; font-size: 12.5px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .calm-actions { margin-top: 10px; }
+  .calm-actions > p { margin: 0; }
+  .calm-actions .tpl-subscribe { flex: 1; border: 0; border-radius: 0; background: none; padding: 0; }
+  .calm-actions .tpl-subscribe input { height: 36px; border-bottom: 1px solid var(--line-strong); border-radius: 0; padding: 0 1px; }
   .calm-actions .tpl-subscribe::after { content: ""; order: 1; width: 1px; height: 26px; flex: none; margin: 0 8px; background: var(--line-strong); }
   .calm-actions .tpl-subscribe button { order: 2; height: 36px; padding: 0 12px; }
-  .calm-head:has([data-subscribe-status]:not(:empty), [data-subscribe-widget]) { grid-template-areas: "brand brand" "tagline tagline" "actions actions"; }
-  .calm-actions .tpl-subscribe:has([data-subscribe-status]:not(:empty), [data-subscribe-widget]) { flex: 1; }
   .calm-actions .tpl-feeds { display: none; }
   .calm-status { padding-top: 40px; }
   .calm-sentence { font-size: 31px; line-height: 1.2; }
@@ -112,12 +111,7 @@
   .tl-fold[open] .tl-chevron { transform: rotate(-90deg); }
 }
 
-/* The narrowest phones give the subscribe field a line of its own. */
 @media (max-width: 374px) {
-  .calm-head { grid-template-areas: "brand brand" "tagline tagline" "actions actions"; }
-  .calm-actions { margin-top: 10px; }
-  .calm-actions .tpl-subscribe { flex: 1; }
-  .calm-actions .tpl-subscribe input { flex: 1 1 auto; width: auto; }
   .calm-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 64px; gap: 0 12px; }
   .calm-state { gap: 7px; font-size: 12.5px; }
 }

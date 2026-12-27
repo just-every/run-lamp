@@ -8188,7 +8188,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/reader.ts": {
-      "sha256": "ce1eae0344c92e6b28506d2475b25168d7712ccc777b4f8a52cf3a8a867f7df0",
+      "sha256": "eb774be65e2159d9d73c53788f86624c7c2fef22044870fae6d64a94c9642337",
       "executable": false
     },
     "src/core/features/public-snapshot/record-markup.ts": {
@@ -8332,7 +8332,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/styles/calm.css": {
-      "sha256": "d9703c5622d9fe0c8cd5211100d5a305b85d849350211ea14b7d84207c75b36e",
+      "sha256": "ce04dd20a83842365e08d82c0fe3960e17745c0d492e2ea1ef5dc3637b3c36b4",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/styles/history-led.css": {
