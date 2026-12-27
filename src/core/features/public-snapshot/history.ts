@@ -98,6 +98,17 @@ export function renderHistoryContent(model: HistoryModel, selectedMonth?: string
   const navigation = selectedMonth ? `<nav class="not-found-links" aria-label="History months">${previous ? `<a class="text-link" rel="prev" href="/history/${previous}">Previous month: ${escapeHtml(monthLabel(previous))}</a>` : ""}<a class="text-link" href="/history">Last 12 months</a>${next ? `<a class="text-link" rel="next" href="/history/${next}">Next month: ${escapeHtml(monthLabel(next))}</a>` : ""}</nav>` : "";
   const older = [...new Set(records.filter(record => Date.parse(record.timestamp) < cutoff).map(record => monthKey(record.timestamp, model.settings.timezone)))].sort().reverse();
   const archive = !selectedMonth && older.length ? `<section class="history-month"><h2>Earlier history</h2><ul>${older.map(month => `<li><a class="text-link" href="/history/${month}">${escapeHtml(monthLabel(month))}</a></li>`).join("")}</ul></section>` : "";
-  const introduction = selectedMonth ? `Past incidents and maintenance in ${monthLabel(selectedMonth)}.` : "Past incidents and maintenance (12 months).";
-  return `<section class="history"><header class="history-intro"><h1>${selectedMonth ? escapeHtml(monthLabel(selectedMonth)) : "History"}</h1><p>${escapeHtml(introduction)}</p></header>${navigation}${[...groups].map(([month, entries]) => `<section class="history-month"><h2>${month ? escapeHtml(monthLabel(month)) : "Date unavailable"}</h2>${entries.join("")}</section>`).join("") || '<p class="empty-state">No past incidents or maintenance in the last 12 months.</p>'}${archive}${navigation}${paging}</section>`;
+  const monthTitle = selectedMonth ? monthLabel(selectedMonth) : null;
+  const period = monthTitle ?? (model.archive ? null : "the last 12 months");
+  let introduction = period ? `Past incidents and maintenance in ${period}.` : "Older incidents and maintenance, grouped by month.";
+  if (period && more) {
+    introduction += monthTitle ? " “Older history” stays within this month."
+      : " “Older history” may include entries from this period or earlier.";
+  }
+  // A full page can lead to an empty one, and the History minimum can leave an empty page before more records.
+  const empty = period && !model.archive?.cursor && !more
+    ? `No incidents or maintenance are listed for ${period}.`
+    : "No incidents or maintenance are listed on this page.";
+  const sections = [...groups].map(([month, entries]) => `<section class="history-month"><h2>${month ? escapeHtml(monthLabel(month)) : "Date unavailable"}</h2>${entries.join("")}</section>`).join("");
+  return `<section class="history"><header class="history-intro"><h1>${escapeHtml(monthTitle ?? "History")}</h1><p>${escapeHtml(introduction)}</p></header>${navigation}${sections || `<p class="empty-state">${escapeHtml(empty)}</p>`}${archive}${navigation}${paging}</section>`;
 }
