@@ -19,7 +19,7 @@ export function zonedFormatter(locale: string, options: Intl.DateTimeFormatOptio
 const dateTimeFormatter = zonedFormatter("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dateLabelFormatter = zonedFormatter("en-US", { month: "short", day: "numeric" });
 const dayKeyFormatter = zonedFormatter("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
-const midnightFormatter = zonedFormatter("en-US", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const midnightFormatter = zonedFormatter("en-US", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 export function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
@@ -128,7 +128,7 @@ export function stateClass(state: string) {
 export function dayKey(value: number, timezone: string) {
   const parts = dayKeyFormatter(timezone).formatToParts(value);
   const part = (kind: string) => parts.find((entry) => entry.type === kind)?.value ?? "00";
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }
 
 export function addCalendarDays(day: string, amount: number) {
@@ -136,12 +136,39 @@ export function addCalendarDays(day: string, amount: number) {
   return new Date(Date.UTC(year, month - 1, date + amount)).toISOString().slice(0, 10);
 }
 
+// Every component's marks use the same boundaries. Keep a bounded working set across the page and its reports.
+const dayStarts = new Map<string, number>();
+
+/** First instant of a local date, or the next date's start when the entire date was skipped. */
 export function localMidnight(day: string, timezone: string) {
-  const [year, month, date] = day.split("-").map(Number);
-  const approximate = Date.UTC(year, month - 1, date);
-  const parts = midnightFormatter(timezone).formatToParts(approximate);
+  const key = `${timezone}/${day}`;
+  const cached = dayStarts.get(key);
+  if (cached !== undefined) return cached;
+  const nominal = Date.parse(`${day}T00:00:00Z`);
+  const start = UNIVERSAL_ZONES.includes(timezone) ? nominal : firstInstant(day, timezone, nominal);
+  if (dayStarts.size >= 256) dayStarts.clear();
+  dayStarts.set(key, start);
+  return start;
+}
+
+function firstInstant(day: string, timezone: string, nominal: number) {
+  // Start with the preceding offset to prefer the first of two midnights. Verify both sides:
+  // even the offset at 00:00 UTC can already be the one in effect later in the local day.
+  const before = nominal - DAY;
+  const parts = midnightFormatter(timezone).formatToParts(before);
   const part = (kind: string) => Number(parts.find((entry) => entry.type === kind)?.value ?? 0);
-  return approximate + (approximate - Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute")));
+  const offset = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) - before;
+  const candidate = nominal - offset;
+  if (dayKey(candidate - 1, timezone) < day && dayKey(candidate, timezone) >= day) return candidate;
+
+  // An offset change can skip midnight. Find the date boundary directly, to the millisecond.
+  let lower = before, upper = nominal + DAY;
+  while (lower < upper) {
+    const middle = Math.floor((lower + upper) / 2);
+    if (dayKey(middle, timezone) < day) lower = middle + 1;
+    else upper = middle;
+  }
+  return lower;
 }
 
 export function formatMaintenanceWindow(startsAt: string, endsAt: string, timezone: string) {

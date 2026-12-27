@@ -1,4 +1,5 @@
 import { MINUTE, dayKey, localMidnight } from "./format";
+import { upShare } from "./mark-tone";
 import type { PublicSnapshotPolicies } from "./policies";
 import { mergeReliabilityHistories, type ComponentHistory, type ReliabilityHistory } from "./reliability-history";
 
@@ -50,9 +51,7 @@ function reliabilityPeriods(from: number, to: number, timezone: string) {
 function summarize(marks: ReliabilityMark[], start: number): Reliability {
   const coverageMinutes = marks.reduce((sum, mark) => sum + mark.coverageMinutes, 0);
   const downtimeMinutes = marks.reduce((sum, mark) => sum + mark.downtimeMinutes, 0);
-  const percentage = coverageMinutes > 0
-    ? `${Math.max(0, Math.floor((100 - (downtimeMinutes / coverageMinutes) * 100) * 100) / 100).toFixed(2)}%`
-    : null;
+  const percentage = coverageMinutes > 0 ? upShare(downtimeMinutes, coverageMinutes) : null;
   return { percentage, since: new Date(start).toISOString(), coverageMinutes, downtimeMinutes, marks };
 }
 

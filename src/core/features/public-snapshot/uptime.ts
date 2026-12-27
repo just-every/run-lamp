@@ -3,13 +3,11 @@ import { componentStateLabel } from "../../shared/component-state-label";
 import type { PublicSnapshotSource } from "./repository";
 import type { PublicSnapshotPolicies } from "./policies";
 import { mostSevereState, type ComponentState } from "../../shared/domain";
-import { DAY, REPORTING_DAYS, addCalendarDays, dayKey, escapeHtml, localMidnight, zonedFormatter } from "./format";
+import { DAY, MINUTE, REPORTING_DAYS, addCalendarDays, dayKey, escapeHtml, localMidnight, zonedFormatter } from "./format";
 import { barEnds, markBar, type MarkView } from "./mark-markup";
 import { noticesWithin } from "./mark-notices";
-import { NO_RECORD, lossDetail, markTone } from "./mark-tone";
+import { NO_RECORD, lossDetail, markTone, upShare } from "./mark-tone";
 import type { MarkContext } from "./reliability-markup";
-
-const MINUTE = 60_000;
 
 export interface Uptime {
   percentage: string | null;
@@ -83,28 +81,30 @@ export function computeUptime(source: UptimeSource, componentId: string, now: nu
   const coverageMinutes = Math.max(0, (windowEnd - coverageStart) / MINUTE);
   if (coverageMinutes <= 0) return { percentage: null, trackingSince: new Date(Math.max(earliest, configuredStart)).toISOString(), coverageDays: 0, coverageMinutes: 0, marks };
 
-  let weightedDowntime = 0;
+  // Sum elapsed time before converting to minutes, including when changes split one loss into many spans.
+  let weightedMs = 0;
+  const dailyMs = days.map(() => 0);
   let firstDay = 0;
   for (const { startsAt: segmentStart, endsAt: segmentEnd, state } of stateSegments({ events, corrections }, coverageStart, windowEnd)) {
     const weight = policies.uptimeDowntimeWeight(state);
-    weightedDowntime += ((segmentEnd - segmentStart) / MINUTE) * weight;
     if (weight === 0) continue;
+    weightedMs += (segmentEnd - segmentStart) * weight;
     while (firstDay < days.length && days[firstDay]!.endsAt <= segmentStart) firstDay += 1;
     for (let day = firstDay; day < days.length && days[day]!.startsAt < segmentEnd; day += 1) {
       const overlap = Math.max(0, Math.min(segmentEnd, days[day]!.endsAt) - Math.max(segmentStart, days[day]!.startsAt));
       if (overlap > 0) {
         const mark = marks[day]!;
-        mark.downtimeMinutes = (mark.downtimeMinutes ?? 0) + (overlap / MINUTE) * weight;
+        dailyMs[day] += overlap * weight;
         mark.worstDowntimeState = mostSevereState([mark.worstDowntimeState ?? state, state]);
       }
     }
   }
   for (let day = 0; day < days.length; day += 1) {
-    if (days[day]!.endsAt <= coverageStart || days[day]!.startsAt >= windowEnd) marks[day]!.downtimeMinutes = null;
-    else if (marks[day]!.downtimeMinutes === null) marks[day]!.downtimeMinutes = 0;
+    const { startsAt, endsAt } = days[day]!;
+    if (Math.min(endsAt, windowEnd) > Math.max(startsAt, coverageStart)) marks[day]!.downtimeMinutes = dailyMs[day]! / MINUTE;
   }
-  const percentage = Math.floor((100 - (weightedDowntime / coverageMinutes) * 100) * 100) / 100;
-  return { percentage: `${Math.max(0, percentage).toFixed(2)}%`, trackingSince: new Date(Math.max(earliest, configuredStart)).toISOString(), coverageDays: Math.floor(coverageMinutes / (24 * 60)), coverageMinutes, marks };
+  const percentage = upShare(weightedMs / MINUTE, coverageMinutes);
+  return { percentage, trackingSince: new Date(Math.max(earliest, configuredStart)).toISOString(), coverageDays: Math.floor(coverageMinutes / (24 * 60)), coverageMinutes, marks };
 }
 
 function firstDayCoverage(uptime: Uptime) {
@@ -131,7 +131,14 @@ function dayView(mark: Uptime["marks"][number], componentId: string, observedFro
   const period = mark.day === today ? `Today, ${date} (so far)` : date;
   const notices = mark.downtimeMinutes === null ? [] : noticesWithin(context.notices, new Set([componentId]), startsAt, endsAt, context.now);
   if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices };
-  return { tone: markTone(mark.downtimeMinutes, coverage), period, detail: lossDetail(mark.downtimeMinutes, coverage), notices };
+  const lost = mark.downtimeMinutes;
+  let detail = lossDetail(lost, coverage);
+  if (lost > 0) {
+    const minutes = Number(lost.toFixed(2));
+    detail += ` · ${minutes || "<0.01"} weighted minute${minutes === 1 ? "" : "s"} lost`;
+    if (mark.worstDowntimeState) detail += ` · Worst state: ${componentStateLabel(mark.worstDowntimeState)}`;
+  }
+  return { tone: markTone(lost, coverage), period, detail, notices };
 }
 
 export function uptimeMarkup(component: { id: string; name: string; uptime: Uptime; hideUptime?: boolean }, context: MarkContext, windowStart: number) {

@@ -1,4 +1,6 @@
 
+import { MINUTE } from "./format";
+
 /** A mark's colour follows the share of its period that was lost, not whether a notice touched it: a one-minute
  *  blip in a quarter stays green, a long outage turns amber or red. Shares count weighted downtime minutes. */
 export const HEALTHY_LOSS_SHARE = 0.001;
@@ -12,9 +14,18 @@ export function markTone(lostMinutes: number | null, coverageMinutes: number): M
   return share <= HEALTHY_LOSS_SHARE ? "good" : share <= MAJOR_LOSS_SHARE ? "minor" : "major";
 }
 
-/** The share of the period that stayed up, rounded down like every other Lamp figure. */
+// A half-weight millisecond is the smallest built-in loss. Recover those exact durations from
+// the public minute values only when they round-trip, preserving other policy weights.
+function milliseconds(minutes: number) {
+  const ms = minutes * MINUTE;
+  const exact = Math.round(ms * 2) / 2;
+  return exact / MINUTE === minutes ? exact : ms;
+}
+
+/** Rounding loss up to a hundredth floors uptime, even when the loss is very small. */
 export function upShare(lostMinutes: number, coverageMinutes: number) {
-  return `${Math.max(0, Math.floor((100 - (lostMinutes / coverageMinutes) * 100) * 100) / 100).toFixed(2)}%`;
+  const hundredths = 10_000 - Math.ceil(milliseconds(lostMinutes) * 10_000 / milliseconds(coverageMinutes));
+  return `${(Math.max(0, hundredths) / 100).toFixed(2)}%`;
 }
 
 /** What a mark's period lost, in the page's own words: the share that was up. What happened is in its notices. */
