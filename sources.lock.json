@@ -6416,7 +6416,7 @@
       "executable": false
     },
     "src/core/features/availability-reports/pdf.ts": {
-      "sha256": "b7042d1afa0dee47aecf13cea2d2d88df5c97b1c70decaf3073a2c11134f33a2",
+      "sha256": "c3c5a0024e30c8606a9787f6e95510989bebb060084c70896b1e36a6910318ba",
       "executable": false
     },
     "src/core/features/availability-reports/period.ts": {
