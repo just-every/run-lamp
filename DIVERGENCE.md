@@ -1,5 +1,17 @@
 # DIVERGENCE.md
 
+## Comparing corrected availability CSVs — 2026-12-27
+
+For UPTIME-009, two downloads for a closed month can cover exactly the same
+time and disagree after a correction. History includes the report's UTC
+generation time in the CSV filename by default. Compare the times after
+`generated-` for the same component and period. Tied or missing times leave
+the order unknown. A later export alone cannot establish a later correction.
+
+Keep the CSV columns and observation window intact for existing readers.
+Clearing the filename option keeps the original name. Direct CSV requests
+still use that name unless they ask for `filename=dated`.
+
 ## Every day stays readable at the component limit — 2026-12-27
 
 An incident can last 32 minutes with only four minutes down. Readers need

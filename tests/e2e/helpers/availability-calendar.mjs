@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Hono } from 'hono';
 import { createServer } from 'vite';
 import { subscriberCsvRows } from './subscriber-management-fixture.mjs';
 
@@ -8,7 +9,7 @@ export async function availabilityCalendar() {
   try {
     const load = path => vite.ssrLoadModule(`/src/core/features/${path}.ts`);
     const { createAvailabilityReportService } = await load('availability-reports/service');
-    const { availabilityCsv } = await load('availability-reports/csv');
+    const { registerAvailabilityReportRoutes } = await load('availability-reports/routes');
     const { defaultPublicSnapshotPolicies: policies } = await load('public-snapshot/policies');
     const { computeUptime, reportingDays, uptimeMarkup } = await load('public-snapshot/uptime');
     const { localMidnight } = await load('public-snapshot/format');
@@ -18,9 +19,19 @@ export async function availabilityCalendar() {
     const check = async ({ timezone = 'UTC', day, until, history, minutes, percentage, tracking, coverage }) => {
       const component = { id, name: 'Synthetic calendar', uptimeStartDate: day };
       const facts = { component, pageTimezone: timezone, history, corrections: [], incidents: [], events: [], maintenance: [] };
-      const service = createAvailabilityReportService({ read: async () => facts }, policies, () => until);
-      const report = await service.report({ component: id, month: day.slice(0, 7) });
-      const [csv] = subscriberCsvRows(availabilityCsv(report));
+      const generatedAt = iso(Date.parse(until)), month = day.slice(0, 7);
+      const service = createAvailabilityReportService({ read: async () => facts, listComponents: async () => [component] }, policies, () => until);
+      const report = await service.report({ component: id, month });
+      const app = new Hono();
+      registerAvailabilityReportRoutes(app, service);
+      const path = `/api/app/availability-report?component=${id}&month=${month}&format=csv`;
+      const dated = await app.request(path + '&filename=dated');
+      assert.equal(dated.status, 200);
+      assert.ok(dated.headers.get('content-disposition').endsWith(`-generated-${generatedAt.replaceAll(':', '-')}.csv"`));
+      const contents = await dated.text();
+      assert.equal(contents, await (await app.request(path)).text(), 'dating a filename preserves the CSV');
+      const [csv] = subscriberCsvRows(contents);
+      assert.equal(csv.observed_until, iso(Math.min(Date.parse(until), Date.parse(report.endsAt))));
       const window = await service.window({ component: id, from: report.startsAt, to: report.endsAt });
       const startsAt = Date.parse(report.startsAt), endsAt = Date.parse(report.observedUntil);
       const uptime = computeUptime(facts, id, endsAt, timezone, policies, day, { startsAt, endsAt });

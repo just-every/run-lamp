@@ -13,11 +13,13 @@ export function AvailabilityReport({ component }: { component: { id: string } })
   const [month, setMonth] = useState(() => pageMonth(new Date().toISOString(), timezone));
   const [year, setYear] = useState(() => month.slice(0, 4));
   const [quarter, setQuarter] = useState(() => String(Math.floor((Number(month.slice(5)) - 1) / 3) + 1));
+  const [datedCsv, setDatedCsv] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
   const valid = kind === "month" ? /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Number(month.slice(0, 4)) >= 1000 && Number(month.slice(0, 4)) <= 9998 : /^\d{4}$/.test(year) && Number(year) >= 1000 && Number(year) <= 9998;
   const download = async (format: "csv" | "pdf") => {
     const period = kind === "month" ? month : `${year}-Q${quarter}`;
     const query = new URLSearchParams({ component: component.id, [kind]: period, format });
+    if (format === "csv" && datedCsv) query.set("filename", "dated");
     setDownloading(format); setError(null);
     try {
       const response = await fetch(`/api/app/availability-report?${query}`);
@@ -43,6 +45,7 @@ export function AvailabilityReport({ component }: { component: { id: string } })
         <label className="form-label" htmlFor={`${id}-quarter`}>Quarter<select aria-label="Quarter" id={`${id}-quarter`} value={quarter} onChange={event => setQuarter(event.target.value)}>{[1, 2, 3, 4].map(number => <option key={number} value={number}>Q{number}</option>)}</select></label>
       </>}
     </div>
+    <label className="checkbox-label"><input type="checkbox" checked={datedCsv} onChange={event => setDatedCsv(event.target.checked)} />Include generation time (UTC) in CSV filename</label>
     <div className="availability-report-actions">{(["csv", "pdf"] as const).map(format => <Button key={format} type="button" variant="secondary" disabled={!valid || Boolean(downloading)} onClick={() => download(format)}>{downloading === format ? "Downloading…" : `Download ${format.toUpperCase()}`}</Button>)}</div>
     {error && <FormError>{error}</FormError>}
   </section>;
