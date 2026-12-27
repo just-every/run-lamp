@@ -147,13 +147,15 @@ export function localMidnight(day: string, timezone: string) {
 export function formatMaintenanceWindow(startsAt: string, endsAt: string, timezone: string) {
   const start = validDate(startsAt), end = validDate(endsAt);
   const universal = UNIVERSAL_ZONES.includes(timezone);
-  const date = (at: Date) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric" }).format(at);
-  const clock = (at: Date) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", minute: "2-digit", ...(universal ? { hourCycle: "h23" } as const : { hour12: true }) }).format(at);
-  const sameDay = dayKey(start.getTime(), timezone) === dayKey(end.getTime(), timezone);
-  const startText = `${date(start)}, ${clock(start)}`;
-  // The zone's name and, where it has seasons, its exact offset: "10:00 AM Brisbane time (UTC+10)", "13:00 UTC".
-  const zone = universal ? "UTC" : `${zoneLabel(timezone)} (${pageOffset(timezone, end)})`;
-  const endText = `${sameDay ? "" : `${date(end)}, `}${clock(end)} ${zone}`;
+  const firstDay = dayKey(start.getTime(), timezone), lastDay = dayKey(end.getTime(), timezone);
+  const crossesYear = firstDay.slice(0, 4) !== lastDay.slice(0, 4);
+  const date = new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric", year: crossesYear ? "numeric" : undefined });
+  const clock = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", minute: "2-digit", ...(universal ? { hourCycle: "h23" } as const : { hour12: true }) });
+  // A single trailing offset misstates the start when the clocks change during the work.
+  const firstOffset = pageOffset(timezone, start), lastOffset = pageOffset(timezone, end);
+  const startText = `${date.format(start)}, ${clock.format(start)}${firstOffset === lastOffset ? "" : ` (${firstOffset})`}`;
+  const zone = universal ? "UTC" : `${zoneLabel(timezone)} (${lastOffset})`;
+  const endText = `${firstDay === lastDay ? "" : `${date.format(end)}, `}${clock.format(end)} ${zone}`;
   return { startText, endText };
 }
 

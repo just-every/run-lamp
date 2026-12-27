@@ -1,9 +1,14 @@
 # Scheduled maintenance
 
-Open **Maintenance** and create a window with a title, start and end time, at
-least one component, who is affected and what customers will notice. The window appears as scheduled until its start time,
-then moves to In progress automatically. Lamp completes it automatically after
-its end time; you do not need to keep the app open or complete it manually.
+Open **Maintenance** and enter a title, a start and an end in the page time
+zone, at least one component, who is affected and what visitors can expect.
+Choose **Preview notice** to check the public wording, components, dates and
+planned duration before scheduling. The preview follows your edits. It does
+not save a window or publish a change.
+
+Check **Auto-start maintenance** and **Auto-complete maintenance** on each
+window. With both on, Lamp starts and finishes the work at the planned times
+without the app open. With either off, the operator handles that step.
 
 While it is in progress, maintenance claims **Under maintenance** for its
 attached components. The public component state still reflects the most severe
@@ -20,13 +25,47 @@ in public history when the window is completed or canceled.
 
 If work begins early, choose **Start maintenance** on its row. Subscribers hear once that it is in progress; the automatic start and any reminder then stay away. The planned end does not move.
 
-If work overruns, extend the window before its planned end. Otherwise automatic completion tells customers at that time that the work is done. A connected agent can also start scheduled maintenance, extend maintenance in progress and complete it, under your company's policy.
+Before work starts, use **Change dates** to revise the plan. Once it starts,
+choose **Extend window** and enter a later end. The start stays fixed.
+Update the impact if the follow-up work changes what visitors will notice.
+**Preview notice** shows the proposed window alongside the previous end.
+**Cancel changes** discards the edit and leaves the window in place.
+
+If automatic completion is on, extend before the end or Lamp will mark the
+work complete at that time. If it is still in progress 15 minutes past the
+estimate, visitors see **Running longer than planned**. You can extend again.
+If you finish early, choose **Complete maintenance** to record the finish.
+A connected agent can also start scheduled maintenance, extend maintenance
+in progress and complete it, under your company's policy.
 
 When you change the dates or reinstate a cancelled window, the form tells you if the title still names a time or day that is no longer the start or end. Lamp sends the title as you wrote it, so correct it in the same form.
 
 When work is over in fact and still open in Lamp, for example because you switched off its automatic start and end while another status page spoke for you, use **Close without telling anybody**. It appears once the planned end has passed. The page and its history then show the work as completed, and nobody gets a notice. Lamp refuses to turn the automatic start of such work on again, because that would announce it late.
 
 Cancelling asks you to confirm that previous subscribers will receive a cancellation notice; you can add a reason for customers. Use **Reinstate maintenance** on a cancelled window to restore it, reviewing its dates first. Subscribers receive a change notice, and the same window keeps its history and automatic start and completion choices. Reminders go out 24 hours before work starts; if you announce or change the work within that time, that notice replaces the reminder. Work that you move after its reminder gets another one 24 hours before its new start. Customer notices show who is affected and the impact on separate lines.
+
+## Hand over a window
+
+Open **Window history** on the maintenance row. For a visitor's view, open
+the maintenance link on the status page or find completed work under
+**History**. Read from the bottom up to follow the original announcement,
+revised plan, start, extensions and completion. Each entry keeps the wording
+used at the time. A title change appears on the entry that made it. An
+extension gives the previous and new end. An update can change the wording
+without moving the window. Completion quotes the earlier impact notice so
+you can see what visitors were told during the work.
+
+The scheduled window is the latest plan. **Recorded work** measures the time
+between the recorded start and completion. The interval **after scheduled
+start** in History uses the planned start, so it can differ. Neither duration
+measures downtime. When clocks change, check the UTC offset beside each
+time. The duration includes a repeated hour and excludes a skipped one.
+
+Older entries can say **Window at announcement unavailable** when the
+original dates were never saved. Their wording remains visible. **Completion
+time unconfirmed** means the planned end alone cannot establish when work
+finished. Without a recorded start and finish, Lamp leaves out the work
+duration.
 
 <!-- Run Edit Run fleet, 2026-11-17: maintenance cancellation, reinstatement and notice timing. -->
 

@@ -1,7 +1,7 @@
 import { noScriptSubscribeLink, subscribeHoneypot } from "../../subscribers/public-subscribe-markup";
 import { emailSubscriptionsUnavailable, updatesPaused } from "../../subscribers/public-subscription-channels";
 import { componentStateLabel } from "../../../shared/component-state-label";
-import { maintenanceNoticeBody } from "../record-markup";
+import { maintenanceNoticeBody, maintenanceNoticeContent } from "../record-markup";
 import { maintenanceTimeRange } from "../format";
 import { importedMaintenanceUpdateLabel } from "../../../shared/imported-maintenance-update";
 import { themeChrome } from "../theme-rendering";
@@ -197,8 +197,19 @@ export function maintenanceWindow(item: PublicMaintenance, timezone: string) {
   return `<p class="maintenance-window" data-maintenance-state="${escapeHtml(item.state)}" data-maintenance-ends-at="${escapeHtml(item.endsAt)}">${item.state === "Scheduled" ? "Planned" : "In progress"} · ${maintenanceTimeRange(item.startsAt, item.endsAt, timezone)}</p>`;
 }
 
-export function maintenanceNotices(item: PublicMaintenance, timezone: string, currentNoticeId?: string) {
-  // The window's own times already say it is planned or under way; later notices say what changed.
-  const notices = [...item.notices.filter((notice) => notice.id !== currentNoticeId && !["scheduled", "reminder", "started"].includes(notice.kind.toLowerCase())), ...(item.importedUpdates ?? []).map((update) => ({ ...update, kind: importedMaintenanceUpdateLabel(update) }))].sort((left, right) => right.publishedAt.localeCompare(left.publishedAt)).slice(0, 3);
-  return notices.map((notice) => `<li><p class="tpl-meta">${escapeHtml(notice.kind.charAt(0).toUpperCase() + notice.kind.slice(1))} · ${when(notice.publishedAt, timezone)}</p>${maintenanceNoticeBody(notice, item)}</li>`).join("");
+export function maintenanceNotices(item: PublicMaintenance, timezone: string) {
+  const latest = item.notices.find(notice => ["scheduled", "rescheduled", "started"].includes(notice.kind));
+  // These layouts show a short list. Keep the same revision labels and estimates as the full record.
+  const render = (notice: PublicMaintenance["notices"][number]) => {
+    if (notice.kind === "scheduled") return maintenanceNoticeBody(notice, item);
+    const index = item.notices.indexOf(notice);
+    const previousBody = index < 0 ? undefined : item.notices[index + 1]?.body;
+    const { label, html } = maintenanceNoticeContent({ ...notice, previousBody }, timezone, item);
+    return `<p class="tpl-meta">${escapeHtml(label.charAt(0).toUpperCase() + label.slice(1))} · ${when(notice.publishedAt, timezone)}</p>${html}`;
+  };
+  const earlier = [
+    ...item.notices.filter(notice => notice.id !== latest?.id && !["scheduled", "reminder", "started"].includes(notice.kind.toLowerCase())),
+    ...(item.importedUpdates ?? []).map(update => ({ ...update, kind: importedMaintenanceUpdateLabel(update) })),
+  ].sort((left, right) => right.publishedAt.localeCompare(left.publishedAt)).slice(0, 3);
+  return { current: latest ? render(latest) : "", earlier: earlier.map(notice => `<li>${render(notice)}</li>`).join("") };
 }

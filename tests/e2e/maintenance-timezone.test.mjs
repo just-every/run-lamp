@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import { insertRealOperatorSession } from "./real-session-helper.mjs";
 import { reservePort, startViteWorker } from "./worker-startup.mjs";
 import { sessionCookieName } from "../helpers/session-cookie.mjs";
+import { maintenanceWindowHistory } from "./helpers/maintenance-window-history.mjs";
 import { operatorHydrated } from "./helpers/operator-hydrated.mjs";
 import { newIncidentForm } from "./helpers/incident-composer.mjs";
 import { expect } from "@playwright/test";
@@ -104,6 +105,8 @@ test("MAINT-009 PAGE-020 — operator schedules, reschedules and publishes maint
     await create.getByRole("button", { name: "Preview notice", exact: true }).click();
     const preview = create.getByRole("complementary", { name: "Scheduled notice preview" });
     await preview.getByRole("heading", { name: "Configured-zone window", exact: true }).waitFor();
+    await expect(preview).toContainText("Affects " + component.name);
+    await expect(preview).toContainText("Planned duration 1 h");
     const previewWindow = preview.locator(".maintenance-window");
     assert.equal((await previewWindow.innerText()).replace(/\s+/g, " "), "Jul 15, 09:00 AM – 10:00 AM Brisbane time (UTC+10)");
     const times = target => target.locator("time").evaluateAll(nodes => nodes.map(node => node.dateTime));
@@ -233,6 +236,7 @@ test("MAINT-009 PAGE-020 — operator schedules, reschedules and publishes maint
       await auditDesktopSurfaces({ page: await reader.newPage(), appUrl: origin, pageUrl: pageOrigin(new URL(origin).port),
         incident: historicalIncident, maintenance: window, diagnostic: text => t.diagnostic(text) });
     } finally { await reader.close(); }
+    await maintenanceWindowHistory({ page, browser, origin, publicOrigin: pageOrigin(new URL(origin).port), api, window, component });
   } finally { await context.close(); }
 });
 

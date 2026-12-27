@@ -1,5 +1,18 @@
 # DIVERGENCE.md
 
+## A maintenance handover preserves each estimate — 2026-12-27
+
+A shift lead needs to check which services visitors will see before announcing
+a window or a change. After an extension, the next shift must be able to
+tell what was originally announced and which end each correction replaced.
+A final estimate and a stack of identical change labels cannot answer that.
+
+For MAINT-004, MAINT-006, MAINT-011, MAINT-012 and HIST-001, keep the earlier
+wording and dates with each announcement. Distinguish elapsed work from the
+interval since the planned start. Where an older record lacks the announced
+dates or a confirmed finish, say what is missing. An estimate alone cannot
+establish when the work ended.
+
 ## Each operator alert survives a restart independently — 2026-12-26
 
 This supersedes the operator exception of 25 December. A gateway can lose

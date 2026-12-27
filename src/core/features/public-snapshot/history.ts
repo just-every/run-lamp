@@ -1,9 +1,8 @@
-import { z } from "zod";
-import { importedMaintenanceUpdateLabel } from "../../shared/imported-maintenance-update";
+import { recordedWork, validInstant } from "../maintenance/window-history";
 import { ARCHIVE_PAGE_SIZE, encodeArchiveCursor, type ArchivePage } from "./archive";
 import type { PublicIncident, PublicMaintenance } from "./record-markup";
-import { noticeMarkup, recordHead, updateMarkup } from "./record-markup";
-import { DAY, durationText, escapeHtml, timestamp } from "./format";
+import { maintenanceTimeline, recordHead, updateMarkup } from "./record-markup";
+import { DAY, MINUTE, durationText, escapeHtml, timestamp } from "./format";
 import { historyMinimumMs, isShortResolved } from "./history-minimum";
 
 interface HistoryModel {
@@ -18,29 +17,30 @@ interface HistoryModel {
 /** `short`: a resolved incident under the page's History minimum. It is not listed, but it still moves the paging cursor. */
 interface HistoryRecord { id: string; kind: "incident" | "maintenance"; timestamp: string; short: boolean; html: () => string }
 
-const instant = z.iso.datetime({ offset: true });
-function validInstant(value: string | null) {
-  return value && instant.safeParse(value).success && Number.isFinite(Date.parse(value)) ? value : null;
-}
-
 function maintenanceTiming(item: PublicMaintenance, timezone: string) {
   const start = validInstant(item.startsAt);
   const end = validInstant(item.endsAt);
-  const completion = validInstant(item.completedAt);
+  const { completedAt: completion, unconfirmed } = recordedWork(item);
   const schedule = start && end && Date.parse(start) < Date.parse(end)
     ? `Scheduled ${timestamp(start, timezone)} – ${timestamp(end, timezone)}`
     : `Scheduled start ${start ? timestamp(start, timezone) : "unavailable"} · Scheduled end ${end ? timestamp(end, timezone) : "unavailable"}`;
   if (item.state === "Cancelled") return schedule;
-  if (!completion) return `${schedule} · Completion time unavailable`;
-
-  // Imports can copy the scheduled end into completedAt without a completion event.
-  if (end && Date.parse(completion) === Date.parse(end) && !item.notices.some(notice => notice.kind === "completed")) {
-    return `${schedule} · Completion time unconfirmed`;
-  }
-  // Starting manually does not change startsAt. Only measure from the scheduled start.
+  if (!completion) return `${schedule} · Completion time ${unconfirmed ? "unconfirmed" : "unavailable"}`;
+  // Keep the interval from the scheduled start separate from time spent in progress.
   const interval = start && Date.parse(start) < Date.parse(completion)
     ? ` (${escapeHtml(durationText(start, completion))} after scheduled start)` : "";
   return `${schedule} · Recorded completion ${timestamp(completion, timezone)}${interval}`;
+}
+
+function maintenanceDuration(item: PublicMaintenance, timezone: string) {
+  const { startedAt, completedAt } = recordedWork(item);
+  if (!startedAt || !completedAt) return "";
+  // The two intervals have different origins. Explain the difference at the precision visitors see.
+  const planned = validInstant(item.startsAt);
+  const minute = (at: string) => Math.floor(Date.parse(at) / MINUTE);
+  const offset = planned ? minute(startedAt) - minute(planned) : 0;
+  const label = offset < 0 ? "Started early" : offset > 0 ? "Started late" : "Started";
+  return `<p class="maintenance-duration"><strong>Recorded work · ${escapeHtml(durationText(startedAt, completedAt))}</strong> · ${label} ${timestamp(startedAt, timezone)}</p>`;
 }
 
 function historyRecords(model: HistoryModel): HistoryRecord[] {
@@ -53,7 +53,7 @@ function historyRecords(model: HistoryModel): HistoryRecord[] {
     })),
     ...model.maintenance.filter(item => item.state === "Completed" || item.state === "Cancelled").map(item => ({
       id: item.id, kind: "maintenance" as const, timestamp: validInstant(item.completedAt) ?? validInstant(item.endsAt) ?? "", short: false,
-      html: () => `<article class="history-item">${recordHead("Maintenance", `<a href="/maintenance/${encodeURIComponent(item.reference)}">${escapeHtml(item.title)}</a>`, "h3", item.state)}<p class="incident-meta">${maintenanceTiming(item, timezone)}${item.components.length ? ` · affected ${escapeHtml(item.components.join(", "))}` : ""}</p><div class="updates">${[...item.notices, ...(item.importedUpdates ?? []).map(update => ({ ...update, kind: importedMaintenanceUpdateLabel(update) }))].sort((left, right) => right.publishedAt.localeCompare(left.publishedAt)).map(notice => noticeMarkup(notice, timezone, item)).join("")}</div></article>`,
+      html: () => `<article class="history-item">${recordHead("Maintenance", `<a href="/maintenance/${encodeURIComponent(item.reference)}">${escapeHtml(item.title)}</a>`, "h3", item.state)}${maintenanceDuration(item, timezone)}<p class="incident-meta">${maintenanceTiming(item, timezone)}${item.components.length ? ` · affected ${escapeHtml(item.components.join(", "))}` : ""}</p><div class="updates">${maintenanceTimeline(item, timezone, "history")}</div></article>`,
     })),
   ].sort((left, right) => right.timestamp.localeCompare(left.timestamp) || right.id.localeCompare(left.id) || right.kind.localeCompare(left.kind));
 }

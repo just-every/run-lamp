@@ -1,3 +1,5 @@
+import { noticeWindowColumn } from "../maintenance/repository";
+import type { WindowColumn } from "../maintenance/window-history";
 import { publicPageWideSql } from "../subscribers/incident-visibility";
 import { noPublicSubscriptionChannels, type PublicSubscriptionChannels } from "../subscribers/public-subscription-channels";
 import { publicPeakImpactSql } from "./public-impact";
@@ -119,7 +121,7 @@ export interface PublicSnapshotSource {
   maintenanceComponents: Array<typeof maintenanceComponents.$inferSelect>;
   reports: Array<{ incidentId: string; summary: string; timeline: string; cause: string; remediation: string; publishedAt: string }>;
   importedMaintenanceUpdates?: Array<{ id: string; maintenanceId: string; body: string; publishedAt: string; sourceStates?: string }>;
-  maintenanceNotices: Array<{ id: string; maintenanceId: string; kind: string; body: string; publishedAt: string }>;
+  maintenanceNotices: Array<{ id: string; maintenanceId: string; kind: string; body: string; publishedAt: string } & WindowColumn>;
   /** The union of incident impacts per component over the whole public history. */
   reliabilityHistory?: ReliabilityHistory;
   /** Every public incident the reliability history counts, so a bar's mark can name what happened in its period. */
@@ -267,7 +269,7 @@ export function createSnapshotRepository(
       ]);
       const supplementalRows = binding.batch([
         binding.prepare("SELECT incident_id AS incidentId, summary, timeline, cause, remediation, published_at AS publishedAt FROM incident_reports WHERE incident_id IN (SELECT value FROM json_each(?)) AND published_at IS NOT NULL ORDER BY published_at DESC").bind(incidentIds),
-        binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt FROM maintenance_notices WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC`),
+        binding.prepare(`SELECT id, maintenance_id AS maintenanceId, kind, body, published_at AS publishedAt, ${noticeWindowColumn} FROM maintenance_notices WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC, rowid DESC`),
         binding.prepare(`SELECT id,maintenance_id AS maintenanceId,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id IN (${recentMaintenanceQuery}) ORDER BY published_at DESC,id`),
         binding.prepare(`SELECT a.component_id AS componentId, i.opened_at AS openedAt, i.resolved_at AS resolvedAt, COALESCE(${scope ? "i.peak_impact" : publicPeakImpactSql("i")}, a.state) AS impact, i.reference AS reference, i.title AS title
           FROM incident_components a JOIN incidents i ON i.id = a.incident_id

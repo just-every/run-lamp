@@ -1,3 +1,4 @@
+import { projectNoticeWindows } from "../maintenance/window-history";
 import type { UptimeFigures } from "../statuspage-import/component-uptime";
 import { statusPagePrefix } from "../page-settings/page-selection";
 import { componentStateLabel } from "../../shared/component-state-label";
@@ -125,11 +126,11 @@ function toPublicModel(source: PublicSnapshotSource, generatedAt: string, polici
   })).filter((incident) => incident.updates.length > 0 && (source.protectedPage || incident.pageWide === 1 || attachedIncidentIds.has(incident.id)));
   const attachedByMaintenance = new Map<string, string[]>();
   for (const component of source.maintenanceComponents.filter(component => !component.componentId || visibleNativeIds.has(component.componentId)).sort(inComponentOrder)) attachedByMaintenance.set(component.maintenanceId, [...(attachedByMaintenance.get(component.maintenanceId) ?? []), component.componentName]);
-  const noticesByMaintenance = new Map<string, PublicMaintenance["notices"]>();
+  const noticesByMaintenance = new Map<string, PublicSnapshotSource["maintenanceNotices"]>();
   for (const notice of source.maintenanceNotices) noticesByMaintenance.set(notice.maintenanceId, [...(noticesByMaintenance.get(notice.maintenanceId) ?? []), notice]);
   const visibleSourceIds = new Set(visibleComponents.map(component => source.publicApiIds?.[component.id] ?? component.id));
   const maintenance = source.maintenance
-    .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], notices: noticesByMaintenance.get(item.id) ?? [], importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id).map(update => publicMaintenanceUpdate(update, visibleNativeIds, visibleSourceIds)) }))
+    .map((item) => ({ ...item, components: attachedByMaintenance.get(item.id) ?? [], ...projectNoticeWindows(noticesByMaintenance.get(item.id) ?? []), importedUpdates: (source.importedMaintenanceUpdates ?? []).filter(update => update.maintenanceId === item.id).map(update => publicMaintenanceUpdate(update, visibleNativeIds, visibleSourceIds)) }))
     .filter((item) => source.protectedPage || attachedMaintenanceIds.has(item.id)) satisfies PublicMaintenance[];
   return { bounded: source.bounded, archive: source.archive, protectedPage: source.protectedPage, shareImage: source.shareImage, theme, prelaunch: source.prelaunch === true, subscriptionChannels: source.subscriptionChannels, incidentIncludeReport: source.incidentIncludeReport === true, metrics: source.metrics ?? [], websiteUrl: source.websiteUrl, origin: source.publicOrigin ?? `https://${source.settings.hostname}`, settings: source.settings, components, visibleComponents, reliability, marks, incidents, maintenance, oldestRecordAt: source.oldestRecordAt, generatedAt, policies, overall: policies.pageStatusRollup([...components.map((component) => component.state), ...(source.dependencies ?? []).filter(row => row.mode === "rollup" && row.state !== null).map(row => row.state!)]) };
 }

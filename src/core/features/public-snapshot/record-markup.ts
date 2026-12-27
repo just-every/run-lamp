@@ -1,4 +1,4 @@
-import { maintenanceNoticeDetails } from "../../shared/maintenance-notice";
+import { maintenanceNoticeLabel, noticeWording, recordedWork, type AnnouncedWindow } from "../maintenance/window-history";
 import { maintenanceTimeRange } from "./format";
 import { importedMaintenanceUpdateLabel, importedMaintenanceChangeLines } from "../../shared/imported-maintenance-update";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
@@ -37,6 +37,7 @@ export interface PublicMaintenance {
   components: string[];
   importedUpdates?: Array<{ id: string; body: string; publishedAt: string; sourceStates?: string }>;
   notices: Array<{ id: string; kind: string; body: string; publishedAt: string }>;
+  announcedWindows?: Record<string, AnnouncedWindow>;
 }
 
 export type TitleHeading = "h1" | "h3" | "h4";
@@ -82,18 +83,65 @@ export function resolvedMarkup(incident: PublicIncident, timezone: string) {
   return `<article class="incident resolved-incident" data-incident-impact="${incident.effectiveImpact}">${recordHead("Resolved incident", title, "h4", incident.lifecycle)}<p class="incident-meta">${ended}Affected ${escapeHtml(incident.components.join(", "))}</p>${impact ? `<p class="resolved-summary">${renderUpdateHtml(impact)}</p>` : ""}${incident.updates[0] ? correctionMarkup(incident, incident.updates[0], timezone) : ""}</article>`;
 }
 
-export function maintenanceNoticeBody(notice: PublicMaintenance["notices"][number], item: Pick<PublicMaintenance, "reference" | "title">) {
-  return maintenanceNoticeDetails(notice.body, item.reference, item.title).map(field => field.label
-    ? `<dl><div><dt>${escapeHtml(field.label)}</dt><dd>${renderUpdateHtml(field.value)}</dd></div></dl>`
-    : `<p>${renderUpdateHtml(field.value)}</p>`).join("");
+type MaintenanceNotice = PublicMaintenance["notices"][number] & { previousBody?: string };
+type MaintenanceHeading = Pick<PublicMaintenance, "reference" | "title" | "announcedWindows">;
+
+export function maintenanceNoticeBody(notice: MaintenanceNotice, item: MaintenanceHeading) {
+  const { heading, fields } = noticeWording(notice, item, notice.previousBody);
+  const title = heading ? `<p>${heading.label} <strong>${escapeHtml(heading.title)}</strong></p>` : "";
+  return title + fields.map(field => {
+    const value = renderUpdateHtml(field.value);
+    if (!field.label) return `<p>${value}</p>`;
+    const wording = notice.kind === "completed" ? `<q>${value}</q>` : value;
+    return `<dl><div><dt>${escapeHtml(field.label)}</dt><dd>${wording}</dd></div></dl>`;
+  }).join("");
 }
 
-export function noticeMarkup(notice: PublicMaintenance["notices"][number] & { changes?: string[] }, timezone: string, item: Pick<PublicMaintenance, "reference" | "title">) {
-  return `<article class="update maintenance-notice"><div class="update-head"><strong>${escapeHtml(notice.kind)}</strong><span>${timestamp(notice.publishedAt, timezone)}</span></div>${maintenanceNoticeBody(notice, item)}${(notice.changes ?? []).map(line => `<p>${escapeHtml(line)}</p>`).join("")}</article>`;
+function announcedWindowMarkup(label: string, plan: AnnouncedWindow | undefined, timezone: string) {
+  if (!plan) return label === "scheduled" || label === "rescheduled" ? "<p>Window at announcement unavailable</p>" : "";
+  const duration = escapeHtml(durationText(plan.startsAt, plan.endsAt));
+  if (label === "extended" && plan.previousEndsAt) {
+    return `<p>Previous end ${timestamp(plan.previousEndsAt, timezone)} · New end ${timestamp(plan.endsAt, timezone)} (${duration} planned)</p>`;
+  }
+  return `<p>Announced window ${timestamp(plan.startsAt, timezone)} – ${timestamp(plan.endsAt, timezone)} (${duration} planned)</p>`;
+}
+
+export function maintenanceNoticeContent(notice: MaintenanceNotice, timezone: string, item: MaintenanceHeading) {
+  const plan = item.announcedWindows?.[notice.id];
+  const label = maintenanceNoticeLabel(notice.kind, plan);
+  const html = announcedWindowMarkup(label, plan, timezone) + maintenanceNoticeBody(notice, item);
+  return { label, html };
+}
+
+function noticeMarkup(notice: MaintenanceNotice & { changes?: string[] }, timezone: string, item: MaintenanceHeading) {
+  const { label, html } = maintenanceNoticeContent(notice, timezone, item);
+  const changes = (notice.changes ?? []).map(line => `<p>${escapeHtml(line)}</p>`).join("");
+  return `<article class="update maintenance-notice"><div class="update-head"><strong>${escapeHtml(label)}</strong><span>${timestamp(notice.publishedAt, timezone)}</span></div>${html}${changes}</article>`;
+}
+
+export function maintenanceTimeline(item: PublicMaintenance, timezone: string, surface: "record" | "history") {
+  const native = item.notices.map((notice, index) => ({ ...notice, previousBody: item.notices[index + 1]?.body }));
+  const imported = (item.importedUpdates ?? []).map(update => ({
+    ...update, kind: importedMaintenanceUpdateLabel(update), changes: surface === "record" ? importedMaintenanceChangeLines(update) : undefined,
+  }));
+  return [...native, ...imported].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    .map(notice => noticeMarkup(notice, timezone, item)).join("");
+}
+
+function recordedWorkMarkup(item: PublicMaintenance, timezone: string) {
+  if (item.state !== "Completed") return "";
+  const { startedAt, completedAt, unconfirmed } = recordedWork(item);
+  if (!completedAt) return `<p class="incident-meta">Completion time ${unconfirmed ? "unconfirmed" : "unavailable"}</p>`;
+  if (!startedAt) return `<p class="incident-meta">Recorded completion ${timestamp(completedAt, timezone)}</p>`;
+  return `<p class="incident-meta">Recorded work ${timestamp(startedAt, timezone)} – ${timestamp(completedAt, timezone)} · ${escapeHtml(durationText(startedAt, completedAt))}</p>`;
 }
 
 export function maintenanceMarkup(item: PublicMaintenance, timezone: string, generatedAt: string, permalink = false) {
   const overrun = item.state === "In progress" && new Date(item.endsAt).getTime() + 15 * MINUTE <= new Date(generatedAt).getTime();
-  const notices = [...item.notices, ...(item.importedUpdates ?? []).map(update => ({ ...update, kind: importedMaintenanceUpdateLabel(update), changes: importedMaintenanceChangeLines(update) }))].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).map((notice) => noticeMarkup(notice, timezone, item)).join("");
-  return `<article class="maintenance">${recordHead(item.state === "Scheduled" ? "Planned maintenance" : "Maintenance", permalink ? escapeHtml(item.title) : `<a href="/maintenance/${encodeURIComponent(item.reference)}">${escapeHtml(item.title)}</a>`, permalink ? "h1" : "h4", item.state)}<p class="maintenance-window" data-maintenance-state="${escapeHtml(item.state)}" data-maintenance-ends-at="${escapeHtml(item.endsAt)}">${maintenanceTimeRange(item.startsAt, item.endsAt, timezone)}${overrun ? ` <span class="overrun">Running longer than planned</span>` : ""}</p>${item.components.length ? `<p class="incident-meta">Affects ${escapeHtml(item.components.join(", "))}</p>` : ""}${notices ? `<div class="updates">${notices}</div>` : ""}</article>`;
+  const notices = maintenanceTimeline(item, timezone, "record");
+  const title = permalink ? escapeHtml(item.title) : `<a href="/maintenance/${encodeURIComponent(item.reference)}">${escapeHtml(item.title)}</a>`;
+  const head = recordHead(item.state === "Scheduled" ? "Planned maintenance" : "Maintenance", title, permalink ? "h1" : "h4", item.state);
+  const window = `<p class="maintenance-window" data-maintenance-state="${escapeHtml(item.state)}" data-maintenance-ends-at="${escapeHtml(item.endsAt)}">${item.state === "Completed" ? "Scheduled window " : ""}${maintenanceTimeRange(item.startsAt, item.endsAt, timezone)}${overrun ? ` <span class="overrun">Running longer than planned</span>` : ""}</p>`;
+  const components = item.components.length ? `<p class="incident-meta">${item.state === "Completed" ? "Affected" : "Affects"} ${escapeHtml(item.components.join(", "))}</p>` : "";
+  return `<article class="maintenance">${head}${window}${recordedWorkMarkup(item, timezone)}${components}${notices ? `<div class="updates">${notices}</div>` : ""}</article>`;
 }

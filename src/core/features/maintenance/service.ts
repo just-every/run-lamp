@@ -1,3 +1,4 @@
+import { projectNoticeWindows, type AnnouncedWindow } from "./window-history";
 import { renderMaintenanceWording } from "../../shared/update-renderer";
 import { maintenanceNoticeDetails } from "../../shared/maintenance-notice";
 import { staleTitleWarning } from "../../shared/maintenance-title";
@@ -11,7 +12,7 @@ import type { ComponentsService } from "../components";
 import { defaultMaintenanceRemindersPolicy, type MaintenanceRemindersPolicy } from "./policies";
 import type { MaintenanceNotice, MaintenanceReminderChannel, MaintenanceRepository, StoredMaintenance, StoredMaintenanceComponent } from "./repository";
 
-export type MaintenanceView = StoredMaintenance & MaintenanceAutomation & { pagePaths: string[]; components: StoredMaintenanceComponent[]; notices: MaintenanceNotice[]; importedUpdates: Awaited<ReturnType<MaintenanceRepository["listImportedUpdates"]>>; overrunning: boolean; smsNotifications: boolean;
+export type MaintenanceView = StoredMaintenance & MaintenanceAutomation & { pagePaths: string[]; components: StoredMaintenanceComponent[]; notices: MaintenanceNotice[]; announcedWindows?: Record<string, AnnouncedWindow>; importedUpdates: Awaited<ReturnType<MaintenanceRepository["listImportedUpdates"]>>; overrunning: boolean; smsNotifications: boolean;
   /** Text message customers who hear nothing because an agent announced the work. */
   textCustomersLeftOut: number };
 
@@ -187,7 +188,7 @@ export function createMaintenanceService(
         textCustomersLeftOut: details.textCustomersLeftOut.get(record.id) ?? 0,
         pagePaths: maintenancePagePaths(record.publicHidden, pages.get(record.id)?.map(page => page.path) ?? []),
         components: components.get(record.id) ?? [],
-        notices: notices.get(record.id) ?? [],
+        ...projectNoticeWindows(notices.get(record.id) ?? []),
         importedUpdates: (importedUpdates.get(record.id) ?? []).map(({ maintenanceId, ...update }) => update),
         overrunning: record.state === "In progress" && new Date(record.endsAt).getTime() + 15 * 60 * 1000 <= Date.now(),
       }));
@@ -235,7 +236,7 @@ export function createMaintenanceService(
       // An agent's extension keeps the audience its company approved.
       const { notice, statements } = await prepareNotice(changed, components, "rescheduled", operatorId, options ? "previous" : "previous-and-eligible", input.social);
       if (record.state === "Scheduled") {
-        if (!(await repository.updateWindowWithNotice(maintenanceId, input.startsAt, input.endsAt, timestamp, notice, statements, { autoStart: input.autoStart, autoComplete: input.autoComplete }, text))) throw new Error("Only scheduled maintenance can be rescheduled.");
+        if (!(await repository.updateWindowWithNotice(record, input.startsAt, input.endsAt, timestamp, notice, statements, { autoStart: input.autoStart, autoComplete: input.autoComplete }, text))) throw new Error("Only scheduled maintenance can be rescheduled.");
       } else if (record.state === "In progress") {
         if (input.startsAt !== record.startsAt) throw new Error("The start time cannot change after maintenance has started.");
         const hasSwitch = input.autoStart !== undefined || input.autoComplete !== undefined;
