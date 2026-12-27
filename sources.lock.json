@@ -10876,7 +10876,7 @@
       "executable": false
     },
     "tests/e2e/helpers/follow-ups-runtime.mjs": {
-      "sha256": "6f14980c01ac9491139aa0cf47bd538ae73dd7e0b68864fdb3e1bc4475d48316",
+      "sha256": "3588183e6ef85dff8489a1cfc14fe748cbdbe8353a2be1136f50cac25a6c0316",
       "executable": false
     },
     "tests/e2e/helpers/follow-ups-worker.ts": {
@@ -11248,7 +11248,7 @@
       "executable": false
     },
     "tests/e2e/helpers/snapshot-release-rebuild-flow.mjs": {
-      "sha256": "fadc22c1e05df2795ee30d7a90643b2f7a4d835f2bf51d91fe3254a5fb68f2cb",
+      "sha256": "92b252933ddad25eb3219617f4475d2b8d92259d2da0a596acfa6bb746706512",
       "executable": false
     },
     "tests/e2e/helpers/social-browser-flow.mjs": {

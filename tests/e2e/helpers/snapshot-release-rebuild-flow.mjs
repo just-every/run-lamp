@@ -12,7 +12,11 @@ const HEADING = 'Subscribe to status updates';
  * identity, and "the earlier release's renderer" is its stored page.html. */
 /** Runs the deploys and returns what each left behind; the caller closes `j`. */
 export async function observeSnapshotReleaseRebuild({ afterDatabaseReset } = {}) {
-  const j = await openStatusJourney({ extraBindings: { RER_RELEASE_DIGEST: 'release-1', LAMP_TEST_NAMED_ROWS: 'true' } });
+  // A deploy keeps the operator's origin even if workerd has to bind a different port.
+  const j = await openStatusJourney({
+    appHost: 'lamp-rebuild.example.test',
+    extraBindings: { RER_RELEASE_DIGEST: 'release-1', LAMP_TEST_NAMED_ROWS: 'true' },
+  });
   try {
     const bucket = () => j.runtime.getR2Bucket('SNAPSHOTS');
     const pointer = async () => JSON.parse(await (await (await bucket()).get('snapshots/current.json')).text());

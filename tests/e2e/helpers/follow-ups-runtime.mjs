@@ -108,9 +108,9 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
         throw new Error(`Unexpected follow-up fixture network edge: ${url.origin}${url.pathname}`);
       },
       };
-      if (!production) return convertV4MiniflareOptions(native);
-      const { externalWorkers, ...worker } = production;
-      const { port, inspectorPort, resourcePersistencePath, modules: _modules, ...bindings } = native;
+      if (!production && !appHost) return convertV4MiniflareOptions(native);
+      const { port, inspectorPort, resourcePersistencePath, modules, ...bindings } = native;
+      const { externalWorkers, ...worker } = production ?? { modules, externalWorkers: [] };
       return convertV4MiniflareOptions({ port, inspectorPort, resourcePersistencePath, workers: [
         { ...worker, ...bindings, bindings: { ...worker.bindings, ...bindings.bindings } }, ...externalWorkers,
         // Cloudflare hands the Worker the host somebody asked for. Miniflare hands it its own, so this stands before an app host.
