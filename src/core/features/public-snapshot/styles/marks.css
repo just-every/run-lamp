@@ -31,6 +31,8 @@
   .tpl .reliability-mark::after { inset-block: -6px; }
   .calm-bar { position: relative; }
   .calm-bar::after { content: ""; position: absolute; inset: -8px 0; }
+  /* Leave room for the daily touch area so a tap doesn't snap to the monthly bar below it. */
+  .calm-bar:has(~ .reliability) { margin-bottom: 16px; }
 }
 .bar-ends { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 6px 0 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
 .bar-ends > :only-child { margin-left: auto; }
@@ -53,9 +55,12 @@
 .rg-rows:has(.mark-pop) { overflow: visible; }
 .mark-pop[hidden] { display: none; }
 .mark-pop-period { margin: 0; padding-right: 22px; font-weight: 650; }
+.mark-pop-times { display: block; margin-top: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mark-pop-detail { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .mark-pop-detail .key-swatch { flex: none; }
 .mark-pop ul { display: grid; gap: 8px; margin: 10px 0 0; border-top: 1px solid var(--line); padding: 10px 0 0; list-style: none; }
+.mark-pop-guide { margin: 10px 0 0; border-top: 1px solid var(--line); padding-top: 9px; color: var(--ink-2); font-size: 13px; }
+.mark-pop-guide + ul { margin-top: 8px; padding-top: 0; border-top: 0; }
 .mark-pop li a, .mark-pop-more { color: var(--accent-text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 .mark-pop-meta { display: grid; gap: 2px; margin: 4px 0 0; color: var(--ink-2); font-size: 12.5px; }
 .mark-pop-meta > div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; }

@@ -96,7 +96,7 @@
     const period = label.slice(0, split);
     const component = mark.parentElement.dataset.markBar;
     const day = label.slice(split + 2).split(/; \d+ notices?: /, 1)[0];
-    const [summary, recorded = mark.getAttribute('aria-description')] = day.split('\n');
+    const [summary, recorded = mark.getAttribute('aria-description'), guide] = day.split('\n');
     detail.append(swatch, document.createTextNode(summary));
     pop.append(close, element('p', 'mark-pop-period', component ? period + ' · ' + component : period));
     if (recorded) pop.append(element('strong', 'mark-pop-times', recorded));
@@ -107,6 +107,7 @@
       pop.append(element('p', 'mark-pop-none', 'No visible notices for this period.'));
       return;
     }
+    if (guide) pop.append(element('p', 'mark-pop-guide', guide + '.'));
     const list = element('ul');
     for (const [reference, title, opened, elapsed, facts] of notices.slice(0, 5)) {
       const item = element('li');

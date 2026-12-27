@@ -154,7 +154,7 @@ export function dayBar(component: Component, className: "calm-bar" | "rg-bar" | 
     const ordinary = tone === "ok" && !notices.length;
     const classes = `${heatmap ? "cell" : "day"} ${tone}${heatmap && notices.length ? " inc" : ""}`;
     const position = copy ? "copy" : index === days.length - 1 ? "newest" : "earlier";
-    const attributes = markAttributes(uptimeMarkLabel(mark), { notices, hasLoss: Boolean(mark.downtimeMinutes), recorded },
+    const attributes = markAttributes(uptimeMarkLabel(mark, notices.length > 0), { notices, hasLoss: Boolean(mark.downtimeMinutes), recorded },
       context.timezone, context.now, position);
     if (tag === "div") {
       const classAttribute = ordinary ? "class=day" : `class="${classes}"`;

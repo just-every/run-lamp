@@ -8112,7 +8112,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/mark-markup.ts": {
-      "sha256": "4bac0138eb4bd7dc681e4040f10108f7df49b49233a16671df472e89b8e1d568",
+      "sha256": "93d389fc29fc93b6345777178572024a0b7b12c4758bea818cdd573445248e5d",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-notices.ts": {
@@ -8120,7 +8120,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/mark-popover.js": {
-      "sha256": "bf4a92e0d16a027ce5519222d8ffae73a15a5f118a4e8704c1b6e5d545b1b2a4",
+      "sha256": "da9f8c7825d424e167c31e51a600ef4912a082d38c89b4c2c04ea2abbafa026f",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-tone.ts": {
@@ -8240,7 +8240,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/styles/marks.css": {
-      "sha256": "9519df92a718176de96fb9d6aa0d6477485ca393dd83f32f7fe517ec189fc90c",
+      "sha256": "43ea612e7a16fd7f9f4d4cc8a319bd41491cebd245e8c40ed3d68acefc7dff66",
       "executable": false
     },
     "src/core/features/public-snapshot/styles/record.css": {
@@ -8296,7 +8296,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/parts.ts": {
-      "sha256": "abc873b0fb2a053a98f8593e3ebf4027d9f634e00074000b0677b45030c66e06",
+      "sha256": "aaff831622b4cd64c3782b04dc22d0fb7110edd157c1826dfbe28711886b6e02",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/places.ts": {
@@ -8344,7 +8344,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/uptime.ts": {
-      "sha256": "32b1b16c62ed4de1714310e6b3a547b01cdb8df063ee3e13653c6e563d69cad1",
+      "sha256": "ca33f0cf5d87f78d1f66dc2c9d4563027e4fadaa4b3561f3f4046c2d114bd476",
       "executable": false
     },
     "src/core/features/public-snapshot/widget-runtime.js": {

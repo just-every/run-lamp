@@ -4,6 +4,12 @@ import { noticeDetails, type MarkNotice } from "./mark-notices";
 
 type BarKind = "uptime" | "overview" | "reliability";
 
+// Neither a notice nor weighted loss alone tells us how long this component was Down.
+function dailyNoticeGuide(hasTimes: boolean) {
+  const record = hasTimes ? "Use the daily record for time Down." : "This day shows weighted loss without a breakdown by state.";
+  return `${record} Notices keep their wording even if the record changes. Duration and peak refer to the whole incident`;
+}
+
 /** One mark as every bar draws it: its colour, the period it covers, what that period lost, and what was reported. */
 export interface MarkView {
   tone: MarkTone;
@@ -19,15 +25,20 @@ export interface MarkView {
 export function markAttributes(summary: string, { notices, hasLoss, recorded }: Pick<MarkView, "notices" | "hasLoss" | "recorded">,
   timezone: string, now: number, position: "earlier" | "newest" | "copy", kind: BarKind | "compact" = "compact") {
   const { spoken, attribute } = noticeDetails(notices, timezone, now);
-  // The second line belongs to the component. Keep it ahead of any whole-incident durations.
-  const label = escapeHtml(summary + (recorded ? `\n${recorded}` : "") + spoken);
+  const daily = kind === "uptime" || kind === "compact";
+  const times = recorded ? `Recorded time · ${recorded}` : "";
+  // Older tabs read the first two lines. Reserve the second for state times even when only loss is known.
+  const lines = [summary];
+  if (daily && notices.length) lines.push(times, dailyNoticeGuide(Boolean(times)));
+  else if (times) lines.push(times);
+  const label = escapeHtml(lines.join("\n") + spoken);
   if (position === "copy") return ` title="${label}"${attribute}`;
   const focus = position === "newest" ? ' tabindex="0"' : "";
   const quietName = kind === "reliability" ? "title" : "aria-label";
   if (!hasLoss && !notices.length && !recorded) return `${focus} ${quietName}="${label}"`;
   // A compact mark with no notices can keep its short name and a separate description.
-  const name = kind === "compact" && recorded && !notices.length
-    ? `aria-label="${escapeHtml(summary)}" aria-description="${escapeHtml(recorded)}"`
+  const name = kind === "compact" && times && !notices.length
+    ? `aria-label="${escapeHtml(summary)}" aria-description="${escapeHtml(times)}"`
     : `aria-label="${label}"`;
   return `${focus} ${name} title="${label}"${attribute}`;
 }

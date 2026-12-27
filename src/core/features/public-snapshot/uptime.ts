@@ -135,10 +135,10 @@ function minuteAmount(minutes: number) {
   return minutes > 0 && minutes < 0.01 ? "<0.01" : Number(minutes.toFixed(2));
 }
 
-/** The compact layouts' daily summary. */
-export function uptimeMarkLabel(mark: Uptime["marks"][number]) {
+/** Keep zero loss explicitly weighted beside a notice or a recorded state with no downtime weight. */
+export function uptimeMarkLabel(mark: Uptime["marks"][number], hasNotice = false) {
   if (mark.downtimeMinutes === null) return `${mark.day}: no data`;
-  if (mark.downtimeMinutes === 0 && !mark[stateTime]) return `${mark.day}: no downtime`;
+  if (mark.downtimeMinutes === 0 && !mark[stateTime] && !hasNotice) return `${mark.day}: no downtime`;
   const minutes = minuteAmount(mark.downtimeMinutes);
   const worst = mark.worstDowntimeState ? `; worst state: ${componentStateLabel(mark.worstDowntimeState)}` : "";
   return `${mark.day}: Downtime ${minutes} minute${minutes === 1 ? "" : "s"} (weighted)${worst}`;
@@ -172,7 +172,7 @@ function dayView(mark: Uptime["marks"][number], componentId: string, observedFro
   const period = mark.day === today ? `Today, ${date} (so far)` : date;
   if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices, hasLoss: false };
   const lost = mark.downtimeMinutes;
-  let detail = recorded && lost === 0 ? "0 weighted minutes lost" : lossDetail(lost, coverage);
+  let detail = lost === 0 && (recorded || notices.length) ? "0 weighted minutes lost" : lossDetail(lost, coverage);
   if (lost > 0) {
     const minutes = minuteAmount(lost);
     detail += ` · ${minutes} weighted minute${minutes === 1 ? "" : "s"} lost`;
@@ -189,7 +189,8 @@ export function uptimeMarkup(component: { id: string; name: string; uptime: Upti
       : component.uptime.coverageDays < REPORTING_DAYS
         ? `${component.uptime.percentage} over ${component.uptime.coverageDays} whole day${component.uptime.coverageDays === 1 ? "" : "s"}`
         : component.uptime.percentage;
-  const figure = `<span class="bar-figure"><span class="uptime-number">${escapeHtml(coverage)}</span>${component.uptime.percentage === null ? "" : " uptime"}</span>`;
+  const caption = component.hideUptime ? "" : "Daily record · ";
+  const figure = `<span class="bar-figure">${caption}<span class="uptime-number">${escapeHtml(coverage)}</span>${component.uptime.percentage === null ? "" : " uptime"}</span>`;
   if (component.hideUptime) return `<div class="uptime"><p class="bar-ends">${figure}</p></div>`;
   const observedFrom = Math.max(windowStart, component.uptime.trackingSince ? Date.parse(component.uptime.trackingSince) : context.now);
   const today = dayKey(context.now, context.timezone);
