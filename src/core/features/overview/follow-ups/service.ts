@@ -1,5 +1,4 @@
 import type { JobDispatcher } from "../../../platform/jobs";
-import { readOperatorMail } from "./operator-mail.repository";
 import type { FollowUpsRepository } from "./repository";
 import type { FollowUpRetryRepository } from "./retry.repository";
 import type { FollowUp, FollowUpRow } from "./types";
@@ -28,7 +27,7 @@ export function createFollowUpsService(repository: FollowUpsRepository, retries:
   return {
     async list(includeReminders: boolean): Promise<FollowUp[]> {
       const rows = await repository.list(new Date().toISOString(), includeReminders);
-      const mail = await readOperatorMail(rows.flatMap(row => row.alert_id ? [row.alert_id] : []));
+      const mail = await repository.operatorMail(rows.flatMap(row => row.alert_id ? [row.alert_id] : []));
       return rows.map(row => {
         const item = project(row);
         if (row.alert_id) item.operatorMail = mail.get(row.alert_id) ?? [];

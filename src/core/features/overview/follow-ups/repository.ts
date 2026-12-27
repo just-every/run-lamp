@@ -1,9 +1,11 @@
 import { createUlid } from "../../../shared/ids";
+import { readOperatorMail } from "./operator-mail.repository";
 import { followUpsQueries, followUpsQueryFor } from "./query.repository";
 import type { FollowUpRow } from "./types";
 
 export function createFollowUpsRepository(db: D1Database) {
   return {
+    operatorMail: (alertIds: string[]) => readOperatorMail(db, alertIds),
     async list(now: string, includeReminders: boolean): Promise<FollowUpRow[]> {
       const groups = await db.batch<FollowUpRow>(followUpsQueries.map(query => db.prepare(`${query} SELECT f.* FROM follow_ups f
         WHERE NOT EXISTS(SELECT 1 FROM follow_up_dismissals d WHERE d.follow_up_id=f.id AND d.occurrence=f.occurrence)`).bind(now, Number(includeReminders))));

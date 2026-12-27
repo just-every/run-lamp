@@ -1,4 +1,3 @@
-import { requestBindings } from "../../../platform/bindings.server";
 import type { OperatorMailResult } from "./types";
 
 interface Recipient {
@@ -56,10 +55,9 @@ function status({ checkpoint, stopped }: Recipient, claim: string | null): Opera
   }
 }
 
-export async function readOperatorMail(alertIds: string[]) {
+export async function readOperatorMail(db: D1Database, alertIds: string[]) {
   const results = new Map<string, OperatorMailResult[]>();
   if (!alertIds.length) return results;
-  const db = requestBindings().DB;
   const { results: recipients } = await db.prepare(recipientsSql).bind(JSON.stringify(alertIds)).all<Recipient>();
   if (!recipients.length) return results;
   const keys = await Promise.all(recipients.map(messageKey));
