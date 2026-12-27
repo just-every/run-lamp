@@ -186,6 +186,12 @@ export async function alertJourney({ prior, rollback, provider = 'postmark', sta
       assert.match(alert.failure.message, ambiguous ? /operators may have been missed/i : /may have arrived/i);
       assert.match(alert.stopCondition, /attempts have stopped/i);
       assert.doesNotMatch(JSON.stringify(alert), /@example\.test|maintenance-start-due|rejected mail with/i);
+      // Name each operator's own result. Never show an acceptance the provider
+      // did not give, nor invent a refusal when the evidence cannot tell.
+      const results = alert.operatorMail.map(r => r.status);
+      assert.deepEqual(alert.operatorMail.slice(1).map(r => r.displayName), ['Bryn', 'Cal', 'Dia']);
+      results.forEach((state, i) => state === 'accepted' ? assert.equal(acceptedByOperator[i], 1) : assert.match(state, /^un(certain|known)$/));
+      if (!prior && !expire) assert.deepEqual(results, replies.map(code => code === 504 ? 'uncertain' : 'accepted'));
     } else assert.equal(alert, undefined);
     if (!interrupt) {
       const unconfirmed = lost && !retryBeforeUpgrade;
