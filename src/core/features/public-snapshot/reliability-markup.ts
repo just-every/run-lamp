@@ -1,3 +1,4 @@
+import type { QuietPeriods } from "./templates/quiet-periods";
 import { escapeHtml, zonedFormatter } from "./format";
 import { barEnds, markBar, type MarkView } from "./mark-markup";
 import { noticesWithin, type MarkNotice } from "./mark-notices";
@@ -9,6 +10,7 @@ export interface MarkContext {
   timezone: string;
   now: number;
   notices: readonly MarkNotice[];
+  quiet?: QuietPeriods;
 }
 
 const monthFormatter = zonedFormatter("en-US", { month: "short", year: "numeric" });
@@ -45,7 +47,7 @@ function figure(reliability: Reliability, timezone: string) {
 function allTimeBar(reliability: Reliability, subject: string, componentIds: ReadonlySet<string> | null, context: MarkContext) {
   const marks = reliability.marks.map(mark => markView(mark, componentIds, context));
   const oldest = monthFormatter(context.timezone).format(new Date(reliability.since!));
-  return `${markBar(componentIds ? "reliability" : "overview", `All-time record for ${subject}`, marks, context.timezone, context.now)}${barEnds(oldest, figure(reliability, context.timezone))}`;
+  return `${markBar(componentIds ? "reliability" : "overview", `All-time record for ${subject}`, marks, context)}${barEnds(oldest, figure(reliability, context.timezone))}`;
 }
 
 /** The all-time record once for the whole page, near the first bar: every public component at once. */

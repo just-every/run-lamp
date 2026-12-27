@@ -145,7 +145,6 @@ export function recordDays(component: Component) {
 export function dayBar(component: Component, className: "calm-bar" | "rg-bar" | "hm-cells" | "up-bar", context: MarkContext) {
   const heatmap = className === "hm-cells";
   const copy = className === "up-bar";
-  const tag = heatmap || copy ? "ol" : "div";
   if (component.hideUptime && !heatmap) return "";
   const days = component.hideUptime ? [] : recordDays(component);
   const items = days.map((mark, index) => {
@@ -154,19 +153,19 @@ export function dayBar(component: Component, className: "calm-bar" | "rg-bar" | 
     const ordinary = tone === "ok" && !notices.length;
     const classes = `${heatmap ? "cell" : "day"} ${tone}${heatmap && notices.length ? " inc" : ""}`;
     const position = copy ? "copy" : index === days.length - 1 ? "newest" : "earlier";
-    const attributes = markAttributes(uptimeMarkLabel(mark, notices.length > 0), { notices, hasLoss: Boolean(mark.downtimeMinutes), recorded },
-      context.timezone, context.now, position);
-    if (tag === "div") {
-      const classAttribute = ordinary ? "class=day" : `class="${classes}"`;
-      return `<span role="listitem" ${classAttribute}${attributes}></span>`;
+    const summary = uptimeMarkLabel(mark, notices.length > 0);
+    if (className === "calm-bar" && ordinary && !recorded && position === "earlier") {
+      return `<li class="day" title="${escapeHtml(summary)}">`;
     }
-    // Native list items have an implicit role and end tag. Uptime draws every day twice,
-    // so its lists supply the ordinary colour and only exceptions need a class.
-    const classAttribute = ordinary ? "" : ` class="${classes}"`;
+    const shared = ordinary && !recorded && position !== "newest"
+      ? context.quiet?.attributes(copy ? "phone" : "day", index, summary) : undefined;
+    const attributes = shared ?? markAttributes(summary, { notices, hasLoss: Boolean(mark.downtimeMinutes), recorded },
+      context.timezone, context.now, position);
+    const classAttribute = !ordinary ? ` class="${classes}"` : className === "calm-bar" ? ' class="day"' : "";
     return `<li${classAttribute}${attributes}>`;
   }).join("");
   const label = copy ? 'aria-hidden="true"' : `role="list" aria-label="${Math.min(REPORTING_DAYS, component.uptime.marks.length)}-day uptime record for ${escapeHtml(component.name)}"`;
-  return `<${tag} class="${className}" ${label} data-mark-bar="${escapeHtml(component.name)}">${items}</${tag}>`;
+  return `<ol class="${className}" ${label} data-mark-bar="${escapeHtml(component.name)}">${items}</ol>`;
 }
 
 export function componentNote(component: Component) {

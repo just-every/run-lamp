@@ -12,6 +12,26 @@ function segments(points:AggregatePoint[]) {
   return result;
 }
 function number(value:number) { return new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(value); }
+
+// Keep the chart's one-decimal grid in integer tenths. Subtract only after
+// placing each point on that grid, so relative lines cannot accumulate error.
+function tenths(value: number) {
+  return Number(value.toFixed(1).replace(".", ""));
+}
+
+function trace(points: AggregatePoint[], x: (at: number) => number, y: (value: number) => number) {
+  let previousX = 0, previousY = 0;
+  const pairs = points.map(point => {
+    const nextX = tenths(x(point.at)), nextY = tenths(y(point.value));
+    const pair = `${nextX - previousX} ${nextY - previousY}`;
+    previousX = nextX;
+    previousY = nextY;
+    return pair;
+  });
+  // An initial relative move starts at the origin. Further pairs are relative lines.
+  return `<path d="m${pairs.join(" ")}" fill="none" stroke="currentColor" stroke-width="20"/>`;
+}
+
 function chart(metric:PublicMetric,component:string,generatedAt:string,zone:string) {
   const now=Date.parse(generatedAt), start=now-DAY;
   const points=metric.points.filter(point=>point.at>=start&&point.at<=now);
@@ -33,17 +53,16 @@ function chart(metric:PublicMetric,component:string,generatedAt:string,zone:stri
   if(points.length) {
     const low=Math.min(...points.map(p=>p.value)),high=Math.max(...points.map(p=>p.value));
     const x=(at:number)=>8+584*(at-start)/DAY, y=(value:number)=>high===low?70:128-116*(value-low)/(high-low);
-    // At most 180 representatives per chart, with each contiguous run
-    // still drawn separately. Stored minute aggregates remain available through the API.
+    // Keep the usual display stride and the latest point, drawing each contiguous run separately.
     const stride=Math.max(1,Math.ceil(points.length/180));
     let position=0;
     const paths=chunks.map(chunk=>{
       const shown=chunk.filter(point=>position++%stride===0||point===latest);
       if(!shown.length)return "";
-      if(shown.length===1)return `<circle cx="${x(shown[0].at).toFixed(1)}" cy="${y(shown[0].value).toFixed(1)}" r="3" fill="currentColor"/>`;
-      return `<path d="${shown.map((point,index)=>`${index?"L":"M"}${x(point.at).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+      if(shown.length===1)return `<circle cx="${tenths(x(shown[0].at))}" cy="${tenths(y(shown[0].value))}" r="30" fill="currentColor"/>`;
+      return trace(shown, x, y);
     }).join("");
-    svg=`<svg data-metric-chart="${escapeHtml(metric.id)}" viewBox="0 0 600 140" width="100%" height="140" role="img" aria-labelledby="metric-${metric.id}-title metric-${metric.id}-summary"><title id="metric-${metric.id}-title">${escapeHtml(title)}</title><desc id="metric-${metric.id}-summary">${escapeHtml(summary)} Gaps are not connected.</desc>${paths}</svg>`;
+    svg=`<svg data-metric-chart="${escapeHtml(metric.id)}" viewBox="0 0 6000 1400" width="100%" height="140" role="img" aria-labelledby="metric-${metric.id}-title metric-${metric.id}-summary"><title id="metric-${metric.id}-title">${escapeHtml(title)}</title><desc id="metric-${metric.id}-summary">${escapeHtml(summary)} Gaps are not connected.</desc>${paths}</svg>`;
   }
   return `<article class="component-group" data-metric="${escapeHtml(metric.id)}"><h3>${escapeHtml(title)}</h3><p class="component-note">${escapeHtml(summary)}</p>${svg}${gaps.map(gap=>`<p class="component-note" data-metric-gap>${gap}</p>`).join("")}</article>`;
 }

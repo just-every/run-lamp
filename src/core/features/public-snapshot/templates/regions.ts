@@ -9,6 +9,7 @@ import { uptimeMethod } from "../uptime-method";
 import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod } from "../reliability-markup";
 import { componentIcon, lineIcon, pinIcon, stateGlyph } from "./icons";
 import { maintenanceEntry, openIncidentEntry, resolvedEntry } from "./history";
+import { QuietPeriods } from "./quiet-periods";
 import { mapPlan, planStyles, type MapMarker } from "./map-layout";
 import { regionPlace } from "./places";
 import { MAP_WIDTH, mapHeight, worldDots } from "./world";
@@ -51,9 +52,10 @@ function regionsMapOf(model: PublicSnapshotModel) {
   const markers = mapMarkers(groups);
   const bands = mapPlan(markers);
   const styles = planStyles(markers, bands);
-  // Region membership and geometry determine the stylesheet. State labels refresh in place.
+  // The calendar column layout, region membership and geometry need matching
+  // assets. Changes to the component states alone still refresh in place.
   const regions = groups.map((group) => `${group.key}:${group.components.length}`).join("|");
-  return { groups, markers, keyed: bands.some((band) => band.keyed), styles, signature: fingerprint(`${regions}#${styles}`) };
+  return { groups, markers, keyed: bands.some((band) => band.keyed), styles, signature: fingerprint(`columns#${regions}#${styles}`) };
 }
 
 /** One layout of the map per snapshot, shared by the page and its stylesheet. */
@@ -102,12 +104,14 @@ export function regionsPage(model: PublicSnapshotModel, parts: TemplateParts) {
   const map = `<section class="rg-regions wrap" aria-labelledby="regions-title" data-live="map"><h2 id="regions-title" class="sr-only">Regions</h2>${regionsMap(model)}${filters(groups)}</section>`;
   const current = [...history.open.map((incident) => openIncidentEntry(incident, model, parts)), ...history.maintenance.map((item) => maintenanceEntry(item, model))].join("");
   const past = history.resolved.map((incident) => resolvedEntry(incident, model)).join("");
+  const quiet = new QuietPeriods();
+  model = { ...model, marks: { ...model.marks, quiet } };
   const rows = model.theme.groupsCollapsed ? groupComponentsByHeading(components).map(([heading, members]) => {
     const content = members.map(component => componentRow(component, groups, model)).join("");
     return heading === null ? content : `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${groupAllTime(model, members[0]?.groupId, heading)}${content}</details>`;
   }).join("") : components.map(component => componentRow(component, groups, model)).join("");
   const method = `<details class="tpl-about"><summary>How these figures are calculated</summary><p>Availability days use ${escapeHtml(model.settings.timezone)}. ${escapeHtml(uptimeMethod(model.theme.historyDays, model.policies))} ${escapeHtml(reliabilityMethod)}</p></details>`;
-  const table = `<section class="rg-components" aria-labelledby="components-title" data-live="components"><h2 id="components-title">Components</h2><p class="sr-only" data-region-count aria-live="polite">Showing all ${plural(components.length, "component")}</p><div class="rg-thead" aria-hidden="true"><span>Component</span><span>Status</span><span>${model.theme.historyDays}-day uptime</span></div><div class="rg-rows">${rows}</div>${allTimeOverview(model.reliability, model.marks)}${method}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>`;
+  const table = `<section class="rg-components" aria-labelledby="components-title" data-live="components"><h2 id="components-title">Components</h2><p class="sr-only" data-region-count aria-live="polite">Showing all ${plural(components.length, "component")}</p><div class="rg-thead" aria-hidden="true"><span>Component</span><span>Status</span><span>${model.theme.historyDays}-day uptime</span></div><div class="rg-rows">${rows}</div>${quiet.markup()}${allTimeOverview(model.reliability, model.marks)}${method}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>`;
   const lower = `<div class="rg-lower wrap"><section class="rg-current" aria-labelledby="history-title" data-live="current"><h2 id="history-title">History</h2>${current ? `<ol class="tl-list">${current}</ol>` : ""}</section>${table}<section class="rg-past" aria-labelledby="past-title" data-live="past"><h2 id="past-title" class="sr-only">Resolved incidents</h2>${past ? `<ol class="tl-list">${past}</ol>` : ""}${quietLine(history, "tpl-quiet")}</section></div>`;
   return `${head}${parts.slot("status-page.header.after.v1")}${status}${map}${lower}`;
 }

@@ -39,6 +39,11 @@ focus a mark to see its period. Select a listed incident to read its timeline.
 Use the arrow keys or slide a finger along the bar. **Home** and **End** go
 to the oldest and newest marks. **Escape** closes the details.
 
+On the default page, **Updated** can change while a focused mark still
+shows the earlier record. After a correction, press **Escape**, move focus
+outside **Components** and wait for the next refresh. To check straight
+away, reload the page.
+
 **Daily marks** cover the component's recorded states, normally over 90 days.
 Days follow the page's time zone. By default, Down and Partly down count in
 full, Slow counts at half weight and Maintenance counts as zero. To compare

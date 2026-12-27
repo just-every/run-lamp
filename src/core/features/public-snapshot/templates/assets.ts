@@ -11,6 +11,7 @@ import markPopoverScript from "../mark-popover.js?raw";
 import marksSource from "../styles/marks.css?raw";
 import { localPublicPageFonts } from "../local-fonts";
 import { foundationStyles } from "../brand-tokens";
+import { quietLabelStyles } from "./quiet-periods";
 import { historyLedStyles } from "./history-led";
 import { regionsMapStyles } from "./regions";
 import type { TemplateName } from "./parts";
@@ -23,7 +24,8 @@ const sources: Record<TemplateName, string> = { calm: calmSource, uptime: histor
 export function templateStyles(template: TemplateName, model: PublicSnapshotModel) {
   const { accentColor } = model.settings;
   const generated = template === "regions" ? regionsMapStyles(model) : template === "uptime" ? historyLedStyles(model) : "";
-  return `${localPublicPageFonts}${foundationStyles(accentColor)}${sharedSource}${marksSource}${subscriptionSource}${sources[template]}${generated}${themeStyles(model.theme, model.origin)}`;
+  const labels = template === "calm" ? "" : quietLabelStyles(template === "uptime");
+  return `${localPublicPageFonts}${foundationStyles(accentColor)}${sharedSource}${marksSource}${subscriptionSource}${sources[template]}${generated}${labels}${themeStyles(model.theme, model.origin)}`;
 }
 
 export const templateScript = script + subscribeScript + markPopoverScript;

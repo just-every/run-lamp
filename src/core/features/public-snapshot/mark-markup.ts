@@ -1,4 +1,5 @@
 import { escapeHtml } from "./format";
+import type { MarkContext } from "./reliability-markup";
 import type { MarkTone } from "./mark-tone";
 import { noticeDetails, type MarkNotice } from "./mark-notices";
 
@@ -40,23 +41,28 @@ export function markAttributes(summary: string, { notices, hasLoss, recorded }: 
   const name = kind === "compact" && times && !notices.length
     ? `aria-label="${escapeHtml(summary)}" aria-description="${escapeHtml(times)}"`
     : `aria-label="${label}"`;
-  return `${focus} ${name} title="${label}"${attribute}`;
+  return `${focus} title="${label}"${attribute} ${name}`;
 }
 
-/** A page already open can receive new bars while still running the previous script. Keep its span targets
- * on the daily record and the page overview. Repeated component and group histories use native list items. */
-export function markBar(kind: BarKind, label: string, marks: readonly MarkView[], timezone: string, now: number, componentName?: string) {
+/** Native list items supply the role and end tag. Keep the Default and Calm
+ * class names and literal names for tabs still using the previous assets. */
+export function markBar(kind: BarKind, label: string, marks: readonly MarkView[], context: MarkContext, componentName?: string) {
   const prefix = kind === "uptime" ? "uptime" : "reliability";
-  const tag = kind === "reliability" ? "ol" : "div";
+  const tag = kind === "overview" ? "div" : "ol";
   const last = marks.length - 1;
   const items = marks.map((mark, index) => {
-    const attributes = markAttributes(`${mark.period}: ${mark.detail}`, mark, timezone, now,
-      index === last ? "newest" : "earlier", kind);
-    const ordinary = mark.tone === "good" && index !== last && !mark.hasLoss && !mark.notices.length;
+    const ordinary = mark.tone === "good" && !mark.hasLoss && !mark.notices.length && !mark.recorded;
+    const summary = `${mark.period}: ${mark.detail}`;
+    const position = index === last ? "newest" : "earlier";
+    if (kind !== "overview" && ordinary && position === "earlier") {
+      if (kind === "uptime") return `<li title="${escapeHtml(summary)}" class=uptime-mark>`;
+      const shared = context.quiet?.attributes("month", index, summary);
+      return shared ? `<li${shared}>` : `<li class=reliability-mark title="${escapeHtml(summary)}">`;
+    }
+    const attributes = markAttributes(summary, mark, context.timezone, context.now, position, kind);
     const classes = `${prefix}-mark ${mark.tone}`;
-    if (kind === "reliability") return `<li class="${ordinary ? "reliability-mark" : classes}"${attributes}>`;
-    if (kind === "uptime" && ordinary) return `<span class=uptime-mark role="listitem"${attributes}></span>`;
-    return `<span class="${classes}" role="listitem"${attributes}></span>`;
+    if (kind === "overview") return `<span class="${classes}" role="listitem"${attributes}></span>`;
+    return `<li class="${classes}"${attributes}>`;
   }).join("");
   const subject = componentName ? `="${escapeHtml(componentName)}"` : "";
   return `<${tag} class="${prefix}-marks" role="list" aria-label="${escapeHtml(label)}" data-mark-bar${subject}>${items}</${tag}>`;

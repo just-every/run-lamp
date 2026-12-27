@@ -27,6 +27,7 @@ const namedRow = (tree, rowClass, nameClass, name) => {
 
 export function rootFigures(html, template, target, control, expected, daily, worst) {
   const tree = parse(html);
+  const labels = new Map(find(tree, node => node.tagName === 'span' && attr(node, 'id')).map(node => [attr(node, 'id'), text(node)]));
   assert.equal(attr(find(tree, node => node.tagName === 'body')[0], 'data-template') ?? 'default', template, 'the regions case must exercise its real layout, not the calm fallback');
   for (const [component, value] of [[target, expected], [control, '100.00%']]) {
     if (template === 'default') {
@@ -47,18 +48,26 @@ export function rootFigures(html, template, target, control, expected, daily, wo
     }
     const records = find(tree, node => attr(node, 'role') === 'list' && attr(node, 'aria-label')?.endsWith(`-day uptime record for ${component.name}`));
     assert.equal(records.length, 1, 'each component has its own labeled daily record');
+    const names = records[0].childNodes.map(mark => {
+      const native = records[0].tagName === 'ol' && mark.tagName === 'li';
+      assert.equal(attr(mark, 'role') ?? (native ? 'listitem' : null), 'listitem');
+      const by = attr(mark, 'aria-labelledby');
+      const label = by ? labels.get(by) : attr(mark, 'aria-label') ?? attr(mark, 'title');
+      assert.ok(label, 'each day has a name without running the page script');
+      return label;
+    });
     for (const day of affectedDays) {
       if (template === 'default') {
         // The default page's marks name their day and speak the share of the day that was up.
         const period = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${day}T12:00:00Z`));
-        const marks = find(records[0], node => attr(node, 'role') === 'listitem' && (attr(node, 'aria-label') ?? '').replace(/^Today, /u, '').replace(' (so far):', ':').startsWith(`${period}: `));
+        const marks = names.filter(name => name.replace(/^Today, /u, '').replace(' (so far):', ':').startsWith(`${period}: `));
         assert.equal(marks.length, 1, `${template}: ${component.name} has one mark for ${day}`);
-        const label = attr(marks[0], 'aria-label');
+        const [label] = marks;
         assert.ok(component === target ? / [\d.]+% up/u.test(label) && !label.includes('No time lost') : label.includes(`${period}${label.startsWith('Today') ? ' (so far)' : ''}: No time lost`), `${template}: ${component.name} ${day}: ${label}`);
         continue;
       }
       const label = component === target ? `${day}: Downtime ${daily} minutes (weighted); worst state: ${expectedComponentLabels[worst]}` : `${day}: no downtime`;
-      assert.equal(find(records[0], node => attr(node, 'aria-label') === label).length, 1, `${template}: ${component.name} ${day}`);
+      assert.equal(names.filter(name => name === label).length, 1, `${template}: ${component.name} ${day}`);
     }
   }
   if (template === 'uptime') {

@@ -10,6 +10,7 @@ import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod } fr
 import { lineIcon, stateGlyph } from "./icons";
 import { maintenanceEntry, openIncidentEntry, resolvedEntry } from "./history";
 import { axisMarkup, axisStyles } from "./heatmap-axis";
+import { QuietPeriods } from "./quiet-periods";
 import { textWidth } from "./text-width";
 import { brand, componentNote, dayBar, dayClass, feedLinks, quietLine, records, recordDays, situation, subscribeForm, tagline, toneOf, updatedLine, uptimeCaption, uptimeValue, type Component, type TemplateParts } from "./parts";
 
@@ -134,6 +135,8 @@ function heatmapFrame(model: PublicSnapshotModel, titleId: string, standalone = 
 }
 
 function heatmap(model: PublicSnapshotModel, parts: TemplateParts) {
+  const quiet = new QuietPeriods();
+  model = { ...model, marks: { ...model.marks, quiet } };
   const sections: Array<[string | null, Component[]]> = [];
   if (model.theme.groupsCollapsed && model.visibleComponents.some(component => component.groupId)) {
     for (const [heading, members] of groupComponentsByHeading(model.visibleComponents)) {
@@ -148,7 +151,7 @@ function heatmap(model: PublicSnapshotModel, parts: TemplateParts) {
       return heading === null ? frame : `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${frame}</details>`;
     }).join("")
     : heatmapFrame(model, "heatmap-title");
-  return content ? `<section class="up-heatmap wrap" aria-label="Component uptime" data-live="heatmap">${content}${allTimeOverview(model.reliability, model.marks)}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>` : "";
+  return content ? `<section class="up-heatmap wrap" aria-label="Component uptime" data-live="heatmap">${content}${quiet.markup()}${allTimeOverview(model.reliability, model.marks)}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>` : "";
 }
 
 /** Incidents and maintenance in groups. Wide screens show them as one run of framed entries, each with its own
@@ -171,6 +174,8 @@ function incidentGroups(model: PublicSnapshotModel, parts: TemplateParts, shown:
 function componentList(model: PublicSnapshotModel) {
   const components = publicComponentOrder(model.visibleComponents);
   if (!components.length) return "";
+  const quiet = new QuietPeriods();
+  model = { ...model, marks: { ...model.marks, quiet } };
   const renderedRows = components.map((component) => {
     const tone = toneOf(component.state);
     return `<details class="up-row"><summary><span class="up-dot tone-${tone}" aria-hidden="true"></span><span class="up-name">${escapeHtml(component.name)}</span><span class="up-state tone-${tone}">${escapeHtml(componentStateLabel(component.state))}</span><span class="up-pct">${escapeHtml(uptimeValue(component.uptime))}</span>${lineIcon("chevron", "up-chevron")}</summary><div class="up-detail"><p class="tpl-meta">${escapeHtml(uptimeCaption(component.uptime))}: ${escapeHtml(uptimeValue(component.uptime))}</p>${dayBar(component, "up-bar", model.marks)}${componentAllTime(model, component)}${componentNote(component)}</div></details>`;
@@ -183,7 +188,7 @@ function componentList(model: PublicSnapshotModel) {
     const group = groupAllTime(model, members[0]?.groupId, heading);
     return `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>`;
   }).join("") : rows;
-  return `<section class="up-components" aria-labelledby="list-title" data-live="list"><h2 id="list-title">Components</h2><div class="up-rows">${content}</div></section>`;
+  return `<section class="up-components" aria-labelledby="list-title" data-live="list"><h2 id="list-title">Components</h2><div class="up-rows">${content}</div>${quiet.markup()}</section>`;
 }
 
 export function historyLedPage(model: PublicSnapshotModel, parts: TemplateParts) {

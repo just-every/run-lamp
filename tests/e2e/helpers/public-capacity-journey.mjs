@@ -82,7 +82,8 @@ export async function publicCapacityJourney(j, limits) {
       const metric = (await j.json('/api/app/metrics', 'POST', { componentId: components[0].id, provider: 'push', name: `Customer API latency ${index + 1}`, unit: 'ms' }, 201)).metric;
       metrics.push(metric);
       const minute = Math.floor(Date.now() / 60_000) * 60_000;
-      const points = Array.from({ length: 1440 }, (_, sample) => ({ at: minute - (1439 - sample) * 60_000, value: Math.round((100 + index + 25 * Math.sin(sample / 17)) * 100) / 100 }));
+      // Vary the period. A vertical offset alone gives all ten charts the same normalized path.
+      const points = Array.from({ length: 1440 }, (_, sample) => ({ at: minute - (1439 - sample) * 60_000, value: Math.round((100 + index + 25 * Math.sin(sample / (17 + index))) * 100) / 100 }));
       await j.json(`/api/app/metrics/${metric.id}/points`, 'POST', { points });
     }
     await j.json('/api/app/metrics', 'POST', { componentId: components[0].id, provider: 'push', name: 'Excess metric', unit: 'ms' }, 400);
@@ -127,6 +128,8 @@ export async function publicCapacityJourney(j, limits) {
         else foreign.add(url.href);
       });
       await page.goto(j.publicOrigin, { waitUntil: 'networkidle' });
+      const paths = await page.locator('[data-metric-chart]').evaluateAll(charts => charts.map(chart => chart.querySelector('path').getAttribute('d')));
+      assert.ok(paths.every(Boolean) && new Set(paths).size === metrics.length, `${template} shows a distinct curve for each metric`);
       assert.ok(resources.size <= 4, `${template}: at most four initial asset requests: ${[...resources.keys()]}`);
       for (const path of resources.keys()) {
         const asset = await j.publicResponse(path);

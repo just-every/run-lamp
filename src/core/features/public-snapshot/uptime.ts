@@ -197,7 +197,7 @@ export function uptimeMarkup(component: { id: string; name: string; uptime: Upti
   const marks = component.uptime.marks.map(mark => dayView(mark, component.id, observedFrom, context, today));
   const days = component.uptime.marks.length;
   const label = `${Math.min(REPORTING_DAYS, days)}-day uptime record for ${component.name}`;
-  return `<div class="uptime">${markBar("uptime", label, marks, context.timezone, context.now, component.name)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
+  return `<div class="uptime">${markBar("uptime", label, marks, context, component.name)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
 }
 
 

@@ -91,7 +91,9 @@
     const swatch = element('i', 'key-swatch');
     swatch.style.backgroundColor = getComputedStyle(mark).backgroundColor;
     // A template's day summary can itself contain a semicolon before its worst state.
-    const label = mark.getAttribute('aria-label') || mark.title;
+    const label = mark.getAttribute('aria-label') || mark.title || document.getElementById(
+      mark.getAttribute('aria-labelledby') || 'p' + (Array.prototype.indexOf.call(mark.parentElement.children, mark) + 1)
+    ).textContent;
     const split = label.indexOf(': ');
     const period = label.slice(0, split);
     const component = mark.parentElement.dataset.markBar;
@@ -152,7 +154,7 @@
       mark.classList.add('is-active');
       if (!mark.parentElement.hasAttribute('aria-hidden')) {
         // A quiet list item's native title is its accessible name. Preserve it when the panel takes over.
-        if (!mark.hasAttribute('aria-label')) mark.setAttribute('aria-label', mark.title);
+        if (mark.title && !mark.hasAttribute('aria-label')) mark.setAttribute('aria-label', mark.title);
         mark.removeAttribute('title');
         for (const other of mark.parentElement.querySelectorAll('[tabindex]')) other.tabIndex = -1;
         mark.tabIndex = 0;

@@ -4,7 +4,7 @@ import type { PublicSnapshotPolicies } from "./policies";
 import { mergeReliabilityHistories, type ComponentHistory, type ReliabilityHistory } from "./reliability-history";
 
 /** Older pages fold consecutive months into one mark. */
-const MAX_MARKS = 36;
+export const MAX_MARKS = 36;
 
 export interface ReliabilityMark {
   from: string;

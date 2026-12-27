@@ -54,10 +54,14 @@
       const page = await fetch('/', { headers: { Accept: 'text/html' } });
       if (!page.ok) return;
       const next = new DOMParser().parseFromString(await page.text(), 'text/html');
-      // What the stylesheet lays out for one snapshot: the Regions map's positions and the heatmap's dates.
+      // The map and axis also identify the layout of the calendar columns. A
+      // page must use the matching script and sheet when the layout changes.
       const laidOut = (doc) => ['data-map', 'data-axis'].map((name) => doc.querySelector(`[${name}]`)?.getAttribute(name) || '').join(' ');
       // A new layout, new map positions or new dates come with a new stylesheet: load the page again.
-      if (next.body.getAttribute('data-template') !== document.body.getAttribute('data-template') || laidOut(next) !== laidOut(document)) { location.reload(); return; }
+      if (next.body.getAttribute('data-template') !== document.body.getAttribute('data-template') || laidOut(next) !== laidOut(document)) {
+        if (!document.activeElement?.closest('[data-mark-bar], .mark-pop') && !document.querySelector('.mark-pop')) location.reload();
+        return;
+      }
       let complete = true;
       for (const part of document.querySelectorAll('[data-live]')) {
         const fresh = next.querySelector(`[data-live="${part.getAttribute('data-live')}"]`);

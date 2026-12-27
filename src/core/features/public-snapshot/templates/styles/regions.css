@@ -108,7 +108,7 @@
 .rg-detail { border-bottom: 1px solid var(--line); padding: 12px 0 16px 30px; }
 .rg-detail .tpl-meta { margin: 0 0 4px; }
 .rg-bar { display: flex; gap: 1px; height: 22px; margin-top: 8px; }
-.rg-bar .day { flex: 1 1 0; min-width: 0; border-radius: 1px; }
+.rg-bar > * { flex: 1 1 0; min-width: 0; border-radius: 1px; }
 .rg-components .component-extension:empty { display: none; }
 
 .tpl-regions .tl { display: block; border-bottom: 1px solid var(--line-strong); padding: 14px 0 16px; }

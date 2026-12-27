@@ -2,7 +2,7 @@
 .tpl-uptime { --wrap: 1180px; --gutter: 40px; --label: 236px; --row: 29px; --callouts: 50px; --frame: #fdfcf9; }
 .up-band { background: var(--ink); color: var(--on-ink); }
 .up-band-row { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; min-height: 78px; padding-block: 12px; }
-.up-brand { display: flex; align-items: center; gap: 4px 60px; min-width: 0; }
+.up-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 60px; min-width: 0; }
 .up-band .tpl-brand { flex: none; color: var(--on-ink); font-size: 26px; }
 .up-band .tpl-tagline { max-width: 56ch; color: rgb(251 250 245 / .86); font-size: 13.5px; }
 .up-actions { display: flex; flex: none; align-items: center; gap: 24px; }
@@ -129,6 +129,10 @@
   .up-band .tpl-mark { width: 38px; height: 38px; }
   .up-band .tpl-tagline { grid-area: tagline; display: -webkit-box; margin-left: 50px; overflow: hidden; font-size: 13px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .up-actions { grid-area: actions; }
+  /* A notice and a link need their own row, leaving the full width for the name. */
+  .up-band-row:has(.up-actions > p) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tagline" "actions"; }
+  .up-actions:has(> p) { gap: 16px; margin-top: 12px; }
+  .up-actions > p { flex: 1; margin: 0; font-size: 14px; }
   .up-actions .tpl-subscribe, .up-actions .tpl-feeds { display: none; }
   .up-band-subscribe { display: inline-flex; align-items: center; min-height: 44px; border-radius: 999px; background: var(--accent); padding: 0 20px; color: var(--accent-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
   .up-hero { display: block; padding-top: 28px; padding-bottom: 20px; }

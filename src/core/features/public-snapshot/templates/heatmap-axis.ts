@@ -59,8 +59,9 @@ export function axisStyles(days: string[]) {
   return rules.join("");
 }
 
-/** Either end can move. Reload the matching stylesheet if the window changes, even on the same day. */
+/** Prefix the window so tabs using literal day names reload the layout for
+ * shared columns. Either end can also move, even on the same day. */
 export function axisMarkup(days: string[]) {
   const spans = labels(days).map((label) => `<span class="d${label.index + 1}${label.week === 0 ? " last" : ""}">${label.text}</span>`).join("");
-  return `<div class="hm-axis" aria-hidden="true" data-axis="${days[0] ?? ""}/${days.at(-1) ?? ""}">${spans}</div>`;
+  return `<div class="hm-axis" aria-hidden="true" data-axis="columns/${days[0] ?? ""}/${days.at(-1) ?? ""}">${spans}</div>`;
 }

@@ -51,11 +51,19 @@ body { background: var(--paper); }
 .kind-icon { width: 24px; height: 24px; flex: none; color: var(--ink); }
 
 /* The daily record: one square per day in the business's own time zone. */
-.day, .cell { display: block; background: var(--cell-ok); }
+.rg-bar > *, .day, .cell { display: block; background: var(--cell-ok); }
 .day.degraded, .cell.degraded { background: var(--amber); }
 .day.partial, .cell.partial { background: var(--cell-partial); }
 .day.major, .cell.major { background: var(--down); }
 .day.none, .cell.none { background: var(--no-data); }
+
+.mark-names { display: contents; }
+.mark-names > span { display: none; }
+@media (scripting: none) {
+  .mark-names > span { position: fixed; z-index: 30; bottom: 8px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    width: max-content; max-width: calc(100vw - 16px); padding: 4px 8px; border: 1px solid var(--line-strong);
+    border-radius: 4px; color: var(--ink); background: var(--card); font-size: 13px; }
+}
 
 .tpl-note { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .tpl-about { margin-top: 4px; color: var(--ink-2); font-size: 13px; }
@@ -115,4 +123,4 @@ body { background: var(--paper); }
 .tpl .reliability-number { margin: 0; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .tpl .reliability-value { color: var(--ink-2); font-weight: 500; }
 .tpl .reliability-marks { display: flex; gap: 1px; height: 8px; min-width: 0; }
-.tpl .reliability-mark { flex: 1 1 0; min-width: 0; background: var(--cell-ok); }
+.tpl .reliability-marks > * { flex: 1 1 0; min-width: 0; background: var(--cell-ok); }

@@ -1,9 +1,9 @@
 /* Bars of marks on every public layout: colour by time lost, labelled ends, the key, and the pointed-at mark's details. */
-.uptime-mark, .reliability-mark { display: block; min-width: 0; border-radius: 2px; background: var(--ok-mark); cursor: pointer; }
+:is(.uptime-marks, .reliability-marks) > * { display: block; min-width: 0; border-radius: 2px; background: var(--ok-mark); cursor: pointer; }
 .uptime-mark.minor, .reliability-mark.minor, .key-swatch.minor { background: var(--degraded); }
 .uptime-mark.major, .reliability-mark.major, .key-swatch.major { background: var(--down); }
 .uptime-mark.no-data, .reliability-mark.no-data, .key-swatch.no-data { background: var(--no-data); }
-.uptime-mark:hover, .reliability-mark:hover { filter: brightness(.82); }
+:is(.uptime-marks, .reliability-marks) > :hover { filter: brightness(.82); }
 [data-mark-bar] > :is(:focus-visible, .is-active) { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); filter: brightness(.82); }
 /* Forced colours remove both the fills and the focus shadow. Keep the marks and selection findable. */
 @media (forced-colors: active) {
@@ -26,9 +26,9 @@
 /* A finger needs more than a 3px mark: on touch screens each mark answers a little above and below the bar, and a tap
    in the gap between two marks picks the nearer one. */
 @media (pointer: coarse) {
-  .uptime-mark, .reliability-mark { position: relative; }
-  .uptime-mark::after, .reliability-mark::after { content: ""; position: absolute; inset: -12px 0; }
-  .tpl .reliability-mark::after { inset-block: -6px; }
+  :is(.uptime-marks, .reliability-marks) > * { position: relative; }
+  :is(.uptime-marks, .reliability-marks) > *::after { content: ""; position: absolute; inset: -12px 0; }
+  .tpl .reliability-marks > *::after { inset-block: -6px; }
   .calm-bar { position: relative; }
   .calm-bar::after { content: ""; position: absolute; inset: -8px 0; }
   /* Leave room for the daily touch area so a tap doesn't snap to the monthly bar below it. */
