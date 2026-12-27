@@ -3,7 +3,7 @@ import { groupComponentsByHeading } from "../../../shared/component-order";
 import type { PublicSnapshotModel } from "../renderer";
 import type { PublicIncident } from "../record-markup";
 import { publicComponentOrder } from "../../../shared/component-order";
-import { REPORTING_DAYS, dayKey, escapeHtml } from "../format";
+import { dayKey, escapeHtml } from "../format";
 import { historyMinimumMs, isShortResolved } from "../history-minimum";
 import { uptimeMethod } from "../uptime-method";
 import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod } from "../reliability-markup";
@@ -13,17 +13,17 @@ import { axisMarkup, axisStyles } from "./heatmap-axis";
 import { textWidth } from "./text-width";
 import { brand, componentNote, dayBar, dayClass, feedLinks, quietLine, records, recordDays, situation, subscribeForm, tagline, toneOf, updatedLine, uptimeCaption, uptimeValue, type Component, type TemplateParts } from "./parts";
 
-/** Uptime-history-led: history is the hero. One 90-day heatmap of every component on a shared date axis, incident
+/** Uptime-history-led: history is the hero. One heatmap of every component on a shared date axis, incident
  *  days called out, under a big overall uptime figure. */
 const MAX_CALLOUTS = 4;
 const MAX_REACH = 30;
 
-/** Pixels per day column of the heatmap's track at the narrowest width of each layout in history-led.css: from
+/** Track width in pixels at the narrowest width of each layout in history-led.css: from
  *  1100px, from 641px, and phones from 320px. Each layout gets its own callout lanes, worked out at its narrowest. */
 const LAYOUTS = [
-  { name: "l", column: 8.2 },
-  { name: "m", column: 3.1 },
-  { name: "s", column: 1.6 },
+  { name: "l", width: 738 },
+  { name: "m", width: 279 },
+  { name: "s", width: 148 },
 ] as const;
 
 /** The heatmap's days, oldest first; null when no component is public. */
@@ -35,10 +35,11 @@ function heatmapDays(model: PublicSnapshotModel) {
 /** Grid columns for the axis and callouts, each callout's reach down to its component's row, and the dates the axis
  *  keeps at each width of the track. */
 export function historyLedStyles(model: PublicSnapshotModel) {
-  const columns = Array.from({ length: REPORTING_DAYS }, (_, index) => `.hm-track .d${index + 1}{grid-column-start:${index + 1};--column:${index}}`).join("");
-  const reach = Array.from({ length: MAX_REACH + 1 }, (_, index) => `.reach-${index}{--reach:${index}}`).join("");
   const days = heatmapDays(model);
-  return `${columns}${reach}${days ? axisStyles(days) : ""}${model.theme.historyDays === REPORTING_DAYS ? "" : `body.lamp-public .hm-cells,body.lamp-public .hm-callouts,body.lamp-public .hm-axis{grid-template-columns:repeat(${days?.length ?? model.theme.historyDays},minmax(0,1fr))}`}`;
+  const count = days?.length || model.theme.historyDays;
+  const columns = Array.from({ length: count }, (_, index) => `.hm-track .d${index + 1}{grid-column-start:${index + 1};--column:${index}}`).join("");
+  const reach = Array.from({ length: MAX_REACH + 1 }, (_, index) => `.reach-${index}{--reach:${index}}`).join("");
+  return `.hm-track{--days:${count}}${columns}${reach}${days ? axisStyles(days) : ""}`;
 }
 
 function overallUptime(components: Component[]) {
@@ -59,9 +60,10 @@ interface Callout { incident: PublicIncident; row: number; column: number; flip:
 /** Lanes for the callouts at one column width: two rows of labels above the grid. Labels in one lane never touch,
  *  and a leader line from the upper lane never runs behind a label in the lower one. Recent incidents win a place
  *  first. A label is never wider than the room on its side of the track; the stylesheet cuts it there. */
-function lanes(callouts: Callout[], column: number) {
+function lanes(callouts: Callout[], width: number, days: number) {
+  const column = width / days;
   const ranges = callouts.map((callout) => {
-    const room = (callout.flip ? callout.column + 1 : REPORTING_DAYS - callout.column) * column + 6;
+    const room = (callout.flip ? callout.column + 1 : days - callout.column) * column + 6;
     const span = Math.ceil(Math.min(callout.width, room) / column);
     return callout.flip ? [callout.column - span, callout.column] : [callout.column, callout.column + span];
   });
@@ -102,7 +104,7 @@ function callouts(model: PublicSnapshotModel, components: Component[], days: str
       // The label's text at 10.5px medium, its padding and a pixel to spare.
       return { incident, row, column, flip: column >= days.length / 2, width: textWidth(incident.title, 10.5, 500) + 17 };
     });
-  const placed = LAYOUTS.map((layout) => ({ name: layout.name, lanes: lanes(recent, layout.column) }));
+  const placed = LAYOUTS.map((layout) => ({ name: layout.name, lanes: lanes(recent, layout.width, days.length) }));
   return recent.map(({ incident, row, column, flip }, index) => {
     const shown = placed.flatMap(({ name, lanes }) => lanes[index] === null || lanes[index] === undefined ? [] : [`lane-${name}${lanes[index]}`]);
     if (!shown.length) return "";
@@ -146,7 +148,7 @@ function heatmap(model: PublicSnapshotModel, parts: TemplateParts) {
       return heading === null ? frame : `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${frame}</details>`;
     }).join("")
     : heatmapFrame(model, "heatmap-title");
-  return content ? `<section class="up-heatmap wrap" aria-label="Component uptime" data-live="heatmap">${content}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>` : "";
+  return content ? `<section class="up-heatmap wrap" aria-label="Component uptime" data-live="heatmap">${content}${allTimeOverview(model.reliability, model.marks)}<div class="component-extension">${parts.slot("status-page.components.after.v1")}</div></section>` : "";
 }
 
 /** Incidents and maintenance in groups. Wide screens show them as one run of framed entries, each with its own
@@ -181,7 +183,7 @@ function componentList(model: PublicSnapshotModel) {
     const group = groupAllTime(model, members[0]?.groupId, heading);
     return `<details class="theme-component-group"><summary>${escapeHtml(heading)}</summary>${group}${rows}</details>`;
   }).join("") : rows;
-  return `<section class="up-components" aria-labelledby="list-title" data-live="list"><h2 id="list-title">Components</h2>${allTimeOverview(model.reliability, model.marks)}<div class="up-rows">${content}</div></section>`;
+  return `<section class="up-components" aria-labelledby="list-title" data-live="list"><h2 id="list-title">Components</h2><div class="up-rows">${content}</div></section>`;
 }
 
 export function historyLedPage(model: PublicSnapshotModel, parts: TemplateParts) {

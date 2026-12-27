@@ -1,4 +1,3 @@
-import { REPORTING_DAYS } from "../format";
 import { textWidth } from "./text-width";
 
 /** The Uptime-history-led heatmap's date axis: a date every week back from today, each starting at its own day's
@@ -6,7 +5,7 @@ import { textWidth } from "./text-width";
  *  read by container queries on the track itself (.hm-scroll in styles/history-led.css), so neighbouring dates never
  *  come within GAP pixels of each other at any width. */
 
-// Sizes mirror styles/history-led.css: .hm-axis sets its dates in 10.5px Inter on the track's 90 day columns.
+// Sizes mirror styles/history-led.css: .hm-axis sets its dates in 10.5px Inter on the track's day columns.
 const FONT = 10.5;
 const GAP = 6;
 
@@ -33,14 +32,14 @@ function labels(days: string[]): Label[] {
 }
 
 /** The narrowest track, in whole pixels, on which these dates stay GAP apart. On a track m pixels wide a date starts
- *  index · m / 90 from the left; today's ends (index + 1) · m / 90 from it. */
-function narrowest(kept: Label[]) {
+ *  index · m / days from the left; today's ends (index + 1) · m / days from it. */
+function narrowest(kept: Label[], days: number) {
   let width = kept.at(-1)!.width;
   for (let at = 0; at + 1 < kept.length; at += 1) {
     const left = kept[at]!, right = kept[at + 1]!, today = right.week === 0;
     const columns = right.index + (today ? 1 : 0) - left.index;
     const ink = left.width + (today ? right.width : 0) + GAP;
-    width = Math.max(width, (ink * REPORTING_DAYS) / columns);
+    width = Math.max(width, (ink * days) / columns);
   }
   return Math.ceil(width);
 }
@@ -52,7 +51,7 @@ export function axisStyles(days: string[]) {
   const rules: string[] = [];
   let below = Infinity;
   CHOICES.forEach((choice, rank) => {
-    const from = rank === CHOICES.length - 1 ? 0 : narrowest(all.filter((label) => choice.keeps(label.week)));
+    const from = rank === CHOICES.length - 1 ? 0 : narrowest(all.filter((label) => choice.keeps(label.week)), days.length);
     if (from >= below) return;
     if (choice.hides) rules.push(`@container ${from ? `(${from}px <= width < ${below}px)` : `(width < ${below}px)`}{.hm-axis span${choice.hides}{display:none}}`);
     below = from;
@@ -60,9 +59,8 @@ export function axisStyles(days: string[]) {
   return rules.join("");
 }
 
-/** The axis's markup. Its last day names the layout: an open page refreshing in place reloads instead when the
- *  stylesheet it has was laid out for other dates (script.js). */
+/** Either end can move. Reload the matching stylesheet if the window changes, even on the same day. */
 export function axisMarkup(days: string[]) {
   const spans = labels(days).map((label) => `<span class="d${label.index + 1}${label.week === 0 ? " last" : ""}">${label.text}</span>`).join("");
-  return `<div class="hm-axis" aria-hidden="true" data-axis="${days.at(-1) ?? ""}">${spans}</div>`;
+  return `<div class="hm-axis" aria-hidden="true" data-axis="${days[0] ?? ""}/${days.at(-1) ?? ""}">${spans}</div>`;
 }

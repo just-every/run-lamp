@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Every day stays readable at the component limit — 2026-12-27
+
+An incident can last 32 minutes with only four minutes down. Readers need
+the incident interval, peak impact, daily weighted loss and a link to the
+state changes that explain those figures. Keep the whole page within the
+PAGE-003 budget at the component limit, with every row intact, each day
+selectable even in a short history and the all-time overview on every screen.
+
 ## A maintenance handover preserves each estimate — 2026-12-27
 
 A shift lead needs to check which services visitors will see before announcing

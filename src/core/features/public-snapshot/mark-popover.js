@@ -21,7 +21,7 @@
   // The mark an event points at: the mark itself, or on a bar's gaps and touch margin the mark under the pointer.
   const markOf = (target, x) => {
     if (!(target instanceof Element)) return null;
-    const mark = target.closest('[data-mark-bar] > span');
+    const mark = target.closest('[data-mark-bar] > *');
     const bar = mark ? null : target.closest('[data-mark-bar]');
     if (mark || !bar || x === undefined) return mark;
     let nearest = null, distance = Infinity;
@@ -144,6 +144,8 @@
       active = mark;
       mark.classList.add('is-active');
       if (!mark.parentElement.hasAttribute('aria-hidden')) {
+        // A quiet list item's native title is its accessible name. Preserve it when the panel takes over.
+        if (!mark.hasAttribute('aria-label')) mark.setAttribute('aria-label', mark.title);
         mark.removeAttribute('title');
         for (const other of mark.parentElement.querySelectorAll('[tabindex]')) other.tabIndex = -1;
         mark.tabIndex = 0;

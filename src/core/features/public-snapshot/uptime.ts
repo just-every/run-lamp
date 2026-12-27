@@ -136,7 +136,7 @@ function dayView(mark: Uptime["marks"][number], componentId: string, observedFro
   const coverage = Math.max(0, Math.min(endsAt, context.now) - Math.max(startsAt, observedFrom)) / MINUTE;
   const date = dayFormatter("UTC").format(new Date(`${mark.day}T12:00:00Z`));
   const period = mark.day === today ? `Today, ${date} (so far)` : date;
-  if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices };
+  if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices, hasLoss: false };
   const lost = mark.downtimeMinutes;
   let detail = lossDetail(lost, coverage);
   if (lost > 0) {
@@ -144,7 +144,7 @@ function dayView(mark: Uptime["marks"][number], componentId: string, observedFro
     detail += ` · ${minutes || "<0.01"} weighted minute${minutes === 1 ? "" : "s"} lost`;
     if (mark.worstDowntimeState) detail += ` · Worst state: ${componentStateLabel(mark.worstDowntimeState)}`;
   }
-  return { tone: markTone(lost, coverage), period, detail, notices };
+  return { tone: markTone(lost, coverage), period, detail, notices, hasLoss: lost > 0 };
 }
 
 export function uptimeMarkup(component: { id: string; name: string; uptime: Uptime; hideUptime?: boolean }, context: MarkContext, windowStart: number) {
@@ -162,7 +162,7 @@ export function uptimeMarkup(component: { id: string; name: string; uptime: Upti
   const marks = component.uptime.marks.map(mark => dayView(mark, component.id, observedFrom, context, today));
   const days = component.uptime.marks.length;
   const label = `${Math.min(REPORTING_DAYS, days)}-day uptime record for ${component.name}`;
-  return `<div class="uptime">${markBar("uptime-marks", "uptime-mark", label, marks, context.timezone, context.now)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
+  return `<div class="uptime">${markBar("uptime", label, marks, context.timezone, context.now)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
 }
 
 

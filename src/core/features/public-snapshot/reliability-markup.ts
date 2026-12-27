@@ -24,7 +24,7 @@ function periodText(mark: ReliabilityMark) {
 function markView(mark: ReliabilityMark, componentIds: ReadonlySet<string> | null, context: MarkContext): MarkView {
   const notices = mark.coverageMinutes > 0 ? noticesWithin(context.notices, componentIds, mark.startsAt, Math.min(mark.endsAt, context.now), context.now) : [];
   const detail = mark.coverageMinutes <= 0 ? NO_RECORD : lossDetail(mark.downtimeMinutes, mark.coverageMinutes);
-  return { tone: markTone(mark.downtimeMinutes, mark.coverageMinutes), period: periodText(mark), detail, notices };
+  return { tone: markTone(mark.downtimeMinutes, mark.coverageMinutes), period: periodText(mark), detail, notices, hasLoss: mark.downtimeMinutes > 0 };
 }
 
 function tones(reliability: Reliability) {
@@ -45,7 +45,7 @@ function figure(reliability: Reliability, timezone: string) {
 function allTimeBar(reliability: Reliability, subject: string, componentIds: ReadonlySet<string> | null, context: MarkContext) {
   const marks = reliability.marks.map(mark => markView(mark, componentIds, context));
   const oldest = monthFormatter(context.timezone).format(new Date(reliability.since!));
-  return `${markBar("reliability-marks", "reliability-mark", `All-time record for ${subject}`, marks, context.timezone, context.now)}${barEnds(oldest, figure(reliability, context.timezone))}`;
+  return `${markBar(componentIds ? "reliability" : "overview", `All-time record for ${subject}`, marks, context.timezone, context.now)}${barEnds(oldest, figure(reliability, context.timezone))}`;
 }
 
 /** The all-time record once for the whole page, near the first bar: every public component at once. */

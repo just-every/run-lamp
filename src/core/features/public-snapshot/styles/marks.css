@@ -7,11 +7,21 @@
 [data-mark-bar] > :is(:focus-visible, .is-active) { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); filter: brightness(.82); }
 /* Forced colours remove both the fills and the focus shadow. Keep the marks and selection findable. */
 @media (forced-colors: active) {
-  [data-mark-bar] > span { outline: 1px solid CanvasText; outline-offset: -1px; }
+  [data-mark-bar] > * { outline: 1px solid CanvasText; outline-offset: -1px; }
   [data-mark-bar] > :is(:focus-visible, .is-active) { outline: 2px solid Highlight; outline-offset: 2px; filter: none; }
 }
 
 [data-mark-bar] { touch-action: pan-y; cursor: pointer; }
+:where(ol[data-mark-bar]) { margin: 0; padding: 0; list-style: none; }
+@media (scripting: none) {
+  [data-mark-bar] { position: relative; }
+  [data-mark-bar] > [aria-label]:not([title]):is(:hover, :focus-visible) { position: static; filter: none; }
+  [data-mark-bar] > [aria-label]:not([title]):is(:hover, :focus-visible)::before {
+    content: attr(aria-label); position: absolute; z-index: 30; inset: 100% auto auto 0; pointer-events: none;
+    width: max-content; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line-strong);
+    border-radius: 4px; color: var(--ink); background: var(--card); font-size: 13px;
+  }
+}
 .hm-callout::after { pointer-events: none; }
 /* A finger needs more than a 3px mark: on touch screens each mark answers a little above and below the bar, and a tap
    in the gap between two marks picks the nearer one. */
