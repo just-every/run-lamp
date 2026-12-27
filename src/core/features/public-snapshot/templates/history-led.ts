@@ -4,7 +4,7 @@ import type { PublicSnapshotModel } from "../renderer";
 import type { PublicIncident } from "../record-markup";
 import { publicComponentOrder } from "../../../shared/component-order";
 import { REPORTING_DAYS, dayKey, escapeHtml } from "../format";
-import { uptimeMarkLabel } from "../uptime";
+import { historyMinimumMs, isShortResolved } from "../history-minimum";
 import { uptimeMethod } from "../uptime-method";
 import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod } from "../reliability-markup";
 import { lineIcon, stateGlyph } from "./icons";
@@ -90,7 +90,9 @@ function lanes(callouts: Callout[], column: number) {
 
 function callouts(model: PublicSnapshotModel, components: Component[], days: string[]) {
   const timezone = model.settings.timezone;
+  const minimum = historyMinimumMs(model.settings);
   const recent: Callout[] = model.incidents
+    .filter(incident => !isShortResolved(incident, minimum))
     .map((incident) => ({ incident, row: components.findIndex((component) => incident.components.includes(component.name)), ...incidentDays(incident, timezone, model.generatedAt) }))
     .filter(({ row, from, to }) => row >= 0 && to >= days[0]! && from <= days.at(-1)!)
     .sort((left, right) => right.from.localeCompare(left.from))
@@ -114,19 +116,9 @@ function heatmapFrame(model: PublicSnapshotModel, titleId: string, standalone = 
   const days = heatmapDays(model);
   if (!days) return "";
   const timezone = model.settings.timezone;
-  const spans = model.incidents.map((incident) => ({ incident, ...incidentDays(incident, timezone, model.generatedAt) }));
-  const seen = new Set<string>();
   const labels = components.map((component) => `<li class="hm-label tone-${toneOf(component.state)}">${stateGlyph(component.state)}<span class="hm-name">${escapeHtml(component.name)}</span><span class="hm-state">${escapeHtml(componentStateLabel(component.state))}</span><span class="hm-pct">${escapeHtml(uptimeValue(component.uptime))}</span></li>`).join("");
-  const rows = components.map((component) => {
-    const cells = (component.hideUptime ? [] : recordDays(component)).map((mark) => {
-      const kind = dayClass(mark);
-      seen.add(kind);
-      const incident = spans.find((span) => span.incident.components.includes(component.name) && span.from <= mark.day && span.to >= mark.day)?.incident;
-      const label = escapeHtml(`${uptimeMarkLabel(mark)}${incident ? `; incident: ${incident.title}` : ""}`);
-      return `<span class="cell ${kind}${incident ? " inc" : ""}" role="listitem" aria-label="${label}" title="${label}"></span>`;
-    }).join("");
-    return `<div class="hm-cells" role="list" aria-label="${model.theme.historyDays}-day uptime record for ${escapeHtml(component.name)}">${cells}</div>`;
-  }).join("");
+  const rows = components.map(component => dayBar(component, "hm-cells", model.marks)).join("");
+  const seen = new Set<string>(components.flatMap(component => component.hideUptime ? [] : recordDays(component).map(dayClass)));
   const legendStates = [
     ["ok", componentStateLabel("Operational")],
     ["degraded", componentStateLabel("Degraded performance")],
@@ -172,15 +164,14 @@ function incidentGroups(model: PublicSnapshotModel, parts: TemplateParts, shown:
   ].join("");
 }
 
-/** Phones close with the components as a list, each opening onto its own 90 days drawn larger; the heatmap above
- *  carries those days' labels, so the bar repeats none of them (PAGE-003's weight). Wide screens have the components
- *  in the heatmap's labels instead. */
+/** Phones close with the components as a list, each opening onto its own days drawn larger. The heatmap above
+ *  carries the accessible record and keyboard stops. Wide screens have the components in its labels instead. */
 function componentList(model: PublicSnapshotModel) {
   const components = publicComponentOrder(model.visibleComponents);
   if (!components.length) return "";
   const renderedRows = components.map((component) => {
     const tone = toneOf(component.state);
-    return `<details class="up-row"><summary><span class="up-dot tone-${tone}" aria-hidden="true"></span><span class="up-name">${escapeHtml(component.name)}</span><span class="up-state tone-${tone}">${escapeHtml(componentStateLabel(component.state))}</span><span class="up-pct">${escapeHtml(uptimeValue(component.uptime))}</span>${lineIcon("chevron", "up-chevron")}</summary><div class="up-detail"><p class="tpl-meta">${escapeHtml(uptimeCaption(component.uptime))}: ${escapeHtml(uptimeValue(component.uptime))}</p>${dayBar(component, "up-bar", false)}${componentAllTime(model, component)}${componentNote(component)}</div></details>`;
+    return `<details class="up-row"><summary><span class="up-dot tone-${tone}" aria-hidden="true"></span><span class="up-name">${escapeHtml(component.name)}</span><span class="up-state tone-${tone}">${escapeHtml(componentStateLabel(component.state))}</span><span class="up-pct">${escapeHtml(uptimeValue(component.uptime))}</span>${lineIcon("chevron", "up-chevron")}</summary><div class="up-detail"><p class="tpl-meta">${escapeHtml(uptimeCaption(component.uptime))}: ${escapeHtml(uptimeValue(component.uptime))}</p>${dayBar(component, "up-bar", model.marks)}${componentAllTime(model, component)}${componentNote(component)}</div></details>`;
   });
   const rows = renderedRows.join("");
   const content = model.theme.groupsCollapsed ? groupComponentsByHeading(components).map(([heading, members]) => {

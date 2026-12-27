@@ -1,6 +1,6 @@
 import { escapeHtml } from "./format";
 import type { MarkTone } from "./mark-tone";
-import { noticesAttribute, noticesSpoken, type MarkNotice } from "./mark-notices";
+import { noticeDetails, type MarkNotice } from "./mark-notices";
 
 /** One mark as every bar draws it: its colour, the period it covers, what that period lost, and what was reported. */
 export interface MarkView {
@@ -10,16 +10,19 @@ export interface MarkView {
   notices: MarkNotice[];
 }
 
-/** A bar of marks, oldest on the left. The newest mark takes the bar's one tab stop; the arrow keys move along the bar
- *  and the page script shows the pointed-at mark's details, read from the label each mark speaks without script:
- *  "<period>: <detail>[; <n> notices: <titles>]". The same words are each mark's title, so with scripts off a hover still
- *  reads the date and state; the page script drops a mark's title once its own details open. */
+/** Each layout keeps its own colours and period summary. The title and accessible name carry the same incident
+ * details as the panel, including when script is off. Only the newest mark starts in the tab order. */
+export function markItem(className: string, summary: string, notices: readonly MarkNotice[], timezone: string, now: number, position: "earlier" | "newest" | "copy") {
+  const { spoken, attribute } = noticeDetails(notices, timezone, now);
+  const label = escapeHtml(summary + spoken);
+  if (position === "copy") return `<span class="${className}" title="${label}"${attribute}></span>`;
+  return `<span class="${className}" role="listitem"${position === "newest" ? ' tabindex="0"' : ""} aria-label="${label}" title="${label}"${attribute}></span>`;
+}
+
 export function markBar(className: string, markClass: string, label: string, marks: readonly MarkView[], timezone: string, now: number) {
   const last = marks.length - 1;
-  const items = marks.map((mark, index) => {
-    const spoken = `${mark.period}: ${mark.detail}${noticesSpoken(mark.notices)}`;
-    return `<span class="${markClass} ${mark.tone}" role="listitem"${index === last ? ' tabindex="0"' : ""} aria-label="${escapeHtml(spoken)}" title="${escapeHtml(spoken)}"${noticesAttribute(mark.notices, timezone, now)}></span>`;
-  }).join("");
+  const items = marks.map((mark, index) => markItem(`${markClass} ${mark.tone}`, `${mark.period}: ${mark.detail}`,
+    mark.notices, timezone, now, index === last ? "newest" : "earlier")).join("");
   return `<div class="${className}" role="list" aria-label="${escapeHtml(label)}" data-mark-bar>${items}</div>`;
 }
 

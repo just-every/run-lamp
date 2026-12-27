@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { assertVisibleTime, expectedComponentLabels } from '../../helpers/public-meaning.mjs';
 import { openStatusJourney, eventually } from './status-journey.mjs';
 import { historyLinks } from './history-assertions.mjs';
 
@@ -28,7 +29,7 @@ export async function historyMinimumFlow() {
         await j.save(incident.id, { lifecycle, details: `${title}: ${lifecycle}.`, nextUpdateAt: lifecycle === 'Resolved' ? null : '2031-06-10T13:00:00.000Z' });
         await j.publish(incident.id, { publishedAt });
       }
-      return { title, reference: incident.reference, href: `/incidents/${incident.reference}` };
+      return { title, openedAt, resolvedAt, reference: incident.reference, href: `/incidents/${incident.reference}` };
     };
     const spanning = await resolved('Synthetic Lamp overnight loss', '2031-06-06T23:48:00.000Z', 24, daily);
     const isolated = await resolved('Synthetic Lamp four-minute loss', '2031-06-08T09:00:00.000Z', 4, daily);
@@ -81,10 +82,22 @@ export async function historyMinimumFlow() {
       await page.keyboard.press('Escape');
       await mark.hover();
       await check();
-      await bar.locator('[aria-label^="Jun 6, 2031:"]').hover();
+      const overnight = bar.locator('[aria-label^="Jun 6, 2031:"]');
+      const spoken = await overnight.getAttribute('aria-label');
+      assert.equal(await overnight.getAttribute('title'), spoken);
+      await overnight.hover();
       assert.match(await pop.locator('.mark-pop-detail').innerText(), /99\.16% up · 12 weighted minutes lost/);
       assert.equal(await pop.getByRole('link', { name: spanning.title }).getAttribute('href'), spanning.href);
-      assert.match(await pop.locator('.mark-pop-meta').innerText(), /Full incident: Down for 24 min/);
+      // The day contains only half the incident. Read its full elapsed time separately from its peak.
+      const facts = await pop.locator('.mark-pop-meta dd').allInnerTexts();
+      const [opened, resolved, elapsed, peak] = facts;
+      const zone = await page.locator('[data-timezone]').getAttribute('data-timezone');
+      assertVisibleTime(opened, spanning.openedAt, zone);
+      assertVisibleTime(resolved, spanning.resolvedAt, zone);
+      const minutes = Number(elapsed.match(/^(\d+)\s*(?:m|min|minutes?)$/iu)?.[1]);
+      assert.equal(minutes * 60_000, Date.parse(spanning.resolvedAt) - Date.parse(spanning.openedAt));
+      assert.equal(peak, expectedComponentLabels['Major outage']);
+      assert.ok(facts.every(value => spoken.includes(value)), 'the mark also gives the incident facts without script');
       await bar.locator('[aria-label^="Jun 5, 2031:"]').hover();
       assert.equal(await pop.locator('.mark-pop-detail').innerText(), 'No record yet');
       assert.equal(await pop.locator('.mark-pop-none, a').count(), 0);

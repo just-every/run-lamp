@@ -680,7 +680,7 @@
       "executable": false
     },
     "docs/public-page.md": {
-      "sha256": "a68d1577bc022bd29648468eafde468c16df3d1a8a413c0156df7ad428c4cdc8",
+      "sha256": "f106aa8a818c3570f7aa772f356c4657ae9171dbbd7363ae4da231d93bbea9cc",
       "executable": false
     },
     "docs/public-resources.md": {
@@ -8096,15 +8096,15 @@
       "executable": false
     },
     "src/core/features/public-snapshot/mark-markup.ts": {
-      "sha256": "3457cf94dc05cb9aa641a2a53fd33c0d5596cbed5806ada78c627bd3a8777e61",
+      "sha256": "da1ce589135410f5af0fb1890f1df756387e7d24b64d721b27aaaa09165b29a7",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-notices.ts": {
-      "sha256": "8d5ba1d0caa8a3112ac4b613f6e668f3d8591c014ed296cf38e7c7f08b922903",
+      "sha256": "219ae0b324dc871fc9a9d45a8abca8a39e94d70a0f8896e1ba20f7d8a8f6264e",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-popover.js": {
-      "sha256": "01eae3d33d84d7a24168497ad4a235d30dae674661e85895877796f3c57f96d2",
+      "sha256": "5b4336d136c353a66f8dc9d1c3e68da854b238675d52cc7b84e5af54706507d8",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-tone.ts": {
@@ -8224,7 +8224,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/styles/marks.css": {
-      "sha256": "8c64837101281df0d48fb5a2fad4f8ed8fb29e04296c509e4eb159e59d556831",
+      "sha256": "ae2b40232b508a7a8e1297d3ab93ba508d3c67984e6f7bf453ed244086671846",
       "executable": false
     },
     "src/core/features/public-snapshot/styles/record.css": {
@@ -8252,7 +8252,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/calm.ts": {
-      "sha256": "cc763eb4cff30d775ae9771be579e94fcf8c64e3c0e8655841996867ea911d23",
+      "sha256": "8a2c7c18d70d3392c65c91dc38802c6597e55934dfada37a346dd72a9ac6c5d9",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/heatmap-axis.ts": {
@@ -8260,7 +8260,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/history-led.ts": {
-      "sha256": "d867a0375a47b0cd57a2c50cc8549082991347a0c43b384af6a6eacf5fc73a91",
+      "sha256": "48bd41f6c8773f5c510b8ebb2a4c40fa580d89223c4cdc6779179a70d1a17fcf",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/history.ts": {
@@ -8280,7 +8280,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/parts.ts": {
-      "sha256": "fc75017b4670da9a6939d16388a57073bf160b25c58e1d2698ea8c951b01c783",
+      "sha256": "8c95410e7a10bc298d565856a4d215f1ee9eac361bf162c848cbc452ea651a43",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/places.ts": {
@@ -8288,7 +8288,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/regions.ts": {
-      "sha256": "a9082b69378049ecf9ada29060eaee555c4112c534f2952f75a64905e6f31108",
+      "sha256": "799214021c59f7f598d5ddbd2f4f5fffcda3fb0bf6062b49cbd99c346b6300e7",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/script.js": {
@@ -8296,7 +8296,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/styles/calm.css": {
-      "sha256": "9d90dd05278fee3a3e8c455c5a0a3595944015dfd18b50457f9eb5c0570db14a",
+      "sha256": "d9703c5622d9fe0c8cd5211100d5a305b85d849350211ea14b7d84207c75b36e",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/styles/history-led.css": {
@@ -8328,7 +8328,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/uptime.ts": {
-      "sha256": "e69387a43f9742f14ec900396301df6e1757945f3a61206aacfce53e3dd8497f",
+      "sha256": "f7e489f6b37c31adb41f88e4640facd14cb165484f1311c39e2599907aa6a43c",
       "executable": false
     },
     "src/core/features/public-snapshot/widget-runtime.js": {
@@ -10876,7 +10876,7 @@
       "executable": false
     },
     "tests/e2e/helpers/history-minimum-flow.mjs": {
-      "sha256": "72c678f7fcad3ebc7a7bc1eee3a9caf6b89b35e3d811b595a1ce86cf0d422061",
+      "sha256": "5e689acb5a8079d27d28027c53daf45d39c7d15c7c2791b243b96fde95dfe4e4",
       "executable": false
     },
     "tests/e2e/helpers/hosted-owner-return.mjs": {

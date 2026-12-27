@@ -11,7 +11,7 @@ import { brand, componentNote, dayBar, feedLinks, quietLine, records, sentenceSi
 /** Calm headline: one quiet sentence answers the question; components and history sit underneath as type and
  *  hairlines, with no cards or boxes. */
 function componentRow(component: Component, heading: "h3" | "h4", model: PublicSnapshotModel) {
-  return `<li class="calm-row">${componentIcon(component.name)}<div class="calm-name"><${heading}>${escapeHtml(component.name)}</${heading}>${componentNote(component)}</div><p class="calm-state tone-${toneOf(component.state)}">${stateGlyph(component.state)}<span>${escapeHtml(componentStateLabel(component.state))}</span></p><div class="calm-uptime"><p><span class="calm-caption">${escapeHtml(uptimeCaption(component.uptime))}</span><span class="calm-value">${escapeHtml(uptimeValue(component.uptime))}</span></p>${dayBar(component, "calm-bar")}${componentAllTime(model, component)}</div></li>`;
+  return `<li class="calm-row">${componentIcon(component.name)}<div class="calm-name"><${heading}>${escapeHtml(component.name)}</${heading}>${componentNote(component)}</div><p class="calm-state tone-${toneOf(component.state)}">${stateGlyph(component.state)}<span>${escapeHtml(componentStateLabel(component.state))}</span></p><div class="calm-uptime"><p><span class="calm-caption">${escapeHtml(uptimeCaption(component.uptime))}</span><span class="calm-value">${escapeHtml(uptimeValue(component.uptime))}</span></p></div>${dayBar(component, "calm-bar", model.marks)}${componentAllTime(model, component)}</li>`;
 }
 
 function components(model: PublicSnapshotModel, parts: TemplateParts) {

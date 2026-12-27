@@ -122,14 +122,20 @@ export function uptimeMarkLabel(mark: Uptime["marks"][number]) {
 
 const dayFormatter = zonedFormatter("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-/** One day of the record as its mark shows it: the share of the day's observed time that was up, and what was reported. */
-function dayView(mark: Uptime["marks"][number], componentId: string, observedFrom: number, context: MarkContext, today: string): MarkView {
+/** Match the same visible notices to a component's local day on every layout. */
+export function dayDetails(mark: Uptime["marks"][number], componentId: string, context: MarkContext) {
   const startsAt = localMidnight(mark.day, context.timezone);
   const endsAt = localMidnight(addCalendarDays(mark.day, 1), context.timezone);
+  const notices = mark.downtimeMinutes === null ? [] : noticesWithin(context.notices, new Set([componentId]), startsAt, endsAt, context.now);
+  return { startsAt, endsAt, notices };
+}
+
+/** One day of the record as its mark shows it: the share of the day's observed time that was up, and what was reported. */
+function dayView(mark: Uptime["marks"][number], componentId: string, observedFrom: number, context: MarkContext, today: string): MarkView {
+  const { startsAt, endsAt, notices } = dayDetails(mark, componentId, context);
   const coverage = Math.max(0, Math.min(endsAt, context.now) - Math.max(startsAt, observedFrom)) / MINUTE;
   const date = dayFormatter("UTC").format(new Date(`${mark.day}T12:00:00Z`));
   const period = mark.day === today ? `Today, ${date} (so far)` : date;
-  const notices = mark.downtimeMinutes === null ? [] : noticesWithin(context.notices, new Set([componentId]), startsAt, endsAt, context.now);
   if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices };
   const lost = mark.downtimeMinutes;
   let detail = lossDetail(lost, coverage);

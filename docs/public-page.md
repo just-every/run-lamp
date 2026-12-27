@@ -34,39 +34,53 @@ links to adjacent months with records and to permanent incident pages, including
 imported history. These pages work without JavaScript and remain available from
 the published snapshot when the database is unavailable.
 
-The public page shows a 90-day uptime window for each visible
-component. It counts Major outage and Partially unavailable as full downtime,
-Degraded performance as half downtime, and Under maintenance as no downtime.
-Lamp computes this from component state history, and the page states the method.
-Under the components the page names two dates for what they are: availability is
-counted since the earliest visible component's recorded start (its creation, here or
-on the page it moved from, or its uptime start date), and, when they begin later,
-incident and maintenance records since the oldest public incident or maintenance
-window Lamp stores.
+The oldest mark is on the left and today is on the right. Point at, tap or
+focus a mark to see its period. Select a listed incident to read its timeline.
+Use the arrow keys or slide a finger along the bar. **Home** and **End** go
+to the oldest and newest marks. **Escape** closes the details.
 
-Every bar names its ends: its oldest mark on the left and **Today** on the right.
-A mark's colour follows how much of its period was lost, in weighted downtime
-minutes: green at 99.9% up or more, amber from 99.0% to under 99.9%, red under
-99.0%, and grey with no data. A notice alone does not colour a mark, so a
-one-minute blip in a quarter stays green. The key sits under the Components
-heading. Point at, focus or tap any mark to see its period, the share up, the
-time lost and the worst state, and each public incident in that period with a
-link to its notice; the arrow keys move along a bar.
+**Daily marks** cover the component's recorded states, normally over 90 days.
+Days follow the page's time zone. By default, Down and Partly down count in
+full, Slow counts at half weight and Maintenance counts as zero. A day's
+weighted minutes can include several states. Its worst state tells you how
+severe the disruption became.
 
-Above the groups, one **All time, every service** bar shows the whole stored
-history with one mark per month (longer histories fold several months into each
-mark, up to 36 marks). It counts the time any public component was affected. A
-component or group shows its own all-time bar only where its colours differ, or
-only its figure where just the figure differs. All time counts every public
-incident, including history brought in through **Settings › Move in**, from its
-start to its resolution, or up to now while it is still open, on each component
-it affected. Each incident counts at the downtime weight of its impact, and when
-incidents overlap only the most severe one counts. A component's record starts
-at its uptime start date when one is set, otherwise at its creation or its first
-incident, whichever is earlier. A group combines the downtime of its components
-over their tracked time. Scheduled maintenance does not count. Lamp works these
-figures out when it builds the stored page, so a page view reads nothing from
-the database.
+**Incident duration** runs from opening to resolution, or to the time shown
+for the latest snapshot while the incident is open. It covers the whole
+incident, even on a mark for just one day or month. **Peak impact** is the
+most severe state reported across the affected components. To time a specific
+state, follow the incident link and check the component changes. Use the UTC
+offsets if the clock repeats an hour. If the record lacks the changes, the
+duration in that state is unknown.
+
+For example, a machine goes Slow at 08:12 UTC and Down at 09:12 UTC. At
+09:48 UTC the incident has been open for 96 minutes. The machine has been
+Down for 36 minutes. The daily mark counts 66 weighted minutes, including
+half of the first hour.
+
+On the default page the key under **Components** explains the colours.
+Green means at least 99.9% up, amber means 99.0% to under 99.9%, red means
+under 99.0% and grey means no record. A notice alone does not colour a mark.
+The History minimum can hide a short resolved notice from the details while
+its effect still counts toward availability.
+
+The **All time, every service** bar counts the time any public component was
+affected. Each mark covers a month. Longer histories group months into up to
+36 marks. A component or group shows its own all-time bar only where its
+colours differ from the page's.
+
+All time counts every public incident, including history brought in through
+**Settings › Move in**. On each affected component, the calculation applies
+the weight of the incident's peak impact to the whole incident, even when the
+state changed. Where incidents overlap, only the most severe one counts.
+Scheduled maintenance does not count.
+
+The page shows when its record starts. Within that record a component's
+all-time figure starts at its uptime start date if set, otherwise at its
+creation or its first incident, whichever is earlier. A group combines the
+downtime of its components over their tracked time. Lamp works these figures
+out when it builds the stored page, so a page view reads nothing from the
+database.
 
 The public page, feed and widget show published information. Internal components
 and incident notes are not included in those public surfaces.

@@ -21,7 +21,7 @@
   // The mark an event points at: the mark itself, or on a bar's gaps and touch margin the mark under the pointer.
   const markOf = (target, x) => {
     if (!(target instanceof Element)) return null;
-    const mark = target.closest('[data-mark-bar] > [role="listitem"]');
+    const mark = target.closest('[data-mark-bar] > span');
     const bar = mark ? null : target.closest('[data-mark-bar]');
     if (mark || !bar || x === undefined) return mark;
     let nearest = null, distance = Infinity;
@@ -32,6 +32,7 @@
     return nearest;
   };
   const reset = bar => {
+    if (bar.hasAttribute('aria-hidden')) return;
     for (const mark of bar.querySelectorAll('[tabindex]')) mark.removeAttribute('tabindex');
     bar.lastElementChild?.setAttribute('tabindex', '0');
   };
@@ -50,36 +51,64 @@
     const mark = active;
     hide();
     if (!mark?.isConnected) return;
+    if (mark.parentElement.hasAttribute('aria-hidden')) {
+      mark.closest('details')?.querySelector('summary')?.focus();
+      return;
+    }
     for (const other of mark.parentElement.querySelectorAll('[tabindex]')) other.tabIndex = -1;
     mark.tabIndex = 0;
     refocusing = true;
     mark.focus();
     refocusing = false;
   };
+  const noticeMeta = (opened, elapsed, facts) => {
+    const meta = element('dl', 'mark-pop-meta');
+    const field = (label, value, instant) => {
+      const row = element('div');
+      const content = element('dd');
+      if (instant) {
+        const time = element('time', '', value);
+        time.dateTime = instant;
+        content.append(time);
+      } else content.textContent = value;
+      row.append(element('dt', '', label), content);
+      meta.append(row);
+    };
+    field('Opened', opened, facts.openedAt);
+    field(facts.endLabel, facts.end, facts.until);
+    field('Incident duration', elapsed);
+    field('Peak impact', facts.peak);
+    return meta;
+  };
   const fill = mark => {
+    // A long list may be scrolled past its heading. Start the newly selected period at the top.
+    pop.scrollTop = 0;
     pop.replaceChildren();
     const close = element('button', 'mark-pop-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close details');
     const detail = element('p', 'mark-pop-detail');
-    const swatch = element('i', 'key-swatch ' + (['good', 'minor', 'major', 'no-data'].find(tone => mark.classList.contains(tone)) || ''));
-    // The label reads "<period>: <detail>[; <n> notices: <titles>]"; a period holds no ": " and a detail no "; ".
-    const label = mark.getAttribute('aria-label') || '';
+    const swatch = element('i', 'key-swatch');
+    swatch.style.backgroundColor = getComputedStyle(mark).backgroundColor;
+    // A template's day summary can itself contain a semicolon before its worst state.
+    const label = mark.getAttribute('aria-label') || mark.title;
     const split = label.indexOf(': ');
-    detail.append(swatch, document.createTextNode(label.slice(split + 2).split('; ')[0]));
+    detail.append(swatch, document.createTextNode(label.slice(split + 2).split(/; \d+ notices?: /, 1)[0]));
     pop.append(close, element('p', 'mark-pop-period', label.slice(0, split)), detail);
     const notices = mark.dataset.notices ? JSON.parse(mark.dataset.notices) : [];
-    if (mark.classList.contains('no-data')) return;
+    if (mark.matches('.no-data, .none')) return;
     if (!notices.length) {
       pop.append(element('p', 'mark-pop-none', 'No visible notices for this period.'));
       return;
     }
     const list = element('ul');
-    for (const [reference, title, opened, happened] of notices.slice(0, 5)) {
+    for (const [reference, title, opened, elapsed, facts] of notices.slice(0, 5)) {
       const item = element('li');
       const link = element('a', '', title);
       link.href = '/incidents/' + encodeURIComponent(reference);
-      item.append(link, element('span', 'mark-pop-meta', opened + ' · Full incident: ' + happened));
+      item.append(link);
+      // A tab kept open across a release can receive old markup. Never replay the old state-duration sentence.
+      if (facts) item.append(noticeMeta(opened, elapsed, facts));
       list.append(item);
     }
     pop.append(list);
@@ -96,16 +125,16 @@
     if (pop.previousElementSibling !== ends) ends.after(pop);
     pop.style.left = '0px';
     // Always below the end labels: above the bar sits its name and the key, which the panel must never cover.
-    pop.style.top = (ends.offsetTop + ends.offsetHeight + 6) + 'px';
-    const barBox = bar.getBoundingClientRect(), room = window.innerHeight - 8;
+    // A centred heatmap cell already has a gap. Extra space there leads the mouse into the next row.
+    const gap = bar.offsetHeight > mark.offsetHeight ? 0 : 6;
+    pop.style.top = (ends.offsetTop + ends.offsetHeight + gap) + 'px';
     const hostBox = host.getBoundingClientRect(), markBox = mark.getBoundingClientRect();
-    const centre = markBox.left - hostBox.left + markBox.width / 2;
-    pop.style.left = Math.max(0, Math.min(host.clientWidth - pop.offsetWidth, centre - pop.offsetWidth / 2)) + 'px';
-    if (!reveal) return;
-    // A panel that runs past the screen scrolls into view whole, keeping its bar on screen.
-    const popBox = pop.getBoundingClientRect();
-    const short = popBox.bottom - room;
-    if (short > 0) window.scrollBy({ top: Math.min(short, Math.max(0, barBox.top - 8)), behavior: 'instant' });
+    // A narrow template column can be much smaller than the panel. Keep both edges inside the viewport.
+    const centre = markBox.left + markBox.width / 2;
+    const left = Math.max(hostBox.left, Math.min(hostBox.right - pop.offsetWidth, centre - pop.offsetWidth / 2));
+    pop.style.left = (Math.max(8, Math.min(document.documentElement.clientWidth - pop.offsetWidth - 8, left)) - hostBox.left) + 'px';
+    // The visible part of a phone's page can be smaller than window.innerHeight.
+    if (reveal) pop.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
   };
   const show = (mark, pin) => {
     clearTimeout(leaveTimer);
@@ -113,28 +142,37 @@
       if (active) active.classList.remove('is-active');
       if (active && active.parentElement !== mark.parentElement) reset(active.parentElement);
       active = mark;
-      mark.removeAttribute('title');
       mark.classList.add('is-active');
-      for (const other of mark.parentElement.querySelectorAll('[tabindex]')) other.tabIndex = -1;
-      mark.tabIndex = 0;
+      if (!mark.parentElement.hasAttribute('aria-hidden')) {
+        mark.removeAttribute('title');
+        for (const other of mark.parentElement.querySelectorAll('[tabindex]')) other.tabIndex = -1;
+        mark.tabIndex = 0;
+      }
       fill(mark);
     }
     pinned = pinned || pin;
-    place(mark, true);
+    // Keep the bar still while the finger is choosing a day.
+    place(mark, !touching);
   };
   const within = target => active && target instanceof Node && (active.parentElement.parentElement.contains(target) || pop.contains(target));
-  document.addEventListener('pointerover', event => {
-    if (event.pointerType !== 'mouse') return;
+  // Scrolling or expanding a component can move a bar under a stationary pointer. Only follow a moving mouse.
+  document.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || pinned) return;
+    // Leave the space between heatmap cells clear for the mouse to reach the panel beneath a row.
     const mark = markOf(event.target);
-    if (mark && !pinned) show(mark, false);
-    else if (active && !pinned) {
+    if (mark && active !== mark) show(mark, false);
+    else if (active) {
       clearTimeout(leaveTimer);
       if (!within(event.target)) leaveTimer = setTimeout(hide, 200);
     }
   });
   document.addEventListener('pointerdown', event => {
-    const mark = markOf(event.target, event.clientX);
-    if (!mark || event.pointerType === 'mouse') return;
+    touched = '';
+    if (event.pointerType === 'mouse' || !(event.target instanceof Element)) return;
+    // Touch targeting can snap to the bar's tab stop several days away. Use the finger's position, as on a slide.
+    const mark = markOf(event.target.closest('[data-mark-bar]'), event.clientX);
+    if (!mark) return;
+    event.preventDefault(); // Don't let a synthetic mouse press focus the snapped-to day.
     touching = true;
     touched = pinned && active === mark ? 'close' : 'open';
     show(mark, true);
@@ -144,17 +182,29 @@
     const mark = markOf(active.parentElement, event.clientX);
     if (mark && mark !== active) { touched = 'open'; show(mark, true); }
   });
-  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { touching = false; });
+  document.addEventListener('pointercancel', () => {
+    if (!touching) return;
+    // A vertical page scroll that began on a bar isn't a selection.
+    touching = false;
+    touched = '';
+    hide();
+  });
+  document.addEventListener('pointerup', () => {
+    if (!touching) return;
+    touching = false;
+    // A slide ends without a click. Reveal its final mark just as for a tap.
+    if (touched === 'close') hide();
+    else if (active) {
+      active.focus({ preventScroll: true });
+      place(active, true);
+    }
+  });
   document.addEventListener('click', event => {
+    // Revealing the panel can move a link or close button under the tap's synthetic click.
+    if (touched && event.detail) { touched = ''; event.preventDefault(); return; }
     if (event.target instanceof Element && event.target.closest('.mark-pop-close')) { refocus(); return; }
     if (pop.contains(event.target)) return;
     const mark = markOf(event.target, event.clientX);
-    if (touched) {
-      const close = touched === 'close';
-      touched = '';
-      if (close) hide();
-      return;
-    }
     if (!mark) { if (active) hide(); return; }
     if (pinned && active === mark) hide();
     else { pinned = false; show(mark, true); }
@@ -178,5 +228,9 @@
     next.tabIndex = 0;
     next.focus();
   });
-  window.addEventListener('resize', () => { if (active?.isConnected) place(active, false); else if (active) hide(); });
+  window.addEventListener('resize', () => {
+    // A phone-only bar can disappear on rotation. Release its pinned details so other marks still respond.
+    if (active?.getClientRects().length) place(active, false);
+    else if (active) hide();
+  });
 })();

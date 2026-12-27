@@ -1,6 +1,6 @@
 import { componentStateLabel } from "../../shared/component-state-label";
 import { COMPONENT_STATE_SEVERITY, type ComponentState } from "../../shared/domain";
-import { escapeHtml, lengthText, publicTime } from "./format";
+import { durationText, escapeHtml, publicTime } from "./format";
 import type { ReliabilityRow } from "./reliability-history";
 
 /** A public incident as a bar mark names it: what happened, when, and where its notice lives. */
@@ -35,20 +35,23 @@ export function noticesWithin(notices: readonly MarkNotice[], componentIds: Read
     && (!componentIds || notice.componentIds.some(id => componentIds.has(id))));
 }
 
-/** What the notice says happened, in the page's state names: "Slow for 4 h 58 min", "Partly down for 20 min so far". */
-function happened(notice: MarkNotice, now: number) {
-  const minutes = Math.max(0, ((notice.resolvedAt ? Date.parse(notice.resolvedAt) : now) - Date.parse(notice.openedAt)) / 60_000);
-  return `${componentStateLabel(notice.impact)} for ${lengthText(minutes)}${notice.resolvedAt ? "" : " so far"}`;
-}
-
-/** The mark's notices as data the popover reads: [reference, title, when it opened, what happened]. */
-export function noticesAttribute(notices: readonly MarkNotice[], timezone: string, now: number) {
-  if (!notices.length) return "";
-  const data = notices.map(notice => [notice.reference, notice.title, publicTime(notice.openedAt, timezone), happened(notice, now)]);
-  return ` data-notices="${escapeHtml(JSON.stringify(data))}"`;
-}
-
-export function noticesSpoken(notices: readonly MarkNotice[]) {
-  if (!notices.length) return "";
-  return `; ${notices.length} notice${notices.length === 1 ? "" : "s"}: ${notices.map(notice => notice.title).join(", ")}`;
+/** The interval belongs to the whole incident. Its peak can come from a different component or another day.
+ * There is no history of time in each state in a MarkNotice. Use the same facts with and without script. */
+export function noticeDetails(notices: readonly MarkNotice[], timezone: string, now: number) {
+  if (!notices.length) return { spoken: "", attribute: "" };
+  const data = notices.map(({ reference, title, openedAt, resolvedAt, impact }) => {
+    const until = resolvedAt ?? new Date(now).toISOString();
+    const opened = publicTime(openedAt, timezone);
+    const elapsed = durationText(openedAt, until) + (resolvedAt ? "" : " so far");
+    const endLabel = resolvedAt ? "Resolved" : "As of";
+    const end = publicTime(until, timezone);
+    const peak = componentStateLabel(impact);
+    return [reference, title, opened, elapsed, { openedAt, until, endLabel, end, peak }] as const;
+  });
+  const descriptions = data.map(([, title, opened, elapsed, { endLabel, end, peak }]) =>
+    `${title}. Opened ${opened}. ${endLabel} ${end}. Incident duration ${elapsed}. Peak impact ${peak}.`);
+  return {
+    spoken: `; ${data.length} notice${data.length === 1 ? "" : "s"}: ${descriptions.join(" ")}`,
+    attribute: ` data-notices="${escapeHtml(JSON.stringify(data))}"`,
+  };
 }

@@ -12,7 +12,9 @@ import type { PublicIncident, PublicMaintenance } from "../record-markup";
 import { mostSevereState, type ComponentState } from "../../../shared/domain";
 import { renderUpdateHtml } from "../../../shared/update-links";
 import { DAY, REPORTING_DAYS, dayKey, durationText, escapeHtml, pageZoneName, publicTime, timestampDetails } from "../format";
-import { statuspageUptimeMarkup, uptimeMarkLabel, type Uptime } from "../uptime";
+import { dayDetails, statuspageUptimeMarkup, uptimeMarkLabel, type Uptime } from "../uptime";
+import { markItem } from "../mark-markup";
+import type { MarkContext } from "../reliability-markup";
 import { lampMark, lineIcon } from "./icons";
 import { historyMinimumMs, isShortResolved } from "../history-minimum";
 
@@ -138,16 +140,21 @@ export function recordDays(component: Component) {
   return component.uptime.marks.slice(-Math.min(REPORTING_DAYS, component.uptime.marks.length));
 }
 
-/** A component's daily record as a bar of labelled days. Unlabelled, it only repeats days a reader already has as
- *  labelled cells elsewhere on the page, and stays hidden from assistive technology. */
-export function dayBar(component: Component, className: string, labelled = true) {
-  if (component.hideUptime) return "";
-  if (!labelled) return `<span class="${className}" aria-hidden="true">${recordDays(component).map((mark) => `<span class="day ${dayClass(mark)}"></span>`).join("")}</span>`;
-  const days = recordDays(component).map((mark) => {
-    const label = escapeHtml(uptimeMarkLabel(mark));
-    return `<span class="day ${dayClass(mark)}" role="listitem" aria-label="${label}" title="${label}"></span>`;
+/** The heatmap and the compact bars use the same day details. Its larger phone copy is a touch target,
+ * with the labelled record and keyboard navigation already in the heatmap. */
+export function dayBar(component: Component, className: "calm-bar" | "rg-bar" | "hm-cells" | "up-bar", context: MarkContext) {
+  const heatmap = className === "hm-cells";
+  const copy = className === "up-bar";
+  if (component.hideUptime && !heatmap) return "";
+  const days = component.hideUptime ? [] : recordDays(component);
+  const items = days.map((mark, index) => {
+    const { notices } = dayDetails(mark, component.id, context);
+    const classes = `${heatmap ? "cell" : "day"} ${dayClass(mark)}${heatmap && notices.length ? " inc" : ""}`;
+    const position = copy ? "copy" : index === days.length - 1 ? "newest" : "earlier";
+    return markItem(classes, uptimeMarkLabel(mark), notices, context.timezone, context.now, position);
   }).join("");
-  return `<span class="${className}" role="list" aria-label="${Math.min(REPORTING_DAYS, component.uptime.marks.length)}-day uptime record for ${escapeHtml(component.name)}">${days}</span>`;
+  const label = copy ? 'aria-hidden="true"' : `role="list" aria-label="${Math.min(REPORTING_DAYS, component.uptime.marks.length)}-day uptime record for ${escapeHtml(component.name)}"`;
+  return `<div class="${className}" ${label} data-mark-bar>${items}</div>`;
 }
 
 export function componentNote(component: Component) {
