@@ -41,8 +41,9 @@ to the oldest and newest marks. **Escape** closes the details.
 
 **Daily marks** cover the component's recorded states, normally over 90 days.
 Days follow the page's time zone. By default, Down and Partly down count in
-full, Slow counts at half weight and Maintenance counts as zero. Each
-daily mark shows the component's time in recorded states after corrections.
+full, Slow counts at half weight and Maintenance counts as zero. To compare
+time Down, use **Recorded time** on each day. If the breakdown is missing,
+even zero weighted minutes cannot establish how long the service was Down.
 For example, 30 minutes Down and 60 minutes Slow count as 60 weighted minutes.
 Another service could have been Down for 60 minutes and lost the same amount.
 Those totals alone cannot tell you whether the services were Down together.
@@ -50,10 +51,11 @@ Those totals alone cannot tell you whether the services were Down together.
 **Incident duration** runs from opening to resolution, or to the time shown
 for the latest snapshot while the incident is open. It covers the whole
 incident, even on a mark for just one day or month. **Peak impact** is the
-most severe state reported across the affected components. To check when
-states changed, follow the incident link and read the timeline. Use the UTC
-offsets if the clock repeats an hour. If the record lacks the changes, the
-duration in that state is unknown.
+most severe state reported across the affected components. Follow the
+incident link to read what was reported at the time. A notice can keep its
+original wording when a daily record changes. A difference alone does not
+prove a correction. Operators can check the component's **History** for
+corrections. Use the UTC offsets if the clock repeats an hour.
 
 For example, a machine goes Slow at 08:12 UTC and Down at 09:12 UTC. At
 09:48 UTC the incident has been open for 96 minutes. The machine has been
