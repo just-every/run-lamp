@@ -500,7 +500,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1026efc1329c2851b06f16f568c90dfedda1513a016e272810fa861efb98a1bf",
+      "sha256": "f5a45286918e4e67080e173830f7bff311d228d257cd0342cf3432a8a315c6c7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -552,7 +552,7 @@
       "executable": false
     },
     "docs/accessibility/vpat.md": {
-      "sha256": "2c44981b7d39e8985f06acacecf58d734699b500dfb111d8e8faf23cfb109445",
+      "sha256": "81e9ee95594c63ef69b3a9c8856f773e4a4fae1adcf5890880d453e38ba62161",
       "executable": false
     },
     "docs/agents.md": {
@@ -3440,7 +3440,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "cd5c26cd3b9179f63a2377e6db3099aaf4b93a85f6a80a4e7977fc3b97913522",
+      "sha256": "e545cf117f047cf1c1f573a6d4376ce52f014e82f486b07922f3c3c1e79c6d42",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3701,6 +3701,14 @@
     },
     "release-history/1.11.12.json": {
       "sha256": "608a9152ef07201f7c2827897a51b5dbcf0dd5bb3ecfbf71a3b8cd08509624ae",
+      "executable": false
+    },
+    "release-history/1.11.120.CONTRACT.md": {
+      "sha256": "7087bb59100777d56f2d25427e9d00686ad04add17d9d96ee890ffeac53f397c",
+      "executable": false
+    },
+    "release-history/1.11.120.json": {
+      "sha256": "2edc59e6e1f5120f1f8063f58acfcb2d63309d39db141c61e15b6105ee9bcda6",
       "executable": false
     },
     "release-history/1.11.13.CONTRACT.md": {
@@ -4536,11 +4544,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2edc59e6e1f5120f1f8063f58acfcb2d63309d39db141c61e15b6105ee9bcda6",
+      "sha256": "a6e9fc516572bde10a26344383e8e2bc9aeaa5425f3c9a22f2ae4c197629a7bc",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "9d005f59623da11f4b519514f413a2306ca1fe0585d212a87ea744cb57bbd3eb",
+      "sha256": "a5c9f8f6dac5068f982656e1c0a2afa01668fcfd7535101b939c9dd8c8f160c7",
       "executable": false
     },
     "rer-packaging.json": {
@@ -5796,7 +5804,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "cdf842a71070af2e7635f7dc161d532f47daea8f0d27d8870096012278bcb231",
+      "sha256": "f1ae7ce0e5dd3a47e71f3bb9ad6df9c4841ce6a1caf3b2a2d68134e52e980c8e",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -7580,7 +7588,11 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/notification.repository.ts": {
-      "sha256": "4657cc4f6be1cf1cf81e5a433ee1aa5debc0cbbad9dddec38f6c32d21b3eff4f",
+      "sha256": "b9f82cdaa13a2877adb155b5bec1bb3918cdd4f167cd7d37777a9c19d6b0a536",
+      "executable": false
+    },
+    "src/core/features/overview/follow-ups/operator-mail.repository.ts": {
+      "sha256": "0cf59c76c9251c5fd9431c2ae3e2ee62090f3f6a843333569e47e647f0ec66bc",
       "executable": false
     },
     "src/core/features/overview/follow-ups/query.repository.ts": {
@@ -7604,7 +7616,7 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/service.ts": {
-      "sha256": "444fad31a97f725afba9ce8066f1402705453dfdb5b32729a05e9cc4ff51aa64",
+      "sha256": "2df50e9c08c31ca4bef6d41e1b8b244f529c89238da2c6c6b7b90a3d33e6a7ce",
       "executable": false
     },
     "src/core/features/overview/follow-ups/subscriber-limit.repository.ts": {
@@ -7612,7 +7624,7 @@
       "executable": false
     },
     "src/core/features/overview/follow-ups/types.ts": {
-      "sha256": "a79a26043f9cfa3017b965f8e437f604593768555a134b8fde10b0bbe0182d33",
+      "sha256": "f9f8b7475837907d64558b4aabbbd04ec34671d3ef5dbed3cf2883f173ddde39",
       "executable": false
     },
     "src/core/features/overview/index.ts": {
@@ -7640,7 +7652,7 @@
       "executable": false
     },
     "src/core/features/overview/ui/follow-ups.tsx": {
-      "sha256": "1ba9ce4500fdd94c3eeca3c2eb9ab8949be73bbf21afa9e38f7ef4f27773beee",
+      "sha256": "c8e6fc5d27ea82a73780991737458e7b83a5ae23e3578c840b0f6a2768d6d59d",
       "executable": false
     },
     "src/core/features/overview/ui/incident-owner-label.tsx": {
@@ -11020,7 +11032,7 @@
       "executable": false
     },
     "tests/e2e/helpers/operator-alert-recovery.mjs": {
-      "sha256": "3f0086fca45e16d891473e1e5ef12573b64fcef67995512ebf03acac11b87d0e",
+      "sha256": "b443f004843e229eb25f4d14bb3bef302de62723a1efb1d6b8b4c7d767daa6e3",
       "executable": false
     },
     "tests/e2e/helpers/operator-attribution.mjs": {
