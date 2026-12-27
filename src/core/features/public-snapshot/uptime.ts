@@ -2,19 +2,27 @@ import type { UptimeFigures } from "../statuspage-import/component-uptime";
 import { componentStateLabel } from "../../shared/component-state-label";
 import type { PublicSnapshotSource } from "./repository";
 import type { PublicSnapshotPolicies } from "./policies";
-import { mostSevereState, type ComponentState } from "../../shared/domain";
+import { COMPONENT_STATE_SEVERITY, mostSevereState, type ComponentState } from "../../shared/domain";
 import { DAY, MINUTE, REPORTING_DAYS, addCalendarDays, dayKey, escapeHtml, localMidnight, zonedFormatter } from "./format";
 import { barEnds, markBar, type MarkView } from "./mark-markup";
 import { noticesWithin } from "./mark-notices";
 import { NO_RECORD, lossDetail, markTone, upShare } from "./mark-tone";
 import type { MarkContext } from "./reliability-markup";
 
+// The component API serializes these same marks. Keep elapsed state times local to the display.
+const stateTime = Symbol("recorded milliseconds by state");
+
 export interface Uptime {
   percentage: string | null;
   trackingSince: string | null;
   coverageDays: number;
   coverageMinutes: number;
-  marks: Array<{ day: string; downtimeMinutes: number | null; worstDowntimeState: ComponentState | null }>;
+  marks: Array<{
+    day: string;
+    downtimeMinutes: number | null;
+    worstDowntimeState: ComponentState | null;
+    [stateTime]?: Partial<Record<ComponentState, number>>;
+  }>;
 }
 
 export function reportingDays(windowStart: number, now: number, timezone: string) {
@@ -87,13 +95,20 @@ export function computeUptime(source: UptimeSource, componentId: string, now: nu
   let firstDay = 0;
   for (const { startsAt: segmentStart, endsAt: segmentEnd, state } of stateSegments({ events, corrections }, coverageStart, windowEnd)) {
     const weight = policies.uptimeDowntimeWeight(state);
-    if (weight === 0) continue;
+    if (weight === 0 && state === "Operational") continue;
     weightedMs += (segmentEnd - segmentStart) * weight;
     while (firstDay < days.length && days[firstDay]!.endsAt <= segmentStart) firstDay += 1;
     for (let day = firstDay; day < days.length && days[day]!.startsAt < segmentEnd; day += 1) {
       const overlap = Math.max(0, Math.min(segmentEnd, days[day]!.endsAt) - Math.max(segmentStart, days[day]!.startsAt));
       if (overlap > 0) {
         const mark = marks[day]!;
+        // These disjoint stretches already account for corrections and local day boundaries.
+        // A state can be recorded even when the selected policy assigns it no loss.
+        if (state !== "Operational") {
+          const times = mark[stateTime] ??= {};
+          times[state] = (times[state] ?? 0) + overlap;
+        }
+        if (weight === 0) continue;
         dailyMs[day] += overlap * weight;
         mark.worstDowntimeState = mostSevereState([mark.worstDowntimeState ?? state, state]);
       }
@@ -115,36 +130,55 @@ function firstDayCoverage(uptime: Uptime) {
   return [hours ? `${hours} hour${hours === 1 ? "" : "s"}` : "", remainder ? `${remainder} minute${remainder === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ");
 }
 
-/** One day of the daily record as a reader hears it: the same words on every page layout. */
+// Use the same precision for elapsed and weighted minutes. A brief loss must never read as zero.
+function minuteAmount(minutes: number) {
+  return minutes > 0 && minutes < 0.01 ? "<0.01" : Number(minutes.toFixed(2));
+}
+
+/** The compact layouts' daily summary. */
 export function uptimeMarkLabel(mark: Uptime["marks"][number]) {
-  return mark.downtimeMinutes === null ? `${mark.day}: no data` : mark.downtimeMinutes > 0 ? `${mark.day}: Downtime ${mark.downtimeMinutes.toFixed(mark.downtimeMinutes % 1 === 0 ? 0 : 1)} minutes (weighted)${mark.worstDowntimeState ? `; worst state: ${componentStateLabel(mark.worstDowntimeState)}` : ""}` : `${mark.day}: no downtime`;
+  if (mark.downtimeMinutes === null) return `${mark.day}: no data`;
+  if (mark.downtimeMinutes === 0 && !mark[stateTime]) return `${mark.day}: no downtime`;
+  const minutes = minuteAmount(mark.downtimeMinutes);
+  const worst = mark.worstDowntimeState ? `; worst state: ${componentStateLabel(mark.worstDowntimeState)}` : "";
+  return `${mark.day}: Downtime ${minutes} minute${minutes === 1 ? "" : "s"} (weighted)${worst}`;
 }
 
 const dayFormatter = zonedFormatter("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+function recordedTime(mark: Uptime["marks"][number]) {
+  const times = mark[stateTime];
+  if (!times || mark.downtimeMinutes === null) return;
+  const states = COMPONENT_STATE_SEVERITY.filter(state => state === "Major outage" || times[state]);
+  return states.map(state => {
+    const amount = minuteAmount((times[state] ?? 0) / MINUTE);
+    return `${componentStateLabel(state)} ${amount}\u00a0min`;
+  }).join(" · ");
+}
 
 /** Match the same visible notices to a component's local day on every layout. */
 export function dayDetails(mark: Uptime["marks"][number], componentId: string, context: MarkContext) {
   const startsAt = localMidnight(mark.day, context.timezone);
   const endsAt = localMidnight(addCalendarDays(mark.day, 1), context.timezone);
   const notices = mark.downtimeMinutes === null ? [] : noticesWithin(context.notices, new Set([componentId]), startsAt, endsAt, context.now);
-  return { startsAt, endsAt, notices };
+  return { startsAt, endsAt, notices, recorded: recordedTime(mark) };
 }
 
 /** One day of the record as its mark shows it: the share of the day's observed time that was up, and what was reported. */
 function dayView(mark: Uptime["marks"][number], componentId: string, observedFrom: number, context: MarkContext, today: string): MarkView {
-  const { startsAt, endsAt, notices } = dayDetails(mark, componentId, context);
+  const { startsAt, endsAt, notices, recorded } = dayDetails(mark, componentId, context);
   const coverage = Math.max(0, Math.min(endsAt, context.now) - Math.max(startsAt, observedFrom)) / MINUTE;
   const date = dayFormatter("UTC").format(new Date(`${mark.day}T12:00:00Z`));
   const period = mark.day === today ? `Today, ${date} (so far)` : date;
   if (mark.downtimeMinutes === null || coverage <= 0) return { tone: "no-data", period, detail: NO_RECORD, notices, hasLoss: false };
   const lost = mark.downtimeMinutes;
-  let detail = lossDetail(lost, coverage);
+  let detail = recorded && lost === 0 ? "0 weighted minutes lost" : lossDetail(lost, coverage);
   if (lost > 0) {
-    const minutes = Number(lost.toFixed(2));
-    detail += ` · ${minutes || "<0.01"} weighted minute${minutes === 1 ? "" : "s"} lost`;
+    const minutes = minuteAmount(lost);
+    detail += ` · ${minutes} weighted minute${minutes === 1 ? "" : "s"} lost`;
     if (mark.worstDowntimeState) detail += ` · Worst state: ${componentStateLabel(mark.worstDowntimeState)}`;
   }
-  return { tone: markTone(lost, coverage), period, detail, notices, hasLoss: lost > 0 };
+  return { tone: markTone(lost, coverage), period, detail, recorded, notices, hasLoss: lost > 0 };
 }
 
 export function uptimeMarkup(component: { id: string; name: string; uptime: Uptime; hideUptime?: boolean }, context: MarkContext, windowStart: number) {
@@ -162,7 +196,7 @@ export function uptimeMarkup(component: { id: string; name: string; uptime: Upti
   const marks = component.uptime.marks.map(mark => dayView(mark, component.id, observedFrom, context, today));
   const days = component.uptime.marks.length;
   const label = `${Math.min(REPORTING_DAYS, days)}-day uptime record for ${component.name}`;
-  return `<div class="uptime">${markBar("uptime", label, marks, context.timezone, context.now)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
+  return `<div class="uptime">${markBar("uptime", label, marks, context.timezone, context.now, component.name)}${barEnds(days > 1 ? `${days - 1} days ago` : "Today", figure)}</div>`;
 }
 
 

@@ -8104,7 +8104,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/mark-markup.ts": {
-      "sha256": "47b5e6f4c41788cd5bfdd1f17f109b0da8d33e0d708c32f91be3ab8de48c4a43",
+      "sha256": "4bac0138eb4bd7dc681e4040f10108f7df49b49233a16671df472e89b8e1d568",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-notices.ts": {
@@ -8112,7 +8112,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/mark-popover.js": {
-      "sha256": "a210bd9bf21b0d460bc0516b51c12b37be878dce1700e1a52ea189b5e3c3a29b",
+      "sha256": "bf4a92e0d16a027ce5519222d8ffae73a15a5f118a4e8704c1b6e5d545b1b2a4",
       "executable": false
     },
     "src/core/features/public-snapshot/mark-tone.ts": {
@@ -8288,7 +8288,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/templates/parts.ts": {
-      "sha256": "566e8e5aba07f66fad79c95beb0c87aa4416bb36c5879ad0095a3b898ae67f7f",
+      "sha256": "abc873b0fb2a053a98f8593e3ebf4027d9f634e00074000b0677b45030c66e06",
       "executable": false
     },
     "src/core/features/public-snapshot/templates/places.ts": {
@@ -8336,7 +8336,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/uptime.ts": {
-      "sha256": "e20855880bb80eb424aa9e3f3e6abe410c2f1d3ba164ce5a910f6da54d8dba3d",
+      "sha256": "32b1b16c62ed4de1714310e6b3a547b01cdb8df063ee3e13653c6e563d69cad1",
       "executable": false
     },
     "src/core/features/public-snapshot/widget-runtime.js": {

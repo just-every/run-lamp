@@ -93,8 +93,14 @@
     // A template's day summary can itself contain a semicolon before its worst state.
     const label = mark.getAttribute('aria-label') || mark.title;
     const split = label.indexOf(': ');
-    detail.append(swatch, document.createTextNode(label.slice(split + 2).split(/; \d+ notices?: /, 1)[0]));
-    pop.append(close, element('p', 'mark-pop-period', label.slice(0, split)), detail);
+    const period = label.slice(0, split);
+    const component = mark.parentElement.dataset.markBar;
+    const day = label.slice(split + 2).split(/; \d+ notices?: /, 1)[0];
+    const [summary, recorded = mark.getAttribute('aria-description')] = day.split('\n');
+    detail.append(swatch, document.createTextNode(summary));
+    pop.append(close, element('p', 'mark-pop-period', component ? period + ' · ' + component : period));
+    if (recorded) pop.append(element('strong', 'mark-pop-times', recorded));
+    pop.append(detail);
     const notices = mark.dataset.notices ? JSON.parse(mark.dataset.notices) : [];
     if (mark.matches('.no-data, .none')) return;
     if (!notices.length) {
