@@ -62,6 +62,18 @@ choose a calendar month or quarter in the page's time zone, then
 claimed uptime, weighted downtime minutes, incidents whose component claims
 intersect the period, and maintenance windows with their recorded states.
 
+After a correction, download the same period again. By default the CSV
+filename shows the UTC generation time after `generated-`, for example
+`2026-12-02T14-08-07.124Z`. Compare these times for the same component
+and period.
+If they match or either is missing, the files cannot establish an order.
+The time identifies the export. Check History for any later correction.
+
+Clear **Include generation time (UTC) in CSV filename** to use the previous
+name. Direct CSV requests keep that name unless you add `filename=dated`.
+The columns stay the same. For a closed period, `observed_until` remains
+the end of the period even when a correction changes the totals.
+
 The percentage uses the public page's state-history weights and corrections.
 Maintenance has zero downtime weight. Current periods stop at the report time;
 future time and time before tracking began are not counted. No history is

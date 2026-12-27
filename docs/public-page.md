@@ -41,15 +41,17 @@ to the oldest and newest marks. **Escape** closes the details.
 
 **Daily marks** cover the component's recorded states, normally over 90 days.
 Days follow the page's time zone. By default, Down and Partly down count in
-full, Slow counts at half weight and Maintenance counts as zero. A day's
-weighted minutes can include several states. Its worst state tells you how
-severe the disruption became.
+full, Slow counts at half weight and Maintenance counts as zero. Each
+daily mark shows the component's time in recorded states after corrections.
+For example, 30 minutes Down and 60 minutes Slow count as 60 weighted minutes.
+Another service could have been Down for 60 minutes and lost the same amount.
+Those totals alone cannot tell you whether the services were Down together.
 
 **Incident duration** runs from opening to resolution, or to the time shown
 for the latest snapshot while the incident is open. It covers the whole
 incident, even on a mark for just one day or month. **Peak impact** is the
-most severe state reported across the affected components. To time a specific
-state, follow the incident link and check the component changes. Use the UTC
+most severe state reported across the affected components. To check when
+states changed, follow the incident link and read the timeline. Use the UTC
 offsets if the clock repeats an hour. If the record lacks the changes, the
 duration in that state is unknown.
 
@@ -95,9 +97,11 @@ Read the [Accessibility Conformance Report (VPAT)](accessibility/vpat.md) for th
 The retained current snapshot includes current incidents and maintenance, the latest
 50 public completed incidents and maintenance windows, and the last 90 days of component
 observations with the boundary facts needed for correct uptime. The history page
-shows up to 50 completed records per page. Use **Older history**, a month link, or
-an incident's permanent address to reach older records; nothing is deleted.
-Internal-only records do not consume those public history slots.
+shows up to 50 completed records per page. A page can be empty when the previous
+one was full or the History minimum hides short incidents. If **Older history**
+is available, follow it to continue, even from an empty page. From the index
+this can take you past the last 12 months. On a month page it stays in that
+month. Internal-only records do not consume public history slots.
 Atom and RSS publish up to 50 recent events with a `rel="next"` link for older
 entries in their twelve-month window. Component feeds keep their component filter
 on subsequent pages. Native incident and maintenance JSON collections expose the

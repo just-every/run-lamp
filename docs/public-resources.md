@@ -6,7 +6,7 @@ Settings → Embeds links to your public API, feeds and badge and builds a tag f
 
 `/feed.atom` and `/feed.rss` contain the same incident updates and maintenance notices, newest first, for the last twelve months. `/history.atom` and `/history.rss` work on every installation, including before an import. `/feed`, the address Better Stack pages use, answers with the RSS feed. Event identifiers survive a hostname change.
 
-Each component's **Feeds and badges** disclosure gives its own Atom, RSS, status badge and uptime badge URLs. These addresses use its immutable ID as a slug and survive renaming. Component feeds include only incidents and maintenance attached to that component.
+Open **Feeds and badges** in the public page footer. Each component has its own Atom, RSS, status badge and uptime badge URLs. These addresses use its immutable ID as a slug and survive renaming. The default page updates the name when it refreshes the component list. If you have a day open, close the details and move focus outside the list to let the next refresh through. Component feeds include only incidents and maintenance attached to that component.
 
 Use `/badge.svg` in a README or dashboard, or supply `/badge.json` to the [Shields endpoint badge](https://shields.io/badges/endpoint-badge). Component badges use `/components/<slug>/badge.svg` and `/components/<slug>/uptime.svg`. Every badge states its value in text as well as color.
 
