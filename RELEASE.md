@@ -1,12 +1,12 @@
-# Lamp 1.11.128
+# Lamp 1.11.129
 
-Already moved a public Sorry page to Lamp? You can now review and bring over just the eligible email subscribers. In Settings → Move in → Sorry, choose **Check public import**. Follow the subscriber-only instructions in the moving-in guide. The usual Move in form can also import old incidents and maintenance.
+Two saved Sorry lists can have the same totals and different subscribers. Count eligible email subscriptions with `--count-only` or compare two complete copies with `--compare-from` before uploading anything. The offline comparison points to changed rows in the originals without printing addresses. Use your capture records to tell which copy came last.
 
-Check the saved export, review the component choices and exclusions, then approve the exact subscriber-only plan. Lamp respects recorded withdrawals and local stops. Existing subscriptions and inactive preferences stay as they are. The import leaves public history and delivery settings alone and sends or queues no messages. New active subscriptions can receive future matching updates under your current settings. Check mail delivery separately.
+A new active subscriber-only preview replaces your pending preview for the same public import, even after a restart. Check `earlierImports` for active subscribers whose choices differ or who are missing, disabled or withdrawn in the new copy. An import only adds eligible subscriptions. Existing choices and opt-outs stay in place. Resolve conflicts separately, even when there are zero additions.
 
 ### Updating an existing installation
 
-From v1.11.127 there are no migrations, new dependencies or settings. For an earlier installation, read the update and return instructions for each intervening release in `CHANGELOG.md`.
+From v1.11.128 there are no migrations, new dependencies or settings. For an earlier installation, read the update and return instructions for each intervening release in `CHANGELOG.md`.
 
 Note the current Worker version from `/health` on the app host. Keep the same database, storage, deployment settings, `.rer/deploy` folder and Business pairing. Bring this version into the checkout that deployed Lamp.
 
@@ -24,20 +24,17 @@ rer install
 rer deploy --environment production --env-file <input file>
 ```
 
-Check the Worker version at `/health` on the app host. Confirm the existing status page and feed still match. Upgrading alone carries no subscribers. If you already imported public Sorry history, check that import first. A ready result leaves management parity and consent unverified. Follow **Subscriber-only Sorry batches** in `docs/moving-in.md` with a private, complete saved copy and explicit owner approval. Keep `--subscribers-only` on preview, apply, reconcile and undo. Reconcile the result before relying on it. Keep the plan ID and reviewed fingerprint private.
+Check the Worker version at `/health` on the app host, the published history and feed, subscriber states and delivery settings. Upgrading alone imports nothing. Set aside pending approvals and review again after a version change. Keep both originals, the capture order, plan IDs and fingerprints private.
+
+In Settings → Move in → Sorry, choose **Check public import** and follow **Subscriber-only Sorry batches** in `docs/moving-in.md`. Reconcile any applied batch first. Compare complete copies locally and check subsequent changes, including opt-outs. The comparison cannot establish consent or current Lamp preferences. Use the latest complete copy for a fresh `--subscribers-only` preview. Preview stores private records. The ordinary Move in form can also import history.
+
+Only approve the exact reviewed plan and fingerprint under existing authority. A result of `already imported` gives the original receipt. Reconcile that plan to check it against Lamp. The import sends nothing, but active subscribers can receive future updates under the existing settings.
 
 ### Putting back
 
-Returning the Worker leaves active subscriptions active. If the owner wants to reverse a carry, first reconcile the plan on v1.11.128. Use the same operator and a fresh sign-in for each command.
+Return to signed v1.11.128 on the same stores. Returning code leaves applied subscriptions active. If a batch needs reversal, reconcile it first. With separate approval, use its subscriber-only undo and reconcile again before switching versions. Undo keeps edits, opt-outs and records in use. Preserve the current public import, private evidence, audit and delivery records. Do not restore an old backup, replay an import or resend anything.
 
-```sh
-rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
-  --subscribers-only --undo PLAN_ID --reviewed-fingerprint SHA256
-rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
-  --subscribers-only --reconcile PLAN_ID
-```
-
-Check the reversed and retained counts. Undo keeps later reader decisions and records still in use. v1.11.127 cannot manage the active batch or read a zero-page template collection. Return to signed v1.11.127 on the same stores. Keep the current public import, subscriber choices, private batches, audit and delivery records. Do not restore a backup, replay either import or resend updates.
+v1.11.128 can reconcile committed batches but lacks the offline comparison, earlier-batch summary and protection against superseded approvals. Discard pending plans and review again on the version you will use. Never rely on an earlier preview being refused there.
 
 On your own domain, run this from the same checkout before switching its source back.
 
