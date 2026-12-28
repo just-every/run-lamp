@@ -1,5 +1,12 @@
 # DIVERGENCE.md
 
+## Finding an incident again in public history
+
+Under HIST-001 and HIST-008, readers following Older history must be able
+to find the same qualifying incident they saw on a component's daily record.
+When short incidents are hidden, an older maintenance entry must never
+cause the reader to miss a more recent resolution.
+
 ## Carry Sorry subscribers after moving public history — 28 December 2026
 
 The published page and Sorry's management history can disagree. Under

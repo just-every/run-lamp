@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "53c30d0c88a5996d2bbe8c7767899c6de1b906a34916df195258f91246fa97ca",
+      "sha256": "d7ca44e20ce304d6d875f048ab22433df2c6e7d30057788c15352fdccaf33e05",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -8116,7 +8116,7 @@
       "executable": false
     },
     "src/core/features/public-snapshot/history.ts": {
-      "sha256": "a53b11a73b8ce5c1f268fcd67d39dfca69e644348f17109b36f2be86d4836121",
+      "sha256": "d81929321054a8b278f90ff74239ef8be8bf18c5d871e7c7ea6d6b04ece16f45",
       "executable": false
     },
     "src/core/features/public-snapshot/home.ts": {
@@ -10952,7 +10952,7 @@
       "executable": false
     },
     "tests/e2e/helpers/history-minimum-flow.mjs": {
-      "sha256": "5e689acb5a8079d27d28027c53daf45d39c7d15c7c2791b243b96fde95dfe4e4",
+      "sha256": "44c22ed8622ede8aac0606714bcb8cfbe87ac1cf66b4d10bef87aff1f3e7e399",
       "executable": false
     },
     "tests/e2e/helpers/hosted-owner-return.mjs": {
@@ -11165,6 +11165,10 @@
     },
     "tests/e2e/helpers/operator-roles-flow.mjs": {
       "sha256": "e64b61c86a94b30af95d147c4ea58bfede2dfaa807fd920b6361a007a7c712f3",
+      "executable": false
+    },
+    "tests/e2e/helpers/overnight-history-flow.mjs": {
+      "sha256": "8f83c4a3fb90fb9323f9ffcd1c4e4dcbd637eeb1bc46c6ae38da50ec1b6b9927",
       "executable": false
     },
     "tests/e2e/helpers/page-before-the-name-moves-flow.mjs": {

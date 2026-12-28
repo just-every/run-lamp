@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { assertVisibleTime, expectedComponentLabels } from '../../helpers/public-meaning.mjs';
 import { openStatusJourney, eventually } from './status-journey.mjs';
+import { overnightHistoryFlow } from './overnight-history-flow.mjs';
 import { historyLinks } from './history-assertions.mjs';
 
 // Settings › Look "Shortest incident in History": a 3-minute resolved incident leaves History and the bars' details
 // (and the front page's recent history) at 5 minutes, a 7-minute one stays, an open one always shows, and every figure, permalink and feed is unchanged.
 export async function historyMinimumFlow() {
+  await overnightHistoryFlow();
   const j = await openStatusJourney({ pageHost: 'localhost', workerEntry: 'tests/e2e/helpers/automation-clock-worker.ts' });
   let browser;
   const clock = async instant => {

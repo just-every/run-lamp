@@ -79,10 +79,15 @@ export function renderHistoryContent(model: HistoryModel, selectedMonth?: string
   const cutoff = Date.parse(model.generatedAt) - 365 * DAY;
   const months = [...new Set(records.map(record => monthKey(record.timestamp, model.settings.timezone)))].filter(Boolean).sort().reverse();
   const inPage = (record: HistoryRecord) => selectedMonth ? monthKey(record.timestamp, model.settings.timezone) === selectedMonth : !!model.archive || !record.timestamp || Date.parse(record.timestamp) >= cutoff;
-  const candidates = records.filter(inPage);
+  // The snapshot reads incidents and maintenance separately. Beyond a full incident
+  // window, older maintenance could move the cursor past an unseen resolution.
+  const boundary = model.bounded && !model.archive
+    ? read.filter(record => record.kind === "incident")[ARCHIVE_PAGE_SIZE - 1] : undefined;
+  const page = (boundary ? read.slice(0, read.indexOf(boundary) + 1) : read).filter(inPage);
+  const candidates = page.filter(record => !record.short);
   const shown = candidates.slice(0, ARCHIVE_PAGE_SIZE);
-  // A page whose records were all short continues after the last one it read, so no longer record is skipped.
-  const last = (shown.length ? shown : read.filter(inPage)).findLast(record => record.timestamp);
+  // Even a page of only short incidents must advance within that same window.
+  const last = (shown.length ? shown : page).findLast(record => record.timestamp);
   const more = model.archive ? model.archive.nextCursor : candidates.length > ARCHIVE_PAGE_SIZE || (model.bounded && read.length >= ARCHIVE_PAGE_SIZE)
     ? encodeArchiveCursor(last ? { at: last.timestamp, id: last.id, kind: last.kind } : { at: new Date(cutoff).toISOString(), id: "zzzz", kind: "incident" }) : null;
   const base = selectedMonth ? `/history/${selectedMonth}` : "/history";
