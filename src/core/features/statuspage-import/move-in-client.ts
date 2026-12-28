@@ -1,3 +1,5 @@
+import type { ActiveOriginal, ActiveReconciliation } from "./sorry/preference-batch";
+
 /** Move in's client of the import door's native surface (/api/operator/import/*):
  * upload the original bytes in chunks, plan, apply the reviewed fingerprint and
  * undo, each request naming its source. Every import takes this path. */
@@ -13,6 +15,7 @@ function base64(bytes: Uint8Array) {
 }
 
 type DoorJob = { id: string; state: string };
+type Reference = { planId: string; fingerprint: string };
 
 /** Why an undo leaves a stopped subscription as it is, in the undo's own report. */
 export const STAYS_STOPPED = "Stopped news, and stays stopped.";
@@ -45,6 +48,20 @@ export function createMoveInClient(source: string, call: <T>(action: string, bod
   }
   const told = <T extends object>(result: T, staysStopped?: number) => staysStopped === undefined ? result : { ...result, staysStopped, stops: stopsStay(staysStopped) };
   return {
+    // A separate review and approval. Never retry a subscriber-only plan
+    // as a catch-up, even if the site already has the public history.
+    subscribersOnly: {
+      async plan(upload: Record<string, unknown>) {
+        if (source !== "sorry" || upload.source !== source || upload.subscriberMode !== "live") throw new Error("Choose active Sorry subscribers explicitly.");
+        const uploadId = await uploadMoveIn(source, { ...upload, subscribersOnly: true }, body => call("uploads", body));
+        return call<Reference & { original: ActiveOriginal; state: "review" | "already imported" }>("plan", { subscribersOnly: true, uploadId });
+      },
+      apply: (planId: string, reviewedFingerprint: string) => call<Reference & { active: number }>(
+        "apply", { subscribersOnly: true, subscriberMode: "live", planId, reviewedFingerprint }),
+      reconcile: (planId: string) => call<Reference & ActiveReconciliation>("reconcile", { subscribersOnly: true, planId }),
+      undo: (planId: string, reviewedFingerprint: string) => call<{ reversed: number; retained: number }>(
+        "undo", { subscribersOnly: true, subscriberMode: "live", planId, reviewedFingerprint }),
+    },
     /** Uploads the export and plans it. A source imported before is planned as
      * its catch-up; one imported and undone plans afresh. */
     async plan<T>(upload: Record<string, unknown>): Promise<T> {

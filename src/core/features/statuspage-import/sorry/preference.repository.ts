@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { z } from "zod";
 import { CHUNK_BYTES } from "../../../../../modules/import-kit/src/door/uploads";
 import { parseJson } from "../../../../../modules/import-kit/src/readers/json";
 import { assertNoCredentials } from "../../../../../modules/import-kit/src/provenance/identity";
@@ -8,10 +9,14 @@ import { targetIdentity } from "../../../../../modules/import-kit/src/d1/erasure
 import { insertJsonRows, exactRows } from "../../../../../modules/import-kit/src/d1/sets";
 import { assertion, sql, transact } from "../../../../../modules/import-kit/src/door/store";
 import { createImportDoorRepository } from "../door.repository";
-import { readDoorExport } from "../door-plan";
+import { doorExport, readDoorExport } from "../door-plan";
+import { subscriberLimits } from "../../subscribers/limits";
 import { inactiveSubscriberId, stableId, type Row } from "../rows";
 import { currentMapping, digest, planBody, requireEvidence, reviewedMapping, unchanged } from "./preference-mapping.repository";
-import { originalSchema, memberHash, preferences, type StageInput } from "./preference-batch";
+import { activeOriginalSchema, originalSchema, memberHash, preferences, type StageInput } from "./preference-batch";
+import { previousWithdrawals } from "./preference-stops.repository";
+import { preferencePageId } from "./component-parity";
+import { readSorryResponses } from "./read";
 import { checkReservation, type Reservation } from "./preference-policy.repository";
 import { privateUploadName } from "./private-upload";
 import { sorryLimits } from "./schema";
@@ -22,15 +27,30 @@ interface Batch {
   head_id: string; head_hash: string; mapping_hash: string; reviewed_at: string;
   fingerprint: string; original_json: string; operation_id: string | null; reversed: number | null;
 }
-type Review = Pick<Batch, "id" | "installation" | "door_key" | "upload_id" | "reviewed_at">;
-const retained = (row: Batch) => originalSchema.parse(JSON.parse(row.original_json));
-const receipt = (row: Batch) => ({ batch_id: row.id, reviewed_fingerprint: row.fingerprint, staged: retained(row).inactive });
+type Review = Pick<Batch, "id" | "installation" | "door_key" | "upload_id" | "reviewed_at"> & { activeOperator?: string };
+// The ordinary doorExport is strict. A whole-source plan can never consume this upload.
+const carryUpload = doorExport.pick({ files: true }).extend({
+  source: z.literal("sorry"), subscriberMode: z.literal("live"), subscribersOnly: z.literal(true),
+  pageId: preferencePageId, publicAccessAcknowledged: z.literal(true),
+});
 const keyGuard = (key: string) => assertion(sql("(SELECT installation_id FROM ik_door_settings ORDER BY rowid LIMIT 1)=?", key));
 const batchGuard = (row: Batch) => exactRows("sorry_preference_batches", Object.keys(row), [row]);
 const insert = (table: string, rows: Row[]) => rows.length ? insertJsonRows(table, Object.keys(rows[0]), rows) : [];
 
+async function readPreferences(bytes: Uint8Array, active: boolean) {
+  const value = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { artifact: "Sorry upload" });
+  assertNoCredentials(value);
+  // A request for the wrong operation cannot withdraw another review's files.
+  if (active !== Boolean(value && typeof value === "object" && "subscribersOnly" in value)) return;
+  if (!active) return readDoorExport(bytes);
+  const input = carryUpload.parse(value);
+  // Use private review's conservative eligibility, including mixed parent
+  // and child choices. Only the subscriber mapper changes the native state.
+  return { input, read: await readSorryResponses(input.files, { ...input, subscriberMode: "inactive" }) };
+}
+
 async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, client?: string, reservation?: Reservation) {
-  const { door_key: key, upload_id: upload } = review;
+  const { door_key: key, upload_id: upload, activeOperator } = review;
   const guards = [keyGuard(key)];
   if (client !== undefined) {
     const custody = sql(`EXISTS(SELECT 1 FROM ik_door_uploads WHERE installation_id=? AND namespace='sorry'
@@ -65,16 +85,16 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
   }
   let source;
   try {
-    assertNoCredentials(parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { artifact: "Sorry upload" }));
-    source = await readDoorExport(bytes);
-    requireEvidence(source.read.artifacts.every(file => file.original?.status === "available"));
+    source = await readPreferences(bytes, Boolean(activeOperator));
+    if (source) requireEvidence(source.read.artifacts.every(file => file.original?.status === "available"));
   } catch {
     await withdraw();
     throw new Error("UNSAFE_OR_INVALID_UPLOAD");
   }
+  requireEvidence(source);
   const { input, read } = source;
   const page = read.data.inactiveSorryPage;
-  requireEvidence(input.source === "sorry" && input.subscriberMode === "inactive" && page && input.pageId === page);
+  requireEvidence(input.source === "sorry" && input.subscriberMode === (activeOperator ? "live" : "inactive") && page && input.pageId === page);
   if (reservation) {
     // Count even excluded and duplicate rows before mapping or withdrawing
     // an erased re-upload. Exceeding the reservation never changes custody.
@@ -96,8 +116,12 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
   guards.push(assertion(erased));
   const { head, hash, components } = await reviewedMapping(db, key, read, guards);
   const existing = (await db.prepare("SELECT id,destination,state FROM subscribers ORDER BY id").all<Row>()).results;
-  const work = preferences(read, components, existing, review.reviewed_at);
+  const work = preferences(read, components, existing, review.reviewed_at, activeOperator ? {
+    withdrawn: await previousWithdrawals(db, review.installation, key, page, guards),
+  } : undefined);
   requireEvidence(work.summary.source > 0);
+  if (activeOperator && existing.filter(row => row.state !== "deactivated").length + work.rows.length > subscriberLimits.total)
+    throw new Error("SUBSCRIBER_LIMIT");
   // Local admissions and opt-outs cannot change between deciding and writing.
   guards.push(...exactRows("subscribers", ["id", "destination", "state"], existing, sql("1")));
   const binding = {
@@ -105,15 +129,23 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
     upload_id: upload, bundle_hash: bundle, head_id: head.id, head_hash: head.snapshot_hash, mapping_hash: hash,
     original_json: canonicalJson(work.summary)
   };
-  const fingerprint = digest(["sorry-inactive-v1", binding, page, work.rows, work.links]);
+  const fingerprint = digest([activeOperator ? ["sorry-live-v1", activeOperator, existing] : "sorry-inactive-v1", binding, page, work.rows, work.links]);
   return { guards, work, batch: { ...binding, fingerprint } };
 }
 
-export function preferenceRepository(db: D1Database, installation: string) {
+export function preferenceRepository(db: D1Database, installation: string, activeOperator?: string) {
+  const retained = (row: Batch): z.infer<typeof originalSchema> & { active?: number } =>
+    (activeOperator ? activeOriginalSchema : originalSchema).parse(JSON.parse(row.original_json));
+  const size = (row: Batch) => {
+    const original = retained(row);
+    return original.active ?? original.inactive;
+  };
+  const receipt = (row: Batch) => ({ batch_id: row.id, reviewed_fingerprint: row.fingerprint, staged: size(row) });
   async function batch(id: string) {
     const row = await db.prepare(`SELECT * FROM sorry_preference_batches WHERE id=? AND installation=?
       AND door_key=(SELECT installation_id FROM ik_door_settings ORDER BY rowid LIMIT 1)`).bind(id, installation).first<Batch>();
     requireEvidence(row);
+    retained(row); // An inactive stage, read or undo cannot operate on an active carry, or vice versa.
     return row;
   }
   async function reviewed(input: StageInput) {
@@ -133,11 +165,23 @@ export function preferenceRepository(db: D1Database, installation: string) {
   }
   return {
     async review(key: string, upload: string, authority: D1Sql, delegation?: Reservation) {
-      requireEvidence(installation);
+      requireEvidence(installation && !(activeOperator && delegation));
       const { guards, batch, work } = await prepare(db, {
         id: delegation?.context.operationId ?? crypto.randomUUID(), installation, door_key: key, upload_id: upload,
-        reviewed_at: new Date().toISOString()
+        reviewed_at: new Date().toISOString(), activeOperator
       }, authority, delegation?.client, delegation);
+      if (activeOperator) {
+        // Re-uploading the same export after approval finds its receipt, even
+        // if a subscriber has since changed their preferences or left.
+        const prior = await db.prepare(`SELECT * FROM sorry_preference_batches
+          WHERE installation=? AND door_key=? AND head_id=? AND mapping_hash=? AND bundle_hash=?
+            AND operation_id='operator:'||?||':'||id AND reversed IS NULL`)
+          .bind(installation, key, batch.head_id, batch.mapping_hash, batch.bundle_hash, activeOperator).first<Batch>();
+        if (prior) {
+          requireEvidence(await createImportDoorRepository(db).allowed(authority));
+          return { batch_id: prior.id, reviewed_fingerprint: prior.fingerprint, original: retained(prior), state: "already imported" };
+        }
+      }
       await transact(db as never, authority, [...guards, ...insert("sorry_preference_batches", [batch])]);
       return { batch_id: batch.id, reviewed_fingerprint: batch.fingerprint, original: work.summary };
     },
@@ -168,14 +212,17 @@ export function preferenceRepository(db: D1Database, installation: string) {
       const row = await reviewed(input);
       return row.operation_id === operation ? receipt(row) : null;
     },
-    async stage(input: StageInput, operation: string, authority: D1Sql, limits: Reservation & { staged: number }) {
+    async stage(input: StageInput, operation: string, authority: D1Sql, limits?: Reservation & { staged: number }) {
       const row = await reviewed(input);
+      requireEvidence(activeOperator ? !limits : limits);
+      if (activeOperator && row.operation_id === operation && row.reversed === null) return receipt(row);
       requireEvidence(!row.operation_id);
-      const client = await withinLimits(row, limits);
-      const { batch, work, guards } = await prepare(db, row, undefined, client ?? undefined);
+      const client = limits && await withinLimits(row, limits);
+      const { batch, work, guards } = await prepare(db, { ...row, activeOperator }, undefined, client ?? undefined);
       requireEvidence(Object.entries(batch).every(([key, value]) => row[key as keyof Batch] === value));
       const ids = [...work.hashes.keys()];
       const members = [...work.hashes].map(([subscriber_id, value_hash]) => ({ subscriber_id, batch_id: row.id, value_hash }));
+      const now = new Date().toISOString();
       // One transaction, including the durable operation witness. No import
       // job, public targets, snapshot request or scheduled continuation.
       await transact(db as never, authority, [
@@ -188,13 +235,16 @@ export function preferenceRepository(db: D1Database, installation: string) {
         ...unchanged("sorry_preference_members", "batch_id", [row.id], members),
         sql("UPDATE sorry_preference_batches SET operation_id=? WHERE id=? AND operation_id IS NULL", operation, row.id),
         assertion(sql("changes()=1")),
+        ...(activeOperator ? [sql(`INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at)
+          VALUES(?,'import',?,'import-approved',?,?,?,?)`, createUlid(), row.id, activeOperator,
+          JSON.stringify({ recordName: "Sorry active subscribers only", approvedAt: now, fingerprint: row.fingerprint, active: ids.length }), now, now)] : []),
       ]);
       return receipt(row);
     },
-    async read(id: string, authority: D1Sql, limits: Reservation) {
+    async read(id: string, authority: D1Sql, limits?: Reservation) {
       const row = await batch(id);
-      requireEvidence(row.operation_id);
-      await withinLimits(row, limits);
+      requireEvidence(row.operation_id && (activeOperator || limits));
+      if (limits) await withinLimits(row, limits);
       const bytes = await createImportDoorRepository(db).uploadBytes(row.door_key, "sorry", row.upload_id);
       const held = bytes && sha256(bytes) === row.bundle_hash && await planBody(db, row.head_id, row.head_hash);
       let verified = false;
@@ -206,20 +256,21 @@ export function preferenceRepository(db: D1Database, installation: string) {
           if (!(error instanceof Error && error.message === "PREFERENCE_EVIDENCE_CHANGED")) throw error;
         }
       }
-      const { ids } = await unchangedMembers(db, id);
+      const { ids, matching } = await unchangedMembers(db, id);
       const original = retained(row), reversed = row.reversed ?? 0;
       requireEvidence(await createImportDoorRepository(db).allowed(authority));
       return {
         batch_id: id, reviewed_fingerprint: row.fingerprint, original, evidence: held ? "retained" : "expired",
-        mapping: !held ? "unavailable" : verified ? "verified" : "changed", inactive: verified ? ids.length : 0,
+        mapping: !held ? "unavailable" : verified ? "verified" : "changed",
+        ...(activeOperator ? { active: verified ? matching : 0 } : { inactive: verified ? ids.length : 0 }),
         reversible: row.reversed === null ? ids.length : 0, reversed, undo_complete: row.reversed !== null,
-        changed_or_missing: original.inactive - ids.length - reversed
+        changed_or_missing: size(row) - (activeOperator ? matching : ids.length) - reversed
       };
     },
     async undo(input: StageInput, operator: string, authority: D1Sql) {
       const row = await reviewed(input);
       requireEvidence(row.operation_id);
-      if (row.reversed !== null) return { reversed: row.reversed, retained: retained(row).inactive - row.reversed };
+      if (row.reversed !== null) return { reversed: row.reversed, retained: size(row) - row.reversed };
       const { ids, guards } = await unchangedMembers(db, row.id);
       const now = new Date().toISOString();
       await transact(db as never, authority, [
@@ -228,10 +279,10 @@ export function preferenceRepository(db: D1Database, installation: string) {
         assertion(sql("changes()=?", ids.length)),
         sql("UPDATE sorry_preference_batches SET reversed=? WHERE id=?", ids.length, row.id),
         sql(`INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at)
-            VALUES(?,'import',?,'inactive-preferences-reversed',?,?,?,?)`,
-          createUlid(), row.id, operator, JSON.stringify({ reversed: ids.length }), now, now),
+            VALUES(?,'import',?,?,?,?,?,?)`,
+          createUlid(), row.id, activeOperator ? "active-preferences-reversed" : "inactive-preferences-reversed", operator, JSON.stringify({ reversed: ids.length }), now, now),
       ]);
-      return { reversed: ids.length, retained: retained(row).inactive - ids.length };
+      return { reversed: ids.length, retained: size(row) - ids.length };
     },
   };
 }
@@ -260,8 +311,9 @@ async function unchangedMembers(db: D1Database, id: string) {
       (SELECT value FROM json_each(?))`).bind(JSON.stringify(keys)).all<{ subscriber_id: string }>();
     for (const row of results) cited.add(row.subscriber_id);
   }
-  const ids = rows.map(row => String(row.id)).filter((key, i) => !cited.has(key) &&
-    byId.get(key) === memberHash(rows[i], selected.get(key) ?? []));
+  // A later delivery can prevent undo without changing an active subscription.
+  const matching = rows.map(row => String(row.id)).filter((key, i) => byId.get(key) === memberHash(rows[i], selected.get(key) ?? []));
+  const ids = matching.filter(key => !cited.has(key));
   const guards = [
     ...unchanged("sorry_preference_members", "batch_id", [id], members),
     ...unchanged("statuspage_import_targets", "id", keys, markers),
@@ -269,5 +321,5 @@ async function unchangedMembers(db: D1Database, id: string) {
     ...unchanged("subscriber_components", "subscriber_id", keys, links),
     ...tables.map(table => assertion(sql(`NOT EXISTS(SELECT 1 FROM ${table} WHERE subscriber_id IN (SELECT value FROM json_each(?)))`, JSON.stringify(ids)))),
   ];
-  return { ids, guards };
+  return { ids, guards, matching: matching.length };
 }

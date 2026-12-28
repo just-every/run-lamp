@@ -44,6 +44,11 @@ function consent(row: SorrySubscriber, inactive: boolean): Exclusion | undefined
   if (!row.email) return "invalid";
 }
 
+export function withdrawnEmail(row: SorrySubscriber) {
+  const reason = consent(row, true);
+  return reason && exclusions[reason][0] === "suppressed" ? row.email?.trim().toLowerCase() : undefined;
+}
+
 /** Resolve a parent's leaf choices before comparing duplicate addresses.
  * An exclusion wins regardless of the order of the supplied pages. */
 export function subscriberChoices(rows: SorrySubscriber[], scope: Map<string, string[]>, inactive = false) {

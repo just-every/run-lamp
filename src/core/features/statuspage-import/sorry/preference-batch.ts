@@ -1,6 +1,6 @@
 import { ulidSchema } from "../../../shared/ids";
 import { z } from "zod";
-import { mapSubscriber, stableId, type Row } from "../rows";
+import { inactiveSubscriberId, mapSubscriber, stableId, type Row } from "../rows";
 import { sealedDefaults } from "../native-tables";
 import type { ReadSource } from "../source";
 import { exclusions, type Exclusion } from "./subscribers";
@@ -19,20 +19,28 @@ export const originalSchema = z.strictObject({
     outcome: z.enum(["suppressed", "duplicate", "unsupported", "unresolved"]), count
   })),
 });
+// Disjoint receipts keep inactive grants and previously saved batches inactive.
+export const activeOriginalSchema = originalSchema.extend({ active: count, inactive: z.literal(0) });
 export const receiptSchema = stageInput.extend({ staged: count });
 export const reportSchema = stageInput.extend({
   original: originalSchema, evidence: z.enum(["retained", "expired"]), mapping: z.enum(["verified", "changed", "unavailable"]),
   inactive: count, reversible: count, changed_or_missing: count, reversed: count, undo_complete: z.boolean(),
 });
+export type ActiveOriginal = z.infer<typeof activeOriginalSchema>;
+export type ActiveReconciliation = Omit<z.infer<typeof reportSchema>, keyof StageInput | "inactive" | "original"> &
+  { original: ActiveOriginal; active: number };
 
 export function memberHash(row: Row, links: Row[]) {
   return sha256(canonicalJson([{ ...sealedDefaults.subscribers, ...row },
     [...links].sort((a, b) => String(a.id).localeCompare(String(b.id)))]));
 }
 
-/** The Sorry reader has resolved parent selections, withdrawals and duplicate
- * conflicts across all pages. Run only the inactive subscriber mapper. */
-export function preferences(source: ReadSource, components: Map<string, { id: string }>, existing: Row[], at: string) {
+/** Both choices use the private reader's stricter consent and leaf selections.
+ * Only an explicit carry uses the whole-source active subscriber mapper. */
+export function preferences(source: ReadSource, components: Map<string, { id: string }>, existing: Row[], at: string,
+  carry?: { withdrawn: ReadonlySet<string> }) {
+  const page = source.data.inactiveSorryPage;
+  if (!page) throw new Error("INVALID_PREFERENCE");
   const occupied = new Set(existing.map(row => row.id));
   const destinations = new Map<string, null>(), countedDestinations = new Set<string>();
   for (const row of existing) {
@@ -54,9 +62,11 @@ export function preferences(source: ReadSource, components: Map<string, { id: st
     if (item.kind !== "subscriber") continue;
     summary.source++;
     const candidate = candidates.get(item.sourceId);
-    const mapped = candidate && mapSubscriber(candidate, components, { destinations, countedDestinations }, at, identify, "sorry", source.data.inactiveSorryPage);
+    const mapped = candidate && mapSubscriber(candidate, components, { destinations, countedDestinations }, at, identify, "sorry", carry ? undefined : page);
     const code = item.exclusion ?? mapped?.accounting[0].exclusion ??
-      (occupied.has(mapped?.value?.tables.subscribers[0]?.id ?? null) ? "mismatch" : undefined);
+      (carry && candidate?.email && carry.withdrawn.has(candidate.email.trim().toLowerCase()) ? "withdrawn" : undefined) ??
+      (occupied.has(mapped?.value?.tables.subscribers[0]?.id ?? null) ||
+        carry && occupied.has(inactiveSubscriberId(page, item.sourceId)) ? "mismatch" : undefined);
     if (code) {
       const outcome = exclusions[code][0];
       summary[outcome]++;
@@ -66,12 +76,12 @@ export function preferences(source: ReadSource, components: Map<string, { id: st
       continue;
     }
     const tables = mapped?.value?.tables;
-    if (!tables || tables.subscribers[0].state !== "deactivated") throw new Error("INVALID_PREFERENCE");
+    if (!tables || tables.subscribers[0].state !== (carry ? "active" : "deactivated")) throw new Error("INVALID_PREFERENCE");
     const [row] = tables.subscribers, selected = tables.subscriber_components;
     rows.push(row);
     links.push(...selected);
     hashes.set(String(row.id), memberHash(row, selected));
-    summary.inactive++;
+    if (!carry) summary.inactive++;
     if (!selected.length) summary.all++;
     else {
       summary.selected++;
@@ -80,5 +90,5 @@ export function preferences(source: ReadSource, components: Map<string, { id: st
     }
   }
   summary.selections = [...choices].map(([key, count]) => ({ components: key.split(","), count }));
-  return { summary, rows, links, hashes };
+  return { summary: carry ? { ...summary, active: rows.length } : summary, rows, links, hashes };
 }

@@ -52,6 +52,11 @@ export function templatePagination(value: ObjectValue, number: number, before: n
   if (!Array.isArray(rows) || value.count !== rows.length) throw new SorryReadError("invalid", "Sorry template count does not match its response records.");
   const page = object(value.pagination);
   const total = Number(page.count), perPage = Number(page.per_page), pages = Number(page.pages);
+  // Sorry can report zero pages on the first (and only) empty response.
+  if (page.pages === 0 && page.count === 0 && !rows.length && number === 1 && !previous && before === 0 &&
+      page.current === 1 && page.previous === null && page.next === null && Number.isSafeInteger(page.per_page) && perPage > 0) {
+    return { next: false, total, perPage, pages };
+  }
   if (![page.count, page.per_page, page.pages].every(Number.isSafeInteger) || total < 0 || perPage < 1 || pages < 1
     || pages !== Math.max(1, Math.ceil(total / perPage)) || page.current !== number || number > pages
     || page.previous !== (number === 1 ? null : number - 1) || page.next !== (number < pages ? number + 1 : null)

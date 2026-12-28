@@ -3,7 +3,9 @@ import { loadPlans } from "../../../../modules/import-kit/src/d1/plans.ts";
 import type { PlanEntry } from "../../../../modules/import-kit/src/types";
 import type { Mapped, NativeValue, Row } from "./rows";
 import type { SourceSubscriber } from "./source";
-import { inactiveReason } from "./sorry/subscribers.ts";
+import { sorryIntake } from "./sorry/intake.ts";
+import { inactiveReason, withdrawnEmail } from "./sorry/subscribers.ts";
+import type { SorrySubscriber } from "./sorry/schema";
 
 /** A subscription a later copy could not carry, for example because its components were missing. Nobody stopped it. */
 export const notCarried = "Source subscription cannot be carried";
@@ -72,7 +74,7 @@ function leaver(entry: PlanEntry, raw: RawSubscriber | undefined): { address: st
   return row?.email && (at || row.unsubscribed === true || row.status === "unsubscribed") ? { address: String(row.email).trim().toLowerCase(), at } : undefined;
 }
 
-export async function readStops(db: D1Database, namespace: string): Promise<Stops> {
+export async function readStops(db: D1Database, namespace: string, sorryPage?: string): Promise<Stops> {
   const jobs = "ik_jobs j LEFT JOIN ik_door_plans d ON d.job_id=j.id", ours = "j.destination='lamp' AND coalesce(d.namespace,j.namespace)=?";
   const { results } = await db.prepare(`SELECT s.id,s.deactivation_reason AS reason,coalesce(s.deactivated_at,s.updated_at) AS since,max(j.state='completed') AS held
     FROM ${jobs} JOIN ik_provenance p ON p.job_id=j.id JOIN subscribers s ON s.id=p.target_id
@@ -82,13 +84,16 @@ export async function readStops(db: D1Database, namespace: string): Promise<Stop
     .bind(namespace).all<{ id: string; plan_json: string; state: string }>()).results;
   const plans = await loadPlans(copies, db as never);
   for (const { id, state } of copies) {
-    const { entries } = plans.get(id)!;
+    const plan = plans.get(id)!;
+    if (sorryPage && sorryIntake(plan).pageId !== sorryPage) continue;
+    const { entries } = plan;
     const { asOf } = (entries.find(entry => entry.source.kind === "metadata")?.source.payload as { raw?: { asOf?: string } } | undefined)?.raw ?? {};
     for (const entry of entries) {
       if (entry.erased || entry.source.kind !== "subscriber") continue;
       const { raw } = entry.source.payload as { raw?: RawSubscriber };
       const names = [entry.source.sourceId, ...raw?.id === undefined ? [] : [recordId({ id: String(raw.id), incident_id: raw.incident_id })]];
-      const began = beganAt(raw?.attributes ?? raw), gone = leaver(entry, raw);
+      const address = sorryPage && raw && withdrawnEmail(raw as SorrySubscriber);
+      const began = beganAt(raw?.attributes ?? raw), gone = address ? { address, at: raw?.unsubscribed_at } : leaver(entry, raw);
       for (const name of names) {
         if (state === "completed") stops.seen.add(name);
         if (began) stops.began.set(name, began);

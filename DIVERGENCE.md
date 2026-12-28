@@ -1,5 +1,17 @@
 # DIVERGENCE.md
 
+## Carry Sorry subscribers after moving public history — 28 December 2026
+
+The published page and Sorry's management history can disagree. Under
+MOVE-001, MOVE-002, MOVE-003 and MOVE-013 an operator who already moved the
+public page needs to carry eligible email subscriptions without replaying
+either history. A separate, explicit active approval binds the saved export
+to the existing page and component choices. Preserve prior withdrawals and
+local stops, leave delivery settings alone and send nothing. The installation's
+own rer agent uses its existing import permission for this operation. Private
+inactive review, staging and undo retain their own permissions and never
+activate anyone.
+
 ## Comparing corrected availability CSVs — 2026-12-27
 
 For UPTIME-009, two downloads for a closed month can cover exactly the same

@@ -33,6 +33,11 @@ import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/auth
  * of responses the source readers accept, as Move in's request always could. */
 const doorLimits = { maxBytes: importLimits.maxBytes * 2, maxRecords: importLimits.maxRecords, maxRecordBytes: importLimits.maxBytes * 2 };
 const operatorPrefix = '/api/operator/import/';
+const subscriberPlan = z.strictObject({ subscribersOnly: z.literal(true), uploadId: z.uuid() });
+const subscriberReference = z.strictObject({ subscribersOnly: z.literal(true), planId: z.uuid() });
+const subscriberApproval = subscriberReference.extend({
+  subscriberMode: z.literal('live'), reviewedFingerprint: stageInput.shape.reviewed_fingerprint,
+});
 /** A dry run imports within 30 minutes of its review instant, as Move in always
  * allowed, and one dated in the future never does. */
 const REVIEW_WINDOW_MS = 30 * 60 * 1000;
@@ -266,6 +271,39 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     if (!isImportSource(name)) return c.json({error:'unknown_import_source'},400);
     const principal = trust?.owner?.id ?? (await readInstallationOwner(bindings.DB))?.id;
     if (!principal) return c.json({error:'owner_required'},409);
+    const read = c.req.method === 'POST' && (['plan', 'apply', 'undo'].includes(action) || name === 'sorry' && action === 'reconcile')
+      ? await readFirst(c.req.raw) : undefined;
+    if (read === null) return c.json({error:'request_too_large'},413);
+    const input = read?.input ?? null, request = read?.request ?? c.req.raw;
+    // The same operator and import switch as a whole-source move, but only
+    // the private batch transaction. Never create a catch-up or publish it.
+    if (input && Object.hasOwn(input, 'subscribersOnly')) {
+      c.header('Cache-Control', 'no-store');
+      if (name !== 'sorry') return c.json({ error: 'unknown_import_source' }, 400);
+      const actor = session.operator.id;
+      const batches = preferenceRepository(bindings.DB, ownerClaimConfig(bindings)?.installationId ?? '', actor);
+      try {
+        if (action === 'plan') {
+          const { uploadId } = subscriberPlan.parse(input);
+          const review = await batches.review(key, uploadId, authority);
+          return c.json({ planId: review.batch_id, fingerprint: review.reviewed_fingerprint, original: review.original, state: review.state ?? 'review' });
+        }
+        if (action === 'reconcile') {
+          const { planId } = subscriberReference.parse(input);
+          const { batch_id, reviewed_fingerprint, ...report } = await batches.read(planId, authority);
+          return c.json({ planId: batch_id, fingerprint: reviewed_fingerprint, ...report });
+        }
+        const { planId, reviewedFingerprint } = subscriberApproval.parse(input);
+        const approved = { batch_id: planId, reviewed_fingerprint: reviewedFingerprint };
+        if (action === 'undo') return c.json(await batches.undo(approved, actor, authority));
+        const { staged } = await batches.stage(approved, `operator:${actor}:${planId}`, authority);
+        return c.json({ planId, fingerprint: reviewedFingerprint, active: staged });
+      } catch (cause) {
+        if (cause instanceof Error && cause.message === 'SUBSCRIBER_LIMIT') return c.json({ error: 'This subscriber-only import exceeds the subscriber limit. Review a smaller export.' }, 409);
+        if (cause instanceof Error && cause.message === 'UNSAFE_OR_INVALID_UPLOAD') return c.json({ error: 'Check the complete subscriber-only export and use the --email-only copy.' }, 409);
+        return c.json({ error: 'Check the subscriber-only Sorry export, retained public import and exact active review. Review again if anything changed.' }, 409);
+      }
+    }
     if (name === 'sorry' && c.req.method === 'POST' && ['preferences-review', 'preferences-undo'].includes(action)) {
       // An agent reviews a private batch with its own consent, through the agent door.
       if (agent) return c.json({ error: 'owner_required' }, 403);
@@ -291,9 +329,6 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     // never records it closed first. The key then outlives a new installation id.
     await openDoorAtFirstClaim(bindings);
     await repository.ensureSettings(key, authority, bindings.RER_IMPORT_DOOR);
-    const read = c.req.method === 'POST' && ['plan', 'apply', 'undo'].includes(action) ? await readFirst(c.req.raw) : undefined;
-    if (read === null) return c.json({error:'request_too_large'},413);
-    const input = read?.input ?? null, request = read?.request ?? c.req.raw;
     const approvalEmail = action === 'apply' && typeof input?.planId === 'string'
       ? await repository.approvalEmail(key, name, input.planId, principal, session.operator)
       : session.operator.email;

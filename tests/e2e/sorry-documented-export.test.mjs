@@ -105,6 +105,26 @@ async function checkSavedBySomebodyElse() {
     // A list that shrank between two reads is no complete copy.
     await writeFile(join(directory, 'sorry-subscribers-2.json'), answers.get('sorry-subscribers-2.json').replace('"response":[{', '"response":[],"was":[{').replace('"count":1', '"count":0'));
     assert.equal(check().status, 1);
+    await writeFile(join(directory, 'sorry-subscribers-2.json'), answers.get('sorry-subscribers-2.json'));
+    const pagination = { current: 1, previous: null, next: null, per_page: 25, pages: 0, count: 0 };
+    const empty = { response: [], count: 0, pagination };
+    for (const kind of ['notice', 'update']) {
+      const name = join(directory, `sorry-${kind}-templates.json`);
+      await writeFile(name, JSON.stringify(empty));
+      assert.equal(check().status, 1, 'a second file after zero pages is extraneous');
+      await rm(join(directory, `sorry-${kind}-templates-2.json`));
+    }
+    const checked = check('--out', copy, '--email-only');
+    assert.equal(checked.status, 0, checked.stderr);
+    assert.equal(checked.contents.templates, 0);
+    assert.equal(await readFile(join(copy, 'sorry-update-templates.json'), 'utf8'), JSON.stringify(empty));
+    await rm(copy, { recursive: true });
+    for (const invalid of [{ count: 1 }, { response: [{}], count: 1 },
+      ...[{ next: 2 }, { previous: 1 }, { current: 0 }, { count: 1 }, { pages: '0' }, { per_page: 0 }]
+        .map(patch => ({ pagination: { ...pagination, ...patch } }))]) {
+      await writeFile(join(directory, 'sorry-notice-templates.json'), JSON.stringify({ ...empty, ...invalid }));
+      assert.equal(check().status, 1, JSON.stringify(invalid));
+    }
   } finally { await rm(directory, { recursive: true, force: true }); }
 }
 

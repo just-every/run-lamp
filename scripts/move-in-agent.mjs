@@ -1,7 +1,7 @@
 import { createMoveInClient } from '../src/core/features/statuspage-import/move-in-client.ts';
 
 /** Opens rer's own agent account with the one-use sign-in on stdin. */
-export async function agentClient(source, label) {
+export async function agentClient(source, label, alternative = 'Otherwise the Owner signs in, opens Move in, chooses ' + label + ' and gives it these same files.') {
   if (process.stdin.isTTY) throw new Error('Pipe rer signin --as operator --json into this command.');
   let input = '';
   for await (const chunk of process.stdin) input += chunk;
@@ -37,7 +37,7 @@ export async function agentClient(source, label) {
     });
     const result = await response.json();
     if (result.error === 'import_authority_required') throw new Error('import_authority_required: this installation does not accept an agent import. '
-      + 'It accepts one once its Owner has linked it to a Business. Otherwise the Owner signs in, opens Move in, chooses ' + label + ' and gives it these same files.');
+      + 'It accepts one once its Owner has linked it to a Business. ' + alternative);
     // The page's path is enough: run() withholds complete addresses.
     if (result.error === 'imports_closed') throw new Error(`imports_closed: ${result.details.message} ${result.details.next.replaceAll(origin, '')}`);
     if (!response.ok) throw new Error(result.error ?? `${label} ${action} returned HTTP ${response.status}.`);

@@ -674,6 +674,9 @@ See the [REST API](https://docs.sorryapp.com/v1),
 
 #### Let the agent bring it in
 
+This command imports the **whole source**. If the public page has already
+moved and should stay as it is, use [active subscribers only](#carry-active-subscribers-only).
+
 Once Lamp is [linked to your Business](#let-your-agent-bring-it-in), the
 agent can load the saved copy with the same sign-in as [Statuspage](#statuspage).
 The owner first confirms that the page and its history are public.
@@ -684,9 +687,9 @@ rer signin --as operator --json | node --experimental-strip-types scripts/move-i
 ```
 
 Add `--preview` to stop after the dry run. `--subscribers active` keeps people
-with an enabled email subscription and their component choices. Load them when
-Lamp takes over: from then on they hear of every incident from Lamp, so stop
-Sorry's email at the same time. `--subscribers inactive` keeps them without
+with an enabled email subscription and their component choices. Coordinate
+the handover with Sorry's email and Lamp's delivery settings so subscribers
+receive future updates once. `--subscribers inactive` keeps them without
 delivery, and Lamp has no switch that activates them later. A page already
 moved in from its public address takes the copy as a catch-up: names you
 changed in Lamp stay, no notice is doubled, and each published update keeps
@@ -748,6 +751,10 @@ Upload the files together in Move in:
   `sorry-subscribers-2.json`, `sorry-subscribers-3.json` and so on
 - `sorry-notice-templates.json` and `sorry-update-templates.json`; later pages
   use `sorry-notice-templates-2.json` and `sorry-update-templates-2.json`
+
+Keep empty template responses as saved. On the first response, `pages: 0`
+is valid with an empty array, both counts zero, `current: 1`, a positive
+integer `per_page`, null `previous` and `next`, and no further file.
 
 The reader also accepts documented separate update-list exports as
 `sorry-notice-ID-updates.json`. Keep original envelopes intact. It refuses an
@@ -828,7 +835,8 @@ with `/api/public/status`. See Sorry's [feed and notification comparison](https:
 
 Use this procedure when the public page is already in Lamp and must stay
 unchanged. **Move in → Import** applies the whole source, including when
-you choose inactive email. Do not apply a second import for this task.
+you choose inactive email. Check the public import first, then choose
+[active carry](#carry-active-subscribers-only) or [inactive staging](#review-and-stage-separately).
 
 Start with a completed public Sorry import on this Business installation.
 Its current plan body must still be available, with an explicit page ID in
@@ -898,6 +906,65 @@ including extra fields or different timestamps on the same IDs. Exit 2 means
 the inputs could not be verified. Without the original capture, a comparison
 cannot establish parity with the installed import. A fresh public capture can
 differ from it.
+
+#### Carry active subscribers only
+
+Use the installation's normal operator import permission. Confirm the history
+is unrestricted and that the owner approved carrying eligible email subscribers
+as subscribed. Check **Settings → Notifications** and mail delivery separately.
+This operation leaves subscriber silence and delivery settings as they are.
+It never sends or queues a message, applies management history, changes the
+public import or rebuilds the page. The inactive Business tools stay inactive.
+
+Check the complete saved management responses in a private directory. Use a
+new directory for the email-only copy and keep both outside the checkout.
+Repeat any `--per-page` setting used to collect the files. Stop if the copy
+is incomplete or the page or components do not match. Keep all notice details
+even when they differ from public history.
+
+```sh
+node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE_ID \
+  --saved MANAGEMENT_DIR --out PRIVATE_DIR --email-only
+rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
+  --subscribers-only --responses PRIVATE_DIR --page-id PAGE_ID --subscribers active --history-is-public --preview
+```
+
+Review `original` before approving. `active` equals `all` plus `selected`.
+Compare `selections` with the intended Lamp component IDs. An explicit empty
+choice means all components. A parent beside a selected child never adds its
+siblings. Check that active, suppressed, unresolved, duplicate and unsupported
+sum to `source`. Check `reasons` for prior withdrawals, disabled email, local
+stops, existing subscriptions and ambiguous choices. Lamp leaves existing
+records and inactive preferences alone. If Lamp cannot check a previous
+batch's exclusions because its source has expired, it refuses the carry.
+
+Use the returned `planId` and `fingerprint` as `PLAN_ID` and `SHA256`. Only
+approve a reviewed batch within 30 minutes, as the same operator. Changed
+input, mapping or local subscriber state requires a fresh review.
+
+```sh
+rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
+  --subscribers-only --subscribers active --apply PLAN_ID --reviewed-fingerprint SHA256
+rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
+  --subscribers-only --reconcile PLAN_ID
+```
+
+The batch must fit one transaction. After a lost response, repeat the exact
+approval. An `already imported` preview returns the original receipt.
+Reconcile against the original counts.
+Expect `evidence: retained`, `mapping: verified`, the same `active` count and
+zero `changed_or_missing`. Later edits or stops can reduce that verified count.
+Dependencies can reduce `reversible` independently. To undo just the unchanged,
+unreferenced subscriptions on this installation, use `--subscribers-only
+--undo PLAN_ID --reviewed-fingerprint SHA256` with a fresh operator sign-in.
+
+For native clients use same-origin JSON POSTs under `/api/operator/import/`
+with `X-Import-Source: sorry`. Use the [chunk upload below](#review-and-stage-separately)
+with `source: "sorry"`, `subscribersOnly: true`, `subscriberMode: "live"`,
+`publicAccessAcknowledged: true`, `pageId` and `files`. Include
+`subscribersOnly: true` on every subsequent request. Send `uploadId` to
+`plan`, then `planId`, `reviewedFingerprint` and `subscriberMode: "live"` to
+`apply` or `undo`. Send only the flag and `planId` to `reconcile`.
 
 #### Private Business upload and delegated review
 

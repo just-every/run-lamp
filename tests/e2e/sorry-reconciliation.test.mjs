@@ -1,4 +1,5 @@
 import { inactiveSorryFlow, inactiveBusinessFlow } from './helpers/sorry-inactive-flow.mjs';
+import { activeSorryFlow } from './helpers/sorry-active-flow.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -156,6 +157,7 @@ test('MOVE-001 Move in explains how Sorry component rows arrive as components an
 test('MOVE-013 — a reviewed Sorry import keeps opt-outs, resolves duplicates and detects scope drift on reread', { timeout: 300_000 }, async () => {
   await inactiveSorryFlow();
   await inactiveBusinessFlow();
+  await activeSorryFlow();
   const runtime = await openStatusJourney();
   try {
     const move = moveInDoor((path, body, headers) => runtime.api(path, body === undefined

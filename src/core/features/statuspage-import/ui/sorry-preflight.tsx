@@ -22,7 +22,7 @@ export function SorryPreflightPanel({ busy }: { busy: boolean }) {
 
   return <fieldset>
     <legend>Already imported your public page?</legend>
-    <p>Before collecting subscriber files, check whether Lamp can use the saved import for inactive preferences. This reads only your import and its public records.</p>
+    <p>Before collecting subscriber files, check whether Lamp can use the saved import for a subscriber-only move. This reads only your import and its public records.</p>
     <div><Button type="button" variant="secondary" disabled={busy || checking} onClick={check}>
       {checking ? "Checking…" : result ? "Check again" : "Check public import"}
     </Button></div>
@@ -30,7 +30,7 @@ export function SorryPreflightPanel({ busy }: { busy: boolean }) {
       {result && (result.status === "ready_for_input" ? <>
         <strong>Ready for input</strong>
         <p>Groups · {result.groups} &nbsp; Components · {result.components}</p>
-        <p>Management records are still unverified. Compare saved components locally with <code>scripts/sorry-compare.mjs</code>. Use subscriber-only review to keep the page unchanged. The dry run below covers the whole import.</p>
+        <p>Management records are still unverified. Compare saved components locally with <code>scripts/sorry-compare.mjs</code>. To keep the page unchanged, use inactive staging or preview active subscribers with <code>scripts/move-in-sorry.mjs --subscribers-only</code>. The dry run below covers the whole import.</p>
       </> : <>
         <strong>{result.status === "blocked" ? "Blocked" : "Unknown"}</strong>
         <p>{reasons[result.reason]} Wait before collecting subscriber files.</p>
