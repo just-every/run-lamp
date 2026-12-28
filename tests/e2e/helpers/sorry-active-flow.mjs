@@ -73,7 +73,12 @@ export async function activeSorryFlow() {
     assert.equal(start.silent.silent, false);
     const original = await selected(j);
     const live = value => ({ ...value, subscriberMode: 'live' });
-    const earlier = await carry.plan(live(capture([email(901, 'EXTRA-0', [], { unsubscribed: true }), email(903, 'earlier')])));
+    const earlier = await carry.plan(live(capture([
+      email(901, 'EXTRA-0', [], { unsubscribed: true }), email(903, 'earlier'),
+      email(904, 'left', [], { status: 'unsubscribed' }), email(905, 'withdrew', [], { withdrawn: true }),
+      email(906, 'stopped', [], { state: 'suppressed' }), email(907, 'unsure', [], { status: 'unknown' }),
+    ])));
+    assert.deepEqual([earlier.original.suppressed, earlier.original.unresolved], [4, 1]);
     assert.equal((await carry.apply(earlier.planId, earlier.fingerprint)).active, 1);
     assert.deepEqual(await state(), start);
     await carry.undo(earlier.planId, earlier.fingerprint);

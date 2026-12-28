@@ -13,8 +13,9 @@ import { withdrawnEmail } from "./subscribers";
  * written, including after undo. Keep addresses in the original custody. */
 export async function previousWithdrawals(db: D1Database, installation: string, key: string, page: string, guards: D1Sql[]) {
   const withdrawn = new Set((await readStops(db, "sorry", page)).left.keys());
-  const scope = sql(`installation=? AND door_key=? AND operation_id IS NOT NULL
-    AND json_extract(original_json,'$.suppressed')>0`, installation, key);
+  // Old inactive batches can predate a recognized withdrawal field. Their
+  // original suppressed count alone cannot establish that a list is safe.
+  const scope = sql("installation=? AND door_key=? AND operation_id IS NOT NULL", installation, key);
   const { results } = await db.prepare(`SELECT id,upload_id,bundle_hash FROM sorry_preference_batches WHERE ${scope.sql}`)
     .bind(...scope.params!).all<{ id: string; upload_id: string; bundle_hash: string }>();
   guards.push(...exactRows("sorry_preference_batches", ["id", "upload_id", "bundle_hash"], results, scope));

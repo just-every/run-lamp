@@ -10,3 +10,10 @@ export class SorryReadError extends Error {
     this.kind = kind;
   }
 }
+
+/** A fixed, value-free refusal that a private review can explain to its operator. */
+export class SorryTemplatePageError extends SorryReadError {
+  constructor(message = "Sorry template pagination is incomplete, inconsistent or changed during capture.") {
+    super("invalid", message);
+  }
+}

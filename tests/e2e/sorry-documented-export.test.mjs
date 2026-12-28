@@ -119,6 +119,13 @@ async function checkSavedBySomebodyElse() {
     assert.equal(checked.contents.templates, 0);
     assert.equal(await readFile(join(copy, 'sorry-update-templates.json'), 'utf8'), JSON.stringify(empty));
     await rm(copy, { recursive: true });
+    for (const kind of ['notice', 'update']) {
+      await writeFile(join(directory, `sorry-${kind}-templates.json`), JSON.stringify({ ...empty, pagination: { ...pagination, pages: 1 } }));
+    }
+    const single = check('--out', copy, '--email-only');
+    assert.equal(single.status, 0, single.stderr);
+    assert.deepEqual(single.contents, checked.contents);
+    await rm(copy, { recursive: true });
     for (const invalid of [{ count: 1 }, { response: [{}], count: 1 },
       ...[{ next: 2 }, { previous: 1 }, { current: 0 }, { count: 1 }, { pages: '0' }, { per_page: 0 }]
         .map(patch => ({ pagination: { ...pagination, ...patch } }))]) {

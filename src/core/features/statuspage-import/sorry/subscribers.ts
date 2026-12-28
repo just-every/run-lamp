@@ -27,14 +27,20 @@ export type Exclusion = keyof typeof exclusions;
 
 function consent(row: SorrySubscriber, inactive: boolean): Exclusion | undefined {
   if (inactive) {
-    const withdrawal = ["unsubscribed", "suppressed", "opted_out", "deleted", "deactivated", "quarantined", "bounced", "complained"];
+    const withdrawal = ["unsubscribed", "suppressed", "opted_out", "deleted", "deactivated", "quarantined", "bounced", "complained", "withdrawn"];
     const enabled = ["subscribed", "active", "consent"];
     const confirmation = ["confirmed", "verified", "email_verified"];
+    // A channel preference can still be on after the person has left.
+    // A contradictory or unknown subscription status cannot give permission.
+    const states = ["status", "state"].filter(key => key in row)
+      .map(key => typeof row[key] === "string" ? row[key].trim().toLowerCase().replace(/[ -]/gu, "_") : "");
     if (withdrawal.some(key => row[key] === true || row[key + "_at"]) ||
-        enabled.some(key => row[key] === false)) return "withdrawn";
+        enabled.some(key => row[key] === false) || states.some(state => withdrawal.includes(state))) return "withdrawn";
     if (row.notify_by_email === false) return row.email ? "disabled" : "unsupported";
-    if (confirmation.some(key => row[key] === false)) return "inactive";
-    if (row.notify_by_email !== true || [...confirmation, ...enabled, ...withdrawal]
+    if (confirmation.some(key => row[key] === false) ||
+        states.some(state => ["inactive", "disabled", "pending", "unconfirmed", "unverified"].includes(state))) return "inactive";
+    if (row.notify_by_email !== true || states.some(state => !["subscribed", "active", "confirmed", "verified", "enabled"].includes(state)) ||
+        [...confirmation, ...enabled, ...withdrawal]
       .some(key => key in row && typeof row[key] !== "boolean")) return "consent";
     return row.email ? undefined : "invalid";
   }

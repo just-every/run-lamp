@@ -30,7 +30,8 @@ export function SorryPreflightPanel({ busy }: { busy: boolean }) {
       {result && (result.status === "ready_for_input" ? <>
         <strong>Ready for input</strong>
         <p>Groups · {result.groups} &nbsp; Components · {result.components}</p>
-        <p>Management records are still unverified. Compare saved components locally with <code>scripts/sorry-compare.mjs</code>. To keep the page unchanged, use inactive staging or preview active subscribers with <code>scripts/move-in-sorry.mjs --subscribers-only</code>. The dry run below covers the whole import.</p>
+        <p>Management records are still unverified. Compare the saved components first. To keep your page unchanged, follow the <a href="/docs/moving-in#subscriber-only-sorry-batches" target="_blank" rel="noreferrer">subscriber-only instructions</a> for inactive staging or a separately approved active import.</p>
+        <p>The dry run below covers the whole import. Applying it can add old notices to your page.</p>
       </> : <>
         <strong>{result.status === "blocked" ? "Blocked" : "Unknown"}</strong>
         <p>{reasons[result.reason]} Wait before collecting subscriber files.</p>

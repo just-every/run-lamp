@@ -1,8 +1,11 @@
 import { z } from "zod";
-import { SorryReadError } from "./errors.ts";
+import { SorryReadError, SorryTemplatePageError } from "./errors.ts";
 
 export const sorryLimits = { maxBytes: 8 * 1024 * 1024, maxRecords: 5000, maxRecordBytes: 512 * 1024, files: 200, pages: 50, subscribersPerPage: 500 };
 export const sorryId = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/u);
+// Older Workers accept only a bare UUID for inactive undo. Refuse cross-mode
+// references before looking up members, including after a version rollback.
+export const activePlanId = z.templateLiteral(["active-", z.uuid()]);
 export const recordId = z.string().regex(/^(?:0|[1-9][0-9]*)$/u).max(128);
 const text = z.string().max(100_000);
 const time = z.string().datetime({ offset: true });
@@ -49,7 +52,8 @@ export type SorryTemplate = z.infer<typeof updateTemplateSchema>;
  * envelope. Missing/inconsistent pages refuse instead of implying completeness. */
 export function templatePagination(value: ObjectValue, number: number, before: number, previous?: { total: number; perPage: number; pages: number }): { next: boolean; total: number; perPage: number; pages: number } {
   const rows = value.response;
-  if (!Array.isArray(rows) || value.count !== rows.length) throw new SorryReadError("invalid", "Sorry template count does not match its response records.");
+  if (!Array.isArray(rows) || value.count !== rows.length) throw new SorryTemplatePageError("Sorry template count does not match its response records.");
+  if (!value.pagination || typeof value.pagination !== "object" || Array.isArray(value.pagination)) throw new SorryTemplatePageError();
   const page = object(value.pagination);
   const total = Number(page.count), perPage = Number(page.per_page), pages = Number(page.pages);
   // Sorry can report zero pages on the first (and only) empty response.
@@ -63,7 +67,7 @@ export function templatePagination(value: ObjectValue, number: number, before: n
     || rows.length > perPage || number < pages && rows.length !== perPage
     || number === pages && before + rows.length !== total
     || previous && (previous.total !== total || previous.perPage !== perPage || previous.pages !== pages)) {
-    throw new SorryReadError("invalid", "Sorry template pagination is incomplete, inconsistent or changed during capture.");
+    throw new SorryTemplatePageError();
   }
   return { next: number < pages, total, perPage, pages };
 }

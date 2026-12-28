@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
+import { activePlanId } from '../src/core/features/statuspage-import/sorry/schema.ts';
 import { savedFiles } from './sorry-saved.mjs';
 import { agentClient, moveFiles, run, undoMove } from './move-in-agent.mjs';
 
@@ -20,11 +21,11 @@ const only = { 'subscribers-only': z.literal(true) };
 const approval = { ...only, 'reviewed-fingerprint': z.string().regex(/^[a-f0-9]{64}$/) };
 const command = z.union([
   z.strictObject({ ...saved, subscribers: z.enum(['active', 'inactive']), preview: z.boolean().optional() }),
-  z.strictObject({ undo: z.string().min(1), preview: z.boolean().optional() }),
+  z.strictObject({ undo: z.string().min(1).refine(id => !activePlanId.safeParse(id).success), preview: z.boolean().optional() }),
   z.strictObject({ ...only, ...saved, subscribers: z.literal('active'), preview: z.literal(true) }),
-  z.strictObject({ ...approval, subscribers: z.literal('active'), apply: z.uuid() }),
-  z.strictObject({ ...only, reconcile: z.uuid() }),
-  z.strictObject({ ...approval, undo: z.uuid() }),
+  z.strictObject({ ...approval, subscribers: z.literal('active'), apply: activePlanId }),
+  z.strictObject({ ...only, reconcile: activePlanId }),
+  z.strictObject({ ...approval, undo: activePlanId }),
 ]);
 
 async function execute(values) {

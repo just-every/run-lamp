@@ -9,6 +9,8 @@ import type { Json } from '../../../../modules/import-kit/src/types';
 import { sorryPreflight } from './sorry/preflight.repository';
 import { preferenceRepository } from './sorry/preference.repository';
 import { stageInput } from './sorry/preference-batch';
+import { activePlanId } from './sorry/schema';
+import { SorryTemplatePageError } from './sorry/errors';
 import { businessOwnerTrust, ownerClaimConfig } from '../../platform/auth/claim';
 import { authOrigin } from '../../platform/auth/config';
 import { readInstallationOwner } from '../../platform/auth/owner-profile.repository';
@@ -34,10 +36,11 @@ import { DOOR_BATCH_RECORDS } from '../../../../modules/import-kit/src/door/auth
 const doorLimits = { maxBytes: importLimits.maxBytes * 2, maxRecords: importLimits.maxRecords, maxRecordBytes: importLimits.maxBytes * 2 };
 const operatorPrefix = '/api/operator/import/';
 const subscriberPlan = z.strictObject({ subscribersOnly: z.literal(true), uploadId: z.uuid() });
-const subscriberReference = z.strictObject({ subscribersOnly: z.literal(true), planId: z.uuid() });
+const subscriberReference = z.strictObject({ subscribersOnly: z.literal(true), planId: activePlanId });
 const subscriberApproval = subscriberReference.extend({
   subscriberMode: z.literal('live'), reviewedFingerprint: stageInput.shape.reviewed_fingerprint,
 });
+const templateRefusal = { error: 'Sorry template pagination is inconsistent. The private upload was removed. Check both template collections and all continuation pages in the saved export.' };
 /** A dry run imports within 30 minutes of its review instant, as Move in always
  * allowed, and one dated in the future never does. */
 const REVIEW_WINDOW_MS = 30 * 60 * 1000;
@@ -277,7 +280,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
     const input = read?.input ?? null, request = read?.request ?? c.req.raw;
     // The same operator and import switch as a whole-source move, but only
     // the private batch transaction. Never create a catch-up or publish it.
-    if (input && Object.hasOwn(input, 'subscribersOnly')) {
+    if (input && (Object.hasOwn(input, 'subscribersOnly') || activePlanId.safeParse(input.planId).success)) {
       c.header('Cache-Control', 'no-store');
       if (name !== 'sorry') return c.json({ error: 'unknown_import_source' }, 400);
       const actor = session.operator.id;
@@ -299,6 +302,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         const { staged } = await batches.stage(approved, `operator:${actor}:${planId}`, authority);
         return c.json({ planId, fingerprint: reviewedFingerprint, active: staged });
       } catch (cause) {
+        if (cause instanceof SorryTemplatePageError) return c.json(templateRefusal, 409);
         if (cause instanceof Error && cause.message === 'SUBSCRIBER_LIMIT') return c.json({ error: 'This subscriber-only import exceeds the subscriber limit. Review a smaller export.' }, 409);
         if (cause instanceof Error && cause.message === 'UNSAFE_OR_INVALID_UPLOAD') return c.json({ error: 'Check the complete subscriber-only export and use the --email-only copy.' }, 409);
         return c.json({ error: 'Check the subscriber-only Sorry export, retained public import and exact active review. Review again if anything changed.' }, 409);
@@ -319,6 +323,7 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         }
         return c.json(await batches.undo(stageInput.parse(input), session.operator.id, authority));
       } catch (cause) {
+        if (cause instanceof SorryTemplatePageError) return c.json(templateRefusal, 409);
         if (cause instanceof Error && cause.message === 'UNSAFE_OR_INVALID_UPLOAD') return c.json({
           error: 'This upload is incomplete or holds phone numbers, chat addresses or credentials, so it was removed. Upload a copy without them; sorry-capture.mjs --email-only makes one.',
         }, 409);

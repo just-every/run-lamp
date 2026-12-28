@@ -17,6 +17,7 @@ import { activeOriginalSchema, originalSchema, memberHash, preferences, type Sta
 import { previousWithdrawals } from "./preference-stops.repository";
 import { preferencePageId } from "./component-parity";
 import { readSorryResponses } from "./read";
+import { SorryTemplatePageError } from "./errors";
 import { checkReservation, type Reservation } from "./preference-policy.repository";
 import { privateUploadName } from "./private-upload";
 import { sorryLimits } from "./schema";
@@ -87,8 +88,9 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
   try {
     source = await readPreferences(bytes, Boolean(activeOperator));
     if (source) requireEvidence(source.read.artifacts.every(file => file.original?.status === "available"));
-  } catch {
+  } catch (error) {
     await withdraw();
+    if (reviewAuthority && error instanceof SorryTemplatePageError) throw error;
     throw new Error("UNSAFE_OR_INVALID_UPLOAD");
   }
   requireEvidence(source);
@@ -167,7 +169,8 @@ export function preferenceRepository(db: D1Database, installation: string, activ
     async review(key: string, upload: string, authority: D1Sql, delegation?: Reservation) {
       requireEvidence(installation && !(activeOperator && delegation));
       const { guards, batch, work } = await prepare(db, {
-        id: delegation?.context.operationId ?? crypto.randomUUID(), installation, door_key: key, upload_id: upload,
+        id: activeOperator ? `active-${crypto.randomUUID()}` : delegation?.context.operationId ?? crypto.randomUUID(),
+        installation, door_key: key, upload_id: upload,
         reviewed_at: new Date().toISOString(), activeOperator
       }, authority, delegation?.client, delegation);
       if (activeOperator) {

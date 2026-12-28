@@ -768,6 +768,9 @@ The authenticated capture reads every page of both documented collections using
 envelopes intact. Counts, current/next/previous page, total pages and page size
 must agree across the collection. Missing pages, repeated identities, changed
 pagination and scope belonging outside the selected page refuse the input.
+An empty collection can report zero or one page. Keep the sole response,
+with an empty list, both counts zero, current page 1, positive page size and
+null previous and next pages. Leave the original page count intact.
 Older saved history captures may omit the template collections; supplying any
 collection page requires that collection's complete chain.
 
@@ -883,10 +886,9 @@ pending approval carries no finding.
   nothing.
 
 **Removing access and rolling back.** Revoke the preflight consent to end
-delegation. This read creates no import state to undo. To withdraw the
-candidate, pause writes and scheduled work and restore the prior 1.11.103
-Worker on the same stores with its bindings, migrations, policy, revocations,
-audit, public import and private custody intact. No schema change is needed.
+delegation. This read creates no import state to undo. For a version rollback,
+follow the return instructions for the installed release. Keep the same stores,
+bindings, migrations, policy, revocations, audit, public import and private custody.
 Use the separate native batch undo below on the original store to reverse
 eligible staged preferences. Leave the public import in place.
 
@@ -912,6 +914,8 @@ differ from it.
 Use the installation's normal operator import permission. Confirm the history
 is unrestricted and that the owner approved carrying eligible email subscribers
 as subscribed. Check **Settings → Notifications** and mail delivery separately.
+An approved address becomes eligible for future matching updates immediately
+under those settings. Verify relay access separately before relying on delivery.
 This operation leaves subscriber silence and delivery settings as they are.
 It never sends or queues a message, applies management history, changes the
 public import or rebuilds the page. The inactive Business tools stay inactive.
@@ -931,11 +935,16 @@ rer signin --as operator --json | node --experimental-strip-types scripts/move-i
 
 Review `original` before approving. `active` equals `all` plus `selected`.
 Compare `selections` with the intended Lamp component IDs. An explicit empty
-choice means all components. A parent beside a selected child never adds its
+choice means all components. A parent alone includes its children. A parent
+beside a selected child never adds its
 siblings. Check that active, suppressed, unresolved, duplicate and unsupported
 sum to `source`. Check `reasons` for prior withdrawals, disabled email, local
 stops, existing subscriptions and ambiguous choices. Lamp leaves existing
-records and inactive preferences alone. If Lamp cannot check a previous
+records and inactive preferences alone. A withdrawal or disabled state takes
+precedence over an enabled email flag. An unknown status needs review. This is
+a one-time addition. It cannot stop or change a subscription already in Lamp.
+Resolve any newer opt-outs in both systems before relying on the list.
+If Lamp cannot check a previous
 batch's exclusions because its source has expired, it refuses the carry.
 
 Use the returned `planId` and `fingerprint` as `PLAN_ID` and `SHA256`. Only
@@ -949,14 +958,19 @@ rer signin --as operator --json | node --experimental-strip-types scripts/move-i
   --subscribers-only --reconcile PLAN_ID
 ```
 
-The batch must fit one transaction. After a lost response, repeat the exact
-approval. An `already imported` preview returns the original receipt.
+The batch must fit one transaction. After a lost response, reconcile the same
+plan or repeat the exact approval. An `already imported` preview returns the
+original receipt. Its count describes the import, even after a reader leaves.
 Reconcile against the original counts.
 Expect `evidence: retained`, `mapping: verified`, the same `active` count and
 zero `changed_or_missing`. Later edits or stops can reduce that verified count.
 Dependencies can reduce `reversible` independently. To undo just the unchanged,
 unreferenced subscriptions on this installation, use `--subscribers-only
 --undo PLAN_ID --reviewed-fingerprint SHA256` with a fresh operator sign-in.
+Reconcile again and check `reversed`, `undo_complete` and retained changes.
+If returning to 1.11.127, do any intended active undo first on 1.11.128.
+The older Worker keeps the stored subscriptions active and cannot manage
+the `active-` batch. Keep later reader decisions and the public import intact.
 
 For native clients use same-origin JSON POSTs under `/api/operator/import/`
 with `X-Import-Source: sorry`. Use the [chunk upload below](#review-and-stage-separately)

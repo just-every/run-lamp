@@ -3,6 +3,7 @@ import { canonicalJson, sha256 } from "../../../../../modules/import-kit/src/d1/
 import { safeValue } from "../../../../../modules/import-kit/src/readers/records.ts";
 import type { Json, SourceArtifact } from "../../../../../modules/import-kit/src/types.ts";
 import type { SavedFile } from "../source.ts";
+import { SorryTemplatePageError } from "./errors.ts";
 import { assertSorrySafe, parseSorryJson, retainedSorry, sorryFieldInventory, SorryFieldRefusal } from "./json.ts";
 import { componentSchema, managementPageSchema, nextPublicPage, noticeSchema, object, publicPageSchema, publicUrl, sorryLimits, subscriberSchema, inactiveSubscriberSchema, updateSchema, noticeTemplateSchema, updateTemplateSchema, templatePagination, type ObjectValue } from "./schema.ts";
 
@@ -97,6 +98,8 @@ async function openSorryFiles(files: SavedFile[], pageId?: string, capturePublic
     Object.values(raw).forEach(checkPage);
   }
   function finish(collections: SavedRow[][] = [], extra: SavedRow[] = []) {
+    if ([...envelopes.keys()].some(name => !used.has(name) && /^sorry-(notice|update)-templates-/u.test(name)))
+      throw new SorryTemplatePageError("A Sorry template response follows a completed pagination chain or has no first page.");
     if ([...envelopes.keys()].some((name) => !used.has(name))) throw new Error("A Sorry response is extraneous, duplicated, orphaned or follows a completed pagination chain.");
     for (const rows of [components, ...collections]) {
       if (new Set(rows.map(({ raw }) => raw.id)).size !== rows.length) throw new Error("Sorry collection repeats source identities across pages.");
@@ -129,7 +132,7 @@ export async function readSorryFiles(files: SavedFile[], pageId?: string, captur
     for (let number = 1; number <= sorryLimits.pages; number++) {
       const name = `sorry-${stem}-templates${number === 1 ? "" : `-${number}`}.json`;
       const entry = envelopes.get(name);
-      if (!entry) throw new Error(`Include ${name}; Sorry template pagination must be complete.`);
+      if (!entry) throw new SorryTemplatePageError(`Include ${name}. Sorry template pagination must be complete.`);
       used.add(name);
       pagination = templatePagination(entry.value, number, rows.length, pagination);
       for (const value of entry.value.response as unknown[]) {
