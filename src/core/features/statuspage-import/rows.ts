@@ -6,6 +6,7 @@ import { keepStopped, type Stops } from "./stopped-subscribers";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { mapPageSettings, type ImportedPageSettings } from "./page-settings";
 import { defaultMaintenanceAutomation } from "../maintenance/automation.repository";
+import { validImportEmail } from "../subscribers/destination";
 import { planSubscriberCapacity, type SubscriberCounts } from "../subscribers/limits";
 import { attachPostmortem } from "./postmortems";
 import { mapTemplates } from "./templates";
@@ -448,8 +449,8 @@ export function mapSubscriber(subscriber: SourceSubscriber, components: Map<stri
   const channels = [subscriberChannel(subscriber.mode)];
   const skip = (reason: string, exclusion?: Exclusion): Mapped => ({ kind: "subscriber", sourceId: subscriber.id, accounting: [{ kind: "subscriber", sourceId: subscriber.id, name: subscriber.email ? "Email subscriber" : `${subscriber.mode} subscriber`, outcome: "skipped", reason, channels, ...(namespace === "sorry" && exclusion ? { exclusion } : {}) }] });
   if (subscriber.mode !== "email") return skip(`Lamp carries email subscribers; ${subscriber.mode} subscribers subscribe again here.`);
-  const email = subscriber.email?.trim().toLowerCase();
-  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email)) return skip("No valid email address.", "invalid");
+  const email = validImportEmail(subscriber.email);
+  if (!email) return skip("No valid email address.", "invalid");
   if (subscriber.quarantined_at) return skip("Quarantined at the source after delivery failures.");
   // Keyed on the source record alone, so every plan of it names the same native
   // subscriber; the one this source already imported is not someone else's.

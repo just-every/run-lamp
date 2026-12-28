@@ -1,10 +1,13 @@
 import { constants } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { preferencePageId } from "../src/core/features/statuspage-import/sorry/component-parity.ts";
 import { checkSorryResponses } from "../src/core/features/statuspage-import/sorry/fetch.ts";
 import { parseSorryJson, sorrySubscriberChannels } from "../src/core/features/statuspage-import/sorry/json.ts";
 import { readSorryResponses } from "../src/core/features/statuspage-import/sorry/read.ts";
 import { sorryLimits } from "../src/core/features/statuspage-import/sorry/schema.ts";
+import { exclusions } from "../src/core/features/statuspage-import/sorry/subscribers.ts";
+import { validImportEmail } from "../src/core/features/subscribers/destination.ts";
 
 const numbered = (stem, page) => `sorry-${stem}${page === 1 ? "" : `-${page}`}.json`;
 
@@ -69,9 +72,20 @@ const tally = names => names.reduce((counts, name) => ({ ...counts, [name]: (cou
 async function contents(files, pageId) {
   const { accounting, data } = await readSorryResponses(files, { subscriberMode: "inactive", pageId, publicAccessAcknowledged: true });
   const people = accounting.filter(row => row.kind === "subscriber");
+  const excluded = people.filter(row => row.exclusion).map(row => row.exclusion);
+  // Subscriber-only review resolves consent, duplicates and component choices
+  // in the private reader, then checks the remaining addresses in mapSubscriber.
+  let all = 0, selected = 0;
+  for (const subscriber of data.subscribers) {
+    if (!validImportEmail(subscriber.email)) excluded.push("invalid");
+    else if (subscriber.components.length) selected++;
+    else all++;
+  }
+  const outcomes = { suppressed: 0, unresolved: 0, duplicate: 0, unsupported: 0 };
+  for (const code of excluded) outcomes[exclusions[code][0]]++;
   return {
-    subscribers: people.length, emailSubscribers: data.subscribers.length,
-    notCarried: tally(people.filter(row => row.exclusion).map(row => row.exclusion)), channels: tally(people.flatMap(row => row.channels)),
+    subscribers: people.length, emailSubscribers: all + selected, all, selected, ...outcomes,
+    notCarried: tally(excluded), channels: tally(people.flatMap(row => row.channels)),
     components: data.components.length, groups: data.groups.length, notices: data.incidents.length + data.maintenance.length, templates: data.sorryTemplates.length,
   };
 }
@@ -100,4 +114,17 @@ export async function checkSaved(directory, pageId, perPage) {
   } }).catch(error => { throw new Error(`${error.message.replace("; nothing was retained.", ".")} Keep these answers: the check changed nothing. If Sorry's list changed between two reads, read the page again into a new directory.`); });
   try { return { complete: true, saved: files.length, contents: await contents(files, pageId), files }; }
   catch (error) { return { complete: true, saved: files.length, loads: false, reason: error.message, files }; }
+}
+
+/** The ordinary capture diagnostics can contain paths, source IDs and field
+ * values. Return only counts, even when a continuation page is missing. */
+export async function countSaved(directory, pageId, perPage) {
+  preferencePageId.parse(pageId);
+  const result = await checkSaved(directory, pageId, perPage);
+  if (!result.complete) return {
+    complete: false, missingReads: result.reads.length,
+    missingSubscriberPages: result.reads.filter(read => read.file.startsWith("sorry-subscribers")).length,
+  };
+  if (!result.contents) throw new Error("Invalid Sorry export.");
+  return { complete: true, basis: "source", lampPreferences: "unknown", contents: result.contents };
 }

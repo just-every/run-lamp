@@ -1,5 +1,11 @@
 export function normalizeEmail(email: string) { return email.trim().toLowerCase(); }
 
+/** The address the import mapper accepts, or an empty string for an invalid destination. */
+export function validImportEmail(value: string | null | undefined) {
+  const email = normalizeEmail(value ?? "");
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email) ? email : "";
+}
+
 /** The 24-hour confirmation allowance belongs to a mailbox, not to a spelling of
  * it: a +tag, and dots in a Gmail address, reach the same inbox (SUB-001). */
 export function confirmationAllowanceKey(email: string) {

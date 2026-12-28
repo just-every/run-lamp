@@ -12,6 +12,12 @@ own rer agent uses its existing import permission for this operation. Private
 inactive review, staging and undo retain their own permissions and never
 activate anyone.
 
+An operator deciding whether to share a private export needs to count
+eligible email preferences and exclusions locally, before Lamp receives
+even the rows it would hold back. Use the subscriber-only review rules.
+Keep installed preferences unknown until review and grant no authority
+to import or send from a local count.
+
 ## Comparing corrected availability CSVs — 2026-12-27
 
 For UPTIME-009, two downloads for a closed month can cover exactly the same

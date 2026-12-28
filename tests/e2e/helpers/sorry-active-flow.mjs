@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -9,6 +9,84 @@ import { importedRecordInventory, publicAliasInventory, undoNotificationInventor
 import { openMoveInAgent } from './move-in-agent.mjs';
 import { capture, email, existing, selected } from './sorry-inactive-flow.mjs';
 import { sources } from './sorry-preferences.mjs';
+
+// Compare the same bytes before and after a local unsubscribe. Only the two
+// ordinary previews may put this export or a review in the disposable store.
+async function checkCountWithUnsubscribe({ j, dir, input, cli, state }) {
+  const { files, pageId } = capture([
+    email(101, 'local', [10, 11]), email(102, 'all', []),
+    email(103, 'group', [10], { notify_by_phone_number: true, notify_by_slack_webhook_url: true }),
+    email(104, 'off', [], { notify_by_email: false }), email(105, 'broken', [11], { email: 'not-a-mailbox' }),
+    email(106, 'conflict', [11]), email(107, 'withdrew', [12]),
+    { id: 108, notify_by_email: false, notify_by_phone_number: true, component_ids: [] },
+    email(109, 'LOCAL', [11]), email(110, 'conflict', [12]), email(111, 'WITHDREW', [12], { status: 'unsubscribed' }),
+    email(112, 'absent', [], { component_ids: undefined }),
+  ]);
+  files.push(...input.files.filter(file => file.name.endsWith('-templates.json')));
+  const directory = join(dir, 'count');
+  await mkdir(directory, { mode: 0o700 });
+  const last = files.find(file => file.name === 'sorry-subscribers-2.json');
+  for (const file of files) if (file !== last) await writeFile(join(directory, file.name), file.text, { mode: 0o600 });
+  const custody = () => j.db.prepare('SELECT (SELECT count(*) FROM ik_door_uploads) uploads,' +
+    ' (SELECT count(*) FROM ik_door_chunks) chunks, (SELECT count(*) FROM sorry_preference_batches) reviews,' +
+    ' (SELECT count(*) FROM sorry_preference_members) members').first();
+  const before = await state(), prior = await custody();
+  const guard = "import { subscribe } from 'node:diagnostics_channel'; subscribe('net.client.socket', () => process.exit(91));";
+  const count = (status, ...extra) => {
+    const result = spawnSync(process.execPath, ['--permission', '--allow-fs-read=' + process.cwd(), '--allow-fs-read=' + directory,
+      '--import', 'data:text/javascript,' + encodeURIComponent(guard), '--experimental-strip-types', 'scripts/sorry-capture.mjs',
+      '--count-only', '--page-id', pageId, '--saved', directory, '--per-page', '8', ...extra], { encoding: 'utf8', timeout: 30_000 });
+    assert.equal(result.status, status, result.stderr);
+    assert.doesNotMatch(result.stdout + result.stderr, /@|sample|example\.invalid|lamp-sorry|sorry-subscribers|not-a-mailbox|Service 11|sourceId|fingerprint|planId/i);
+    if (status === 1) {
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, extra.length ? /^Use --count-only with/ : /^Cannot count this export/);
+      return;
+    }
+    return JSON.parse(result.stdout);
+  };
+  assert.deepEqual(count(3), { complete: false, missingReads: 1, missingSubscriberPages: 1 });
+  const save = text => writeFile(join(directory, last.name), text, { mode: 0o600 });
+  await save(last.text.replace('"id":109', '"id":101'));
+  count(1); // Complete answers but the reader refuses a repeated source ID.
+  await save(last.text.replace('"count":12', '"count":13'));
+  count(1);
+  await save('{"response":"private@example.invalid"');
+  count(1);
+  await save(last.text);
+  count(1, '--out', join(dir, 'forbidden'));
+  count(1, '--key-file', 'forbidden');
+  count(1, '--public-url', 'https://status.example.invalid');
+  count(1, '--email-only');
+  const local = count(0);
+  assert.deepEqual(local, { complete: true, basis: 'source', lampPreferences: 'unknown', contents: {
+    subscribers: 12, emailSubscribers: 3, all: 1, selected: 2, suppressed: 3, unresolved: 4, duplicate: 1, unsupported: 1,
+    notCarried: { disabled: 1, invalid: 1, conflicting: 2, blocked: 1, unsupported: 1, duplicate: 1, withdrawn: 1, preferences: 1 },
+    channels: { Email: 10, 'SMS / phone': 2, Slack: 1 }, components: 2, groups: 1, notices: 0, templates: 0,
+  } });
+  assert.deepEqual(await custody(), prior);
+  assert.deepEqual(await selected(j), []);
+  assert.deepEqual(await state(), before);
+  const preview = async () => {
+    const { original } = await cli('--responses', directory, '--page-id', pageId, '--subscribers', 'active', '--history-is-public', '--preview');
+    const { source, active, inactive, selections, reasons, ...outcomes } = original;
+    return { subscribers: source, emailSubscribers: active, ...outcomes, notCarried: Object.fromEntries(reasons.map(r => [r.code, r.count])) };
+  };
+  const { channels, components, groups, notices, templates, ...expected } = local.contents;
+  assert.deepEqual(await preview(), expected);
+  const stored = await custody();
+  assert.deepEqual(stored, { ...prior, uploads: prior.uploads + 1, chunks: prior.chunks + 1, reviews: prior.reviews + 1 });
+  await existing(j, 'local', 'deactivated');
+  const stopped = await selected(j);
+  assert.equal(stopped[0].deactivation_reason, 'unsubscribed');
+  assert.deepEqual(count(0), local);
+  assert.deepEqual(await custody(), stored);
+  assert.deepEqual(await preview(), { ...expected, emailSubscribers: 2, selected: 1, suppressed: 4, notCarried: { ...expected.notCarried, optedOut: 1 } });
+  assert.deepEqual(await selected(j), stopped);
+  assert.deepEqual(await state(), before);
+  assert.deepEqual((await readdir(directory)).sort(), files.map(file => file.name).sort());
+  for (const { name, text } of files) assert.equal(await readFile(join(directory, name), 'utf8'), text);
+}
 
 // Exercise the operator command against a local Worker. Only the saved files
 // and the installation's synthetic operator links enter the process.
@@ -54,8 +132,6 @@ export async function activeSorryFlow() {
     await move.undo(stopped.planId);
     const plan = await move.plan(first);
     await move.apply(plan.planId, plan.fingerprint);
-    await existing(j, 'local', 'deactivated');
-    await existing(j, 'existing', 'active');
     const rows = async table => (await j.db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()).results;
     const state = async () => {
       const aliases = await publicAliasInventory(j);
@@ -67,6 +143,8 @@ export async function activeSorryFlow() {
         jobs: await rows('ik_jobs'), provenance: await rows('ik_provenance'), silent: await j.json('/api/app/subscriber-silence'),
         notifications: await undoNotificationInventory(j) };
     };
+    await checkCountWithUnsubscribe({ j, dir, input, cli, state });
+    await existing(j, 'existing', 'active');
     const start = await state();
     assert.deepEqual(start.history.incidents.map(row => row.title), ['Delayed invoice processing']);
     assert.deepEqual(start.history.maintenance.map(row => row.title), ['Database maintenance']);

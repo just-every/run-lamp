@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "f82d1b9e5e92dd9c120b1010603e62cd9c91880b4eecb081ad83e44c814acdab",
+      "sha256": "a9b50d904f315bffecb1a477766dba0745b9c2e958b59d307dafa6b589e65dd0",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -668,7 +668,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "11445806f526ddc39db0fc11120f9c6845b332b20ce7140342d8005b59502f79",
+      "sha256": "a0174bccf820200a36cf8889c9a34218b1bbdbd24b308011b762c7917cdb247d",
       "executable": false
     },
     "docs/operators-and-sign-in.md": {
@@ -5776,7 +5776,7 @@
       "executable": false
     },
     "scripts/sorry-capture.mjs": {
-      "sha256": "22db319cb46e6808fd174e1282f3b6dad6ed94e92f39c947f98dd1ea5fc3b2c5",
+      "sha256": "9c4bdc63ececcc13459104189ac8bcca64a32dee62b7b86c8a14fe95bd530a9b",
       "executable": false
     },
     "scripts/sorry-compare.mjs": {
@@ -5796,7 +5796,7 @@
       "executable": false
     },
     "scripts/sorry-saved.mjs": {
-      "sha256": "49f9df2468310877bba1b143341e44e70073e3c29e9df7210145162e9fc067f7",
+      "sha256": "2068f493a7c2e9681cda64b4d859c97b76a0a7748a30ba18e1204d9a1dadb4ec",
       "executable": false
     },
     "scripts/sorry-synthetic-proof.mjs": {
@@ -8824,7 +8824,7 @@
       "executable": false
     },
     "src/core/features/statuspage-import/rows.ts": {
-      "sha256": "281b0847b020a48e78ca88d9a87857406dd7f8f9dd1efa1fb6cd0ff321910f9e",
+      "sha256": "6344833ce5153828400527325a7dedd82c01ab1550a4fc34997a87e6a875f1c7",
       "executable": false
     },
     "src/core/features/statuspage-import/service.ts": {
@@ -9088,7 +9088,7 @@
       "executable": false
     },
     "src/core/features/subscribers/destination.ts": {
-      "sha256": "fe431e565ffc3f2ac2a85d7aaa1b453af5cd3fea5a019e536328164d743ecb3c",
+      "sha256": "26bd490a2e89976095d2bf9d2d080dca31f0ee4e5a084f32085158b5b7a8468d",
       "executable": false
     },
     "src/core/features/subscribers/events.ts": {
@@ -11292,7 +11292,7 @@
       "executable": false
     },
     "tests/e2e/helpers/sorry-active-flow.mjs": {
-      "sha256": "24ef25a7e51b7075b25dcc07c5a47117d87fd177c3afbb300ca06211b7842060",
+      "sha256": "3c01fd4c23b73c98f29ca26426e05dc5c510b96e4c04824255b542b06fd60284",
       "executable": false
     },
     "tests/e2e/helpers/sorry-agent-preflight.mjs": {

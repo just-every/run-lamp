@@ -740,6 +740,8 @@ shows. `loads: false` means the copy is complete but Lamp refuses it as it is,
 for the `reason` given. A list that changed between two reads is refused: read
 the page again into a new directory. Nothing is saved, changed or sent; add
 `--out` for a checked copy in a new directory.
+For aggregates without source paths or detailed diagnostics, use
+[the local subscriber count](#count-saved-subscribers-locally).
 
 #### Files to upload
 
@@ -838,8 +840,10 @@ with `/api/public/status`. See Sorry's [feed and notification comparison](https:
 
 Use this procedure when the public page is already in Lamp and must stay
 unchanged. **Move in → Import** applies the whole source, including when
-you choose inactive email. Check the public import first, then choose
-[active carry](#carry-active-subscribers-only) or [inactive staging](#review-and-stage-separately).
+you choose inactive email. Check the public import first. You can
+[count the saved subscribers locally](#count-saved-subscribers-locally)
+before deciding whether to upload for [active carry](#carry-active-subscribers-only)
+or [inactive staging](#review-and-stage-separately).
 
 Start with a completed public Sorry import on this Business installation.
 Its current plan body must still be available, with an explicit page ID in
@@ -908,6 +912,54 @@ including extra fields or different timestamps on the same IDs. Exit 2 means
 the inputs could not be verified. Without the original capture, a comparison
 cannot establish parity with the installed import. A fresh public capture can
 differ from it.
+
+#### Count saved subscribers locally
+
+The subscriber-only `--preview` uploads the files and saves a private review.
+Even excluded rows can be in that upload. To decide whether to share it,
+use the original [saved management responses](#when-something-else-holds-the-token)
+in a private directory you own (mode `0700`) outside the checkout. Include
+the notice details with their updates, both template collections and all
+continuation pages.
+From the installed Lamp checkout, use the pinned Node version and repeat
+any `--per-page` setting used for capture.
+
+```sh
+node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE_ID \
+  --saved MANAGEMENT_DIR --count-only
+```
+
+This reads the files locally. It needs no key or sign-in, contacts no
+service and writes no copy, upload or review. It prints only aggregate
+results. On exit 0, read `contents` as follows.
+
+* `emailSubscribers` counts email candidates after Sorry consent, address,
+  duplicate and component checks. It equals `all` plus `selected`. An explicit
+  empty choice means all components. A parent beside a chosen child does
+  not add siblings. Missing choices stay unresolved. Zero candidates is a
+  valid count. A review requires at least one source subscriber row.
+* `subscribers` counts every source row once. It equals `emailSubscribers`
+  plus `suppressed`, `unresolved`, `duplicate` and `unsupported`.
+  `notCarried` breaks those exclusions down by reason.
+* `channels` counts source rows by channel before exclusions. Someone with
+  both email and SMS counts in both. Even a withdrawn row can still have
+  email enabled. Only the eligible email preference can move.
+
+Exit 3 gives the number of known missing reads and how many of them are
+subscriber pages. There is no partial count. For filenames and request
+paths, run the same command privately without `--count-only`. Exit 1 means
+the options or export could not be verified. Check the page ID, directory
+permissions and consistency of the saved responses before trying again.
+
+`lampPreferences` stays `unknown`. The files cannot show current Lamp
+subscriptions, local unsubscribes, withdrawals from earlier imports,
+erasures, capacity or whether the installed page still matches. For
+example, a candidate who already unsubscribed in Lamp stays unsubscribed.
+A fresh review counts that row under `optedOut`.
+
+The count grants no permission to import or send. If approved to proceed,
+make the separate `--email-only` copy below before uploading. It removes
+phone and chat destinations but can still contain excluded email addresses.
 
 #### Carry active subscribers only
 

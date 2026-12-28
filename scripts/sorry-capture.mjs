@@ -12,6 +12,7 @@ const help = `Capture original Sorry JSON locally, without sending a key to Lamp
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --out /new/private/directory
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --key-file /private/token-file --out /new/private/directory
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] [--out /new/private/directory [--email-only]]
+  node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] --count-only
   node --experimental-strip-types scripts/sorry-capture.mjs --public-url https://status.example.com --out /new/private/directory
 
 Authenticated mode asks for a hidden token on a TTY unless --key-file is used.
@@ -25,6 +26,11 @@ collection-page scope and complete wording without choosing publishing defaults.
 that holds the token. The command lists the reads still missing as JSON (path,
 query and file name) and exits 3. Save each answer's body unchanged under its
 file name in that directory, then run it again until it reports complete: true.
+--count-only checks --saved locally without a key, sign-in, network or output
+directory. It counts source email candidates (all or selected components),
+exclusions and overlapping channels. Missing reads exit 3 without partial counts.
+Lamp's existing subscriptions and opt-outs remain unknown. This cannot approve
+an import or authorize delivery.
 --email-only leaves phone numbers and chat addresses out of the --out copy, for a
 subscriber-only batch. Keep the original as well.
 --per-page asks for fewer subscribers at a time, from 1 to 500.
@@ -40,12 +46,16 @@ function options(args) {
   const result = {};
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
-    if (flag === "--email-only" && !result[flag]) { result[flag] = "yes"; index--; continue; }
+    if (["--email-only", "--count-only"].includes(flag) && !result[flag]) { result[flag] = "yes"; index--; continue; }
     if (!["--page-id", "--public-url", "--out", "--key-file", "--saved", "--per-page"].includes(flag)
       || result[flag] !== undefined || !args[index + 1] || args[index + 1].startsWith("--")) {
       fail("Invalid capture options. Use --help; never pass a token as an argument.");
     }
     result[flag] = args[index + 1];
+  }
+  if (result["--count-only"] && (!result["--saved"] || !result["--page-id"] ||
+      Object.keys(result).some(flag => !["--count-only", "--page-id", "--saved", "--per-page"].includes(flag)))) {
+    fail("Use --count-only with --page-id, --saved and optionally --per-page only.");
   }
   if (!(result["--out"] || result["--saved"]) || Boolean(result["--page-id"]) === Boolean(result["--public-url"])) {
     fail("Choose exactly one of --page-id or --public-url, and supply --out.");
@@ -171,11 +181,13 @@ async function persist(path, files, token, metadata) {
 }
 
 async function saved(args, out) {
-  const { checkSaved, emailOnly } = await import("./sorry-saved.mjs");
-  const { files, ...result } = await checkSaved(args["--saved"], args["--page-id"], Number(args["--per-page"] ?? 500)).catch(error => fail(error.message));
+  const { checkSaved, countSaved, emailOnly } = await import("./sorry-saved.mjs");
+  const check = args["--count-only"] ? countSaved : checkSaved;
+  const { files, ...result } = await check(args["--saved"], args["--page-id"], Number(args["--per-page"] ?? 500))
+    .catch(error => fail(args["--count-only"] ? "Cannot count this export. Check the private directory, page ID and saved Sorry responses." : error.message));
   if (files && out) await persist(out, args["--email-only"] ? await emailOnly(files, args["--page-id"]).catch(error => fail(error.message)) : files);
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-  if (!files) process.exitCode = 3;
+  if (!result.complete) process.exitCode = 3;
 }
 
 async function main() {
