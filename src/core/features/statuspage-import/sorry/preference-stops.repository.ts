@@ -6,13 +6,14 @@ import { readStops } from "../stopped-subscribers";
 import type { SavedFile } from "../source";
 import { parseSorryJson } from "./json";
 import { requireEvidence } from "./preference-evidence";
-import { inactiveSubscriberSchema, object } from "./schema";
+import { activePlanId, inactiveSubscriberSchema, object } from "./schema";
 import { withdrawnEmail } from "./subscribers";
 
 /** A previously applied list can show a stop even when no subscriber was
  * written, including after undo. Keep addresses in the original custody. */
-export async function previousWithdrawals(db: D1Database, installation: string, key: string, page: string, guards: D1Sql[]) {
+export async function previousPreferences(db: D1Database, installation: string, key: string, page: string, guards: D1Sql[]) {
   const withdrawn = new Set((await readStops(db, "sorry", page)).left.keys());
+  const activeBatches: string[] = [];
   // Old inactive batches can predate a recognized withdrawal field. Their
   // original suppressed count alone cannot establish that a list is safe.
   const scope = sql("installation=? AND door_key=? AND operation_id IS NOT NULL", installation, key);
@@ -25,6 +26,7 @@ export async function previousWithdrawals(db: D1Database, installation: string, 
     requireEvidence(bytes && sha256(bytes) === batch.bundle_hash);
     const input = JSON.parse(new TextDecoder().decode(bytes)) as { pageId: string; files: SavedFile[] };
     if (input.pageId !== page) continue;
+    if (activePlanId.safeParse(batch.id).success) activeBatches.push(batch.id);
     for (const file of input.files) {
       if (!file.name.startsWith("sorry-subscribers")) continue;
       const rows = object(parseSorryJson(file.text)).response;
@@ -34,5 +36,5 @@ export async function previousWithdrawals(db: D1Database, installation: string, 
       }
     }
   }
-  return withdrawn;
+  return { withdrawn, activeBatches };
 }

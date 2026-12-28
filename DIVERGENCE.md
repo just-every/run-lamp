@@ -18,6 +18,13 @@ even the rows it would hold back. Use the subscriber-only review rules.
 Keep installed preferences unknown until review and grant no authority
 to import or send from a local count.
 
+Equal totals can hide replacements, withdrawals and changed component
+choices. Compare complete saved copies privately before upload. A new
+active review for the same operator and public import supersedes the old
+approval. Show what a one-time addition leaves unresolved in earlier
+batches, including local choices retained after undo. Preserve those
+choices, opt-outs and independent reviews.
+
 ## Comparing corrected availability CSVs — 2026-12-27
 
 For UPTIME-009, two downloads for a closed month can cover exactly the same

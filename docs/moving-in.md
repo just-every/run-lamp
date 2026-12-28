@@ -842,6 +842,7 @@ Use this procedure when the public page is already in Lamp and must stay
 unchanged. **Move in → Import** applies the whole source, including when
 you choose inactive email. Check the public import first. You can
 [count the saved subscribers locally](#count-saved-subscribers-locally)
+and [compare successive copies](#compare-successive-copies)
 before deciding whether to upload for [active carry](#carry-active-subscribers-only)
 or [inactive staging](#review-and-stage-separately).
 
@@ -961,6 +962,38 @@ The count grants no permission to import or send. If approved to proceed,
 make the separate `--email-only` copy below before uploading. It removes
 phone and chat destinations but can still contain excluded email addresses.
 
+#### Compare successive copies
+
+Keep both original management directories private. Check capture times and
+which page was read. Supply the earlier copy first and the latest complete
+copy as `--saved`. Lamp cannot infer freshness from filenames or matching
+totals. Use each capture's subscriber page size (default 500).
+
+```sh
+node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE_ID \
+  --compare-from EARLIER_DIR --earlier-per-page 100 --saved LATEST_DIR --per-page 250
+```
+
+This reads both directories offline and writes nothing. Exit 1 gives no
+comparison. Check completeness, page and component records, and resolve
+repeated addresses at the source. Exit 3 means inspect `changes` privately.
+Each pair is the subscriber page and the row within its response, both
+starting at 1. The command matches record IDs and normalized addresses
+across page boundaries. It compares effective component choices.
+
+* `new` and `absent` can cancel out in the totals. Absence alone cannot
+  tell you why someone is missing. `identity` needs an independent check.
+* `scope` means the active component choices differ. `status` means the
+  email decision changed. `from` and `to` give exclusion reasons when present.
+* Hold `unresolved` rows. For `recheckPriorStop`, check the apparent return
+  against the earlier stop. Previewing a file alone records no opt-out.
+
+Exit 0 means no email decision difference was found. Neither result checks
+installed preferences or establishes permission. If nothing has been
+carried, review one email-only copy from the latest complete capture.
+If a carry already happened, reconcile its plan first. Check later changes
+through the last available read before relying on the list.
+
 #### Carry active subscribers only
 
 Use the installation's normal operator import permission. Confirm the history
@@ -999,9 +1032,31 @@ Resolve any newer opt-outs in both systems before relying on the list.
 If Lamp cannot check a previous
 batch's exclusions because its source has expired, it refuses the carry.
 
+**Check what would remain active.** When `earlierImports` appears, it
+compares surviving members of earlier active subscriber-only imports for
+this page against the supplied file. This includes choices retained by undo.
+The counts are separate from `original`.
+
+* Among these `active` members, `issues` counts each discrepancy once.
+  Check missing people (`absent`), withdrawals, disabled or inactive email,
+  component differences (`scope`), changed identities and unresolved choices.
+* `editedHere` counts active members changed since import. It can overlap
+  those issues. `noLongerActive` includes local unsubscribes. Preserve
+  reader decisions even when a saved list differs.
+* An addition leaves all these records alone. Even zero additions can
+  leave a withdrawal unresolved. Compare the affected originals privately,
+  check the subscriber directory and resolve conflicts before relying on
+  delivery. Review independent local subscriptions separately.
+
 Use the returned `planId` and `fingerprint` as `PLAN_ID` and `SHA256`. Only
-approve a reviewed batch within 30 minutes, as the same operator. Changed
-input, mapping or local subscriber state requires a fresh review.
+approve a reviewed batch within 30 minutes, as the same operator. A newly
+saved active preview supersedes your earlier pending preview for this public
+import, even after restart. Another identified operator's preview, inactive
+staging and reads of committed receipts are separate. Earlier versions
+did not store who opened a pending preview. If a later preview cannot be
+attributed, review again. The last preview can still
+be of an old file. If unsure, preview the latest complete copy again.
+Changed input, mapping or local subscriber state requires a fresh review.
 
 ```sh
 rer signin --as operator --json | node --experimental-strip-types scripts/move-in-sorry.mjs \
@@ -1013,7 +1068,9 @@ rer signin --as operator --json | node --experimental-strip-types scripts/move-i
 The batch must fit one transaction. After a lost response, reconcile the same
 plan or repeat the exact approval. An `already imported` preview returns the
 original receipt. Its count describes the import, even after a reader leaves.
-Reconcile against the original counts.
+Use its fresh `earlierImports` comparison to check what remains against
+that file. `--reconcile` checks only the named original batch. An unchanged
+batch can still disagree with a later copy.
 Expect `evidence: retained`, `mapping: verified`, the same `active` count and
 zero `changed_or_missing`. Later edits or stops can reduce that verified count.
 Dependencies can reduce `reversible` independently. To undo just the unchanged,

@@ -13,8 +13,9 @@ import { doorExport, readDoorExport } from "../door-plan";
 import { subscriberLimits } from "../../subscribers/limits";
 import { inactiveSubscriberId, stableId, type Row } from "../rows";
 import { currentMapping, digest, planBody, requireEvidence, reviewedMapping, unchanged } from "./preference-mapping.repository";
-import { activeOriginalSchema, originalSchema, memberHash, preferences, type StageInput } from "./preference-batch";
-import { previousWithdrawals } from "./preference-stops.repository";
+import { activeOriginalSchema, originalSchema, preferences, type StageInput } from "./preference-batch";
+import { reviewEarlierMembers, unchangedMembers } from "./preference-members.repository";
+import { previousPreferences } from "./preference-stops.repository";
 import { preferencePageId } from "./component-parity";
 import { readSorryResponses } from "./read";
 import { SorryTemplatePageError } from "./errors";
@@ -37,6 +38,22 @@ const carryUpload = doorExport.pick({ files: true }).extend({
 const keyGuard = (key: string) => assertion(sql("(SELECT installation_id FROM ik_door_settings ORDER BY rowid LIMIT 1)=?", key));
 const batchGuard = (row: Batch) => exactRows("sorry_preference_batches", Object.keys(row), [row]);
 const insert = (table: string, rows: Row[]) => rows.length ? insertJsonRows(table, Object.keys(rows[0]), rows) : [];
+
+// Pending approvals used to bind the operator only inside the fingerprint.
+// Keep the reviewer private and keep committed receipts in their original format.
+const pendingActive = activeOriginalSchema.extend({ reviewer: z.string().optional() });
+function latestReview(row: Batch, operator: string) {
+  // Insertion order handles simultaneous previews and clock changes. A later
+  // approval or reversal must never make a superseded plan current again.
+  // An older Worker left no reviewer on pending rows. A later such row in
+  // this same scope cannot be shown to belong to an independent operator.
+  return sql(`NOT EXISTS (SELECT 1 FROM sorry_preference_batches b
+    WHERE b.installation=? AND b.door_key=? AND b.head_id=? AND b.mapping_hash=? AND b.id GLOB 'active-*'
+      AND b.rowid > (SELECT rowid FROM sorry_preference_batches WHERE id=?)
+      AND ((b.operation_id IS NULL AND coalesce(json_extract(b.original_json,'$.reviewer')=?,1))
+        OR b.operation_id='operator:'||?||':'||b.id))`,
+    row.installation, row.door_key, row.head_id, row.mapping_hash, row.id, operator, operator);
+}
 
 async function readPreferences(bytes: Uint8Array, active: boolean) {
   const value = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { artifact: "Sorry upload" });
@@ -118,9 +135,8 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
   guards.push(assertion(erased));
   const { head, hash, components } = await reviewedMapping(db, key, read, guards);
   const existing = (await db.prepare("SELECT id,destination,state FROM subscribers ORDER BY id").all<Row>()).results;
-  const work = preferences(read, components, existing, review.reviewed_at, activeOperator ? {
-    withdrawn: await previousWithdrawals(db, review.installation, key, page, guards),
-  } : undefined);
+  const prior = activeOperator ? await previousPreferences(db, review.installation, key, page, guards) : undefined;
+  const work = preferences(read, components, existing, review.reviewed_at, prior);
   requireEvidence(work.summary.source > 0);
   if (activeOperator && existing.filter(row => row.state !== "deactivated").length + work.rows.length > subscriberLimits.total)
     throw new Error("SUBSCRIBER_LIMIT");
@@ -131,13 +147,21 @@ async function prepare(db: D1Database, review: Review, reviewAuthority?: D1Sql, 
     upload_id: upload, bundle_hash: bundle, head_id: head.id, head_hash: head.snapshot_hash, mapping_hash: hash,
     original_json: canonicalJson(work.summary)
   };
-  const fingerprint = digest([activeOperator ? ["sorry-live-v1", activeOperator, existing] : "sorry-inactive-v1", binding, page, work.rows, work.links]);
-  return { guards, work, batch: { ...binding, fingerprint } };
+  const earlier = prior && await reviewEarlierMembers(db, read, components, prior, guards);
+  const approval = activeOperator ? ["sorry-live-v1", activeOperator, existing, ...(earlier ? [earlier.snapshot] : [])] : "sorry-inactive-v1";
+  const fingerprint = digest([approval, binding, page, work.rows, work.links]);
+  return { guards, work, earlier: earlier?.report, batch: { ...binding, fingerprint } };
 }
 
 export function preferenceRepository(db: D1Database, installation: string, activeOperator?: string) {
-  const retained = (row: Batch): z.infer<typeof originalSchema> & { active?: number } =>
-    (activeOperator ? activeOriginalSchema : originalSchema).parse(JSON.parse(row.original_json));
+  function retained(row: Batch): z.infer<typeof originalSchema> & { active?: number } {
+    const saved = JSON.parse(row.original_json);
+    if (!activeOperator) return originalSchema.parse(saved);
+    if (row.operation_id) return activeOriginalSchema.parse(saved);
+    const { reviewer, ...original } = pendingActive.parse(saved);
+    requireEvidence(reviewer === undefined || reviewer === activeOperator);
+    return original;
+  }
   const size = (row: Batch) => {
     const original = retained(row);
     return original.active ?? original.inactive;
@@ -168,7 +192,7 @@ export function preferenceRepository(db: D1Database, installation: string, activ
   return {
     async review(key: string, upload: string, authority: D1Sql, delegation?: Reservation) {
       requireEvidence(installation && !(activeOperator && delegation));
-      const { guards, batch, work } = await prepare(db, {
+      const { guards, batch, work, earlier } = await prepare(db, {
         id: activeOperator ? `active-${crypto.randomUUID()}` : delegation?.context.operationId ?? crypto.randomUUID(),
         installation, door_key: key, upload_id: upload,
         reviewed_at: new Date().toISOString(), activeOperator
@@ -182,11 +206,12 @@ export function preferenceRepository(db: D1Database, installation: string, activ
           .bind(installation, key, batch.head_id, batch.mapping_hash, batch.bundle_hash, activeOperator).first<Batch>();
         if (prior) {
           requireEvidence(await createImportDoorRepository(db).allowed(authority));
-          return { batch_id: prior.id, reviewed_fingerprint: prior.fingerprint, original: retained(prior), state: "already imported" };
+          return { batch_id: prior.id, reviewed_fingerprint: prior.fingerprint, original: retained(prior), state: "already imported", earlier };
         }
+        batch.original_json = canonicalJson({ ...work.summary, reviewer: activeOperator });
       }
       await transact(db as never, authority, [...guards, ...insert("sorry_preference_batches", [batch])]);
-      return { batch_id: batch.id, reviewed_fingerprint: batch.fingerprint, original: work.summary };
+      return { batch_id: batch.id, reviewed_fingerprint: batch.fingerprint, original: work.summary, ...(earlier && { earlier }) };
     },
     async sameReviewConsent(agent: string, key: string | null, consent: string) {
       return !await db.prepare(`SELECT 1 FROM agent_door_calls c LEFT JOIN agent_door_audit a ON a.id=c.decision_id
@@ -220,9 +245,13 @@ export function preferenceRepository(db: D1Database, installation: string, activ
       requireEvidence(activeOperator ? !limits : limits);
       if (activeOperator && row.operation_id === operation && row.reversed === null) return receipt(row);
       requireEvidence(!row.operation_id);
+      const latest = activeOperator && latestReview(row, activeOperator);
+      if (latest && !await createImportDoorRepository(db).allowed(latest)) throw new Error("SUPERSEDED_REVIEW");
       const client = limits && await withinLimits(row, limits);
       const { batch, work, guards } = await prepare(db, { ...row, activeOperator }, undefined, client ?? undefined);
-      requireEvidence(Object.entries(batch).every(([key, value]) => row[key as keyof Batch] === value));
+      if (latest) guards.push(assertion(latest));
+      const stored = activeOperator ? { ...row, original_json: canonicalJson(retained(row)) } : row;
+      requireEvidence(Object.entries(batch).every(([key, value]) => stored[key as keyof Batch] === value));
       const ids = [...work.hashes.keys()];
       const members = [...work.hashes].map(([subscriber_id, value_hash]) => ({ subscriber_id, batch_id: row.id, value_hash }));
       const now = new Date().toISOString();
@@ -236,7 +265,7 @@ export function preferenceRepository(db: D1Database, installation: string, activ
         ...unchanged("subscribers", "id", ids, work.rows.map(item => ({ ...sealedDefaults.subscribers, ...item }))),
         ...unchanged("subscriber_components", "subscriber_id", ids, work.links),
         ...unchanged("sorry_preference_members", "batch_id", [row.id], members),
-        sql("UPDATE sorry_preference_batches SET operation_id=? WHERE id=? AND operation_id IS NULL", operation, row.id),
+        sql("UPDATE sorry_preference_batches SET operation_id=?,original_json=? WHERE id=? AND operation_id IS NULL", operation, batch.original_json, row.id),
         assertion(sql("changes()=1")),
         ...(activeOperator ? [sql(`INSERT INTO audit_entries(id,entity_type,entity_id,action,operator_id,payload_json,created_at,updated_at)
           VALUES(?,'import',?,'import-approved',?,?,?,?)`, createUlid(), row.id, activeOperator,
@@ -288,41 +317,4 @@ export function preferenceRepository(db: D1Database, installation: string, activ
       return { reversed: ids.length, retained: size(row) - ids.length };
     },
   };
-}
-
-/** Reversal uses its own native ownership witness even after source expiry.
- * Keep edited records and every subscriber with dependent work. */
-async function unchangedMembers(db: D1Database, id: string) {
-  const members = (await db.prepare("SELECT * FROM sorry_preference_members WHERE batch_id=?").bind(id).all<Row>()).results;
-  const byId = new Map(members.map(m => [String(m.subscriber_id), m.value_hash]));
-  const keys = [...byId.keys()];
-  const load = async (table: string, column: string) => (await db.prepare(`SELECT * FROM ${table} WHERE ${column} IN
-    (SELECT value FROM json_each(?))`).bind(JSON.stringify(keys)).all<Row>()).results;
-  const rows = await load("subscribers", "id"), links = await load("subscriber_components", "subscriber_id");
-  const selected = new Map<string, Row[]>();
-  for (const link of links) {
-    const key = String(link.subscriber_id);
-    selected.set(key, [...selected.get(key) ?? [], link]);
-  }
-  const tables = ["subscriber_tokens", "subscriber_intake", "incident_subscriptions", "subscriber_chat_destinations",
-    "sms_consents", "sms_inbound_events", "statuspage_import_invites", "sms_subscriptions", "sms_deliveries", "notification_deliveries", "component_notification_deliveries",
-    "report_notification_deliveries", "channel_subscriber_events"];
-  const markers = await load("statuspage_import_targets", "id");
-  const cited = new Set(markers.map(marker => String(marker.id)));
-  for (const table of tables) {
-    const { results } = await db.prepare(`SELECT DISTINCT subscriber_id FROM ${table} WHERE subscriber_id IN
-      (SELECT value FROM json_each(?))`).bind(JSON.stringify(keys)).all<{ subscriber_id: string }>();
-    for (const row of results) cited.add(row.subscriber_id);
-  }
-  // A later delivery can prevent undo without changing an active subscription.
-  const matching = rows.map(row => String(row.id)).filter((key, i) => byId.get(key) === memberHash(rows[i], selected.get(key) ?? []));
-  const ids = matching.filter(key => !cited.has(key));
-  const guards = [
-    ...unchanged("sorry_preference_members", "batch_id", [id], members),
-    ...unchanged("statuspage_import_targets", "id", keys, markers),
-    ...unchanged("subscribers", "id", keys, rows),
-    ...unchanged("subscriber_components", "subscriber_id", keys, links),
-    ...tables.map(table => assertion(sql(`NOT EXISTS(SELECT 1 FROM ${table} WHERE subscriber_id IN (SELECT value FROM json_each(?)))`, JSON.stringify(ids)))),
-  ];
-  return { ids, guards, matching: matching.length };
 }

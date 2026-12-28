@@ -13,6 +13,7 @@ const help = `Capture original Sorry JSON locally, without sending a key to Lamp
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --key-file /private/token-file --out /new/private/directory
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] [--out /new/private/directory [--email-only]]
   node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --saved /private/directory [--per-page 250] --count-only
+  node --experimental-strip-types scripts/sorry-capture.mjs --page-id PAGE --compare-from EARLIER --saved LATEST [--earlier-per-page 250] [--per-page 100]
   node --experimental-strip-types scripts/sorry-capture.mjs --public-url https://status.example.com --out /new/private/directory
 
 Authenticated mode asks for a hidden token on a TTY unless --key-file is used.
@@ -31,6 +32,10 @@ directory. It counts source email candidates (all or selected components),
 exclusions and overlapping channels. Missing reads exit 3 without partial counts.
 Lamp's existing subscriptions and opt-outs remain unknown. This cannot approve
 an import or authorize delivery.
+--compare-from compares two complete private copies offline. Supply the order
+from capture records. Review changes at [subscriber page, row], both starting
+at 1. Exit 3 means review differences, 1 means no usable comparison. Even
+equal lists cannot check Lamp. A subscriber-only import only adds people.
 --email-only leaves phone numbers and chat addresses out of the --out copy, for a
 subscriber-only batch. Keep the original as well.
 --per-page asks for fewer subscribers at a time, from 1 to 500.
@@ -47,7 +52,7 @@ function options(args) {
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     if (["--email-only", "--count-only"].includes(flag) && !result[flag]) { result[flag] = "yes"; index--; continue; }
-    if (!["--page-id", "--public-url", "--out", "--key-file", "--saved", "--per-page"].includes(flag)
+    if (!["--page-id", "--public-url", "--out", "--key-file", "--saved", "--per-page", "--compare-from", "--earlier-per-page"].includes(flag)
       || result[flag] !== undefined || !args[index + 1] || args[index + 1].startsWith("--")) {
       fail("Invalid capture options. Use --help; never pass a token as an argument.");
     }
@@ -57,13 +62,20 @@ function options(args) {
       Object.keys(result).some(flag => !["--count-only", "--page-id", "--saved", "--per-page"].includes(flag)))) {
     fail("Use --count-only with --page-id, --saved and optionally --per-page only.");
   }
+  if ((result["--compare-from"] || result["--earlier-per-page"]) &&
+      (!result["--compare-from"] || !result["--saved"] || !result["--page-id"] ||
+       Object.keys(result).some(flag => !["--compare-from", "--page-id", "--saved", "--per-page", "--earlier-per-page"].includes(flag)))) {
+    fail("Use --compare-from EARLIER with --saved LATEST, --page-id and optional page sizes only.");
+  }
   if (!(result["--out"] || result["--saved"]) || Boolean(result["--page-id"]) === Boolean(result["--public-url"])) {
     fail("Choose exactly one of --page-id or --public-url, and supply --out.");
   }
   if (result["--public-url"] && result["--key-file"]) fail("Public capture does not accept a key file.");
   if (result["--saved"] ? !result["--page-id"] || result["--key-file"] : result["--per-page"]) fail("--saved goes with --page-id and no key file; --per-page goes with --saved.");
   if (result["--email-only"] && !(result["--saved"] && result["--out"])) fail("--email-only goes with --saved and --out.");
-  if (result["--per-page"] && !(/^[1-9][0-9]{0,2}$/u.test(result["--per-page"]) && Number(result["--per-page"]) <= 500)) fail("Ask for 1 to 500 subscribers per page.");
+  for (const size of [result["--per-page"], result["--earlier-per-page"]]) {
+    if (size && !(/^[1-9][0-9]{0,2}$/u.test(size) && Number(size) <= 500)) fail("Ask for 1 to 500 subscribers per page.");
+  }
   if (result["--page-id"] && !/^[A-Za-z0-9_-]{1,128}$/u.test(result["--page-id"])) fail("Invalid Sorry page ID.");
   if (result["--public-url"]) {
     let url;
@@ -193,6 +205,14 @@ async function saved(args, out) {
 async function main() {
   const args = options(process.argv.slice(2));
   if (!args) { process.stdout.write(help); return; }
+  if (args["--compare-from"]) {
+    const { compareSaved } = await import("./sorry-list-changes.mjs");
+    const result = await compareSaved(args).catch(() => fail("Cannot compare these private copies. Check the directories, page ID and saved responses."));
+    if (result.error) fail(result.error);
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    if (result.changes.length) process.exitCode = 3;
+    return;
+  }
   const out = args["--out"] && await destination(args["--out"]);
   if (args["--saved"]) return saved(args, out);
   let token;

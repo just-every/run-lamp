@@ -289,12 +289,13 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         if (action === 'plan') {
           const { uploadId } = subscriberPlan.parse(input);
           const review = await batches.review(key, uploadId, authority);
-          return c.json({ planId: review.batch_id, fingerprint: review.reviewed_fingerprint, original: review.original, state: review.state ?? 'review' });
+          return c.json({ planId: review.batch_id, fingerprint: review.reviewed_fingerprint, original: review.original,
+            state: review.state ?? 'review', effect: review.state ? 'no changes' : 'additions only', earlierImports: review.earlier });
         }
         if (action === 'reconcile') {
           const { planId } = subscriberReference.parse(input);
           const { batch_id, reviewed_fingerprint, ...report } = await batches.read(planId, authority);
-          return c.json({ planId: batch_id, fingerprint: reviewed_fingerprint, ...report });
+          return c.json({ planId: batch_id, fingerprint: reviewed_fingerprint, basis: 'original batch', ...report });
         }
         const { planId, reviewedFingerprint } = subscriberApproval.parse(input);
         const approved = { batch_id: planId, reviewed_fingerprint: reviewedFingerprint };
@@ -303,6 +304,9 @@ export function registerImportDoor(app: Hono<AppEnv>, bindings: AppBindings, ser
         return c.json({ planId, fingerprint: reviewedFingerprint, active: staged });
       } catch (cause) {
         if (cause instanceof SorryTemplatePageError) return c.json(templateRefusal, 409);
+        if (cause instanceof Error && cause.message === 'SUPERSEDED_REVIEW') return c.json({
+          error: 'A newer subscriber-only preview superseded this one. Check the latest complete copy and review its plan and fingerprint together.',
+        }, 409);
         if (cause instanceof Error && cause.message === 'SUBSCRIBER_LIMIT') return c.json({ error: 'This subscriber-only import exceeds the subscriber limit. Review a smaller export.' }, 409);
         if (cause instanceof Error && cause.message === 'UNSAFE_OR_INVALID_UPLOAD') return c.json({ error: 'Check the complete subscriber-only export and use the --email-only copy.' }, 409);
         return c.json({ error: 'Check the subscriber-only Sorry export, retained public import and exact active review. Review again if anything changed.' }, 409);

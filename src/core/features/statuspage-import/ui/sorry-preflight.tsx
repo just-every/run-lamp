@@ -30,7 +30,8 @@ export function SorryPreflightPanel({ busy }: { busy: boolean }) {
       {result && (result.status === "ready_for_input" ? <>
         <strong>Ready for input</strong>
         <p>Groups · {result.groups} &nbsp; Components · {result.components}</p>
-        <p>Management records are still unverified. Compare the saved components first. To keep your page unchanged, choose inactive staging or a separately approved active import.</p>
+        <p>Management records are still unverified. Compare saved components and subscriber lists offline. Use the latest complete copy, even if the totals match.</p>
+        <p>Reconcile earlier batches first. To keep your page unchanged, choose inactive staging or preview active additions. A new active preview replaces your pending one for this import. Approval leaves existing choices and opt-outs alone.</p>
         <p><a className="text-link" href="/docs/moving-in#subscriber-only-sorry-batches" target="_blank" rel="noreferrer">Open subscriber-only instructions</a></p>
         <p>The dry run below covers the whole import. Applying it can add old notices to your page.</p>
       </> : <>

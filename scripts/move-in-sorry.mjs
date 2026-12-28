@@ -12,6 +12,9 @@ const usage = 'node --experimental-strip-types scripts/move-in-sorry.mjs --respo
   + '  --subscribers-only --reconcile PLAN_ID\n'
   + '  --subscribers-only --undo PLAN_ID --reviewed-fingerprint SHA256\n'
   + 'Pipe rer signin --as operator --json into each command. Review the counts and choices before approving.\n'
+  + 'First compare complete copies offline with sorry-capture.mjs --page-id PAGE --compare-from EARLIER --saved LATEST.\n'
+  + 'Preview only the latest complete copy. A new active preview replaces your earlier one for this public import.\n'
+  + 'Subscriber-only imports add people. Check earlierImports for active exceptions and local edits. Reconcile each original batch separately.\n'
   + 'Active email subscribers keep their choices. Future delivery follows Lamp’s settings. The import sends nothing.\n'
   + 'Inactive email preferences stay inactive. Lamp has no switch that activates them later.\n'
   + 'Use --history-is-public only when the owner has confirmed that the page and its history are published and unrestricted.';

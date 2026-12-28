@@ -1,4 +1,5 @@
 import type { ActiveOriginal, ActiveReconciliation } from "./sorry/preference-batch";
+import type { EarlierImports } from "./sorry/preference-members.repository";
 
 /** Move in's client of the import door's native surface (/api/operator/import/*):
  * upload the original bytes in chunks, plan, apply the reviewed fingerprint and
@@ -54,11 +55,14 @@ export function createMoveInClient(source: string, call: <T>(action: string, bod
       async plan(upload: Record<string, unknown>) {
         if (source !== "sorry" || upload.source !== source || upload.subscriberMode !== "live") throw new Error("Choose active Sorry subscribers explicitly.");
         const uploadId = await uploadMoveIn(source, { ...upload, subscribersOnly: true }, body => call("uploads", body));
-        return call<Reference & { original: ActiveOriginal; state: "review" | "already imported" }>("plan", { subscribersOnly: true, uploadId });
+        return call<Reference & {
+          original: ActiveOriginal; state: "review" | "already imported"; effect: "additions only" | "no changes";
+          earlierImports?: EarlierImports;
+        }>("plan", { subscribersOnly: true, uploadId });
       },
       apply: (planId: string, reviewedFingerprint: string) => call<Reference & { active: number }>(
         "apply", { subscribersOnly: true, subscriberMode: "live", planId, reviewedFingerprint }),
-      reconcile: (planId: string) => call<Reference & ActiveReconciliation>("reconcile", { subscribersOnly: true, planId }),
+      reconcile: (planId: string) => call<Reference & ActiveReconciliation & { basis: "original batch" }>("reconcile", { subscribersOnly: true, planId }),
       undo: (planId: string, reviewedFingerprint: string) => call<{ reversed: number; retained: number }>(
         "undo", { subscribersOnly: true, subscriberMode: "live", planId, reviewedFingerprint }),
     },

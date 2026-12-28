@@ -9,6 +9,7 @@ import { importedRecordInventory, publicAliasInventory, undoNotificationInventor
 import { openMoveInAgent } from './move-in-agent.mjs';
 import { capture, email, existing, selected } from './sorry-inactive-flow.mjs';
 import { sources } from './sorry-preferences.mjs';
+import { successiveCopies } from './sorry-list-changes.mjs';
 
 // Compare the same bytes before and after a local unsubscribe. Only the two
 // ordinary previews may put this export or a review in the disposable store.
@@ -144,6 +145,9 @@ export async function activeSorryFlow() {
         notifications: await undoNotificationInventory(j) };
     };
     await checkCountWithUnsubscribe({ j, dir, input, cli, state });
+    const publicState = await state();
+    await successiveCopies({ j, dir, input, cli, carry, post });
+    assert.deepEqual(await state(), publicState);
     await existing(j, 'existing', 'active');
     const start = await state();
     assert.deepEqual(start.history.incidents.map(row => row.title), ['Delayed invoice processing']);
@@ -234,12 +238,14 @@ export async function activeSorryFlow() {
     await j.restart();
     await j.tick(Date.now());
     assert.deepEqual(await cli(...approve), receipt);
-    assert.deepEqual(await cli(...preview), { planId, fingerprint, original: review, state: 'already imported' });
+    assert.deepEqual(await cli(...preview), { planId, fingerprint, original: review, state: 'already imported', effect: 'no changes',
+      earlierImports: { active: 24, editedHere: 0, noLongerActive: 0,
+        issues: { absent: 0, withdrawn: 0, disabled: 0, scope: 0, identity: 0, unresolved: 1 } } });
     assert.deepEqual(await selected(j), saved);
     const approvals = (await rows('audit_entries')).filter(row => row.entity_id === planId && row.action === 'import-approved');
     assert.deepEqual(approvals.map(row => row.operator_id), [agent]);
     const report = await cli('--reconcile', planId);
-    assert.deepEqual(report, { planId, fingerprint, original: review, active: 24, reversible: 24, changed_or_missing: 0,
+    assert.deepEqual(report, { planId, fingerprint, original: review, basis: 'original batch', active: 24, reversible: 24, changed_or_missing: 0,
       evidence: 'retained', mapping: 'verified', reversed: 0, undo_complete: false });
     // A dependent record blocks reversal without changing a subscription.
     await j.db.prepare("INSERT INTO statuspage_import_targets(kind,id,revision) VALUES('subscriber',?,'used')").bind(person('group').id).run();
@@ -255,6 +261,10 @@ export async function activeSorryFlow() {
     assert.deepEqual(await carry.reconcile(planId), { ...changed, active: 0, reversible: 0, reversed: 22, undo_complete: true });
     await assert.rejects(carry.apply(planId, fingerprint), /subscriber-only/);
     assert.equal((await selected(j)).find(row => row.id === person('all').id).state, 'deactivated');
+    const conflict = await carry.plan(live(capture([email(2, 'all', []), email(3, 'single', [11], { withdrawn: true })])));
+    assert.equal(conflict.original.active, 0);
+    assert.deepEqual(conflict.earlierImports, { active: 1, editedHere: 1, noLongerActive: 1,
+      issues: { absent: 0, withdrawn: 1, disabled: 0, scope: 0, identity: 0, unresolved: 0 } });
     assert.deepEqual(await state(), before);
     assert.deepEqual(outbound, []);
   } finally {

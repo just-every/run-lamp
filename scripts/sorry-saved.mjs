@@ -7,7 +7,7 @@ import { parseSorryJson, sorrySubscriberChannels } from "../src/core/features/st
 import { readSorryResponses } from "../src/core/features/statuspage-import/sorry/read.ts";
 import { sorryLimits } from "../src/core/features/statuspage-import/sorry/schema.ts";
 import { exclusions } from "../src/core/features/statuspage-import/sorry/subscribers.ts";
-import { validImportEmail } from "../src/core/features/subscribers/destination.ts";
+import { emailDecisions } from "../src/core/features/statuspage-import/sorry/email-decisions.ts";
 
 const numbered = (stem, page) => `sorry-${stem}${page === 1 ? "" : `-${page}`}.json`;
 
@@ -69,16 +69,14 @@ function reads(files, pageId, perPage) {
 const tally = names => names.reduce((counts, name) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }), {});
 
 /** What the copy holds, by Lamp's own reader. Counts only: no address leaves the files. */
-async function contents(files, pageId) {
-  const { accounting, data } = await readSorryResponses(files, { subscriberMode: "inactive", pageId, publicAccessAcknowledged: true });
+function contents(source) {
+  const { accounting, data } = source;
   const people = accounting.filter(row => row.kind === "subscriber");
-  const excluded = people.filter(row => row.exclusion).map(row => row.exclusion);
-  // Subscriber-only review resolves consent, duplicates and component choices
-  // in the private reader, then checks the remaining addresses in mapSubscriber.
+  const excluded = [];
   let all = 0, selected = 0;
-  for (const subscriber of data.subscribers) {
-    if (!validImportEmail(subscriber.email)) excluded.push("invalid");
-    else if (subscriber.components.length) selected++;
+  for (const { exclusion, components } of emailDecisions(source)) {
+    if (exclusion) excluded.push(exclusion);
+    else if (components.length) selected++;
     else all++;
   }
   const outcomes = { suppressed: 0, unresolved: 0, duplicate: 0, unsupported: 0 };
@@ -101,7 +99,7 @@ export async function emailOnly(files, pageId) {
 }
 
 /** Lists the reads still missing, or checks the finished copy as a direct capture is checked. */
-export async function checkSaved(directory, pageId, perPage) {
+export async function readSaved(directory, pageId, perPage) {
   const saved = await savedFiles(directory), all = reads(saved, pageId, perPage);
   const missing = all.filter(({ file }) => !saved.has(file));
   if (missing.length) return { complete: false, saved: all.length - missing.length, reads: missing };
@@ -112,8 +110,16 @@ export async function checkSaved(directory, pageId, perPage) {
   const files = await checkSorryResponses({ pageId, subscribersPerPage: perPage, async answer(url) {
     return new Response(saved.get(known.get(`${url.pathname}?${new URLSearchParams([...url.searchParams].sort())}`)));
   } }).catch(error => { throw new Error(`${error.message.replace("; nothing was retained.", ".")} Keep these answers: the check changed nothing. If Sorry's list changed between two reads, read the page again into a new directory.`); });
-  try { return { complete: true, saved: files.length, contents: await contents(files, pageId), files }; }
+  try {
+    const source = await readSorryResponses(files, { subscriberMode: "inactive", pageId, publicAccessAcknowledged: true });
+    return { complete: true, saved: files.length, source, files };
+  }
   catch (error) { return { complete: true, saved: files.length, loads: false, reason: error.message, files }; }
+}
+
+export async function checkSaved(directory, pageId, perPage) {
+  const { source, ...result } = await readSaved(directory, pageId, perPage);
+  return source ? { ...result, contents: contents(source) } : result;
 }
 
 /** The ordinary capture diagnostics can contain paths, source IDs and field
