@@ -1,16 +1,18 @@
+import { useId } from "react";
 import { FormError } from "../../../app/client/ui/states";
 import { TimezoneHint, fromPageDateTime, toPageDateTime } from "../../../app/client/ui/timezone";
+import { useSubscriberSilence } from "../../subscriber-silence/ui/subscriber-silence-notice";
 
 export type Channel = "email" | "webhook" | "chat" | "sms" | "social";
 /** When the update publishes: now, later (UPDATE-006, private until then) or at a past time (INCIDENT-009, notifies no one). */
 export type PublishTiming = { mode: "now" | "schedule" | "backdate"; at: string | null };
 
-const CHANNELS: Array<{ value: Channel; label: string; short: string; sends: string }> = [
-  { value: "email", label: "Email", short: "email", sends: "emails subscribers" },
-  { value: "sms", label: "SMS", short: "SMS", sends: "texts subscribers" },
-  { value: "webhook", label: "Webhook", short: "webhooks", sends: "sends webhooks" },
-  { value: "chat", label: "Slack and Teams", short: "Slack and Teams", sends: "posts to Slack and Teams" },
-  { value: "social", label: "Social accounts", short: "social", sends: "posts to social accounts" },
+const CHANNELS: Array<{ value: Channel; label: string; short: string }> = [
+  { value: "email", label: "Email", short: "email" },
+  { value: "sms", label: "SMS", short: "SMS" },
+  { value: "webhook", label: "Webhook", short: "webhooks" },
+  { value: "chat", label: "Slack and Teams", short: "Slack and Teams" },
+  { value: "social", label: "Social accounts", short: "social" },
 ];
 const ordered = (channels: Channel[]) => CHANNELS.filter(channel => channels.includes(channel.value));
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -22,24 +24,36 @@ export function publishTime(iso: string, timezone: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(day(at) === day(new Date()) ? {} : { month: "short", day: "numeric" }) }).format(at);
 }
 
-/** What the options changed, said next to the publish button: when the update goes out and who hears about it.
- * Webhooks are named when left out, so an email-only update is never read as reaching every integration. */
-export function publishHint(channels: Channel[], timing: PublishTiming, timezone: string) {
-  if (timing.mode === "backdate") return "Historical: notifies no one";
-  const when = timing.mode === "schedule" ? timing.at ? `schedules for ${publishTime(timing.at, timezone)}` : "choose when it publishes" : null;
-  const who = channels.length ? [...ordered(channels).map(channel => channel.sends), ...(channels.includes("webhook") ? [] : ["no webhooks"])] : ["notifies no one"];
-  return sentence([when, ...who].filter(Boolean).join(" · "));
-}
+/** NOTIFY-007 selects page channels. SUB-022 followers can use their own channels on later
+ * public updates, even with every box clear. The eligible set is decided at publication. */
+export function usePublishAudience({ channels, timing, timezone, publicSelected, firstPublication }: {
+  channels: Channel[]; timing: PublishTiming; timezone: string; publicSelected: boolean; firstPublication: boolean;
+}) {
+  const { silent, error, banner } = useSubscriberSilence();
+  const when = timing.mode === "schedule" ? timing.at ? `Schedules for ${publishTime(timing.at, timezone)}` : "Choose when it publishes" : null;
+  const hint = (...parts: (string | null)[]) => [when, ...parts].filter(Boolean).join("\n");
+  if (timing.mode === "backdate") return { banner, summary: "Historical update", hint: "Historical: notifies no one", note: "Historical updates send no notifications." };
+  if (silent) return {
+    banner, summary: "Notifications off", hint: hint("Subscriber notifications are off"),
+    note: "“Send nothing to subscribers” is on for page subscribers, incident followers and connected accounts.",
+  };
+  if (!publicSelected) return { banner, hint: hint("No subscriber notifications") };
 
-/** The channels an update notifies, as the Notify entry shows them. */
-export function channelSummary(channels: Channel[]) {
-  return channels.length ? sentence(ordered(channels).map(channel => channel.short).join(", ")) : "No one";
+  const summary = channels.length ? sentence(ordered(channels).map(channel => channel.short).join(", ")) : "No page channels";
+  const webhooks = channels.length && !channels.includes("webhook") ? " · no page webhooks" : "";
+  const followers = firstPublication ? null : channels.length ? "May notify incident followers" : "May still notify incident followers";
+  return {
+    banner, summary, hint: hint(`${summary} selected${webhooks}`, followers, error ? "Sending status unknown" : null),
+    note: firstPublication ? undefined : "These choices cover page subscribers and connected accounts. Incident followers may receive updates, corrections and the resolution even if you clear every box.",
+  };
 }
 
 /** NOTIFY-007: subscriber channels per update; the page, feed and widget always update. */
-export function NotifyChannels({ channels, onChange, emailOff }: { channels: Channel[]; onChange: (channels: Channel[]) => void; emailOff: boolean }) {
-  return <fieldset className="option-group">
+export function NotifyChannels({ channels, onChange, emailOff, note }: { channels: Channel[]; onChange: (channels: Channel[]) => void; emailOff: boolean; note?: string }) {
+  const noteId = useId();
+  return <fieldset className="option-group" aria-describedby={note ? noteId : undefined}>
     <legend className="sr-only">Notify</legend>
+    {note ? <small id={noteId}>{note}</small> : null}
     <div className="channel-checks">{CHANNELS.map(channel => {
       const disabled = emailOff && channel.value === "email";
       return <label key={channel.value} className="checkbox-label"><input type="checkbox" disabled={disabled} checked={channels.includes(channel.value)} onChange={() => onChange(channels.includes(channel.value) ? channels.filter(item => item !== channel.value) : [...channels, channel.value])} />{disabled ? "Email (turned off)" : channel.label}</label>;

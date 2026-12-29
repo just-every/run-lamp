@@ -10,13 +10,12 @@ import { ComponentRelationships, NewIncidentComponents, componentChoiceReason, r
 import { IncidentPreview } from "./incident-preview";
 import { NextUpdateField } from "./next-update-field";
 import { OptionalText } from "./optional-text";
-import { NotifyChannels, PublishTimingField, channelSummary, publishHint, publishTime, type PublishTiming } from "./publish-options";
+import { NotifyChannels, PublishTimingField, publishTime, usePublishAudience, type PublishTiming } from "./publish-options";
 import { TemplateControls } from "./template-controls";
 import { OptionPanel, UpdateOptions, type OptionGroup } from "./update-options";
 import { useNewIncident } from "./use-new-incident";
 import { useAppData } from "../../../app/client/ui/api";
 import type { ComponentsService } from "../../components";
-import { SubscriberSilenceNotice } from "../../subscriber-silence/ui/subscriber-silence-notice";
 
 /** The new-incident screen: what is happening, who is affected, the next update and Publish, beside the preview.
  * Its starting status and everything else sit behind the + (Update options).
@@ -33,6 +32,7 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
   const stillWorksId = useId(), detailsId = useId(), openedAtId = useId();
   const { update } = form;
   const publicSelected = form.pagePaths.includes(PUBLIC_PAGE_PATH);
+  const audience = usePublishAudience({ channels: availableChannels, timing: form.timing, timezone, publicSelected, firstPublication: true });
   const selectedPages = statusPageNames(pages.data?.pages ?? [], form.pagePaths);
   const publishReasonId = useId();
   const name = (componentId: string) => componentData?.components.find(component => component.id === componentId)?.name ?? "Component";
@@ -49,7 +49,7 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
     ] },
     { caption: "Send", entries: [
       { key: "publication-pages", label: "Status pages…", glyph: "page", panel: "publication-pages" },
-      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: channelSummary(availableChannels), panel: "notify" }] : []),
+      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: audience.summary, panel: "notify" }] : []),
       { key: "schedule", label: "Schedule…", glyph: "calendar", value: form.timing.mode === "schedule" && form.timing.at ? publishTime(form.timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("schedule") },
       { key: "backdate", label: "Backdate…", glyph: "clock", value: form.timing.mode === "backdate" && form.timing.at ? publishTime(form.timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("backdate") },
     ] },
@@ -66,7 +66,7 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
       {onClose ? null : <Link className="back-link" to="/app/incidents">← Incidents</Link>}
       <div className="incident-title-row"><h1>New incident</h1>{onClose ? <Button type="button" variant="secondary" onClick={onClose}>Close</Button> : null}</div>
     </header>
-    <SubscriberSilenceNotice />
+    {audience.banner}
     <div className="incident-compose">
       <section className="composer-panel" aria-label="New incident" inert={publishing}>
         <form ref={composer} className="impact-form" onSubmit={(event) => event.preventDefault()}>
@@ -89,9 +89,9 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
       </section>
       <div className="incident-side"><IncidentPreview preview={preview} error={previewError} publicPage={publicSelected} emailOff={emailOff} /></div>
       <div className="composer-publish" inert={publishing}>
-        <UpdateOptions groups={groups} footer={<><span className="publish-hint">{publishHint(publicSelected ? availableChannels : [], form.timing, timezone)}</span><Button type="button" disabled={!publishable || publishing || Boolean(openedAtError)} aria-describedby={pending ? publishReasonId : undefined} onClick={() => void publish()}>{publishing ? "Publishing…" : form.timing.mode === "schedule" ? "Schedule" : form.timing.mode === "backdate" ? "Publish historical update" : "Publish"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{pending ? <p id={publishReasonId} className="publish-reason" role="status">{componentChoiceReason(name(pending.componentId))}</p> : null}</>}>
+        <UpdateOptions groups={groups} footer={<><span className="publish-hint">{audience.hint}</span><Button type="button" disabled={!publishable || publishing || Boolean(openedAtError)} aria-describedby={pending ? publishReasonId : undefined} onClick={() => void publish()}>{publishing ? "Publishing…" : form.timing.mode === "schedule" ? "Schedule" : form.timing.mode === "backdate" ? "Publish historical update" : "Publish"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{pending ? <p id={publishReasonId} className="publish-reason" role="status">{componentChoiceReason(name(pending.componentId))}</p> : null}</>}>
           <OptionPanel name="publication-pages" title="Status pages"><StatusPageSelection pages={pages} value={form.pagePaths} onChange={pagePaths => setForm(current => ({ ...current, pagePaths }))} /></OptionPanel>
-          {publicSelected ? <OptionPanel name="notify" title="Notify"><NotifyChannels channels={availableChannels} onChange={setChannels} emailOff={emailOff} /></OptionPanel> : null}
+          {publicSelected ? <OptionPanel name="notify" title="Notify"><NotifyChannels note={audience.note} channels={availableChannels} onChange={setChannels} emailOff={emailOff} /></OptionPanel> : null}
           <OptionPanel name="timing" title="When it publishes"><PublishTimingField timing={form.timing} timezone={timezone} error={timeErrors.timing} onChange={(timing) => setForm(current => ({ ...current, timing }))} onError={(message) => setTimeErrors(current => ({ ...current, timing: message }))} /></OptionPanel>
           <OptionPanel name="relationship" title="Relationship"><ComponentRelationships rows={relationshipRows} onChange={(componentId, relationship) => setForm(current => ({ ...current, claims: current.claims.map(claim => claim.componentId === componentId ? { ...claim, relationship } : claim) }))} /></OptionPanel>
           <TemplateControls title={form.title} draft={update} components={selectedClaims} onApply={async (template) => applyTemplate(template)} captureUpdate={() => () => true} />

@@ -27,7 +27,6 @@ import { SuggestionSources, type AppliedSuggestion, type SuggestedFieldName } fr
 import type { CheckedSuggestion } from "../../ai/service";
 import { useIncidentVisit } from "./use-incident-visit";
 import { blankDraft, draftFromIncident, normalizeResolvedDraft } from "../draft";
-import { SubscriberSilenceNotice } from "../../subscriber-silence/ui/subscriber-silence-notice";
 import { IncidentHeader } from "./incident-header";
 import { PreparedDraft } from "./prepared-draft";
 import { IncidentTimeline } from "./incident-record";
@@ -39,7 +38,7 @@ import { NextUpdateField } from "./next-update-field";
 import { ComponentRelationships, DraftComponentChips, componentChoiceReason, relationshipSummary, useDraftRelationships, type PendingComponent } from "./affected-components";
 import { OptionalText } from "./optional-text";
 import { OptionPanel, UpdateOptions, type OptionGroup } from "./update-options";
-import { NotifyChannels, PublishTimingField, channelSummary, publishHint, publishTime, type Channel, type PublishTiming } from "./publish-options";
+import { NotifyChannels, PublishTimingField, publishTime, usePublishAudience, type Channel, type PublishTiming } from "./publish-options";
 import { publishBlockReason } from "./publish-readiness";
 import { typedUpdate } from "./typed-update";
 
@@ -109,6 +108,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
   const availableChannels = emailOff ? channels.filter(channel => channel !== "email") : channels;
   const publishChannels = publicSelected ? availableChannels : [];
   const [timing, setTiming] = useState<PublishTiming>(arrival?.publication?.timing ?? { mode: "now", at: null });
+  const audience = usePublishAudience({ channels: publishChannels, timing, timezone, publicSelected, firstPublication });
   const [publishState, setPublishState] = useState<"idle" | "publishing" | "scheduled" | "published" | "error">(arrival?.error ? "error" : arrival?.publishedUpdate ? "published" : "idle");
   const [publishMessage, setPublishMessage] = useState<string | null>(arrival?.text ?? null);
   const [overrideReason, setOverrideReason] = useState("");
@@ -399,7 +399,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
     ] },
     { caption: "Send", entries: [
       ...(firstPublication ? [{ key: "publication-pages", label: "Status pages…", glyph: "page" as const, panel: "publication-pages" }] : []),
-      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: channelSummary(availableChannels), panel: "notify" }] : []),
+      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: audience.summary, panel: "notify" }] : []),
       { key: "schedule", label: "Schedule…", glyph: "calendar", value: timing.mode === "schedule" && timing.at ? publishTime(timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("schedule") },
       { key: "backdate", label: "Backdate…", glyph: "clock", value: timing.mode === "backdate" && timing.at ? publishTime(timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("backdate") },
     ] },
@@ -415,7 +415,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
 
   return <div className="incident-page">
     <IncidentHeader incident={incident} />
-    <SubscriberSilenceNotice />
+    {audience.banner}
     {publishedUpdate && incident.updates.some(update => update.id === publishedUpdate.receipt.updateId) ? <PublishedIncidentPreview key={publishedUpdate.receipt.updateId} incident={incident} publication={publishedUpdate} publicOrigin={publicPageOrigin} pages={pages.data?.pages} /> : null}
     {incident.updates.length ? <UntoldTextCustomers incidentId={incident.id} updateIds={incident.updates.map(update => update.id)} /> : null}
     {incident.updates.length ? <button type="button" className="next-draft-toggle" aria-expanded={draftOpen} aria-controls={`draft-editor ${draftActionsId} draft-preview`} onClick={() => setDraftOpen(open => !open)}>Next update (draft)</button> : null}
@@ -441,7 +441,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
           {findings("affectedAudience")}
           <OptionalText id={stillWorksId} name="whatStillWorks" label="What still works" value={draft.whatStillWorks} max={250} shown={shownFields.whatStillWorks} onChange={(value) => updateField("whatStillWorks", value)}>{findings("whatStillWorks")}</OptionalText>
           <OptionalText id={detailsId} name="details" label="Details" value={draft.details} max={500} shown={shownFields.details} onChange={(value) => updateField("details", value)}>{findings("details")}</OptionalText>
-          {draft.lifecycle === "Resolved" ? <p className="resolution-note" role="status">{incident.lifecycle === "Resolved" ? "Already resolved. Publishing new text here is another update to followers. To reopen the incident, choose Investigating." : "Resolving closes the incident. No next update."}</p> : <NextUpdateField value={draft.nextUpdateAt} timezone={timezone} onChange={(value) => updateField("nextUpdateAt", value)} onError={(message) => setTimeErrors(current => ({ ...current, nextUpdate: message }))} />}
+          {draft.lifecycle === "Resolved" ? <p className="resolution-note" role="status">{incident.lifecycle === "Resolved" ? "Already resolved. Publishing new text adds another update. To reopen the incident, choose Investigating." : "Resolving closes the incident. No next update."}</p> : <NextUpdateField value={draft.nextUpdateAt} timezone={timezone} onChange={(value) => updateField("nextUpdateAt", value)} onError={(message) => setTimeErrors(current => ({ ...current, nextUpdate: message }))} />}
           <ClientExtensionSlot id="incident.composer.fields.after.v1" context={slotContext} />
         </form>
         {draft.lifecycle === "Resolved" && <ResolutionStatuses incident={incident} draft={draft} onChanged={refresh} />}
@@ -453,10 +453,10 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
       </div>
       <div className="composer-publish" id={draftActionsId} hidden={!draftOpen} inert={publishState === "publishing"}>
         <UpdateOptions publicationKey={updateGeneration.current} groups={groups}
-          footer={<><span className="publish-hint">{publishHint(publishChannels, timing, timezone)}</span><Button type="button" disabled={Boolean(blockReason)} aria-describedby={blockReason ? publishReasonId : undefined} onClick={timing.mode === "schedule" ? schedule : publish}>{publishState === "publishing" ? "Publishing…" : timing.mode === "schedule" ? "Schedule update" : timing.mode === "backdate" ? "Publish historical update" : "Publish update"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{blockReason ? <p id={publishReasonId} className="publish-reason" role="status">{blockReason}</p> : null}</>}
+          footer={<><span className="publish-hint">{audience.hint}</span><Button type="button" disabled={Boolean(blockReason)} aria-describedby={blockReason ? publishReasonId : undefined} onClick={timing.mode === "schedule" ? schedule : publish}>{publishState === "publishing" ? "Publishing…" : timing.mode === "schedule" ? "Schedule update" : timing.mode === "backdate" ? "Publish historical update" : "Publish update"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{blockReason ? <p id={publishReasonId} className="publish-reason" role="status">{blockReason}</p> : null}</>}
           message={<>{draftActions.message ? <p role="status" className="option-message">{draftActions.message}</p> : null}{draftActions.error ? <FormError>{draftActions.error}</FormError> : null}</>}>
           {firstPublication ? <OptionPanel name="publication-pages" title="Status pages"><StatusPageSelection pages={pages} value={pagePaths} onChange={setChosenPages} /></OptionPanel> : null}
-          {publicSelected ? <OptionPanel name="notify" title="Notify"><NotifyChannels channels={availableChannels} onChange={next => { touchedSocialSelection.current = true; setChannels(next); }} emailOff={emailOff} /></OptionPanel> : null}
+          {publicSelected ? <OptionPanel name="notify" title="Notify"><NotifyChannels note={audience.note} channels={availableChannels} onChange={next => { touchedSocialSelection.current = true; setChannels(next); }} emailOff={emailOff} /></OptionPanel> : null}
           <OptionPanel name="timing" title="When it publishes"><PublishTimingField timing={timing} timezone={timezone} error={timeErrors.timing} onChange={setTiming} onError={(message) => setTimeErrors(current => ({ ...current, timing: message }))} /></OptionPanel>
           <OptionPanel name="relationship" title="Relationship"><ComponentRelationships rows={relationships.rows} onChange={relationships.change} /></OptionPanel>
           <TemplateControls key={updateGeneration.current} draft={draft} components={[...incident.components.flatMap(component => component.componentId ? [{ componentId: component.componentId, state: draft.componentChanges?.find(change => change.componentId === component.componentId)?.state ?? component.state, relationship: component.relationship }] : []), ...(draft.componentChanges ?? []).filter(change => !incident.components.some(component => component.componentId === change.componentId)).map(change => ({ ...change, relationship: change.relationship ?? "Primary" as const }))]} onApply={applyTemplate} captureUpdate={captureUpdate} />

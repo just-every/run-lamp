@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { incidentComposer } from './incident-composer.mjs';
 import { operatorHydrated } from './operator-hydrated.mjs';
 import { withDraftVersion } from '../draft-version-helper.mjs';
 import { providerSettingsGuideFlow } from './provider-settings-guide-flow.mjs';
@@ -111,6 +112,48 @@ export async function localSubscribersFlow({ browser, context, origin }) {
     await audience.click();
     await expect(page.getByRole('region', { name: 'Incident subscriber records' })).toContainText(incidentEmail);
     await screens('local-incident-follower');
+
+    // NOTIFY-007 selects page channels. SUB-022 follows this incident independently.
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const composer = incidentComposer(page);
+    const hint = page.locator('.publish-hint');
+    const notify = page.getByRole('region', { name: 'Notify', exact: true });
+    await composer.option('Notify…');
+    const webhook = notify.getByRole('checkbox', { name: 'Webhook' });
+    await webhook.check();
+    await expect(hint).toContainText('Webhooks selected');
+    await expect(hint).toContainText('May notify incident followers');
+    await webhook.uncheck();
+    const sms = notify.getByRole('checkbox', { name: 'SMS' });
+    await sms.check();
+    await expect(hint).toContainText('SMS selected · no page webhooks');
+    await sms.uncheck();
+    await expect(hint).toContainText('No page channels selected');
+    await expect(hint).toContainText('May still notify incident followers');
+    await expect(notify).toContainText(/page subscribers.*incident followers.*updates, corrections and the resolution even if you clear every box/i);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.getByRole('button', { name: 'Update options', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: /^Notify/ })).toHaveText('Notify… No page channels');
+    await composer.option('Notify…');
+    await screens('local-incident-notify');
+    await page.setViewportSize(viewport);
+
+    // The installation-wide switch covers both audiences, even with a channel selected.
+    await api('/api/app/subscriber-silence', { silent: true }, 'PATCH');
+    try {
+      await page.reload(); await operatorHydrated(page);
+      await page.getByText('Lamp sends nothing to subscribers').waitFor();
+      await composer.option('Notify…');
+      await webhook.check();
+      await expect(hint).toHaveText('Subscriber notifications are off');
+      await expect(notify).toContainText(/Send nothing to subscribers.*incident followers/i);
+      await page.getByRole('button', { name: 'Update options', exact: true }).click();
+      await expect(page.getByRole('menuitem', { name: /^Notify/ })).toHaveText('Notify… Notifications off');
+    } finally {
+      await api('/api/app/subscriber-silence', { silent: false }, 'PATCH');
+    }
+
     const { update } = await publish(incident, 'Payment processing is recovering.', ['email']);
     await expect.poll(async () => (await api(`/api/app/deliveries?incidentUpdateId=${update.id}`)).deliveries.filter(row => [pageEmail, incidentEmail].includes(row.destination) && row.outcome === 'suppressed').length, { timeout: 30000 }).toBe(2);
     const { deliveries: logged, hasMore } = await api(`/api/app/deliveries?incidentUpdateId=${update.id}`);

@@ -548,7 +548,7 @@
       "executable": false
     },
     "DIVERGENCE.md": {
-      "sha256": "53c30d0c88a5996d2bbe8c7767899c6de1b906a34916df195258f91246fa97ca",
+      "sha256": "52d624075d0df9e9482d514488202c31b5a09ed861eb3388edd3dda83d64084b",
       "executable": false
     },
     "docs/accessibility/vpat.md": {
@@ -6232,7 +6232,7 @@
       "executable": false
     },
     "src/core/app/client/ui/composer.css": {
-      "sha256": "2deb1dbcda757d1c16c73c6cb90addfd563c3e608876f0e6c84c71a41a17d870",
+      "sha256": "fbc9988e5a96f5c1944ddd8e0462f1a19bcce1a35aba8a291061de4a33b53dca",
       "executable": false
     },
     "src/core/app/client/ui/copy-button.tsx": {
@@ -7160,7 +7160,7 @@
       "executable": false
     },
     "src/core/features/incidents/ui/incident-detail-page.tsx": {
-      "sha256": "eb4f0d3487f4e6f6da36591039eb3fde57dc2a69c527e769b028cb243262349e",
+      "sha256": "a8efe7a2db3be1034ffe906a8136d63281d0da267f7a1485d789150dd20c52b9",
       "executable": false
     },
     "src/core/features/incidents/ui/incident-header.tsx": {
@@ -7196,7 +7196,7 @@
       "executable": false
     },
     "src/core/features/incidents/ui/new-incident-page.tsx": {
-      "sha256": "0a26eeed33f4aafee888ff9b20bea1184e1ac258141870591345335c2b275c1a",
+      "sha256": "df6af9d042a00dbc52ba1c0426587e15835cda21e83010987506e6d7962f48a9",
       "executable": false
     },
     "src/core/features/incidents/ui/next-update-field.tsx": {
@@ -7216,7 +7216,7 @@
       "executable": false
     },
     "src/core/features/incidents/ui/publish-options.tsx": {
-      "sha256": "e0538dd6585e95a464bbefcbea05f09dac84b9d181ea6f23798f6c45dac2837d",
+      "sha256": "1efcf324f7bfa822eaab9c2f1e9547bcc528447275483bfbf103f64ff7266eb3",
       "executable": false
     },
     "src/core/features/incidents/ui/publish-readiness.ts": {
@@ -9092,7 +9092,7 @@
       "executable": false
     },
     "src/core/features/subscriber-silence/ui/subscriber-silence-notice.tsx": {
-      "sha256": "ede896ddd812757f94585285552aa83c28c31369549fd728bd840e16a0b1d4e7",
+      "sha256": "3f8ee48405fa4758823d1f63ff674bc1deb990b55d173518f89f8b4bb66a9732",
       "executable": false
     },
     "src/core/features/subscriber-silence/ui/subscriber-silence-settings.tsx": {
@@ -11012,7 +11012,7 @@
       "executable": false
     },
     "tests/e2e/helpers/incident-owner-journey.mjs": {
-      "sha256": "4d3983e81c1ef94c3ad82dfc04538bce4a629609e592314be0c7f3ffbde43021",
+      "sha256": "fd7d2421b7d0509c0716fa4447c62e33bfe2838dab42e510dd68f10e3dfd63e0",
       "executable": false
     },
     "tests/e2e/helpers/incident-subscriber-import-flow.mjs": {
@@ -11056,7 +11056,7 @@
       "executable": false
     },
     "tests/e2e/helpers/local-subscribers-flow.mjs": {
-      "sha256": "f512be20d06e5413787a88eae46fa4d8938497e94baed2c361088a1f80e87da8",
+      "sha256": "d2404c8705cd36ddc1f84a57b630fd84889a06dd0662fe75867753934086ea77",
       "executable": false
     },
     "tests/e2e/helpers/mail-failover-flow.mjs": {
