@@ -32,6 +32,15 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
   const setupToken = "synthetic-lamp-setup-1".repeat(4);
   const messages = [], webhookRequests = [], channelRequests = [], mailReceipts = [];
   let runtime, db, webhookOutage = true, cookie;
+  // A journey may check a response by its status alone. Past 64 KiB, an unread
+  // body keeps its connection open, and dispose() waits for every connection.
+  const responses = new Set();
+  const disposeRuntime = async () => {
+    const unread = [...responses].map(held => held.deref()).filter(response => response?.body && !response.bodyUsed);
+    responses.clear();
+    await Promise.allSettled(unread.map(response => response.body.cancel()));
+    await runtime?.dispose();
+  };
   const sessions = new Map();
   const consumedSignInMessages = new Set();
   try {
@@ -149,10 +158,12 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       INSERT INTO page_settings(id,page_name,tagline,accent_color,timezone,hostname,feed_id,mail_from_address,created_at,updated_at) VALUES('default','Synthetic Lamp follow-ups','Durable obligation fixture','#16794C','UTC','${pageHost}','synthetic-lamp-feed-1','synthetic-lamp-sender@example.test','2026-10-01','2026-10-01');
       INSERT INTO setup_readiness(step,evidence_key,checked_at) VALUES('first-run','complete','2026-10-01');`);
     }
-    const raw = (path, init = {}) => {
+    const raw = async (path, init = {}) => {
       const url = new URL(path, appOrigin), headers = new Headers(init.headers);
       headers.set("Host", url.host);
-      return runtime.dispatchFetch(url.href, { redirect: "manual", ...init, headers });
+      const response = await runtime.dispatchFetch(url.href, { redirect: "manual", ...init, headers });
+      responses.add(new WeakRef(response));
+      return response;
     };
     const request = async (path, init = {}) => {
       init = await withDraftVersion(path, init, read => raw(read, { headers: { Cookie: cookie ?? "" } }));
@@ -200,7 +211,7 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       get runtime() { return runtime; }, get db() { return db; },
       /** A new Worker over the same storage; `bindings` replace the ones it started with, as a deploy does. */
       async restart({ bindings = {}, dist } = {}) {
-        await runtime.dispose();
+        await disposeRuntime();
         runtime = undefined;
         if (dist) production = await (await import('./reach-built-worker.mjs')).reachBuiltWorkerOptions(dist);
         runtime = await startRuntime(bindings, appPort);
@@ -208,10 +219,10 @@ export async function openFollowUpsRuntime({ resendWebhookSecret, webhookReceive
       },
       execute, get cookie() { return cookie; }, get appOrigin() { return appOrigin; }, get publicOrigin() { return pageHost === "localhost" ? `http://localhost:${appPort}` : `https://${pageHost}`; }, api, post, request, raw, messages, mailReceipts, webhookRequests, channelRequests, signIn,
       recoverWebhook() { webhookOutage = false; },
-      async close() { try { await runtime?.dispose(); } finally { await rm(state, { recursive: true, force: true }); } },
+      async close() { try { await disposeRuntime(); } finally { await rm(state, { recursive: true, force: true }); } },
     };
   } catch (cause) {
-    try { await runtime?.dispose(); } finally { await rm(state, { recursive: true, force: true }); }
+    try { await disposeRuntime(); } finally { await rm(state, { recursive: true, force: true }); }
     throw cause;
   }
 }
