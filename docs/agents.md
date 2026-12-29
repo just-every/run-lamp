@@ -70,21 +70,21 @@ import, work with the carried records as with any other:
 
 ## Compare Lamp with the old status page
 
-Before a company switches, `lamp.moving.dry_run` answers what Lamp would
-have shown and whom it would have told, beside what the old page did. It
-replays the old notices through the rules Lamp runs live, in a separate
-throwaway database. It publishes nothing and tells nobody. An owner or admin
-must sponsor the grant.
+Before a switch, `lamp.moving.dry_run` compares the old page's notices with
+what Lamp would have shown and which page subscriptions would qualify by
+channel. It uses Lamp's current rules in a throwaway database, publishes
+nothing and sends nothing. An owner or admin must sponsor the grant.
 
-- `period`: `from` and `to`, at most 92 days. An event counts when one of
-  its updates falls in the period.
+- `period` runs from `from` up to but excluding `to`, at most 92 days.
+  An update in that period brings the whole event into the report.
 - `events`: the old page's incidents and maintenance, at most 100 with 500
   updates. Use Lamp's component names and states. Leave it out to use the
   history Lamp imported. An import does not keep reminders, moves or which
   notices were quiet, so give the old page's own export where you have it.
-- `subscribers`: counts by channel, with the components each group chose. Send
-  no addresses. Name a channel Lamp does not have by its own name, and its
-  people count as not reached. Leave it out to use Lamp's active subscribers.
+- `subscribers` groups page subscriptions by channel and component choices.
+  Count each subscription once. Send no addresses or direct incident follows.
+  Supplied groups use default preferences. Leaving the field out uses Lamp's
+  active page subscriptions and preferences at run time throughout the period.
 
 ```json
 {
@@ -104,29 +104,46 @@ must sponsor the grant.
 
 Maintenance gives `starts_at` and `ends_at`. Its updates are `Scheduled`,
 `Rescheduled`, `Reminder`, `Started`, `Update`, `Completed` or
-`Cancelled`. Set `notified` to false on an update the old page published
-quietly, and to true on one it told people of. Leave it out where the history
-does not say, and Lamp says that it assumed so.
+`Cancelled`. Set `notified` to false for a quiet update or true if the old
+page selected notifications. Leave it out where the history does not say.
+The replay then assumes page channels were selected.
 
 Give what the history holds and nothing you worked out for it. Give each event
 its old `id`, once, with all its updates: a file may repeat a row or hold one
 incident under two titles. Give each update's states, not the event's last ones,
-and in the event's own `components` only those the first notice named. Count
-each person once, in groups that keep the components they chose. A list without
-those choices cannot answer whom a notice reached.
+and in the event's own `components` only those the first notice named.
+Use `reached` for recorded counts per channel on that notice. Include an
+explicit zero when known. An omitted channel such as SMS stays unknown.
+Omit the field entirely for a group estimate.
+
+The verdicts compare page behavior only. Three notices with two email
+subscriptions each give a peak of two and a sum of six. If one subscription
+ends and another starts after the first notice, three modeled subscriptions
+qualified at least once. Old per-notice counts alone cannot give that figure.
+One person can use email and a webhook. These counts cannot establish
+distinct people, recipient overlap or delivery.
+The simulation assumes an operator selects all connected page channels for
+a live incident update unless marked quiet. Agent publication omits page SMS.
+Check off-page messages and corrections separately before retiring a script.
+Imported history excludes live Lamp updates, and a supplied update cannot
+identify the publication it corrects.
 
 What a history often holds, and how to give it:
 
-- **People who came or left.** Put them in groups of their own with `since`
-  or `until`. A group without either counts as there all along, so it would
-  hear of events from before it came. If the list does not say who has left,
-  tell the owner so.
+- **Subscriptions that began or ended.** Put them in groups of their own
+  with `since` or `until`. A group without either counts as present
+  throughout. Tell the owner if the list omits departures.
 - **An update dated back in time.** Give `at` as the moment it was published
-  and `shown_at` as the earlier time the page put on it. Lamp sends no notice
-  of such an update. Later ones go out as usual, unless the incident's first
-  update was dated back: Lamp takes that incident as history and stays quiet.
-- **An update the old page kept quiet.** Lamp keeps an incident update quiet
-  too, but it cannot publish maintenance quietly.
+  and `shown_at` as the earlier time the page put on it. The replay clears
+  page channels for this update. If the first update was dated back, the
+  replay clears them for later updates too.
+- **An update the old page kept quiet.** With `notified` false the replay
+  selects no page channels for an incident update. Direct incident followers
+  can still qualify for a live public update, including a correction. A
+  matching page copy replaces the direct copy for the same destination unless
+  webhook formats differ. A sending pause covers both groups while active.
+  The run records the pause setting it saw, without reconstructing past
+  pauses or direct follows. Maintenance has no per-notice quiet switch.
 - **A renamed component.** Many exports give the new name to old events too.
   Give the name Lamp has. If the answer says Lamp has no component of that name,
   look for the old name before you call it lost.
@@ -137,7 +154,7 @@ What a history often holds, and how to give it:
   invented update. Lamp keeps such an incident open until somebody publishes
   `Resolved`.
 - **A postmortem.** Give it as an update with the status `Report` at the time
-  it was published. `notified` says whether subscribers were told of it.
+  it was published. `notified` says whether notifications were selected.
 - **A long message.** Give its length as `characters`, never the text. Lamp
   refuses what its fields cannot hold, and nobody can tell what a person would
   have cut.
@@ -158,7 +175,9 @@ What a history often holds, and how to give it:
   exports hold it as a field of the window, not as a notice.
 
 Tell the owner the `headline`, the cases where the old page did better, the
-ones where nobody can tell and everything in `not_compared`. The headline
+ones where nobody can tell and everything in `not_compared`. Use a new
+`idempotency_key` for a corrected history. A retry returns the earlier
+answer, and its link stays tied to that run. The headline
 names the undecided cases and `not_compared` says why; they are in no example.
 The answer holds at most 12 examples. Its `url` opens the page in Lamp that
 lists every event, and each example's `url` opens its own case there. The
@@ -830,7 +849,7 @@ includes them from then on, so changing that work then needs a person.
 - `lamp.maintenance.list` — Read maintenance and revisions. Optional window selects public notices and overlapping schedules for one component. Dates and state are current. Repeat window with next_cursor as cursor until null. Limit counts rows (1–50, default 20). Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.reach` — Read aggregate outcomes per channel for every public notice of one maintenance window: planned, moved, extended, reminder, started, completed or cancelled. Committed is how many subscriptions the notice was meant for. Provider acceptance can overlap pending or final outcomes. Only delivered counts confirmed delivery. Null is unknown, never zero. Slack and Teams confirm no delivery. Scope `lamp:read`. Policy classes standard.
 - `lamp.maintenance.schedule` — Publish a maintenance window and queue notices to subscribers by email, webhook, Slack and Teams. The company's own connected Slack or Teams channel receives incident updates only, so planned work must be posted there by hand. Scope `lamp:publish`. Policy classes external, live.
-- `lamp.moving.dry_run` — See what Lamp would have shown, when, on which components, and how many people each update would have reached by channel, beside what the old status page did. Give the period, and the old page’s events and subscriber counts where Lamp has not imported them. Use Lamp’s component names. It publishes nothing, tells nobody and changes no live record or figure. The answer says where the old page did better, and each example links to its case in Lamp. Owner or admin sponsorship is required. Scope `lamp:draft`. Policy classes standard.
+- `lamp.moving.dry_run` — Replay old status page notices against Lamp’s current rules. Compare page behavior and channel counts with modeled page subscription eligibility. Recipient overlap, unique people, direct incident follows, off-page messages and delivery cannot be verified. Give the period, events using Lamp’s component names and page subscription counts without addresses. Omitted inputs use retained imported history and current active page subscriptions. Each example links to a private saved case. Nothing is published or sent and no live record or figure changes. Owner or admin sponsorship is required. Scope `lamp:draft`. Policy classes standard.
 - `lamp.maintenance.cancel` — Cancel a scheduled revision and notify its existing audience. A window with paid SMS recipients requires an operator. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.start` — Start scheduled maintenance now, when the work has really begun, also before its planned start. Lamp tells customers once that it is in progress and shows its components as Under maintenance. The automatic start and any reminder then stay away. The planned end does not move. A window with paid SMS recipients requires an operator. Scope `lamp:publish`. Policy classes external, live.
 - `lamp.maintenance.extend` — Move the end of maintenance that has started to a later time and tell everyone already notified about it. If the title names the old time, send a new title in the same call. Extend before the current end: with automatic completion on, Lamp otherwise tells customers at that time that the work is completed. A window with paid SMS recipients requires an operator. Scope `lamp:publish`. Policy classes external, live.

@@ -5,6 +5,7 @@ import { sorryPreferences, changedPreferences } from './helpers/sorry-preference
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { agentAudience } from './helpers/agent-audience.mjs';
+import { dryRunAudience } from './helpers/dry-run-audience.mjs';
 import { pairBusiness } from './helpers/pair-business.mjs';
 import { agentPreflight } from './helpers/sorry-agent-preflight.mjs';
 import { agentReview } from './helpers/sorry-agent-review.mjs';
@@ -81,8 +82,12 @@ async function dryRunReachesNobody(j, client, token, component, beforeNotificati
   assert.match(headline, /Nobody can tell for 1: “Synthetic extended work”\./, 'work whose first end is lost is no verdict');
   assert.ok(not_compared.some(line => /For 4 updates the history does not say whether anyone was told/.test(line)), 'the owner reads what was assumed');
   assert.ok(not_compared.some(line => /Nobody can tell for “Synthetic extended work”\. The work got a new end while it ran/.test(line)), 'the owner reads why a case stays open');
-  assert.match(examples.find(row => row.title.endsWith(component.name)).new, /Told 1 by email\./, 'the live recipient rules counted the real follower');
+  const example = examples.find(row => row.title.endsWith(component.name));
+  assert.match(example.new, /email\s+1\b/i, 'the agent reads the real follower’s channel count');
   const { report } = await j.json(`/api/app/dry-runs/${new URL(url).searchParams.get('run')}`);
+  const matched = report.cases.find(row => row.title === example.title);
+  assert.deepEqual(matched.rows.map(({ old, lamp }) => [old.estimated, lamp.reached, lamp.messages]),
+    [0, 1].map(() => [true, [{ channel: 'email', count: 1 }], 1]), 'the live recipient rules selected the real follower on each update');
   assert.deepEqual(report.cases.map(row => row.better).sort(), ['old', 'same', 'unknown'], 'the owner can read every case');
   await j.tick(Date.now());
   await assertNoNewNotificationWork(j, beforeNotifications, 'a dry run');
@@ -223,6 +228,7 @@ test('AGENT-008 NOTIFY-015 MOVE-002 — a Business agent dry runs a move and rea
 
   await pairedReach(t, pairBusiness, addSubscriber);
   await agentAudience(t, pairBusiness);
+  await dryRunAudience();
 });
 
 test('AGENT-008 MOVE-013 — current policy governs a long Business bearer, page-only communication and subscriber-only staging', { timeout: 480_000 }, async t => {

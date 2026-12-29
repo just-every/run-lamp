@@ -13,8 +13,8 @@ export const MAINTENANCE_NOTICES = ["Scheduled", "Rescheduled", "Reminder", "Sta
 const instant = z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString());
 const name = z.string().trim().min(1).max(250);
 const channel = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/);
-const people = z.number().int().min(0).max(100_000);
-const reached = z.array(z.strictObject({ channel, count: people })).max(10)
+const quantity = z.number().int().min(0).max(100_000);
+const reached = z.array(z.strictObject({ channel, count: quantity })).max(10)
   .refine(rows => new Set(rows.map(row => row.channel)).size === rows.length, "A channel may appear only once.");
 
 const update = z.strictObject({
@@ -27,8 +27,8 @@ const update = z.strictObject({
   ends_at: instant.optional().describe("Rescheduled only: the new end."),
   shown_at: instant.optional().describe("Incidents only: the earlier time the old page put on this update, when it was dated back."),
   characters: z.number().int().min(0).max(100_000).optional().describe("How long the message was, never its words. Lamp refuses longer ones than its fields hold."),
-  notified: z.boolean().optional().describe("Whether the old page told subscribers of it. Left out, it counts as told and the answer says it was assumed."),
-  reached: reached.optional().describe("How many people the old page told, by channel, if you know. Without it Lamp estimates it from the subscriber groups."),
+  notified: z.boolean().optional().describe("Whether the old page selected notifications. False models a quiet incident update. If unknown, leave it out and the replay assumes page channels were selected."),
+  reached: reached.optional().describe("The old page’s counts for this notice by channel. Give zero only if recorded. Omitted channels are unknown. Without this field Lamp estimates counts from page subscription groups."),
 });
 
 const event = z.strictObject({
@@ -61,7 +61,7 @@ const event = z.strictObject({
 
 export const subscriberGroup = z.strictObject({
   channel: channel.describe("email, sms, webhook, slack, teams, or the old page's own name for another channel."),
-  count: people.min(1),
+  count: quantity.min(1),
   components: z.array(name).min(1).max(100).optional().describe("Only these components. Left out, the group follows everything."),
   since: instant.optional().describe("When they subscribed, if that was within the period. Left out, they were there all along."),
   until: instant.optional().describe("When they left, if that was within the period."),
@@ -81,19 +81,18 @@ export const dryRunInput = z.strictObject({
         seen.add(same);
       }
     }).optional()
-    .describe("The old page's notices. Left out, Lamp uses the history it has imported."),
+    .describe("The old page’s notices. Leave out to use retained imported history only. The replay cannot observe off-page messages or identify linked corrections."),
   subscribers: z.array(subscriberGroup).max(dryRunLimits.groups)
     .refine(rows => rows.reduce((total, row) => total + row.count, 0) <= 100_000, "Give at most 100,000 subscribers.").optional()
-    .describe("The old page's subscribers as counts, never addresses. Left out, Lamp uses its own active subscribers."),
+    .describe("Count page subscriptions by channel and component choices, without addresses or direct incident follows. Leave out to model Lamp’s current active page subscriptions throughout."),
 });
 
 export type DryRunInput = z.output<typeof dryRunInput>;
 export type OldEvent = z.output<typeof event>;
 export type OldUpdate = z.output<typeof update>;
-export type Better = z.infer<typeof better>;
 export type Verdict = z.infer<typeof verdict>;
 
-const better = z.enum(["old", "new", "same"]);
+const better = z.enum(["old", "new", "same"]).describe("Compares page behavior only. Recipient overlap and delivery are unknown.");
 /** Lamp's own cases can also end with nobody able to tell. The shared answer has no such word, so its headline names them. */
 const verdict = z.enum([...better.options, "unknown"]);
 const measure = z.strictObject({ label: z.string(), old: z.string(), new: z.string(), better: better.nullable() });
@@ -119,7 +118,7 @@ const count = z.strictObject({ channel: z.string(), count: z.number().int().nonn
 const side = z.strictObject({ at: z.string(), status: z.string(), reached: z.array(count) });
 export type OldSide = z.infer<typeof oldSide>;
 export type LampSide = z.infer<typeof lampSide>;
-const oldSide = side.extend({ notified: z.boolean(), estimated: z.boolean() });
+const oldSide = side.extend({ notified: z.boolean().nullable(), estimated: z.boolean() });
 const lampSide = side.extend({
   messages: z.number().int().nonnegative(), page: z.enum(COMPONENT_STATES),
   components: z.array(z.strictObject({ name: z.string(), state: z.enum(COMPONENT_STATES) })),
@@ -128,12 +127,24 @@ export const dryRunCase = z.strictObject({
   number: z.number().int().positive(), title: z.string(), kind: z.enum(["incident", "maintenance"]), at: z.string(),
   components: z.array(z.strictObject({ name: z.string(), known: z.boolean() })),
   visible: z.boolean(), refused: z.string().nullable(),
-  rows: z.array(z.strictObject({ old: oldSide.nullable(), lamp: lampSide.nullable(), missed: z.array(count), extra: z.array(count) })),
+  rows: z.array(z.strictObject({ old: oldSide.nullable(), lamp: lampSide.nullable() })),
   better: verdict, notes: z.array(z.string()),
 });
 export type DryRunCase = z.infer<typeof dryRunCase>;
 export type DryRunRow = DryRunCase["rows"][number];
 export type ChannelCount = z.infer<typeof count>;
 
-export const dryRunReport = z.strictObject({ id: ulidSchema, timezone: z.string(), answer: dryRunAnswer, cases: z.array(dryRunCase) });
+const scope = z.strictObject({
+  history: z.enum(["supplied", "imported"]), subscriptions: z.enum(["supplied", "current"]),
+  paused: z.boolean(), groupChannels: z.array(channel), disconnected: z.array(z.enum(lampChannels)),
+});
+export type DryRunScope = z.infer<typeof scope>;
+export const dryRunReport = z.strictObject({ id: ulidSchema, timezone: z.string(), answer: dryRunAnswer, cases: z.array(dryRunCase), scope: scope.nullable() });
 export type DryRunReport = z.infer<typeof dryRunReport>;
+
+/** Earlier reports saved inferred recipient differences and no replay scope. */
+export const legacyDryRunReport = dryRunReport.omit({ scope: true }).extend({
+  cases: z.array(dryRunCase.extend({
+    rows: z.array(z.strictObject({ old: oldSide.nullable(), lamp: lampSide.nullable(), missed: z.array(count), extra: z.array(count) })),
+  })),
+});

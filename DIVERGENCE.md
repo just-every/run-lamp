@@ -1,5 +1,15 @@
 # DIVERGENCE.md
 
+## Comparing notice audiences before a switch — 2026-12-29
+
+For MOVE-002, an operator deciding whether to retire a notice script needs
+the recorded channel counts and the limits of the replay, including on
+older saved links. Equal counts can hide a change of recipients, and one
+person can use several channels. Distinguish estimates, eligible page
+subscriptions and copies from delivery. A quiet update can still reach
+direct incident followers, while a pause covers both groups. Missing
+channels, corrections and off-page messages cannot establish coverage.
+
 ## Reading a maintenance change in a feed — 2026-12-29
 
 When only the dates change, the publication time leaves readers guessing

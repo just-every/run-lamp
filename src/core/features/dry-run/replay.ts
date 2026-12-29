@@ -47,9 +47,11 @@ export interface ReplayedCase {
 }
 export interface Replay {
   cases: ReplayedCase[]; outside: number; oldAudience: number; lampAudience: number; estimated: boolean;
+  /** Each modeled page subscription at most once across all included notices. */
+  eligible: ChannelCount[];
   /** Subscribers on a channel Lamp has but this installation has not connected. */
   disconnected: ChannelCount[];
-  /** Subscribers who chose only components Lamp lacks or hides. They move, and never hear anything. */
+  /** Page subscriptions that chose only components Lamp lacks or hides. */
   unshown: number;
   /** Updates whose history does not say whether anyone was told. */
   assumed: number;
@@ -65,9 +67,9 @@ const isDatedBack = ({ at, shown_at }: OldUpdate) => shown_at !== undefined && s
 /** An incident has a field for the impact and one for details. Maintenance has the impact only. */
 const { customerImpact, details } = TEMPLATE_WORDING_FIELDS;
 const wordingLimit: Record<OldEvent["kind"], number> = { incident: customerImpact.max + details.max, maintenance: customerImpact.max };
-/** A history that does not say counts as told, and the answer says how often that was assumed. */
-const wasTold = ({ notified }: OldUpdate) => notified ?? true;
-const isAssumed = ({ notified, reached }: OldUpdate) => notified === undefined && !reached;
+/** Select page channels for the simulation without turning that choice into historical evidence. */
+const selectChannels = ({ notified }: OldUpdate) => notified ?? true;
+const isAssumed = ({ notified, reached }: OldUpdate) => notified === undefined && !reached?.some(row => row.count > 0);
 const hour = 3_600_000;
 /** Work that got a new end while it ran, where the history no longer says when it was to end before. */
 const lostExtensions = ({ updates, starts_at }: OldEvent) => updates.filter(({ status, ends_at, at }) => status === "Rescheduled" && !ends_at && at >= starts_at!).sort((a, b) => a.at.localeCompare(b.at));
@@ -84,15 +86,6 @@ function perChannel(entries: Iterable<[string, number]>): ChannelCount[] {
   return [...totals].filter(([, count]) => count > 0).map(([channel, count]) => ({ channel, count })).sort((a, b) => a.channel.localeCompare(b.channel));
 }
 
-/** The subscriber groups one notice told, with how many people of each. */
-type Told = Map<AudienceGroup, number>;
-const byChannel = (told: Told) => perChannel([...told].map(([{ channel }, count]) => [channel, count]));
-const without = (told: Told, others: Told): Told => new Map([...told].map(([group, count]) => [group, count - (others.get(group) ?? 0)]));
-
-function beyond(left: ChannelCount[], right: ChannelCount[]): ChannelCount[] {
-  return left.map(({ channel, count }) => ({ channel, count: count - (right.find(row => row.channel === channel)?.count ?? 0) })).filter(row => row.count > 0);
-}
-
 /** Lamp's own refusals are sentences for a person. A database fault is a failed run, never a case result. */
 function refusal(cause: unknown) {
   if (!(cause instanceof Error) || /SQLITE|undefined value/.test(cause.message)) throw cause;
@@ -105,7 +98,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   openScratch(storage, copy);
   const db = scratchDatabase(storage), scratch = createScratchRepository(db);
   const timeline = events.flatMap(event => event.updates.map(update => ({ event, update }))).sort((a, b) => a.update.at.localeCompare(b.update.at));
-  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, disconnected: [], unshown: 0, assumed: 0 };
+  if (!timeline.length) return { cases: [], outside: 0, oldAudience: 0, lampAudience: 0, estimated: false, eligible: [], disconnected: [], unshown: 0, assumed: 0 };
   const silent = (channel: string) => disconnected.some(name => name === channel);
 
   // Each reading moves on, as it does live, so two writes never share an instant.
@@ -183,7 +176,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     if (id === null) throw new Error("A report follows an incident that Lamp has shown.");
     if ((await incidents.get(id))!.lifecycle !== "Resolved") throw new Error("Lamp publishes a report only after the incident is resolved.");
     await reports.save(id, { summary: event.title, timeline: event.title, cause: event.title, remediation: event.title }, author);
-    await reports.publish(id, author, wasTold(update) ? ["email", "webhook", "sms"] : []);
+    await reports.publish(id, author, selectChannels(update) ? ["email", "webhook", "sms"] : []);
   };
   const publishIncident = async (attempt: Attempt, update: OldUpdate) => {
     if (update.status === "Report") return publishReport(attempt, update);
@@ -205,7 +198,7 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
     }
     const expectedVersion = `${draft.id}:${attempt.published}`;
     await incidents.review(attempt.id, reviewer, expectedVersion);
-    await incidents.publish(attempt.id, author, { channels: wasTold(update) ? ["email", "webhook", "chat", "sms"] : [], expectedVersion, publishedAt: update.shown_at });
+    await incidents.publish(attempt.id, author, { channels: selectChannels(update) ? ["email", "webhook", "chat", "sms"] : [], expectedVersion, publishedAt: update.shown_at });
     attempt.published += 1;
   };
   const publishMaintenance = async (attempt: Attempt, update: OldUpdate) => {
@@ -249,30 +242,33 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
   if (end) await runTimers(end);
 
   const deliveries = byOwner((await scratch.deliveries()).filter(({ channel }) => !silent(channel))), onPage = await scratch.publicOwners();
-  const sentFor = (attempt: Attempt, { notice }: Shown) => (deliveries.get(notice.ownerId) ?? []).filter(row => row.noticeId === notice.id || row.noticeId === null
+  const selected = new Set<AudienceGroup>();
+  const byChannel = (groups: Set<AudienceGroup>) => perChannel([...groups].map(group => [group.channel, placed.get(group)!]));
+  const copiesFor = (attempt: Attempt, { notice }: Shown) => (deliveries.get(notice.ownerId) ?? []).filter(row => row.noticeId === notice.id || row.noticeId === null
     && attempt.shown.reduce((near, other) => Math.abs(Date.parse(other.notice.at) - Date.parse(row.at)) < Math.abs(Date.parse(near.notice.at) - Date.parse(row.at)) ? other : near).notice.id === notice.id);
-  const lampTold = (attempt: Attempt, shown: Shown): Told => new Map(sentFor(attempt, shown).map(({ subscriberId }) => [moved.get(subscriberId)!, placed.get(moved.get(subscriberId)!)!]));
-  const lampSide = (attempt: Attempt, shown: Shown): LampSide => ({
-    at: shown.notice.at, status: shown.notice.status, page: shown.page, messages: sentFor(attempt, shown).reduce((total, row) => total + placed.get(moved.get(row.subscriberId)!)!, 0),
-    reached: byChannel(lampTold(attempt, shown)),
-    components: known.filter(component => !component.internal && attempt.keys.has(component.id)).map(({ id, name }) => ({ name, state: shown.states.get(id)! })),
-  });
-  /** The old page tells the followers of the components named up to this update. A component that joins later brings its followers from then on. */
-  const oldTold = ({ event }: Attempt, update: OldUpdate): Told => {
+  const lampSide = (attempt: Attempt, shown: Shown): LampSide => {
+    // A subscription can also get component notices. Count its eligibility once per update, and each copy separately.
+    const copies = copiesFor(attempt, shown).map(({ subscriberId }) => moved.get(subscriberId)!);
+    for (const group of copies) selected.add(group);
+    return {
+      at: shown.notice.at, status: shown.notice.status, page: shown.page, messages: copies.reduce((total, group) => total + placed.get(group)!, 0),
+      reached: byChannel(new Set(copies)),
+      components: known.filter(component => !component.internal && attempt.keys.has(component.id)).map(({ id, name }) => ({ name, state: shown.states.get(id)! })),
+    };
+  };
+  /** Without reported counts, estimate from the groups following components named by this point. */
+  const estimate = ({ event }: Attempt, update: OldUpdate) => {
     const named = new Set([...event.components, ...event.updates.filter(({ at }) => at <= update.at).flatMap(row => row.components ?? [])].map(({ name }) => key(name)));
-    return new Map(audience.filter(group => { const chosen = follows.get(group); return present(group, update.at) && (!chosen || [...chosen].some(name => named.has(name))); }).map(group => [group, group.count]));
+    return perChannel(audience.filter(group => { const chosen = follows.get(group); return present(group, update.at) && (!chosen || [...chosen].some(name => named.has(name))); }).map(group => [group.channel, group.count]));
   };
   const oldSide = (attempt: Attempt, update: OldUpdate): OldSide => ({
-    at: update.at, status: update.status, notified: wasTold(update), estimated: wasTold(update) && !update.reached,
-    reached: !wasTold(update) ? [] : update.reached ? perChannel(update.reached.map(({ channel, count }) => [channel, count])) : byChannel(oldTold(attempt, update)),
+    at: update.at, status: update.status, notified: update.notified ?? null, estimated: selectChannels(update) && !update.reached,
+    // A reported zero is evidence. An omitted channel is unknown, even when Lamp has a count for it.
+    reached: update.reached ?? (selectChannels(update) ? estimate(attempt, update) : []),
   });
-  /** The same groups on both sides are compared person by person. Counts alone would let one group hide another. */
-  const row = (attempt: Attempt, update: OldUpdate | null, shown: Shown | null): DryRunRow => {
-    const old = update && oldSide(attempt, update), lamp = shown && lampSide(attempt, shown);
-    if (old && !old.estimated && old.notified) return { old, lamp, missed: beyond(old.reached, lamp?.reached ?? []), extra: beyond(lamp?.reached ?? [], old.reached) };
-    const before: Told = update && old?.notified ? oldTold(attempt, update) : new Map(), after: Told = shown ? lampTold(attempt, shown) : new Map();
-    return { old, lamp, missed: byChannel(without(before, after)), extra: byChannel(without(after, before)) };
-  };
+  const row = (attempt: Attempt, update: OldUpdate | null, shown: Shown | null): DryRunRow => ({
+    old: update && oldSide(attempt, update), lamp: shown && lampSide(attempt, shown),
+  });
 
   const inPeriod = [...attempts.values()].filter(({ event }) => event.updates.some(({ at }) => at >= period.from && at < period.to));
   const goingOn = ({ kind, updates, closed_at }: OldEvent, at: string) => {
@@ -331,11 +327,11 @@ export async function replay(storage: DurableObjectStorage, { copy, rules, audie
       rows: rows.sort((a, b) => (a.old ?? a.lamp)!.at.localeCompare((b.old ?? b.lamp)!.at)),
     };
   }).sort((a, b) => a.at.localeCompare(b.at));
-  // Who each page could reach is who is still there when the period ends.
+  // The closing inventory is separate from the subscriptions selected by any notice.
   const staying = [...placed].filter(([group]) => present(group, period.to)), connected = staying.filter(([group]) => !silent(group.channel)), sum = (rows: Array<[AudienceGroup, number]>) => rows.reduce((total, [, count]) => total + count, 0);
   const unshown = sum(connected.filter(([{ follows }]) => follows && !follows.some(name => find(name)?.internal === false)));
   return {
-    unshown, assumed: inPeriod.flatMap(({ event }) => event.updates).filter(isAssumed).length,
+    eligible: byChannel(selected), unshown, assumed: inPeriod.flatMap(({ event }) => event.updates).filter(isAssumed).length,
     cases, outside: events.length - cases.length, estimated: cases.some(item => item.rows.some(({ old }) => old?.estimated)),
     oldAudience: audience.filter(group => present(group, period.to)).reduce((total, group) => total + group.count, 0), lampAudience: sum(connected) - unshown,
     disconnected: perChannel(staying.filter(([group]) => silent(group.channel)).map(([group, count]) => [group.channel, count])),

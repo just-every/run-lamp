@@ -3,10 +3,11 @@ import type { BlobStore } from "../../platform/blobs/store";
 import { createUlid, nowIso } from "../../shared/ids";
 import { defaultPreferences } from "../subscribers/preferences";
 import { createSmsRepository } from "../sms/repository";
+import { subscribersSilent } from "../subscriber-silence/repository";
 import type { SubscriberChannel } from "../subscribers/limits";
 import { createDryRunHistoryRepository, type AudienceGroup } from "./history.repository";
-import { compare } from "./report";
-import { dryRunLimits, dryRunReport, lampChannels, type DryRunAnswer, type DryRunInput, type DryRunReport } from "./schema";
+import { compare, readReport } from "./report";
+import { dryRunLimits, lampChannels, type DryRunAnswer, type DryRunInput, type DryRunReport, type DryRunScope } from "./schema";
 
 const latest = "latest", key = (name: string) => `dry-runs/${name}.json`;
 
@@ -31,23 +32,32 @@ export function createDryRunService(bindings: Pick<AppBindings, "DB" | "MOVE_IN_
     async run({ period, events, subscribers }) {
       const worker = bindings.MOVE_IN_WORKER;
       if (!worker) throw new Error("dry_run_unavailable");
-      const [copy, rules, audience, old] = await Promise.all([
+      const [copy, rules, audience, old, paused] = await Promise.all([
         history.copy(), history.publishingRules(), subscribers ? suppliedAudience(subscribers) : history.audience(), events ?? history.imported(period),
+        subscribersSilent(bindings.DB),
       ]);
       if (old.length > dryRunLimits.events || old.reduce((total, event) => total + event.updates.length, 0) > dryRunLimits.updates) throw new Error("dry_run_period_too_long");
-      const replayed = await worker.get(worker.newUniqueId()).dryRun({ copy, rules, audience, events: old, period, disconnected: lampChannels.filter(channel => !channelConfigured(channel)) });
+      const disconnected = lampChannels.filter(channel => !channelConfigured(channel));
+      const replayed = await worker.get(worker.newUniqueId()).dryRun({ copy, rules, audience, events: old, period, disconnected });
+      const groupChannels = [...new Set(audience.map(group => group.channel))];
+      const reported = replayed.cases.flatMap(item => item.rows.flatMap(row => row.old?.reached ?? []));
+      const channels = new Set([...groupChannels, ...reported.map(row => row.channel)]);
+      const scope: DryRunScope = {
+        history: events ? "supplied" : "imported", subscriptions: subscribers ? "supplied" : "current",
+        paused, groupChannels, disconnected: disconnected.filter(channel => channels.has(channel)),
+      };
       const id = createUlid(), page = `${appOrigin()}/app/dry-run?run=${id}`;
       const { answer, cases } = compare(replayed, {
-        period, ranAt: nowIso(), timezone: copy.timezone, imported: !events, page,
-        smsCountries: audience.some(({ channel }) => channel === "sms") ? (await createSmsRepository(bindings.DB).settings()).countries.join(", ") : undefined,
+        period, ranAt: nowIso(), timezone: copy.timezone, scope, page,
+        smsCountries: channels.has("sms") ? (await createSmsRepository(bindings.DB).settings()).countries.join(", ") : undefined,
       });
-      const report = JSON.stringify({ id, timezone: copy.timezone, answer, cases } satisfies DryRunReport);
+      const report = JSON.stringify({ id, timezone: copy.timezone, answer, cases, scope } satisfies DryRunReport);
       for (const name of [id, latest]) await blobs.putText(key(name), report, "application/json");
       return answer;
     },
     async read(id) {
       const saved = await blobs.getText(key(id ?? latest));
-      return saved ? dryRunReport.parse(JSON.parse(saved.text)) : null;
+      return saved ? readReport(JSON.parse(saved.text)) : null;
     },
   };
 }

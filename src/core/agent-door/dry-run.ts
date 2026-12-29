@@ -20,7 +20,7 @@ export function dryRunTool(dryRuns: Pick<DryRunService, "run">): ToolDefinition 
   const allow = (ctx: ToolContext) => requireOperatorAction(ctx, "POST", "dry-runs");
   return {
     name: "lamp.moving.dry_run", title: "Dry run Lamp over the old status page\u2019s history",
-    description: "See what Lamp would have shown, when, on which components, and how many people each update would have reached by channel, beside what the old status page did. Give the period, and the old page\u2019s events and subscriber counts where Lamp has not imported them. Use Lamp\u2019s component names. It publishes nothing, tells nobody and changes no live record or figure. The answer says where the old page did better, and each example links to its case in Lamp. Owner or admin sponsorship is required.",
+    description: "Replay old status page notices against Lamp’s current rules. Compare page behavior and channel counts with modeled page subscription eligibility. Recipient overlap, unique people, direct incident follows, off-page messages and delivery cannot be verified. Give the period, events using Lamp’s component names and page subscription counts without addresses. Omitted inputs use retained imported history and current active page subscriptions. Each example links to a private saved case. Nothing is published or sent and no live record or figure changes. Owner or admin sponsorship is required.",
     scope: "lamp:draft", readOnly: false, classes: ["standard"], clauses: ["MOVE-002", "AGENT-008"], untrusted: true,
     inputSchema: schema(dryRunInput), outputSchema: z.toJSONSchema(dryRunAnswer),
     classify(_args, ctx) {

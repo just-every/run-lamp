@@ -67,15 +67,25 @@ Imports made before the door keep their own read, Continue and Undo.
 Before you switch, your agent can
 [run Lamp over your old page's history](agents.md#compare-lamp-with-the-old-status-page).
 Open **Settings → Move in → What Lamp would have done with your old page's
-history** (`/app/dry-run`) to read every event beside what the old page did:
-what each showed, when, on which components, and how many people each told by
-channel. It says where the old page did better, where nobody can tell from this
-history, and what it cannot compare. An import does not keep reminders, moves or
-which notices were quiet, so give your agent the old page's own export too.
+history** (`/app/dry-run`) to compare the notices in that history with what
+Lamp would show. Read the old page's reported counts or estimates alongside
+the eligible page subscriptions for each notice. Missing channel counts are
+unknown. An import does not keep reminders, earlier windows or which notices
+were quiet, so give your agent the old page's own export too.
+
+Matching totals cannot show whether the same people would receive the
+messages. A person can use more than one channel. Before retiring a notice
+script, check its recipients, corrections and off-page messages separately.
+The replay excludes direct incident follows and cannot verify delivery.
+Clearing page channels can still leave incident followers eligible. A sending
+pause covers both groups while active.
 
 Nothing is published and nobody is told. This is separate from the dry run of an
 import, which shows the records an import would bring. Only owners and admins can
 open the page. It opens on the newest run, and each run keeps its own link.
+When you correct the history, ask the agent to run it again. Earlier reports
+keep their original counts. Where an old report combined counts into an
+unverifiable verdict, Lamp shows the saved notices with that limit explained.
 
 ## From setup, without a key
 
