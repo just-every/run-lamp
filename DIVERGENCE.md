@@ -1,5 +1,13 @@
 # DIVERGENCE.md
 
+## Finding corrections in a component feed — 2026-12-29
+
+Under PAGE-010, PAGE-017 and INCIDENT-004, readers following a component
+need every public update in publication order, including quiet corrections
+to incidents that have moved into older history. The original resolution
+keeps its place in history. Both feed formats must lead back to the same
+permanent record and its original wording.
+
 ## Comparing notice audiences before a switch — 2026-12-29
 
 For MOVE-002, an operator deciding whether to retire a notice script needs

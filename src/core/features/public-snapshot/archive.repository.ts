@@ -6,7 +6,7 @@ import { readPublicPlans } from "../statuspage-import/public-plan-reader";
 import { createDatabase } from "../../platform/db/client";
 import { components, incidentComponents, incidents, incidentUpdates, maintenance, maintenanceComponents } from "../../shared/schema";
 import type { PublicSnapshotSource } from "./repository";
-import { ARCHIVE_PAGE_SIZE, decodeArchiveCursor, encodeArchiveCursor, issuedArchiveCursors, parseArchiveKey, type ArchiveCursor, type ArchivePage, type ArchiveRequest } from "./archive";
+import { ARCHIVE_PAGE_SIZE, compareFeedEvents, decodeArchiveCursor, encodeArchiveCursor, issuedArchiveCursors, parseArchiveKey, type ArchiveCursor, type ArchivePage, type ArchiveRequest } from "./archive";
 import { mostSevereState } from "../../shared/domain";
 import { isPublicComponentShown } from "./component-visibility";
 import { DAY, localMidnight } from "./format";
@@ -34,6 +34,30 @@ function monthBounds(month: string, zone: string) {
   return [new Date(localMidnight(`${month}-01`, zone)).toISOString(), new Date(localMidnight(next, zone)).toISOString()];
 }
 
+// Rank the two kinds together for each component. A publication shared by
+// several components needs only one copy in the saved feed input. Keep one
+// extra event per component so a timed refresh can age out its next link.
+function componentFeedStatement(binding: D1Database, componentIds: string[], since: string, incidentVisibility: string, maintenanceVisibility: string) {
+  return binding.prepare(`WITH claimed AS (
+    SELECT a.component_id AS componentId, u.id, u.published_at AS at, i.id AS recordId, 'incident-update' AS kind
+    FROM incident_updates u INDEXED BY incident_updates_public_feed_seek
+    JOIN incidents i ON i.id=u.incident_id JOIN incident_components a ON a.incident_id=i.id
+    WHERE u.published_at>=?1 AND a.published_at IS NOT NULL AND a.component_id IN (SELECT value FROM json_each(?2)) AND ${incidentVisibility}
+    UNION
+    SELECT a.component_id, n.id, n.published_at, m.id, 'maintenance-notice'
+    FROM maintenance_notices n INDEXED BY maintenance_notices_public_feed_seek
+    JOIN maintenance m ON m.id=n.maintenance_id JOIN maintenance_components a ON a.maintenance_id=m.id
+    WHERE n.published_at>=?1 AND a.component_id IN (SELECT value FROM json_each(?2)) AND ${maintenanceVisibility}
+  ), ranked AS (
+    SELECT *, row_number() OVER (PARTITION BY componentId ORDER BY at DESC, id DESC, kind DESC) AS position FROM claimed
+  )
+  SELECT DISTINCT id, at, recordId, kind FROM ranked WHERE position<=?3`)
+    .bind(since, JSON.stringify(componentIds), ARCHIVE_PAGE_SIZE + 1);
+}
+
+// The combined first pages can exceed D1's bound parameter limit.
+const idList = (ids: string[]) => sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+
 /** Cold archive requests do two bounded seeks and hydrate only the selected
  * records. Published generations cache their rendered result outside the
  * retained current-status bundle; accumulated history never enters that bundle. */
@@ -44,7 +68,7 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
   const scope = context.protectedPage;
   const incidentVisibility = scope ? scopedRecord("incident", scope) : publicIncident;
   const maintenanceVisibility = scope ? scopedRecord("maintenance", scope) : publicMaintenance;
-  const selected = sql`(SELECT value FROM json_each(${JSON.stringify(context.components.map(component => component.id))}))`;
+  const selected = idList(context.components.map(component => component.id));
   let incidentIds: string[] = [], maintenanceIds: string[] = [];
   let updateIds: string[] | undefined, noticeIds: string[] | undefined;
   let nextCursor: string | null = null, nextAt: string | undefined;
@@ -73,8 +97,11 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
     if (incident) incidentIds = page.map(row => row.id); else maintenanceIds = page.map(row => row.id);
   } else if (request.kind === "feed") {
     if (cursor && !["incident-update", "maintenance-notice"].includes(cursor.kind)) return null;
+    const shown = (row: PublicSnapshotSource["components"][number]) => isPublicComponentShown({
+      ...row, state: mostSevereState(context.claims.filter(claim => claim.componentId === row.id).map(claim => claim.state)),
+    });
     const component = request.componentSlug ? context.components.find(row => row.id.toLowerCase() === request.componentSlug) : undefined;
-    if (request.componentSlug && (!component || !isPublicComponentShown({ ...component, state: mostSevereState(context.claims.filter(claim => claim.componentId === component.id).map(claim => claim.state)) }))) return null;
+    if (request.componentSlug && (!component || !shown(component))) return null;
     const since = new Date(Date.parse(generatedAt) - 365 * DAY).toISOString();
     const left: unknown[] = [since];
     const right: unknown[] = [since];
@@ -84,14 +111,26 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
     const incidentSeek = seek("u.published_at", "u.id", "incident-update", cursor, left);
     const maintenanceSeek = seek("n.published_at", "n.id", "maintenance-notice", cursor, right);
     left.push(ARCHIVE_PAGE_SIZE + 1); right.push(ARCHIVE_PAGE_SIZE + 1);
-    const [updates, notices] = await Promise.all([
-      binding.prepare(`SELECT u.id,u.published_at AS at,u.incident_id AS recordId,'incident-update' AS kind FROM incident_updates u INDEXED BY incident_updates_public_feed_seek JOIN incidents i ON i.id=u.incident_id WHERE u.published_at>=? AND ${incidentVisibility}${componentIncident}${incidentSeek} ORDER BY u.published_at DESC,u.id DESC LIMIT ?`).bind(...left).all<EventKey>(),
-      binding.prepare(`SELECT n.id,n.published_at AS at,n.maintenance_id AS recordId,'maintenance-notice' AS kind FROM maintenance_notices n INDEXED BY maintenance_notices_public_feed_seek JOIN maintenance m ON m.id=n.maintenance_id WHERE n.published_at>=? AND ${maintenanceVisibility}${componentMaintenance}${maintenanceSeek} ORDER BY n.published_at DESC,n.id DESC LIMIT ?`).bind(...right).all<EventKey>(),
-    ]);
-    const rows = [...updates.results, ...notices.results].sort(compare);
+    // Select the global cursor and the component pages in one transaction:
+    // a concurrent publication must not move the boundary between these reads.
+    const statements = [
+      binding.prepare(`SELECT u.id,u.published_at AS at,u.incident_id AS recordId,'incident-update' AS kind FROM incident_updates u INDEXED BY incident_updates_public_feed_seek JOIN incidents i ON i.id=u.incident_id WHERE u.published_at>=? AND ${incidentVisibility}${componentIncident}${incidentSeek} ORDER BY u.published_at DESC,u.id DESC LIMIT ?`).bind(...left),
+      binding.prepare(`SELECT n.id,n.published_at AS at,n.maintenance_id AS recordId,'maintenance-notice' AS kind FROM maintenance_notices n INDEXED BY maintenance_notices_public_feed_seek JOIN maintenance m ON m.id=n.maintenance_id WHERE n.published_at>=? AND ${maintenanceVisibility}${componentMaintenance}${maintenanceSeek} ORDER BY n.published_at DESC,n.id DESC LIMIT ?`).bind(...right),
+    ];
+    if (!cursor && !component) {
+      const visible = context.components.filter(shown).map(row => row.id);
+      if (visible.length) statements.push(componentFeedStatement(binding, visible, since, incidentVisibility, maintenanceVisibility));
+    }
+    const [updates, notices, componentEvents] = await binding.batch<EventKey>(statements);
+    const rows = [...updates.results, ...notices.results].sort(compareFeedEvents);
     const page = rows.slice(0, ARCHIVE_PAGE_SIZE);
     nextCursor = rows.length > ARCHIVE_PAGE_SIZE ? encodeArchiveCursor(page.at(-1)!) : null;
     nextAt = rows[ARCHIVE_PAGE_SIZE]?.at;
+    // Hydrate each event just once, even when it appears in several feeds.
+    if (componentEvents && nextCursor) {
+      const last = page.at(-1)!;
+      page.push(...componentEvents.results.filter(row => compareFeedEvents(row, last) > 0));
+    }
     updateIds = page.filter(row => row.kind === "incident-update").map(row => row.id);
     noticeIds = page.filter(row => row.kind === "maintenance-notice").map(row => row.id);
     incidentIds = [...new Set(page.filter(row => row.kind === "incident-update").map(row => row.recordId))];
@@ -138,14 +177,14 @@ export async function loadArchiveSource(binding: D1Database, context: PublicSnap
   }
   const [[incidentRows, maintenanceRows, attachments, maintenanceAttachments, updates], notices, reports, importedUpdates] = await Promise.all([
     database.batch([
-      database.select({ ...getTableColumns(incidents), pageWide: sql<number>`${sql.raw(publicPageWideSql("incidents"))}`, retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}` }).from(incidents).where(and(inArray(incidents.id, incidentIds), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
-      database.select(publicMaintenanceColumns).from(maintenance).where(inArray(maintenance.id, maintenanceIds)).orderBy(asc(maintenance.startsAt), asc(maintenance.id)),
-      database.select(getTableColumns(incidentComponents)).from(incidentComponents).leftJoin(components, eq(incidentComponents.componentId, components.id)).where(and(inArray(incidentComponents.incidentId, incidentIds), sql`incident_components.published_at IS NOT NULL`, scope ? inArray(incidentComponents.componentId, selected) : or(and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal=0`), eq(components.internal, false)))),
-      database.select(getTableColumns(maintenanceComponents)).from(maintenanceComponents).leftJoin(components, eq(maintenanceComponents.componentId, components.id)).where(and(inArray(maintenanceComponents.maintenanceId, maintenanceIds), scope ? inArray(maintenanceComponents.componentId, selected) : or(and(isNull(maintenanceComponents.componentId), sql`maintenance_components.detached_internal=0`), eq(components.internal, false)))),
-      database.select().from(incidentUpdates).where(and(inArray(incidentUpdates.incidentId, incidentIds), updateIds ? inArray(incidentUpdates.id, updateIds) : undefined)).orderBy(desc(incidentUpdates.publishedAt), desc(incidentUpdates.id)),
+      database.select({ ...getTableColumns(incidents), pageWide: sql<number>`${sql.raw(publicPageWideSql("incidents"))}`, retainedImpact: sql<PublicSnapshotSource["claims"][number]["state"] | null>`${sql.raw(scope ? "peak_impact" : publicPeakImpactSql("incidents"))}` }).from(incidents).where(and(inArray(incidents.id, idList(incidentIds)), isNull(incidents.deletedAt))).orderBy(desc(incidents.openedAt), desc(incidents.id)),
+      database.select(publicMaintenanceColumns).from(maintenance).where(inArray(maintenance.id, idList(maintenanceIds))).orderBy(asc(maintenance.startsAt), asc(maintenance.id)),
+      database.select(getTableColumns(incidentComponents)).from(incidentComponents).leftJoin(components, eq(incidentComponents.componentId, components.id)).where(and(inArray(incidentComponents.incidentId, idList(incidentIds)), sql`incident_components.published_at IS NOT NULL`, scope ? inArray(incidentComponents.componentId, selected) : or(and(isNull(incidentComponents.componentId), sql`incident_components.detached_internal=0`), eq(components.internal, false)))),
+      database.select(getTableColumns(maintenanceComponents)).from(maintenanceComponents).leftJoin(components, eq(maintenanceComponents.componentId, components.id)).where(and(inArray(maintenanceComponents.maintenanceId, idList(maintenanceIds)), scope ? inArray(maintenanceComponents.componentId, selected) : or(and(isNull(maintenanceComponents.componentId), sql`maintenance_components.detached_internal=0`), eq(components.internal, false)))),
+      database.select().from(incidentUpdates).where(and(inArray(incidentUpdates.incidentId, idList(incidentIds)), updateIds ? inArray(incidentUpdates.id, idList(updateIds)) : undefined)).orderBy(desc(incidentUpdates.publishedAt), desc(incidentUpdates.id)),
     ]),
-    maintenanceIds.length && (!noticeIds || noticeIds.length) ? binding.prepare(`SELECT id,maintenance_id AS maintenanceId,kind,body,published_at AS publishedAt, ${noticeWindowColumn} FROM maintenance_notices WHERE maintenance_id IN (${maintenanceIds.map(() => "?").join(",")})${noticeIds ? ` AND id IN (${noticeIds.map(() => "?").join(",")})` : ""} ORDER BY published_at DESC,rowid DESC`).bind(...maintenanceIds, ...(noticeIds ?? [])).all<PublicSnapshotSource["maintenanceNotices"][number]>().then(rows => rows.results) : [],
-    incidentIds.length ? binding.prepare(`SELECT incident_id AS incidentId,summary,timeline,cause,remediation,published_at AS publishedAt FROM incident_reports WHERE published_at IS NOT NULL AND incident_id IN (${incidentIds.map(() => "?").join(",")})`).bind(...incidentIds).all<PublicSnapshotSource["reports"][number]>().then(rows => rows.results) : [],
+    maintenanceIds.length && (!noticeIds || noticeIds.length) ? binding.prepare(`SELECT id,maintenance_id AS maintenanceId,kind,body,published_at AS publishedAt, ${noticeWindowColumn} FROM maintenance_notices WHERE maintenance_id IN (SELECT value FROM json_each(?))${noticeIds ? " AND id IN (SELECT value FROM json_each(?))" : ""} ORDER BY published_at DESC,rowid DESC`).bind(JSON.stringify(maintenanceIds), ...(noticeIds ? [JSON.stringify(noticeIds)] : [])).all<PublicSnapshotSource["maintenanceNotices"][number]>().then(rows => rows.results) : [],
+    incidentIds.length && request.kind !== "feed" ? binding.prepare(`SELECT incident_id AS incidentId,summary,timeline,cause,remediation,published_at AS publishedAt FROM incident_reports WHERE published_at IS NOT NULL AND incident_id IN (${incidentIds.map(() => "?").join(",")})`).bind(...incidentIds).all<PublicSnapshotSource["reports"][number]>().then(rows => rows.results) : [],
     maintenanceIds.length && request.kind !== "feed" ? binding.prepare(`SELECT id,maintenance_id AS maintenanceId,body,published_at AS publishedAt,source_states AS sourceStates FROM import_maintenance_updates WHERE maintenance_id IN (${maintenanceIds.map(() => "?").join(",")}) ORDER BY published_at DESC,id`).bind(...maintenanceIds).all<NonNullable<PublicSnapshotSource["importedMaintenanceUpdates"]>[number]>().then(rows => rows.results) : [],
   ]);
   // Any of 120,000 month addresses parses; only a month holding records is a page the publisher's history links to.

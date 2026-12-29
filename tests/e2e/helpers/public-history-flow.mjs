@@ -78,7 +78,7 @@ export async function publicHistoryFlow() {
       const saved = await j.read(incident.id);
       assert.equal(saved.lifecycle, 'Resolved'); assert.equal(saved.openedAt, startsAt); assert.equal(saved.resolvedAt, endsAt);
       assert.deepEqual(saved.updates.map(row => row.id).sort(), updates.map(row => row.id).sort());
-      return { href: `/incidents/${incident.reference}`, title, state: 'Resolved', startsAt, endsAt, duration: '1 h 37 min', components: affected.map(row => row.name), updates };
+      return { id: incident.id, affected, href: `/incidents/${incident.reference}`, title, state: 'Resolved', startsAt, endsAt, duration: '1 h 37 min', components: affected.map(row => row.name), updates };
     };
     const oldIncident = await makeIncident('Synthetic Lamp archived incident', '2029-01-15T10:00:00.000Z', '2029-01-15T11:37:00.000Z');
     const december = await makeIncident('Synthetic Lamp December incident', '2029-12-15T10:00:00.000Z', '2029-12-15T11:37:00.000Z');
@@ -193,5 +193,62 @@ export async function publicHistoryFlow() {
     await page.screenshot({ path: join(proof, 'history-1440.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: join(proof, 'history-390.png'), fullPage: true });
+    await componentCorrection(j, page, clock, december, component, componentEvents);
   } finally { await browser?.close(); await j.close(); }
+}
+
+// PAGE-010 / PAGE-017. The 55 unrelated resolutions put December outside
+// recent history. An active record on just one of its components used to
+// anchor that feed's next link before the correction, losing it entirely.
+async function componentCorrection(j, page, clock, december, unrelated, unrelatedEvents) {
+  const [first, second] = december.affected;
+  const active = await j.incident('Another interruption', [first]);
+  await j.save(active.id, { nextUpdateAt: '2030-01-31T16:00:00.000Z' });
+  const other = (await j.publish(active.id, { channels: [] })).update;
+  await clock('2030-01-31T14:26:00.000Z');
+  const original = december.updates.at(-1);
+  const customerImpact = 'The December backlog affected seven batches.';
+  await j.save(december.id, { lifecycle: 'Resolved', customerImpact, nextUpdateAt: null });
+  await j.json(`/api/app/incidents/${december.id}/draft/correction`, 'POST', { updateId: original.id });
+  const correction = (await j.publish(december.id, { channels: [] })).update;
+  await j.visible('/feed.atom', customerImpact);
+  const saved = await j.read(december.id);
+  assert.equal(saved.resolvedAt, original.publishedAt);
+  assert.equal(saved.updates[0].correctsUpdateId, original.id);
+  const permanent = await j.publicText(december.href);
+  assert.ok(permanent.includes(`href="${december.href}#update-${original.id}"`));
+  assert.ok(permanent.includes(original.customerImpact));
+
+  const read = async (path) => page.evaluate(xml => {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.querySelector('parsererror')) throw Error('Invalid feed XML');
+    const next = [...doc.getElementsByTagNameNS('http://www.w3.org/2005/Atom', 'link')].find(link => link.getAttribute('rel') === 'next');
+    const entries = [...doc.querySelectorAll('entry, item')].map(entry => ({
+      id: entry.querySelector('id, guid').textContent,
+      href: entry.querySelector('link').getAttribute('href') ?? entry.querySelector('link').textContent,
+    }));
+    return { entries, next: next?.getAttribute('href') };
+  }, await j.publicText(path));
+  const latest = (await read('/feed.atom')).entries[0];
+  assert.ok(latest.id.endsWith(':event:update-' + correction.id));
+  assert.equal(latest.href, j.publicOrigin + december.href);
+  await j.restart();
+  await clock('2030-01-31T14:27:00.000Z');
+  for (const format of ['atom', 'rss']) {
+    const path = component => `/components/${component.id.toLowerCase()}/feed.${format}`;
+    assert.deepEqual((await read('/feed.' + format)).entries[0], latest);
+    for (const component of [first, second]) {
+      const { entries, next } = await read(path(component));
+      assert.deepEqual(entries[0], latest);
+      const expected = [correction, ...(component === first ? [other] : []), ...december.updates.toReversed()];
+      assert.deepEqual(entries.map(entry => entry.id.split(':event:update-')[1]), expected.map(update => update.id));
+      assert.equal(next, undefined, 'all matching events fit on one component page');
+    }
+    const head = await read(path(unrelated));
+    assert.equal(head.entries.length, 50);
+    assert.equal(new URL(head.next).pathname, path(unrelated));
+    const tail = await read(head.next);
+    assert.equal(tail.next, undefined);
+    assert.deepEqual([...head.entries, ...tail.entries].map(entry => entry.id), unrelatedEvents, 'stable order across tied timestamps and no unrelated correction');
+  }
 }

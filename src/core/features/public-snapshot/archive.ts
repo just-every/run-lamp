@@ -15,6 +15,14 @@ export interface ArchivePage {
   stored?: boolean;
 }
 export const ARCHIVE_PAGE_SIZE = 50;
+
+// Match the database's binary order for equal-time event IDs, including
+// imported IDs. The same tuple determines where the next page begins.
+const descending = (a: string, b: string) => a === b ? 0 : a < b ? 1 : -1;
+export function compareFeedEvents(left: ArchiveCursor, right: ArchiveCursor) {
+  return descending(left.at, right.at) || descending(left.id, right.id) || descending(left.kind, right.kind);
+}
+
 export function encodeArchiveCursor(value: ArchiveCursor) {
   return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }

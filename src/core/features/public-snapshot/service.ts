@@ -230,19 +230,9 @@ export function createPublicSnapshotService(
         const iconUrl = icon ? logoDataUrl({ ...icon, contentType: "image/png" }) : null;
         const shareUrl = share ? logoDataUrl({ ...share, contentType: "image/png" }) : iconUrl;
         const signIn = appOrigin ? new URL("/signin", appOrigin).href : undefined;
-        const rendered = renderPublicSnapshot(source, generatedAt, policies, { logoDataUrl: logoUrl, iconDataUrl: iconUrl, shareDataUrl: shareUrl }, slots, signIn);
+        const rendered = renderPublicSnapshot(source, generatedAt, policies, { logoDataUrl: logoUrl, iconDataUrl: iconUrl, shareDataUrl: shareUrl }, slots, signIn, feed);
         // The masthead reads the original logo, including from a retained snapshot.
         if (logoUrl && logoContentType) rendered.artifacts.push({ key: "assets/logo", body: logoUrl.slice(logoUrl.indexOf(",") + 1), contentType: logoContentType, encoding: "base64" });
-        // Feed event order is independent of incident resolution order. Read
-        // its first bounded page directly so later updates to older incidents
-        // cannot disappear behind the recent incident window.
-        if (feed) for (const format of ["atom", "rss"]) {
-          const artifact = renderArchiveArtifact(feed, `feed.${format}`, rendered.generatedAt, policies, slots);
-          if (artifact) for (const key of [`feed.${format}`, `history.${format}`]) {
-            const index = rendered.artifacts.findIndex(item => item.key === key);
-            if (index >= 0) rendered.artifacts[index] = { ...artifact, key };
-          }
-        }
         for (const [name, initial] of [["incidents", incidents], ["maintenance", maintenance]] as const) {
           const key = `api/public/v1/${name}.json`;
           const artifact = initial ? renderArchiveArtifact(initial, key, rendered.generatedAt, policies, slots) : null;

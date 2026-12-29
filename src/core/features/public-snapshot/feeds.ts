@@ -1,4 +1,4 @@
-import { ARCHIVE_PAGE_SIZE, encodeArchiveCursor } from "./archive";
+import { ARCHIVE_PAGE_SIZE, compareFeedEvents, encodeArchiveCursor, type ArchiveCursor } from "./archive";
 import { impactLabel } from "../../shared/incident-impact";
 import { renderAtomContent, renderRssDescription } from "./feed-content";
 import type { PublicSnapshotModel, SnapshotArtifact } from "./renderer";
@@ -14,7 +14,7 @@ interface FeedEntry {
   publishedAt: string;
   content: string;
   path: string;
-  recordKind: "incident" | "maintenance";
+  cursor: ArchiveCursor;
   recordId: string;
 }
 
@@ -27,7 +27,7 @@ export function publicFeedEntries(model: PublicSnapshotModel): FeedEntry[] {
       publishedAt: update.publishedAt,
       content: [`Incident impact: ${impactLabel(incident.effectiveImpact)}`, updateText(incident, update, model.settings.timezone), incident.components.length ? `Affected components: ${incident.components.join(", ")}` : ""].filter(Boolean).join("\n\n"),
       path: `/incidents/${encodeURIComponent(incident.reference)}`,
-      recordKind: "incident" as const,
+      cursor: { at: update.publishedAt, id: update.id, kind: "incident-update" as const },
       recordId: incident.id,
     }))),
     ...model.maintenance.flatMap((item) => item.notices.map((notice) => {
@@ -39,12 +39,16 @@ export function publicFeedEntries(model: PublicSnapshotModel): FeedEntry[] {
         publishedAt: notice.publishedAt,
         content: [summary, window, notice.body].filter(Boolean).join("\n\n"),
         path: `/maintenance/${encodeURIComponent(item.reference)}`,
-        recordKind: "maintenance" as const,
+        cursor: { at: notice.publishedAt, id: notice.id, kind: "maintenance-notice" as const },
         recordId: item.id,
       };
     })),
   ].filter((entry) => new Date(entry.publishedAt).getTime() >= new Date(model.generatedAt).getTime() - 365 * DAY)
-    .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt) || right.id.replace(/^(?:update-|maintenance-notice-)/, "").localeCompare(left.id.replace(/^(?:update-|maintenance-notice-)/, "")) || (right.recordKind === "incident" ? "incident-update" : "maintenance-notice").localeCompare(left.recordKind === "incident" ? "incident-update" : "maintenance-notice"));
+    .sort((left, right) => compareFeedEvents(left.cursor, right.cursor));
+}
+
+function continuation(entries: FeedEntry[]) {
+  return entries.length > ARCHIVE_PAGE_SIZE ? encodeArchiveCursor(entries[ARCHIVE_PAGE_SIZE - 1].cursor) : null;
 }
 
 function feedIdentity(model: PublicSnapshotModel) {
@@ -85,8 +89,7 @@ function rssDocument(feed: FeedDocument) {
 export function renderFeeds(model: PublicSnapshotModel, source: PublicSnapshotSource): SnapshotArtifact[] {
   const allEntries = publicFeedEntries(model);
   const entries = allEntries.slice(0, ARCHIVE_PAGE_SIZE);
-  const last = entries.at(-1);
-  const nextCursor = source.archive?.kind === "feed" ? source.archive.nextCursor : last && (allEntries.length > ARCHIVE_PAGE_SIZE || (source.bounded && model.incidents.filter(row => row.lifecycle === "Resolved").length >= ARCHIVE_PAGE_SIZE)) ? encodeArchiveCursor({ at: last.publishedAt, id: last.id.replace(/^(?:update-|maintenance-notice-)/, ""), kind: last.recordKind === "incident" ? "incident-update" : "maintenance-notice" }) : null;
+  const nextCursor = source.archive?.kind === "feed" ? source.archive.nextCursor : continuation(allEntries);
   const identity = feedIdentity(model);
   const global: FeedDocument = { model, entries, nextCursor, identity, title: model.settings.pageName, atomPath: "/feed.atom", rssPath: "/feed.rss" };
   const atom = atomDocument(global);
@@ -101,15 +104,11 @@ export function renderFeeds(model: PublicSnapshotModel, source: PublicSnapshotSo
     const incidents = new Set(source.incidentComponents.filter((claim) => claim.componentId === component.id).map((claim) => claim.incidentId));
     const maintenance = new Set(source.maintenanceComponents.filter((claim) => claim.componentId === component.id).map((claim) => claim.maintenanceId));
     const paths = publicComponentResources(component);
-    const componentEntries = allEntries.filter((entry) => entry.recordKind === "incident" ? incidents.has(entry.recordId) : maintenance.has(entry.recordId));
-    const componentPage = componentEntries.slice(0, ARCHIVE_PAGE_SIZE);
-    const tail = componentPage.at(-1);
-    const componentNext = source.archive?.componentSlug === componentSlug(component) ? source.archive.nextCursor : source.bounded || componentEntries.length > ARCHIVE_PAGE_SIZE
-      ? encodeArchiveCursor(tail ? { at: tail.publishedAt, id: tail.id.replace(/^(?:update-|maintenance-notice-)/, ""), kind: tail.recordKind === "incident" ? "incident-update" : "maintenance-notice" } : { at: model.generatedAt, id: "zzzz", kind: "maintenance-notice" }) : null;
+    const componentEntries = allEntries.filter((entry) => entry.cursor.kind === "incident-update" ? incidents.has(entry.recordId) : maintenance.has(entry.recordId));
     const feed: FeedDocument = {
       model,
-      entries: componentPage,
-      nextCursor: componentNext,
+      entries: componentEntries.slice(0, ARCHIVE_PAGE_SIZE),
+      nextCursor: source.archive?.componentSlug === componentSlug(component) ? source.archive.nextCursor : continuation(componentEntries),
       identity: `${identity}:component:${componentSlug(component)}`,
       title: `${model.settings.pageName} — ${component.name}`,
       atomPath: paths.atom,

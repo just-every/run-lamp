@@ -262,7 +262,7 @@ function renderHistory(model: ReturnType<typeof toPublicModel>, slots: LampServe
   return pageShell(`${month ? `${monthLabel(month)} · History` : "History"} · ${model.settings.pageName}`, `${renderHistoryContent(model, month)}`, model, slots, "history");
 }
 
-export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt = new Date().toISOString(), policies: PublicSnapshotPolicies = defaultPublicSnapshotPolicies, branding: { logoDataUrl: string | null; iconDataUrl?: string | null; shareDataUrl?: string | null } = { logoDataUrl: null }, slots: LampServerSlots = {}, signIn?: string): RenderedSnapshot {
+export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt = new Date().toISOString(), policies: PublicSnapshotPolicies = defaultPublicSnapshotPolicies, branding: { logoDataUrl: string | null; iconDataUrl?: string | null; shareDataUrl?: string | null } = { logoDataUrl: null }, slots: LampServerSlots = {}, signIn?: string, feed?: PublicSnapshotSource | null): RenderedSnapshot {
   const model = toPublicModel(source, generatedAt, policies);
   const dependencies = source.dependencies ?? [];
   const vendorMarkup = dependencies.length ? `<section class="history" aria-label="Upstream providers"><h2>Upstream providers</h2><p>Vendor reports are separate from buyer incidents.</p>${dependencies.map(row => {
@@ -272,7 +272,10 @@ export function renderPublicSnapshot(source: PublicSnapshotSource, generatedAt =
       : escapeHtml(state ?? "Waiting for first read");
     return `<article class="component"><div class="component-name"><h3>${escapeHtml(row.name)}</h3><p><a href="${escapeHtml(row.statusPageUrl)}">Reported by ${escapeHtml(row.vendorName)}</a></p><p>${status}</p></div></article>`;
   }).join("")}</section>` : "";
-  const feeds = renderFeeds(model, source);
+  // History and permalinks need complete records. Only the feeds use the
+  // independently selected publication window, shared by both formats.
+  if (source.bounded && !feed) throw new Error("Missing first feed pages for the public snapshot.");
+  const feeds = feed ? renderFeeds(toPublicModel(feed, generatedAt, policies, false), feed) : renderFeeds(model, source);
   const protectedPrefix = source.protectedPage ? statusPagePrefix(source.protectedPage) : "";
   const artifacts: SnapshotArtifact[] = [
     { key: "page.html", body: renderPage(model, slots, signIn).replace("<footer", vendorMarkup + publicMetricsSection(model.metrics, model.visibleComponents, model.generatedAt, model.settings.timezone) + "<footer"), contentType: "text/html; charset=utf-8" },
