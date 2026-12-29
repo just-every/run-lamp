@@ -43,6 +43,8 @@ export async function incidentOwnerJourney({ page, browserContext, appUrl, pageU
   assert.ok((await page.locator(`[id="${reason}"]`).innerText()).includes(component.name));
   await form.componentState(component.name, 'Degraded performance');
   await form.option('Notify');
+  const hint = page.locator('.publish-hint');
+  assert.doesNotMatch(await hint.innerText(), /incident followers/i, 'a first publication has no previous followers');
   const emailChannel = page.getByRole('checkbox', { name: /Email.*off/i });
   assert.equal(await emailChannel.isDisabled(), true);
   assert.equal(await emailChannel.isChecked(), false);
@@ -85,6 +87,7 @@ export async function incidentOwnerJourney({ page, browserContext, appUrl, pageU
   await page.locator('.autosave-status.is-saved').waitFor();
   await page.getByRole('region', { name: 'Component statuses after resolution' }).waitFor();
   observations.resolve = await page.locator('.composer-panel').innerText();
+  assert.match(await hint.innerText(), /May still notify incident followers/, 'resolving can notify followers independently');
   await capture(page, 'resolve-manual');
   await preview.getByText('Fixed. Mobile requests finish normally again.', { exact: true }).waitFor();
   assert.equal(await preview.getByRole('button', { name: /^Email/ }).count(), 0);
@@ -141,6 +144,7 @@ export async function incidentOwnerJourney({ page, browserContext, appUrl, pageU
     await page.reload(); await operatorHydrated(page);
     await page.locator('.autosave-status.is-saved').waitFor();
     assert.equal(await composer.impact.inputValue(), corrected, 'the correction draft survives a new editing visit');
+    assert.match(await hint.innerText(), /May still notify incident followers/, 'a published correction is another update');
     await capture(page, 'correction-draft');
     await composer.publish.click();
     await page.waitForFunction(() => document.querySelector('.composer-panel textarea')?.value === '');

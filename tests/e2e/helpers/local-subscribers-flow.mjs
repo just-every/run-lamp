@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { incidentComposer } from './incident-composer.mjs';
 import { operatorHydrated } from './operator-hydrated.mjs';
 import { withDraftVersion } from '../draft-version-helper.mjs';
 import { providerSettingsGuideFlow } from './provider-settings-guide-flow.mjs';
@@ -111,6 +112,94 @@ export async function localSubscribersFlow({ browser, context, origin }) {
     await audience.click();
     await expect(page.getByRole('region', { name: 'Incident subscriber records' })).toContainText(incidentEmail);
     await screens('local-incident-follower');
+
+    // NOTIFY-007 selects page channels. SUB-022 follows this incident independently.
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const composer = incidentComposer(page);
+    const hint = page.locator('.publish-hint');
+    const notify = page.getByRole('region', { name: 'Notify', exact: true });
+    await composer.option('Notify…');
+    const webhook = notify.getByRole('checkbox', { name: 'Webhook' });
+    await webhook.check();
+    await expect(hint).toContainText('Webhooks selected');
+    await expect(hint).toContainText('May notify incident followers');
+    await webhook.uncheck();
+    const sms = notify.getByRole('checkbox', { name: 'SMS' });
+    await sms.check();
+    await expect(hint).toContainText('SMS selected · no page webhooks');
+    await sms.uncheck();
+    await expect(hint).toContainText('No page channels selected');
+    await expect(hint).toContainText('May still notify incident followers');
+    await expect(notify).toContainText(/page subscribers.*incident followers.*updates, corrections and the resolution even if you clear every box/i);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.getByRole('button', { name: 'Update options', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: /^Notify/ })).toHaveText('Notify… No page channels');
+    await composer.option('Notify…');
+    await screens('local-incident-notify');
+    await page.setViewportSize(viewport);
+
+    // Another operator can resume sending while this resolution is open.
+    const silence = '/api/app/subscriber-silence';
+    const setSilence = silent => api(silence, { silent }, 'PATCH');
+    const banner = page.getByText('Lamp sends nothing to subscribers');
+    const menu = page.getByRole('menuitem', { name: /^Notify/ });
+    await setSilence(true);
+    try {
+      await page.reload(); await operatorHydrated(page);
+      await expect(banner).toBeVisible();
+      await composer.setStatus('Resolved');
+      await composer.impact.fill('Payment requests work again.');
+      await page.locator('.autosave-status.is-saved').waitFor();
+      await composer.option('Notify…');
+      await webhook.check();
+      await expect(hint).toHaveText('Subscriber notifications were paused at last check If sending resumes, incident followers may still be notified');
+      await expect(notify).toContainText(/Send nothing to subscribers.*page subscribers, incident followers and connected accounts.*only while.*resumes before publication.*even if you clear every box/i);
+      await page.getByRole('button', { name: 'Update options', exact: true }).click();
+      await expect(menu).toHaveText('Notify… Paused at last check');
+      await page.keyboard.press('Escape');
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await setSilence(false);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(hint).toHaveText('Webhooks selected May notify incident followers');
+      await expect(banner).toHaveCount(0);
+      await expect(webhook).toBeChecked();
+      await webhook.uncheck();
+      await expect(hint).toHaveText('No page channels selected May still notify incident followers');
+      await expect(notify).toContainText('even if you clear every box');
+
+      // A collapsed draft and its Notify panel stay mounted across the interruption.
+      await page.locator('.next-draft-toggle').click();
+      await setSilence(true);
+      await composer.openDraft();
+      await expect(banner).toBeVisible();
+      await expect(hint).toContainText('paused at last check');
+      await setSilence(false);
+      const { promise, resolve: release } = Promise.withResolvers();
+      await page.route(origin + silence, async route => { await promise; await route.abort(); }, { times: 1 });
+      try {
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await expect(hint).toContainText('Checking sending status');
+        await expect(banner).toHaveCount(0);
+        await expect(notify).toContainText('even if you clear every box');
+      } finally { release(); }
+      await expect(hint).toHaveText('Sending status unknown No page channels selected May still notify incident followers');
+      await expect(banner).toHaveCount(0);
+      await expect(notify).toContainText(/Couldn’t check.*incident followers.*even if you clear every box/i);
+      await expect(composer.publish).toBeEnabled();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await page.getByRole('button', { name: 'Update options', exact: true }).click();
+      await expect(menu).toHaveText('Notify… Sending status unknown');
+      await composer.option('Notify…');
+      await expect(hint).toHaveText('No page channels selected May still notify incident followers');
+      await expect(composer.impact).toHaveValue('Payment requests work again.');
+      assert.equal(await composer.status(), 'Resolved');
+    } finally {
+      await setSilence(false);
+      await page.setViewportSize(viewport);
+    }
+
     const { update } = await publish(incident, 'Payment processing is recovering.', ['email']);
     await expect.poll(async () => (await api(`/api/app/deliveries?incidentUpdateId=${update.id}`)).deliveries.filter(row => [pageEmail, incidentEmail].includes(row.destination) && row.outcome === 'suppressed').length, { timeout: 30000 }).toBe(2);
     const { deliveries: logged, hasMore } = await api(`/api/app/deliveries?incidentUpdateId=${update.id}`);

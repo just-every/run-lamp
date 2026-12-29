@@ -211,6 +211,18 @@ when the page's did not reach that address: the page did not send the update, th
 person chose other components, or they left the page. A webhook that receives two
 different formats still gets both, since they are different messages.
 
+Before publishing, operators need to know that clearing the page channels
+(NOTIFY-007) still leaves incident followers eligible for updates, corrections
+and resolution. The composer must distinguish those choices from “Send nothing
+to subscribers” (NOTIFY-001), which covers both audiences. Who is eligible can
+change before publication, so the composer cannot promise a delivery count.
+
+An owner or admin can resume sending while another operator drafts a
+resolution. Describe a pause as the last known setting and explain that
+incident followers may still be notified if sending resumes before publication.
+On return or reopening a draft, a pending or failed check must leave the
+setting uncertain and the follower warning visible.
+
 ## Alarms arrive on the app's hostname too — 2026-12-23 08:36:00 UTC
 
 The addresses Lamp gave to monitoring tools answered only on the status page's own

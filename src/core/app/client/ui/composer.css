@@ -101,7 +101,7 @@ select.add-component { width: auto; min-height: 38px; border-style: dashed; bord
 .chip-remove .option-tooltip, .sheet-close .option-tooltip { right: 0; left: auto; }
 .has-option-tooltip:not([aria-expanded="true"]):hover .option-tooltip { visibility: visible; transition-delay: 300ms; }
 .has-option-tooltip:not([aria-expanded="true"]):focus-visible .option-tooltip { visibility: visible; transition-delay: 0s; }
-.publish-hint { color: var(--ink-3); font-size: 13px; }
+.publish-hint { flex: 1; min-width: 0; text-align: right; white-space: pre-line; text-wrap: balance; color: var(--ink-3); font-size: 13px; }
 .publish-reason { flex-basis: 100%; margin: 0; color: var(--ink-2); font-size: 14px; text-align: right; }
 .option-message { margin: 12px 0 0; color: var(--ink-2); font-size: 14px; font-weight: 500; }
 .composer-publish > .form-note { margin-top: 12px; }
@@ -266,7 +266,6 @@ select.add-component { width: auto; min-height: 38px; border-style: dashed; bord
   .composer-footer .button { width: 100%; }
   .update-options { margin-right: 0; }
   .update-options-toggle { width: 44px; height: 44px; }
-  .publish-hint { margin-left: auto; }
   .incident-panel { padding: 8px 4px 16px; }
   .panel-row-body { padding-left: 12px; }
   .next-update-choices input[type="datetime-local"] { max-width: none; min-height: 44px; flex-basis: 100%; }
