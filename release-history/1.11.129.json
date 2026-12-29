@@ -1,0 +1,31 @@
+{
+  "version": "1.11.129",
+  "previousVersion": "1.11.128",
+  "date": "2026-12-28",
+  "publicReleaseNotes": "Two saved Sorry lists can have the same totals and different subscribers. Count eligible email subscriptions with `--count-only` or compare two complete copies with `--compare-from` before uploading anything. The offline comparison points to changed rows in the originals without printing addresses. Use your capture records to tell which copy came last.\n\nA new active subscriber-only preview replaces your pending preview for the same public import, even after a restart. Check `earlierImports` for active subscribers whose choices differ or who are missing, disabled or withdrawn in the new copy. An import only adds eligible subscriptions. Existing choices and opt-outs stay in place. Resolve conflicts separately, even when there are zero additions.",
+  "contractChanges": {
+    "MOVE-001": {
+      "change": "changed",
+      "summary": "Compare two saved Sorry subscriber lists privately before upload.",
+      "was": "A saved list summary could include malformed email addresses in the eligible count. Equal totals could conceal different people and choices.",
+      "now": "Local counts use the import address check. The offline comparison identifies changed decisions by page and row in each copy."
+    },
+    "MOVE-013": {
+      "change": "changed",
+      "summary": "Use the latest active review for an operator and public import.",
+      "was": "Saving a second active subscriber-only preview left an older approval usable.",
+      "now": "A later active preview for the same operator and public import supersedes the pending one. The approval checks prior batch members for changes."
+    },
+    "MOVE-003": {
+      "change": "changed",
+      "summary": "Distinguish additions and original receipts from current differences.",
+      "was": "A review could show no additions without showing conflicts with earlier active imports.",
+      "now": "The review compares surviving members of earlier active subscriber-only batches with the supplied copy. Original reconciliation and targeted undo remain separate."
+    }
+  },
+  "proseChanges": [],
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "From v1.11.128 there are no migrations, new dependencies or settings. For an earlier installation, read the update and return instructions for each intervening release in `CHANGELOG.md`.\n\nNote the current Worker version from `/health` on the app host. Keep the same database, storage, deployment settings, `.rer/deploy` folder and Business pairing. Bring this version into the checkout that deployed Lamp.\n\n**On your own domain,** as a Cloudflare route or a custom domain, use a version-only deploy.\n\n```sh\nrer install\nrer deploy --version-only --environment production --env-file <input file>\n```\n\n**On `workers.dev`,** use the standard deploy.\n\n```sh\nrer install\nrer deploy --environment production --env-file <input file>\n```\n\nCheck the Worker version at `/health` on the app host, the published history and feed, subscriber states and delivery settings. Upgrading alone imports nothing. Set aside pending approvals and review again after a version change. Keep both originals, the capture order, plan IDs and fingerprints private.\n\nIn Settings → Move in → Sorry, choose **Check public import** and follow **Subscriber-only Sorry batches** in `docs/moving-in.md`. Reconcile any applied batch first. Compare complete copies locally and check subsequent changes, including opt-outs. The comparison cannot establish consent or current Lamp preferences. Use the latest complete copy for a fresh `--subscribers-only` preview. Preview stores private records. The ordinary Move in form can also import history.\n\nOnly approve the exact reviewed plan and fingerprint under existing authority. A result of `already imported` gives the original receipt. Reconcile that plan to check it against Lamp. The import sends nothing, but active subscribers can receive future updates under the existing settings.\n\n### Putting back\n\nReturn to signed v1.11.128 on the same stores. Returning code leaves applied subscriptions active. If a batch needs reversal, reconcile it first. With separate approval, use its subscriber-only undo and reconcile again before switching versions. Undo keeps edits, opt-outs and records in use. Preserve the current public import, private evidence, audit and delivery records. Do not restore an old backup, replay an import or resend anything.\n\nv1.11.128 can reconcile committed batches but lacks the offline comparison, earlier-batch summary and protection against superseded approvals. Discard pending plans and review again on the version you will use. Never rely on an earlier preview being refused there.\n\nOn your own domain, run this from the same checkout before switching its source back.\n\n```sh\nrer deploy --put-back <previous version ID> --environment production --env-file <input file>\n```\n\nOn `workers.dev`, switch the checkout's source back instead, and run `rer install` and the standard deploy again.\n\nCheck the returning version at `/health` on the app host. Confirm the published notices, subscriber states, delivery settings and pending work are as expected."
+}
