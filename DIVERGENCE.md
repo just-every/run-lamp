@@ -1,5 +1,12 @@
 # DIVERGENCE.md
 
+## Reading a maintenance change in a feed — 2026-12-29
+
+When only the dates change, the publication time leaves readers guessing
+when to expect an interruption. Under PAGE-009, PAGE-010 and PAGE-017,
+Atom and RSS readers need the affected components and the window each
+notice announced, including the UTC offset at each end.
+
 ## Finding an incident again in public history
 
 Under HIST-001 and HIST-008, readers following Older history must be able

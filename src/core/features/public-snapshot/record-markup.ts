@@ -1,5 +1,4 @@
 import { maintenanceNoticeLabel, noticeWording, recordedWork, type AnnouncedWindow } from "../maintenance/window-history";
-import { maintenanceTimeRange } from "./format";
 import { importedMaintenanceUpdateLabel, importedMaintenanceChangeLines } from "../../shared/imported-maintenance-update";
 import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import type { IncidentLifecycle } from "../../shared/domain";
@@ -7,7 +6,7 @@ import { type IncidentImpact } from "../../shared/incident-impact";
 import { renderUpdateHtml } from "../../shared/update-links";
 
 import { renderedUpdate } from "./feed-widget";
-import { MINUTE, durationText, escapeHtml, stateClass, timestamp } from "./format";
+import { MINUTE, durationText, escapeHtml, maintenanceTimeRange, publicTime, stateClass, timestamp } from "./format";
 
 /** The public record's shared pieces: state chips, incident and maintenance entries and their updates, used by the
  *  current page, history and each incident's permanent page alike. */
@@ -97,19 +96,21 @@ export function maintenanceNoticeBody(notice: MaintenanceNotice, item: Maintenan
   }).join("");
 }
 
-function announcedWindowMarkup(label: string, plan: AnnouncedWindow | undefined, timezone: string) {
-  if (!plan) return label === "scheduled" || label === "rescheduled" ? "<p>Window at announcement unavailable</p>" : "";
+/** Each announcement keeps its own plan even after another change to the same maintenance. */
+export function maintenanceNoticeWindow(notice: MaintenanceNotice, timezone: string, item: MaintenanceHeading, time = publicTime) {
+  const plan = item.announcedWindows?.[notice.id];
+  const label = maintenanceNoticeLabel(notice.kind, plan);
+  if (!plan) return { label, window: label === "scheduled" || label === "rescheduled" ? "Window at announcement unavailable" : "" };
   const duration = escapeHtml(durationText(plan.startsAt, plan.endsAt));
-  if (label === "extended" && plan.previousEndsAt) {
-    return `<p>Previous end ${timestamp(plan.previousEndsAt, timezone)} · New end ${timestamp(plan.endsAt, timezone)} (${duration} planned)</p>`;
-  }
-  return `<p>Announced window ${timestamp(plan.startsAt, timezone)} – ${timestamp(plan.endsAt, timezone)} (${duration} planned)</p>`;
+  const window = label === "extended" && plan.previousEndsAt
+    ? `Previous end ${time(plan.previousEndsAt, timezone)} · New end ${time(plan.endsAt, timezone)} (${duration} planned)`
+    : `Announced window ${time(plan.startsAt, timezone)} – ${time(plan.endsAt, timezone)} (${duration} planned)`;
+  return { label, window };
 }
 
 export function maintenanceNoticeContent(notice: MaintenanceNotice, timezone: string, item: MaintenanceHeading) {
-  const plan = item.announcedWindows?.[notice.id];
-  const label = maintenanceNoticeLabel(notice.kind, plan);
-  const html = announcedWindowMarkup(label, plan, timezone) + maintenanceNoticeBody(notice, item);
+  const { label, window } = maintenanceNoticeWindow(notice, timezone, item, timestamp);
+  const html = (window ? `<p>${window}</p>` : "") + maintenanceNoticeBody(notice, item);
   return { label, html };
 }
 

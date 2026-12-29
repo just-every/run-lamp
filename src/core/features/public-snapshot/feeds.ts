@@ -6,6 +6,7 @@ import type { PublicSnapshotSource } from "./repository";
 import { componentSlug, publicComponentResources } from "./component-address";
 import { DAY, escapeXml } from "./format";
 import { updateText } from "./feed-widget";
+import { maintenanceNoticeWindow } from "./record-markup";
 
 interface FeedEntry {
   id: string;
@@ -29,15 +30,19 @@ export function publicFeedEntries(model: PublicSnapshotModel): FeedEntry[] {
       recordKind: "incident" as const,
       recordId: incident.id,
     }))),
-    ...model.maintenance.flatMap((item) => item.notices.map((notice) => ({
-      id: `maintenance-notice-${notice.id}`,
-      title: `${item.reference}: ${item.title} — ${notice.kind}`,
-      publishedAt: notice.publishedAt,
-      content: [notice.kind, notice.body, item.components.join(", ")].filter(Boolean).join("\n"),
-      path: `/maintenance/${encodeURIComponent(item.reference)}`,
-      recordKind: "maintenance" as const,
-      recordId: item.id,
-    }))),
+    ...model.maintenance.flatMap((item) => item.notices.map((notice) => {
+      const { label, window } = maintenanceNoticeWindow(notice, model.settings.timezone, item);
+      const summary = [`Maintenance ${label}`, item.components.join(", ")].filter(Boolean).join(" · ");
+      return {
+        id: `maintenance-notice-${notice.id}`,
+        title: `${item.reference}: ${item.title} — ${label}`,
+        publishedAt: notice.publishedAt,
+        content: [summary, window, notice.body].filter(Boolean).join("\n\n"),
+        path: `/maintenance/${encodeURIComponent(item.reference)}`,
+        recordKind: "maintenance" as const,
+        recordId: item.id,
+      };
+    })),
   ].filter((entry) => new Date(entry.publishedAt).getTime() >= new Date(model.generatedAt).getTime() - 365 * DAY)
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt) || right.id.replace(/^(?:update-|maintenance-notice-)/, "").localeCompare(left.id.replace(/^(?:update-|maintenance-notice-)/, "")) || (right.recordKind === "incident" ? "incident-update" : "maintenance-notice").localeCompare(left.recordKind === "incident" ? "incident-update" : "maintenance-notice"));
 }

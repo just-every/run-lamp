@@ -22,9 +22,31 @@ async function ledger(notices, impacts) {
   return entries.map(entry => ({ ...entry, planned: minutes(entry.planned) }));
 }
 
+async function feedNotices(reader, url, href) {
+  const response = await reader.request.get(url);
+  assert.equal(response.status(), 200, url);
+  return reader.evaluate(({ xml, href }) => {
+    const parser = new DOMParser();
+    const feed = parser.parseFromString(xml, 'application/xml');
+    return [...feed.querySelectorAll('entry, item')].flatMap(node => {
+      const link = node.querySelector('link');
+      if (new URL(link.getAttribute('href') ?? link.textContent).pathname !== href) return [];
+      const html = node.querySelector('content, description').textContent;
+      return [{
+        id: node.querySelector('id, guid').textContent,
+        published: node.querySelector('updated, pubDate').textContent,
+        text: parser.parseFromString(html, 'text/html').body.textContent,
+      }];
+    });
+  }, { xml: await response.text(), href });
+}
+
 // Continue the configured-zone journey with its original, already rescheduled window.
 // The page is now on New York time. The browser is on a different clock.
 export async function maintenanceWindowHistory({ page, browser, origin, publicOrigin, api, window, component }) {
+  const { component: unaffected } = await api('/api/app/components', 'POST', {
+    groupId: null, name: 'Unaffected service', description: '', internal: false, displayOrder: 201, note: '',
+  });
   const read = async () => (await api('/api/app/maintenance')).maintenance.find(item => item.id === window.id);
   const row = page.locator('.maintenance-row').filter({ hasText: window.reference });
   const button = name => row.getByRole('button', { name, exact: true });
@@ -102,6 +124,27 @@ export async function maintenanceWindowHistory({ page, browser, origin, publicOr
       assert.deepEqual(await ledger(record.locator('.maintenance-notice'), impacts), expected, path);
       await expect(record).toContainText(component.name);
       await recordedWork(record.locator(':scope > p'));
+    }
+
+    // Match each feed event to its own announcement on the original permalink, including both ends of an extension.
+    const windows = await reader.locator('.maintenance-notice').evaluateAll(nodes =>
+      nodes.map(node => [...node.querySelectorAll('p time')].map(time => time.textContent)));
+    const stamps = [...new Set(windows.flat())];
+    for (const format of ['atom', 'rss']) {
+      const path = '/feed.' + format;
+      const entries = await feedNotices(reader, publicOrigin + path, href);
+      const forComponent = row => feedNotices(reader, publicOrigin + '/components/' + row.id.toLowerCase() + path, href);
+      assert.equal(entries.length, completed.notices.length, path);
+      assert.deepEqual(await forComponent(component), entries);
+      assert.deepEqual(await forComponent(unaffected), []);
+      for (const [index, notice] of completed.notices.entries()) {
+        const { id, published, text } = entries[index];
+        assert.ok(id.endsWith(':event:maintenance-notice-' + notice.id), path);
+        assert.equal(published, format === 'atom' ? notice.publishedAt : new Date(notice.publishedAt).toUTCString(), path);
+        assert.ok(text.includes(component.name) && !text.includes(unaffected.name), path);
+        const shown = stamps.filter(time => text.includes(time)).sort((a, b) => text.indexOf(a) - text.indexOf(b));
+        assert.deepEqual(shown, windows[index], path + ' ' + notice.kind);
+      }
     }
   } finally { await reader.close(); }
 }
