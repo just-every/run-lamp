@@ -49,7 +49,7 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
     ] },
     { caption: "Send", entries: [
       { key: "publication-pages", label: "Status pages…", glyph: "page", panel: "publication-pages" },
-      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: audience.summary, panel: "notify" }] : []),
+      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: audience.summary, panel: "notify", onSelect: audience.refresh }] : []),
       { key: "schedule", label: "Schedule…", glyph: "calendar", value: form.timing.mode === "schedule" && form.timing.at ? publishTime(form.timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("schedule") },
       { key: "backdate", label: "Backdate…", glyph: "clock", value: form.timing.mode === "backdate" && form.timing.at ? publishTime(form.timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("backdate") },
     ] },
@@ -89,7 +89,7 @@ export function NewIncidentPage({ onClose }: { onClose?: () => void }) {
       </section>
       <div className="incident-side"><IncidentPreview preview={preview} error={previewError} publicPage={publicSelected} emailOff={emailOff} /></div>
       <div className="composer-publish" inert={publishing}>
-        <UpdateOptions groups={groups} footer={<><span className="publish-hint">{audience.hint}</span><Button type="button" disabled={!publishable || publishing || Boolean(openedAtError)} aria-describedby={pending ? publishReasonId : undefined} onClick={() => void publish()}>{publishing ? "Publishing…" : form.timing.mode === "schedule" ? "Schedule" : form.timing.mode === "backdate" ? "Publish historical update" : "Publish"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{pending ? <p id={publishReasonId} className="publish-reason" role="status">{componentChoiceReason(name(pending.componentId))}</p> : null}</>}>
+        <UpdateOptions groups={groups} footer={<><span className="publish-hint" aria-live="polite" aria-atomic="true">{audience.hint}</span><Button type="button" disabled={!publishable || publishing || Boolean(openedAtError)} aria-describedby={pending ? publishReasonId : undefined} onClick={() => void publish()}>{publishing ? "Publishing…" : form.timing.mode === "schedule" ? "Schedule" : form.timing.mode === "backdate" ? "Publish historical update" : "Publish"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{pending ? <p id={publishReasonId} className="publish-reason" role="status">{componentChoiceReason(name(pending.componentId))}</p> : null}</>}>
           <OptionPanel name="publication-pages" title="Status pages"><StatusPageSelection pages={pages} value={form.pagePaths} onChange={pagePaths => setForm(current => ({ ...current, pagePaths }))} /></OptionPanel>
           {publicSelected ? <OptionPanel name="notify" title="Notify"><NotifyChannels note={audience.note} channels={availableChannels} onChange={setChannels} emailOff={emailOff} /></OptionPanel> : null}
           <OptionPanel name="timing" title="When it publishes"><PublishTimingField timing={form.timing} timezone={timezone} error={timeErrors.timing} onChange={(timing) => setForm(current => ({ ...current, timing }))} onError={(message) => setTimeErrors(current => ({ ...current, timing: message }))} /></OptionPanel>

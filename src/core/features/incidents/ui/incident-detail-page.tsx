@@ -377,9 +377,10 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
       const response = await appApi<{ draft: { id: string } }>(`/api/app/incidents/${incident.id}/draft/schedule`, { method: "POST", headers: { "If-Match": version.current }, body: JSON.stringify({ publishAt: timing.at, channels: publishChannels, ...(firstPublication ? { pagePaths } : {}) }) }); if (!isCurrent()) return; version.current = `${response.draft.id}:${incident.updates.length}`; heldSchedule.current = true; setPublishState("scheduled"); setPublishMessage("Update scheduled. It stays private until then."); }
     catch (cause) { if (!isCurrent()) return; setPublishState("error"); setPublishMessage(cause instanceof Error ? cause.message : "The update could not be scheduled."); }
   };
+  const openDraft = () => { audience.refresh(); setDraftOpen(true); };
   const correctUpdate = (update: NonNullable<typeof incident>["updates"][number]) => {
     if (draft.customerImpact.trim() && !window.confirm("Replace your current draft with this published update?")) return;
-    setDraftOpen(true);
+    openDraft();
     setPendingComponents([]);
     setCorrecting(update.id);
     setDraft(normalizeResolvedDraft({ ...draft, lifecycle: incident.lifecycle, affectedAudience: update.affectedAudience, customerImpact: update.customerImpact, whatStillWorks: update.whatStillWorks, details: update.details, nextUpdateAt: incident.updates[0]?.nextUpdateAt ?? null, componentChanges: [] }));
@@ -399,7 +400,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
     ] },
     { caption: "Send", entries: [
       ...(firstPublication ? [{ key: "publication-pages", label: "Status pages…", glyph: "page" as const, panel: "publication-pages" }] : []),
-      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: audience.summary, panel: "notify" }] : []),
+      ...(publicSelected ? [{ key: "notify", label: "Notify…", glyph: "send" as const, value: audience.summary, panel: "notify", onSelect: audience.refresh }] : []),
       { key: "schedule", label: "Schedule…", glyph: "calendar", value: timing.mode === "schedule" && timing.at ? publishTime(timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("schedule") },
       { key: "backdate", label: "Backdate…", glyph: "clock", value: timing.mode === "backdate" && timing.at ? publishTime(timing.at, timezone) : undefined, panel: "timing", onSelect: () => chooseTiming("backdate") },
     ] },
@@ -418,7 +419,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
     {audience.banner}
     {publishedUpdate && incident.updates.some(update => update.id === publishedUpdate.receipt.updateId) ? <PublishedIncidentPreview key={publishedUpdate.receipt.updateId} incident={incident} publication={publishedUpdate} publicOrigin={publicPageOrigin} pages={pages.data?.pages} /> : null}
     {incident.updates.length ? <UntoldTextCustomers incidentId={incident.id} updateIds={incident.updates.map(update => update.id)} /> : null}
-    {incident.updates.length ? <button type="button" className="next-draft-toggle" aria-expanded={draftOpen} aria-controls={`draft-editor ${draftActionsId} draft-preview`} onClick={() => setDraftOpen(open => !open)}>Next update (draft)</button> : null}
+    {incident.updates.length ? <button type="button" className="next-draft-toggle" aria-expanded={draftOpen} aria-controls={`draft-editor ${draftActionsId} draft-preview`} onClick={() => draftOpen ? setDraftOpen(false) : openDraft()}>Next update (draft)</button> : null}
     <div className={`incident-compose${draftOpen ? "" : " is-draft-collapsed"}`}>
       <section id="draft-editor" hidden={!draftOpen} className="composer-panel" aria-labelledby="composer-title" inert={publishState === "publishing"}>
         <div className="composer-heading"><h2 id="composer-title" className="eyebrow">{incident.updates.length ? "Update draft" : "First update"}</h2><p role="status" aria-live="polite" className={`autosave-status is-${visibleSaveState}`}>{saveLabel}</p></div>
@@ -453,7 +454,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
       </div>
       <div className="composer-publish" id={draftActionsId} hidden={!draftOpen} inert={publishState === "publishing"}>
         <UpdateOptions publicationKey={updateGeneration.current} groups={groups}
-          footer={<><span className="publish-hint">{audience.hint}</span><Button type="button" disabled={Boolean(blockReason)} aria-describedby={blockReason ? publishReasonId : undefined} onClick={timing.mode === "schedule" ? schedule : publish}>{publishState === "publishing" ? "Publishing…" : timing.mode === "schedule" ? "Schedule update" : timing.mode === "backdate" ? "Publish historical update" : "Publish update"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{blockReason ? <p id={publishReasonId} className="publish-reason" role="status">{blockReason}</p> : null}</>}
+          footer={<><span className="publish-hint" aria-live="polite" aria-atomic="true">{audience.hint}</span><Button type="button" disabled={Boolean(blockReason)} aria-describedby={blockReason ? publishReasonId : undefined} onClick={timing.mode === "schedule" ? schedule : publish}>{publishState === "publishing" ? "Publishing…" : timing.mode === "schedule" ? "Schedule update" : timing.mode === "backdate" ? "Publish historical update" : "Publish update"}</Button>{(pages.data?.pages.length ?? 0) > 1 || !publicSelected ? <p className="publish-reason">Pages: {selectedPages || "choose a status page"}</p> : null}{blockReason ? <p id={publishReasonId} className="publish-reason" role="status">{blockReason}</p> : null}</>}
           message={<>{draftActions.message ? <p role="status" className="option-message">{draftActions.message}</p> : null}{draftActions.error ? <FormError>{draftActions.error}</FormError> : null}</>}>
           {firstPublication ? <OptionPanel name="publication-pages" title="Status pages"><StatusPageSelection pages={pages} value={pagePaths} onChange={setChosenPages} /></OptionPanel> : null}
           {publicSelected ? <OptionPanel name="notify" title="Notify"><NotifyChannels note={audience.note} channels={availableChannels} onChange={next => { touchedSocialSelection.current = true; setChannels(next); }} emailOff={emailOff} /></OptionPanel> : null}

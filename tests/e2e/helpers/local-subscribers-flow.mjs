@@ -139,19 +139,65 @@ export async function localSubscribersFlow({ browser, context, origin }) {
     await screens('local-incident-notify');
     await page.setViewportSize(viewport);
 
-    // The installation-wide switch covers both audiences, even with a channel selected.
-    await api('/api/app/subscriber-silence', { silent: true }, 'PATCH');
+    // Another operator can resume sending while this resolution is open.
+    const silence = '/api/app/subscriber-silence';
+    const setSilence = silent => api(silence, { silent }, 'PATCH');
+    const banner = page.getByText('Lamp sends nothing to subscribers');
+    const menu = page.getByRole('menuitem', { name: /^Notify/ });
+    await setSilence(true);
     try {
       await page.reload(); await operatorHydrated(page);
-      await page.getByText('Lamp sends nothing to subscribers').waitFor();
+      await expect(banner).toBeVisible();
+      await composer.setStatus('Resolved');
+      await composer.impact.fill('Payment requests work again.');
+      await page.locator('.autosave-status.is-saved').waitFor();
       await composer.option('Notify…');
       await webhook.check();
-      await expect(hint).toHaveText('Subscriber notifications are off');
-      await expect(notify).toContainText(/Send nothing to subscribers.*incident followers/i);
+      await expect(hint).toHaveText('Subscriber notifications were paused at last check If sending resumes, incident followers may still be notified');
+      await expect(notify).toContainText(/Send nothing to subscribers.*page subscribers, incident followers and connected accounts.*only while.*resumes before publication.*even if you clear every box/i);
       await page.getByRole('button', { name: 'Update options', exact: true }).click();
-      await expect(page.getByRole('menuitem', { name: /^Notify/ })).toHaveText('Notify… Notifications off');
+      await expect(menu).toHaveText('Notify… Paused at last check');
+      await page.keyboard.press('Escape');
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await setSilence(false);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(hint).toHaveText('Webhooks selected May notify incident followers');
+      await expect(banner).toHaveCount(0);
+      await expect(webhook).toBeChecked();
+      await webhook.uncheck();
+      await expect(hint).toHaveText('No page channels selected May still notify incident followers');
+      await expect(notify).toContainText('even if you clear every box');
+
+      // A collapsed draft and its Notify panel stay mounted across the interruption.
+      await page.locator('.next-draft-toggle').click();
+      await setSilence(true);
+      await composer.openDraft();
+      await expect(banner).toBeVisible();
+      await expect(hint).toContainText('paused at last check');
+      await setSilence(false);
+      const { promise, resolve: release } = Promise.withResolvers();
+      await page.route(origin + silence, async route => { await promise; await route.abort(); }, { times: 1 });
+      try {
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await expect(hint).toContainText('Checking sending status');
+        await expect(banner).toHaveCount(0);
+        await expect(notify).toContainText('even if you clear every box');
+      } finally { release(); }
+      await expect(hint).toHaveText('Sending status unknown No page channels selected May still notify incident followers');
+      await expect(banner).toHaveCount(0);
+      await expect(notify).toContainText(/Couldn’t check.*incident followers.*even if you clear every box/i);
+      await expect(composer.publish).toBeEnabled();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await page.getByRole('button', { name: 'Update options', exact: true }).click();
+      await expect(menu).toHaveText('Notify… Sending status unknown');
+      await composer.option('Notify…');
+      await expect(hint).toHaveText('No page channels selected May still notify incident followers');
+      await expect(composer.impact).toHaveValue('Payment requests work again.');
+      assert.equal(await composer.status(), 'Resolved');
     } finally {
-      await api('/api/app/subscriber-silence', { silent: false }, 'PATCH');
+      await setSilence(false);
+      await page.setViewportSize(viewport);
     }
 
     const { update } = await publish(incident, 'Payment processing is recovering.', ['email']);

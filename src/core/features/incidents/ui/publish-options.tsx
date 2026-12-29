@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { FormError } from "../../../app/client/ui/states";
 import { TimezoneHint, fromPageDateTime, toPageDateTime } from "../../../app/client/ui/timezone";
 import { useSubscriberSilence } from "../../subscriber-silence/ui/subscriber-silence-notice";
@@ -29,22 +29,35 @@ export function publishTime(iso: string, timezone: string) {
 export function usePublishAudience({ channels, timing, timezone, publicSelected, firstPublication }: {
   channels: Channel[]; timing: PublishTiming; timezone: string; publicSelected: boolean; firstPublication: boolean;
 }) {
-  const { silent, error, banner } = useSubscriberSilence();
+  const { silent, loading, banner, refresh } = useSubscriberSilence();
+  // Another operator can change the shared setting without changing this draft.
+  useEffect(() => {
+    const onReturn = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => { window.removeEventListener("focus", onReturn); document.removeEventListener("visibilitychange", onReturn); };
+  }, [refresh]);
   const when = timing.mode === "schedule" ? timing.at ? `Schedules for ${publishTime(timing.at, timezone)}` : "Choose when it publishes" : null;
   const hint = (...parts: (string | null)[]) => [when, ...parts].filter(Boolean).join("\n");
-  if (timing.mode === "backdate") return { banner, summary: "Historical update", hint: "Historical: notifies no one", note: "Historical updates send no notifications." };
-  if (silent) return {
-    banner, summary: "Notifications off", hint: hint("Subscriber notifications are off"),
-    note: "“Send nothing to subscribers” is on for page subscribers, incident followers and connected accounts.",
-  };
-  if (!publicSelected) return { banner, hint: hint("No subscriber notifications") };
+  if (timing.mode === "backdate") return { banner, refresh, summary: "Historical update", hint: "Historical: notifies no one", note: "Historical updates send no notifications." };
+  if (!publicSelected) return { banner, refresh, hint: hint("No subscriber notifications") };
+  if (silent) {
+    const audiences = firstPublication ? "page subscribers and connected accounts" : "page subscribers, incident followers and connected accounts";
+    return {
+      banner, refresh, summary: "Paused at last check",
+      hint: hint("Subscriber notifications were paused at last check", firstPublication ? "Sending can resume before publication" : "If sending resumes, incident followers may still be notified"),
+      note: `“Send nothing to subscribers” covers ${audiences} only while it’s on. ${firstPublication ? "Sending can resume before publication." : "If sending resumes before publication, incident followers may be notified even if you clear every box."}`,
+    };
+  }
 
   const summary = channels.length ? sentence(ordered(channels).map(channel => channel.short).join(", ")) : "No page channels";
   const webhooks = channels.length && !channels.includes("webhook") ? " · no page webhooks" : "";
   const followers = firstPublication ? null : channels.length ? "May notify incident followers" : "May still notify incident followers";
+  const status = loading ? "Checking sending status…" : silent === undefined ? "Sending status unknown" : null;
+  const choices = "These choices cover page subscribers and connected accounts." + (firstPublication ? "" : " Incident followers may receive updates, corrections and the resolution even if you clear every box.");
   return {
-    banner, summary, hint: hint(`${summary} selected${webhooks}`, followers, error ? "Sending status unknown" : null),
-    note: firstPublication ? undefined : "These choices cover page subscribers and connected accounts. Incident followers may receive updates, corrections and the resolution even if you clear every box.",
+    banner, refresh, summary: status ?? summary, hint: hint(status, `${summary} selected${webhooks}`, followers),
+    note: status ? `${loading ? "Checking whether sending is paused…" : "Couldn’t check whether sending is paused."} ${choices}` : firstPublication ? undefined : choices,
   };
 }
 
