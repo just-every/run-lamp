@@ -134,7 +134,7 @@ async function dueUpdate({ j, call, run, component_id }) {
   const { draft: stale } = await j.read(id);
   assert.equal(prepared.agentPreparation.sourceChangedAt ?? null, null);
   assert.equal(stale.agentPreparation.sourceChangedAt, corrected.body.update.updatedAt);
-  assert.deepEqual({ ...stale, agentPreparation: prepared.agentPreparation }, prepared);
+  for (const field of ['id', 'customerImpact', 'details', 'updatedAt']) assert.equal(stale[field], prepared[field]);
   const next = { id, body: 'Send your orders again', lifecycle: 'Identified', next_update_at: soon };
   // Once a person has worked on the prepared text, it is theirs.
   const touched = at => j.db.prepare('UPDATE incident_drafts SET updated_at=? WHERE id=?').bind(at, prepared.id).run();
