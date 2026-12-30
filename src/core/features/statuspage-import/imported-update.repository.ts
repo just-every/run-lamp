@@ -1,4 +1,6 @@
 import { readPublicPlans } from "./public-plan-reader";
+import { projectLateResolutions } from "../incidents/late-resolution.repository";
+import type { PublishedIncidentComponentChange } from "../../shared/incident-component-changes";
 import { canonicalJson, sha256 } from "../../../../modules/import-kit/src/d1/index";
 import type { Json } from "../../../../modules/import-kit/src/types";
 import { moveInPlan } from "./door-plan";
@@ -36,6 +38,9 @@ interface UpdateWording {
   authorOperatorId: string;
   correctsUpdateId: string | null;
   isRetroactive: boolean;
+  createdAt?: string;
+  componentChanges?: PublishedIncidentComponentChange[];
+  componentSnapshot?: PublishedIncidentComponentChange[];
 }
 
 /** These are the source formats already retained by both import doors. Using
@@ -68,9 +73,11 @@ function retainedBodies(namespace: string, sourceId: string, raw: Record<string,
 }
 
 /** Public wording follows the native row's current revision. A reworded
- * message can exceed the native column's limit, just as an imported one can. */
+ * message can exceed the native column's limit, just as an imported one can.
+ * A resolution entered late also names the state other problems left. */
 export async function projectIncidentUpdateWording<T extends UpdateWording>(db: D1Database, updates: T[], readPlans = readPublicPlans): Promise<(T & { sourceStatuspage?: StatuspageUpdateFields; importedAudienceComponentIds?: string[] | null })[]> {
   if (!updates.length) return updates;
+  updates = await projectLateResolutions(db, updates);
   const { results } = await db.prepare(`SELECT u.id,u.statuspage_update_json AS presentation,
       a.id AS edit,json_extract(a.payload_json, '$.fullCustomerImpact') AS full
     FROM json_each(?) revision JOIN incident_updates u ON u.id=json_extract(revision.value,'$[0]')

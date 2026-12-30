@@ -53,6 +53,15 @@ component history uses those times and subscribers are not notified about that
 incident. A backdated update added to an incident you announced as it happened
 is also silent, and subscribers still receive the updates you publish after it.
 
+When you resolve an incident with a past time, Lamp looks at what else held each
+component at that time. If another incident, maintenance or manual status did, the
+page says the component remains in that state. The preview shows the same words
+once you choose the past time.
+
+If you edit published wording, the open **Brief** follows. A draft Lamp prepared
+from the earlier wording stays as it is and says its source was corrected. Once
+you save your own changes to that draft, the words are yours and the note goes.
+
 Followers hear the end of an incident once. Publishing **Resolved** again with the
 same text is refused, and the message says when it was resolved. New text you
 publish on a resolved incident does go out as another update. An incident you

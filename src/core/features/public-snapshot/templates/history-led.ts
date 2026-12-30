@@ -3,8 +3,9 @@ import { groupComponentsByHeading } from "../../../shared/component-order";
 import type { PublicSnapshotModel } from "../renderer";
 import type { PublicIncident } from "../record-markup";
 import { publicComponentOrder } from "../../../shared/component-order";
-import { dayKey, escapeHtml } from "../format";
+import { MINUTE, dayKey, escapeHtml } from "../format";
 import { historyMinimumMs, isShortResolved } from "../history-minimum";
+import { milliseconds, upShare } from "../mark-tone";
 import { uptimeMethod } from "../uptime-method";
 import { allTimeOverview, componentAllTime, groupAllTime, reliabilityMethod } from "../reliability-markup";
 import { lineIcon, stateGlyph } from "./icons";
@@ -45,10 +46,11 @@ export function historyLedStyles(model: PublicSnapshotModel) {
 
 function overallUptime(components: Component[]) {
   const tracked = components.filter((component) => component.uptime.percentage !== null && component.uptime.coverageMinutes > 0);
-  const minutes = tracked.reduce((sum, component) => sum + component.uptime.coverageMinutes, 0);
-  if (!minutes) return null;
-  const mean = tracked.reduce((sum, component) => sum + Number.parseFloat(component.uptime.percentage!) * component.uptime.coverageMinutes, 0) / minutes;
-  return `${(Math.floor(mean * 100) / 100).toFixed(2)}%`;
+  // Add up recorded time before rounding, so one component reads the same here as in its own row.
+  const total = (values: number[]) => values.reduce((sum, minutes) => sum + milliseconds(minutes), 0) / MINUTE;
+  const observed = total(tracked.map((component) => component.uptime.coverageMinutes));
+  if (!observed) return null;
+  return upShare(total(tracked.flatMap((component) => component.uptime.marks.map((mark) => mark.downtimeMinutes ?? 0))), observed);
 }
 
 function incidentDays(incident: PublicIncident, timezone: string, generatedAt: string) {

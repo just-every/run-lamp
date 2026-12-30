@@ -1,4 +1,6 @@
 import { sendTextsForUpdate } from "./agent-publication.repository";
+import { agentPreparationSql } from "./promise-draft.repository";
+import { remainingStatesAt, type ReleasedClaim } from "./late-resolution.repository";
 import { rewordPublishedUpdate, type RewordResult } from "./published-update.repository";
 import type { PublishedUpdateWording } from "../../shared/schemas";
 import { resolvePageSelection } from "../page-settings/status-page.repository";
@@ -112,6 +114,7 @@ export interface IncidentRepository {
   canPublish(operator: string): Promise<boolean>;
   communicationOwners: ReturnType<typeof createCommunicationOwnerRepository>;
   previewComponentChange(incidentId: string, componentId: string): Promise<{ remainingStates: ComponentState[]; emailRecipients: number; webhookRecipients: number }>;
+  remainingStateAt(released: ReleasedClaim): Promise<ComponentState>;
   attachComponent(claim: AttachedIncidentComponent, recipients: D1PreparedStatement[]): Promise<void>;
   detachComponent(incidentId: string, componentId: string, timestamp: string, eventId: string, operatorId: string): Promise<void>;
   listIncidents(): Promise<StoredIncident[]>;
@@ -203,6 +206,7 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
       const { results } = await binding.prepare("SELECT page_path AS path FROM incident_status_pages WHERE incident_id = ? ORDER BY page_path").bind(incidentId).all<{ path: string }>();
       return results.map(row => row.path);
     },
+    remainingStateAt: async released => (await remainingStatesAt(binding, [released]))[0]!,
     async privateClaimStateAt(incidentId, componentId, publishedAt) {
       const row = await binding.prepare("SELECT json_extract(claim.value, '$.newState') AS state FROM incident_updates u, json_each(u.component_snapshot_json) claim WHERE u.incident_id = ? AND u.published_at <= ? AND json_extract(claim.value, '$.componentId') = ? ORDER BY u.published_at DESC, u.created_at DESC, u.id DESC LIMIT 1")
         .bind(incidentId, publishedAt, componentId).first<{ state: ComponentState }>();
@@ -246,7 +250,7 @@ export function createIncidentRepository(binding: D1Database): IncidentRepositor
       return projectIncidentUpdateWording(binding, updates);
     },
     async findPublishingDraft(incidentId) {
-      const row = await binding.prepare(`SELECT id, incident_id AS incidentId, lifecycle, affected_audience AS affectedAudience, customer_impact AS customerImpact, what_still_works AS whatStillWorks, details, next_update_at AS nextUpdateAt, author_operator_id AS authorOperatorId, created_at AS createdAt, updated_at AS updatedAt, scheduled_publish_at AS scheduledPublishAt, scheduled_channels_json AS scheduledChannelsJson, page_paths AS pagePaths, reviewed_by_operator_id AS reviewedByOperatorId, reviewed_at AS reviewedAt, corrects_update_id AS correctsUpdateId, component_changes_json AS componentChangesJson, (SELECT preparation_json FROM incident_agent_draft_preparations WHERE draft_id=incident_drafts.id AND active=1) AS agentPreparationJson FROM incident_drafts WHERE incident_id = ?`).bind(incidentId).first<import("./list-relations").DraftRow>();
+      const row = await binding.prepare(`SELECT id, incident_id AS incidentId, lifecycle, affected_audience AS affectedAudience, customer_impact AS customerImpact, what_still_works AS whatStillWorks, details, next_update_at AS nextUpdateAt, author_operator_id AS authorOperatorId, created_at AS createdAt, updated_at AS updatedAt, scheduled_publish_at AS scheduledPublishAt, scheduled_channels_json AS scheduledChannelsJson, page_paths AS pagePaths, reviewed_by_operator_id AS reviewedByOperatorId, reviewed_at AS reviewedAt, corrects_update_id AS correctsUpdateId, component_changes_json AS componentChangesJson, ${agentPreparationSql("incident_drafts")} AS agentPreparationJson FROM incident_drafts WHERE incident_id = ?`).bind(incidentId).first<import("./list-relations").DraftRow>();
       return asPublishingDraft(row);
     },
     async claimEventCounts(componentIds) {

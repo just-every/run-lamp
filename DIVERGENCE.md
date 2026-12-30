@@ -1,5 +1,20 @@
 # DIVERGENCE.md
 
+## Closing one of two problems late — 2026-12-30
+
+Under INCIDENT-009 and PAGE-010, a reader of the permalink, history or feed
+must not see a recovery that did not happen. A resolution entered with a past
+time names what the other public claims left on the component then, whatever
+has ended or begun since. Entries written before 1.11.132 are corrected on
+reading from the claims recorded by the time they were entered. The stored
+record, status, minutes and exports are unchanged.
+
+## Correcting the update a draft rests on — 2026-12-30
+
+For DRAFT-002 and AGENT-002, an operator who edits published wording must see
+the brief follow in the open page. A draft Lamp prepared earlier keeps its
+words, and its private panel says that the source has changed since.
+
 ## Finding corrections in a component feed — 2026-12-29
 
 Under PAGE-010, PAGE-017 and INCIDENT-004, readers following a component

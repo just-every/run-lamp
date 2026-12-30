@@ -11,6 +11,8 @@ export interface AgentDraftPreparation {
   citations: string[];
   evidence: Array<{ ref: string; text: string }>;
   noEvidenceChange: boolean;
+  /** Added on reading: when the source update was corrected after this preparation. */
+  sourceChangedAt?: string | null;
 }
 
 /** Deterministic preparation from the existing brief. No model or transport is

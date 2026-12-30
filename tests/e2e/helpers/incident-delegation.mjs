@@ -127,6 +127,14 @@ async function dueUpdate({ j, call, run, component_id }) {
   const { draft: prepared } = await eventually(() => j.read(id), incident => incident.draft?.agentPreparation, 'Lamp prepares the due update');
   assert.equal(errorCode(await call('incidents.update', page({ id, revision: live.revision }))), 'incident_draft_required', 'an agent never publishes the prepared text');
   assert.equal((await run('incidents.inspect', { id })).revision, live.revision);
+  // Correcting the update it cites leaves the prepared words alone and says that they rest on older ones.
+  const [source] = (await j.read(id)).updates;
+  const corrected = await j.api(`/api/app/incidents/${id}/updates/${source.id}`, { method: 'PATCH', headers: { 'If-Match': `"${source.updatedAt}"` }, body: JSON.stringify({ customerImpact: 'Card payments fail' }) });
+  assert.equal(corrected.status, 200);
+  const { draft: stale } = await j.read(id);
+  assert.equal(prepared.agentPreparation.sourceChangedAt ?? null, null);
+  assert.equal(stale.agentPreparation.sourceChangedAt, corrected.body.update.updatedAt);
+  assert.deepEqual({ ...stale, agentPreparation: prepared.agentPreparation }, prepared);
   const next = { id, body: 'Send your orders again', lifecycle: 'Identified', next_update_at: soon };
   // Once a person has worked on the prepared text, it is theirs.
   const touched = at => j.db.prepare('UPDATE incident_drafts SET updated_at=? WHERE id=?').bind(at, prepared.id).run();

@@ -19,7 +19,7 @@ const update = z.strictObject({
   id: ulidSchema, published_at: z.string(), lifecycle, body: z.string(), affected_audience: z.string(),
   what_still_works: z.string(), details: z.string(), next_update_at: z.string().nullable(), corrects_update_id: ulidSchema.nullable(),
   component_changes: z.array(z.strictObject({
-    component_id: ulidSchema.nullable(), name: z.string(), previous_state: state, new_state: state,
+    component_id: ulidSchema.nullable(), name: z.string(), previous_state: state, new_state: state, remaining_state: state.optional(),
   })),
 });
 const incident = z.strictObject({
@@ -38,7 +38,7 @@ export function incidentHistoryTool(components: ComponentsService, publicOrigin:
   const pages = new WeakMap<Record<string, unknown>, Awaited<ReturnType<typeof publishedHistory>>>();
   return {
     name: "lamp.incidents.list", title: "List published incident history",
-    description: "Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20).",
+    description: "Read public incidents in ID order, oldest updates first. Optional window selects one component’s public timeline by published_at (UTC) plus prior unresolved context. Check is_retroactive, recorded_at and updated_at before citing backdated or edited entries. remaining_state is what other problems left when this incident ended. Parent lifecycle and resolution are current. Repeat window with next_cursor as cursor until null. Limit counts updates (1–50, default 20).",
     scope: "lamp:read", readOnly: true, classes: ["standard"], clauses: ["AGENT-008"], untrusted: true,
     inputSchema: schema(input),
     outputSchema: z.toJSONSchema(z.strictObject({ incidents: z.array(listedIncident), next_cursor: listCursor.nullable(), coverage: coverage.optional() })),

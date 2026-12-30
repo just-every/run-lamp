@@ -563,6 +563,28 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     for (const [instant, state] of [[start, 'Major outage'], [end, 'Operational']]) {
       assert.ok(history.some(row => row.causeId === historical.id && row.changedAt === instant && row.newState === state), 'the original claim transition enters component history');
     }
+
+    // A close entered late names what else held the component at that time, even when it has ended since.
+    const shared = await j.component('Ledger export'), alone = await j.component('Ledger search');
+    const backdate = async (id, minute, patch) => {
+      await saveReviewed(id, patch);
+      return (await j.publish(id, { publishedAt: new Date(Date.parse(start) + minute * 60000).toISOString() })).update;
+    };
+    const slow = await j.incident('Ledger exports slow', [], { openedAt: start, components: [shared, alone].map(item => ({ componentId: item.id, state: 'Degraded performance', relationship: 'Primary' })) });
+    const down = await j.incident('Ledger exports down', [shared], { openedAt: start });
+    await backdate(slow.id, 0, { lifecycle: 'Investigating' });
+    await backdate(down.id, 20, { lifecycle: 'Investigating' });
+    await backdate(down.id, 40, { lifecycle: 'Resolved', nextUpdateAt: null });
+    const late = await backdate(slow.id, 30, { lifecycle: 'Resolved', nextUpdateAt: null });
+    const left = update => Object.fromEntries(update.componentChanges.map(change => [change.name, change.remainingState]));
+    assert.deepEqual(left(late), { [shared.name]: 'Major outage', [alone.name]: 'Operational' });
+    // Earlier releases stored the same entry without the remaining state. Reading it restores the state.
+    await j.db.prepare(`UPDATE incident_updates SET component_changes_json=(SELECT json_group_array(json_remove(value,'$.remainingState')) FROM json_each(component_changes_json)) WHERE id=?`).bind(late.id).run();
+    assert.deepEqual(left((await j.read(slow.id)).updates.find(update => update.id === late.id)), left(late));
+    for (const path of [`/incidents/${slow.reference}`, `/history/${start.slice(0, 7)}`]) {
+      const text = visibleText(await j.visible(path, `${shared.name}: remains down`));
+      assert.ok(text.includes(`${alone.name}: Slow → Working`), path);
+    }
     await saveReviewed(historical.id, { lifecycle: 'Monitoring', details: 'Current correction of the historical record.' });
     await j.publish(historical.id, { channels: ['email'] });
     await j.tick(Date.now());

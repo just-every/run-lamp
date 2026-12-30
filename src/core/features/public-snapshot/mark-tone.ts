@@ -16,7 +16,7 @@ export function markTone(lostMinutes: number | null, coverageMinutes: number): M
 
 // A half-weight millisecond is the smallest built-in loss. Recover those exact durations from
 // the public minute values only when they round-trip, preserving other policy weights.
-function milliseconds(minutes: number) {
+export function milliseconds(minutes: number) {
   const ms = minutes * MINUTE;
   const exact = Math.round(ms * 2) / 2;
   return exact / MINUTE === minutes ? exact : ms;

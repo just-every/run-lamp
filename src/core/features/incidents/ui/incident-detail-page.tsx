@@ -253,9 +253,10 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
     return () => window.clearTimeout(timeout);
   }, [loadedIncidentId, incident?.lifecycle, draftKey, draftRevision, draftEmpty, correcting, captureUpdate]);
 
+  const backdatedTo = timing.mode === "backdate" ? timing.at : null;
   useEffect(() => {
     if (!loadedIncidentId) return;
-    if (data?.preview && data.incident && initialPreviewTimezone.current === timezone && draftKey === JSON.stringify(draftFromIncident(data.incident))) {
+    if (!backdatedTo && data?.preview && data.incident && initialPreviewTimezone.current === timezone && draftKey === JSON.stringify(draftFromIncident(data.incident))) {
       setPreview(data.preview);
       setPreviewError(null);
       return;
@@ -268,7 +269,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       if (!isCurrent()) return;
-      appApi<PreviewResponse>(`/api/app/incidents/${loadedIncidentId}/draft/preview`, { method: "POST", body: JSON.stringify(draft), signal: controller.signal })
+      appApi<PreviewResponse>(`/api/app/incidents/${loadedIncidentId}/draft/preview${backdatedTo ? `?publishedAt=${encodeURIComponent(backdatedTo)}` : ""}`, { method: "POST", body: JSON.stringify(draft), signal: controller.signal })
         .then((response) => { if (!isCurrent() || controller.signal.aborted) return; setPreview(response.preview); setPreviewError(null); })
         .catch((cause: unknown) => {
           if (!isCurrent() || controller.signal.aborted) return;
@@ -276,7 +277,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
         });
     }, 250);
     return () => { controller.abort(); window.clearTimeout(timeout); };
-  }, [loadedIncidentId, incident?.lifecycle, data?.incident, draft, draftKey, timezone, captureUpdate]);
+  }, [loadedIncidentId, incident?.lifecycle, data?.incident, draft, draftKey, timezone, backdatedTo, captureUpdate]);
 
   if (loading && !data) return <LoadingState />;
   if (error && !data) return <ErrorState onRetry={() => window.location.reload()}>{error}</ErrorState>;
@@ -464,7 +465,7 @@ function IncidentVisit({ incidentId }: { incidentId: string }) {
           {incident.updates.length ? <OptionPanel name="correction" title="Publish as a correction"><CorrectionChoice updates={incident.updates} onCorrect={id => { setCorrecting(id); draftActions.correct(id); }} /></OptionPanel> : null}
         </UpdateOptions>
       </div>
-      <IncidentPanel incident={incident} briefRevision={`${incident.updates.length}:${draftSaved ? draftKey : ""}`} captureVisit={captureVisit} captureUpdate={captureUpdate} onChanged={refresh} onDeleted={() => void navigate({ to: "/app/incidents" })} />
+      <IncidentPanel incident={incident} briefRevision={`${incident.updates.map(update => `${update.id}@${update.updatedAt}`).join()}:${draftSaved ? draftKey : ""}`} captureVisit={captureVisit} captureUpdate={captureUpdate} onChanged={refresh} onDeleted={() => void navigate({ to: "/app/incidents" })} />
     </div>
   </div>;
 }

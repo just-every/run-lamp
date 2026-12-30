@@ -4,6 +4,11 @@ import type { AgentDraftPreparation } from "./promise-draft";
 
 export interface PromiseDraftCommitment { incidentId: string; updateId: string; nextUpdateAt: string }
 
+/** A draft's preparation while the words are still Lamp's, with the time its source update was corrected since. */
+export const agentPreparationSql = (draft: string) => `(SELECT json_set(prepared.preparation_json, '$.sourceChangedAt',
+  (SELECT source.updated_at FROM incident_updates source WHERE source.id=prepared.update_id AND source.updated_at>prepared.prepared_at))
+  FROM incident_agent_draft_preparations prepared WHERE prepared.draft_id=${draft}.id AND prepared.active=1)`;
+
 export function createPromiseDraftRepository(db: D1Database) {
   return {
     async owner(incidentId: string) {

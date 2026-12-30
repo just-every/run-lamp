@@ -81,7 +81,8 @@ export interface IncidentsService extends IncidentTemplateService {
   knownStart: IncidentRepository["knownStart"];
   recoveryCheck(incidentId: string): Promise<RecoveryCheck | null>;
   saveDraft(incidentId: string, input: IncidentDraftInput, operatorId: string, expectedVersion: string, requestedId?: string, agentDraft?: Parameters<IncidentRepository["upsertDraft"]>[2], agentChoices?: { title?: string; correctsUpdateId?: string | null }): Promise<StoredIncidentDraft | null>;
-  preview(incidentId: string, input: IncidentDraftInput): Promise<RenderedIncidentUpdate | null>;
+  /** A resolution given a past time names the state other problems left then. */
+  preview(incidentId: string, input: IncidentDraftInput, publishedAt?: string): Promise<RenderedIncidentUpdate | null>;
   /** The first update of an incident that is not created yet, as it would publish. */
   previewNew(input: { title: string; components: Array<{ componentId: string; state: IncidentClaimState }>; update: IncidentFirstUpdateInput }): Promise<RenderedIncidentUpdate>;
   create(input: { title: string; openedAt?: string; components: Array<{ componentId: string; state: ComponentState; relationship: "Primary" | "Dependent" }>; update?: IncidentFirstUpdateInput; pagePaths?: string[] }, operatorId: string, agentDraft?: boolean): Promise<IncidentView>;
@@ -172,6 +173,11 @@ export function createIncidentsService(
     return { pagePaths, firstPublication: !hasPublished, publicHidden: !pagePaths.includes("public") };
   };
 
+  /** What still holds the component once this incident lets go: now, or at the past time a late resolution names. */
+  const remainingStateAfter = async (incidentId: string, componentId: string, endedAt: string | null) => endedAt
+    ? repository.remainingStateAt({ incidentId, componentId, at: endedAt })
+    : mostSevereState((await repository.previewComponentChange(incidentId, componentId)).remainingStates);
+
   const finishPublication = async (update: StoredIncidentUpdate, publicEvent?: boolean, agentPublication = false) => {
     publicEvent ??= await repository.isPublic(update.incidentId);
     if (publicEvent && !update.isRetroactive) await componentsService.announceCommittedTransitions(update.componentSnapshot.flatMap(component => component.componentId ? [component.componentId] : []), update.incidentId, update.publishedAt, update.createdAt);
@@ -257,9 +263,9 @@ export function createIncidentsService(
           ? (selection.publicHidden ? "Operational" : metadata?.publicState ?? "Operational")
           : current?.publishedAt ? current.state : "Operational";
       const desired = isRetroactive && current?.publishedAt && !stagedChanges.some(change => change.componentId === component.componentId) ? previousState : component.state;
-      const remainingState = draft.lifecycle === "Resolved" && !selection.publicHidden && !isRetroactive && component.componentId
-        ? mostSevereState((await repository.previewComponentChange(incidentId, component.componentId)).remainingStates) : undefined;
-      return { componentId: component.componentId, name: component.componentName, previousState, newState: draft.lifecycle === "Resolved" ? "Operational" : desired, ...(remainingState && remainingState !== "Operational" ? { remainingState } : {}), internal: metadata?.internal ?? true };
+      const remainingState = draft.lifecycle === "Resolved" && !selection.publicHidden && component.componentId
+        ? await remainingStateAfter(incidentId, component.componentId, isRetroactive ? publishedAt : null) : undefined;
+      return { componentId: component.componentId, name: component.componentName, previousState, newState: draft.lifecycle === "Resolved" ? "Operational" : desired, ...(remainingState && (isRetroactive || remainingState !== "Operational") ? { remainingState } : {}), internal: metadata?.internal ?? true };
     }));
     const componentChanges = componentSnapshot.filter(change => change.previousState !== change.newState);
     const claimEvents: ComponentClaimEventInput[] = selection.publicHidden ? [] : components.flatMap((component) => {
@@ -404,20 +410,23 @@ export function createIncidentsService(
       await repository.upsertDraft({ ...draft, correctsUpdateId: agentChoices?.correctsUpdateId ?? null }, expectedVersion, agentDraft, agentChoices?.title);
       return draft;
     },
-    async preview(incidentId, input) {
+    async preview(incidentId, input, publishedAt) {
       const [incident, currentDraft, attached] = await Promise.all([repository.findIncident(incidentId), repository.findPublishingDraft(incidentId), repository.listComponents(incidentId)]);
       if (!incident) return null;
       const staged = await stageComponentChoices(input.componentChanges ?? currentDraft?.componentChanges ?? [], currentDraft?.componentChanges ?? [], attached, componentsService);
       const proposed = publicationComponents(incidentId, attached, staged, clock());
+      const endedAt = publishedAt && input.lifecycle === "Resolved" && Date.parse(publishedAt) < Date.parse(clock()) ? publishedAt : null;
       const componentChanges = (await Promise.all(proposed.map(async component => {
         const current = attached.find(row => row.id === component.id);
         const metadata = component.componentId ? await componentsService.get(component.componentId) : null;
         const previousState = incident.lifecycle === "Resolved" && input.lifecycle !== "Resolved"
           ? metadata?.publicState ?? "Operational"
-          : current?.publishedAt ? current.state : "Operational";
+          : endedAt && !incident.publicHidden && component.componentId
+            ? await componentsService.incidentClaimStateAt(component.componentId, incidentId, endedAt) ?? "Operational"
+            : current?.publishedAt ? current.state : "Operational";
         const change = componentChangeRecord(component, previousState, input.lifecycle === "Resolved" ? "Operational" : component.state, metadata?.internal ?? true);
         if (change && input.lifecycle === "Resolved" && !incident.publicHidden && component.componentId) {
-          const remainingState = mostSevereState((await repository.previewComponentChange(incidentId, component.componentId)).remainingStates);
+          const remainingState = await remainingStateAfter(incidentId, component.componentId, endedAt);
           if (remainingState !== "Operational") change.remainingState = remainingState;
         }
         return change;

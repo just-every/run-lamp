@@ -113,6 +113,7 @@ export async function publishedHistory(binding: D1Database, catalogue: Component
             corrects_update_id: update.correctsUpdateId,
             component_changes: (update.componentChanges ?? []).map(change => ({
               component_id: change.componentId, name: change.name, previous_state: change.previousState, new_state: change.newState,
+              ...(change.remainingState && change.remainingState !== "Operational" && { remaining_state: change.remainingState }),
             })),
           };
         }),

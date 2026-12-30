@@ -125,6 +125,7 @@ export async function incidentOwnerJourney({ page, browserContext, appUrl, pageU
     await editor.getByRole('button', { name: 'Save wording', exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'Published wording saved' }).waitFor();
     await page.locator(`#update-${resolution.id}`).getByText(reworded, { exact: true }).waitFor();
+    await page.locator('[id^="brief-U"] dd').getByText(reworded, { exact: true }).waitFor({ state: 'attached' });
     await publicPage.waitForFunction(async ({ text }) => (await (await fetch(location.href)).text()).includes(text), { text: reworded });
     await publicPage.reload();
     assert.equal(await entry.locator('.update-head time').getAttribute('datetime'), beforeTime);

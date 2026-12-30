@@ -167,8 +167,10 @@ export function registerIncidentRoutes(app: Hono<AppEnv>, service: IncidentsServ
     if (!incidentId.success) return context.json({ error: "Invalid incident identifier.", issues: incidentId.error.issues }, 400);
     const parsed = incidentDraftSchema.safeParse(await context.req.json().catch(() => null));
     if (!parsed.success) return context.json({ error: "Invalid incident draft.", issues: parsed.error.issues }, 400);
+    const publishedAt = z.iso.datetime().optional().safeParse(context.req.query("publishedAt"));
+    if (!publishedAt.success) return context.json({ error: "Invalid publication time.", issues: publishedAt.error.issues }, 400);
     try {
-      const preview = await service.preview(incidentId.data, parsed.data);
+      const preview = await service.preview(incidentId.data, parsed.data, publishedAt.data);
       return preview ? context.json({ preview }) : context.json({ error: "Incident not found." }, 404);
     } catch (cause) { return context.json({ error: cause instanceof Error ? cause.message : "Component changes could not be previewed." }, 409); }
   });
