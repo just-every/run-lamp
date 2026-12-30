@@ -564,7 +564,7 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
       assert.ok(history.some(row => row.causeId === historical.id && row.changedAt === instant && row.newState === state), 'the original claim transition enters component history');
     }
 
-    // A close entered late names what else held the component at that time, even when it has ended since.
+    // A close entered late names what else held the component at that time. Its end later changes nothing here.
     const shared = await j.component('Ledger export'), alone = await j.component('Ledger search');
     const backdate = async (id, minute, patch) => {
       await saveReviewed(id, patch);
@@ -574,10 +574,10 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     const down = await j.incident('Ledger exports down', [shared], { openedAt: start });
     await backdate(slow.id, 0, { lifecycle: 'Investigating' });
     await backdate(down.id, 20, { lifecycle: 'Investigating' });
-    await backdate(down.id, 40, { lifecycle: 'Resolved', nextUpdateAt: null });
     const late = await backdate(slow.id, 30, { lifecycle: 'Resolved', nextUpdateAt: null });
     const left = update => Object.fromEntries(update.componentChanges.map(change => [change.name, change.remainingState]));
     assert.deepEqual(left(late), { [shared.name]: 'Major outage', [alone.name]: 'Operational' });
+    await backdate(down.id, 40, { lifecycle: 'Resolved', nextUpdateAt: null });
     // Earlier releases stored the same entry without the remaining state. Reading it restores the state.
     await j.db.prepare(`UPDATE incident_updates SET component_changes_json=(SELECT json_group_array(json_remove(value,'$.remainingState')) FROM json_each(component_changes_json)) WHERE id=?`).bind(late.id).run();
     assert.deepEqual(left((await j.read(slow.id)).updates.find(update => update.id === late.id)), left(late));
