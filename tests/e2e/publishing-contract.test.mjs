@@ -577,7 +577,8 @@ test('INCIDENT-001 INCIDENT-002 INCIDENT-003 INCIDENT-004 INCIDENT-005 INCIDENT-
     const late = await backdate(slow.id, 30, { lifecycle: 'Resolved', nextUpdateAt: null });
     const left = update => Object.fromEntries(update.componentChanges.map(change => [change.name, change.remainingState]));
     assert.deepEqual(left(late), { [shared.name]: 'Major outage', [alone.name]: 'Operational' });
-    await backdate(down.id, 40, { lifecycle: 'Resolved', nextUpdateAt: null });
+    await saveReviewed(down.id, { lifecycle: 'Resolved', nextUpdateAt: null });
+    await j.publish(down.id);
     // Earlier releases stored the same entry without the remaining state. Reading it restores the state.
     await j.db.prepare(`UPDATE incident_updates SET component_changes_json=(SELECT json_group_array(json_remove(value,'$.remainingState')) FROM json_each(component_changes_json)) WHERE id=?`).bind(late.id).run();
     assert.deepEqual(left((await j.read(slow.id)).updates.find(update => update.id === late.id)), left(late));

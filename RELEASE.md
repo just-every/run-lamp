@@ -14,7 +14,7 @@ Entries published this way before the update are corrected when read. Their stor
 
 The overall uptime figure is now added up before it is rounded. It could read 30.60% beside a component's own 30.61%.
 
-Three older faults remain. After several late entries on the same component, Lamp can refuse another and say it cannot reconstruct the state history. Your draft stays and nothing is published. If you detach a component from an incident, that day's detail loses the link to the incident but keeps its downtime. In the rare time zones where a date came round again just after midnight, such as St John's in 2009, some minutes can fall on the wrong day. Dates in 2026 are right.
+Three older faults remain. After a late resolution, Lamp can refuse the next late entry on the same component and say it cannot reconstruct the state history. Your draft stays and nothing is published. If you detach a component from an incident, that day's detail loses the link to the incident but keeps its downtime. In the rare time zones where a date came round again just after midnight, such as St John's in 2009, some minutes can fall on the wrong day. Dates in 2026 are right.
 
 We checked this release with invented records and simulated email. No real message was sent.
 
