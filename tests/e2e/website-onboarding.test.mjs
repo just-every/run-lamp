@@ -283,6 +283,21 @@ contract('SETUP-002', 'a fresh owner gives their website first; Lamp fills in th
     assert.equal(published.includes('convex.dev website'), false, 'a renamed component is published under its new name');
     const past = await (await fetch(`${publicOrigin}/history`, { headers: devKeyHeaders })).text();
     assert.ok(past.includes('Elevated Error Rate for Deploying Node Actions'), 'past incidents are on the page\'s history');
+    // Some past notices name no service, others mention a retired service only in an update.
+    const general = source.filter(row => !row.components.length);
+    assert.ok(general.some(row => row.incident_updates.some(update => update.affected_components?.length)));
+    const imported = incidents.filter(incident => general.some(row => row.name === incident.title));
+    assert.equal(imported.length, general.length);
+    for (const incident of imported) {
+      const row = general.find(item => item.name === incident.title && new Date(item.resolved_at).toISOString() === incident.resolvedAt);
+      assert.ok(row, incident.title);
+      const response = await fetch(`${publicOrigin}/incidents/${incident.reference}`, { headers: devKeyHeaders });
+      assert.equal(response.status, 200, incident.title);
+      const body = await response.text();
+      for (const update of row.incident_updates) {
+        for (const former of update.affected_components ?? []) assert.ok(body.includes(former.name), incident.title);
+      }
+    }
     const logo = await fetch(`${publicOrigin}/assets/logo`, { headers: devKeyHeaders });
     assert.equal(logo.headers.get('content-type'), 'image/png');
     assert.ok((await logo.arrayBuffer()).byteLength, 'the stored logo remains readable');

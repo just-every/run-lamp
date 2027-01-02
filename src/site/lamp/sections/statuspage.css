@@ -1,0 +1,19 @@
+.lamp-home .lamp-statuspage__guide {
+  margin-top: 28px;
+  color: var(--lamp-ink-2);
+  font-size: max(16px, calc(18 * var(--u)));
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.lamp-home .lamp-statuspage__guide ol { display: grid; gap: 16px; margin: 0; padding-left: 1.25em; list-style: decimal; }
+.lamp-home .lamp-statuspage__guide li { padding-left: .55em; }
+.lamp-home .lamp-statuspage__guide li::marker,
+.lamp-home .lamp-statuspage__guide :is(strong, a) { color: var(--lamp-ink); font-weight: 600; }
+.lamp-home .lamp-statuspage__guide a { text-decoration: underline; text-underline-offset: .16em; }
+.lamp-home .lamp-statuspage__guide code { font: .9em var(--lamp-mono); }
+.lamp-home .lamp-statuspage__guide p { margin: 16px 0 0; }
+.lamp-home .lamp-statuspage__guide ol + p { border-top: 1px solid var(--lamp-line-strong); margin-top: 24px; padding-top: 20px; }
+@container lamp-page (min-width: 1024px) {
+  .lamp-home .lamp-statuspage__text { grid-column: 2 / 6; }
+  .lamp-home .lamp-statuspage__guide { grid-column: 7 / 12; margin-top: 0; }
+}

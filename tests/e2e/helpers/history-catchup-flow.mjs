@@ -47,6 +47,9 @@ export async function historyCatchupFlow({ t, runtime, api, moveIn, repeatImport
   // The owner reviews the history incident whose component setup left out, and
   // writes its incident report in Lamp.
   const target = historyIncidents.find(row => row.title === incidents[1].name), other = historyIncidents.find(row => row.id !== target.id);
+  await moveIn.waitForPublication();
+  assert.equal((await runtime.publicResponse('/incidents/' + other.reference)).status, 200);
+  assert.equal((await runtime.publicResponse('/incidents/' + target.reference)).status, 404, 'updates naming only a service left out at setup must not become page-wide');
   const report = await api(`/api/app/incidents/${target.id}/report`, { summary: 'Owner review after setup history', timeline: 'Reviewed timeline', cause: 'Reviewed cause', remediation: 'Reviewed actions' }, undefined, 'PUT');
   assert.equal(report.status, 200, JSON.stringify(report.body));
 

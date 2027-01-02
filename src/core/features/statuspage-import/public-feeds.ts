@@ -104,6 +104,7 @@ function sourceIncident(incident: StatusFeedIncident, kept: Set<string>): Source
     id: incident.id, name: incident.title, status: "resolved", ...(incident.impact ? { impact: incident.impact } : {}),
     created_at: incident.startedAt, resolved_at: incident.resolvedAt,
     components: incident.components.filter((id) => kept.has(id)).map((id) => ({ id })),
+    ...(incident.formerComponents ? { former_components: incident.formerComponents } : {}),
     incident_updates: updates,
   };
 }

@@ -256,11 +256,11 @@ export function mapSource(data: SourceData, snapshot: Snapshot, operatorId: stri
 function mapIncident(incident: SourceIncident, components: Map<string, { id: string; name: string }>, claims: Claim[], operatorId: string, asOf: string, reference: (id: string) => string, identify: typeof stableId, namespace: string, publicFeed: boolean): Mapped {
   const statuspage = namespace === "statuspage";
   const independentImpact = statuspage || publicFeed;
-  // The management API can publish a general notice with no component. A
-  // missing list or a referenced component absent from this capture is not
-  // evidence that an incident was page-wide.
-  const pageWide = statuspage && !publicFeed && incident.components?.length === 0 &&
-    incident.incident_updates.every(update => !update.affected_components?.length);
+  // The public reader checks scope before the owner's selection. A management
+  // export must explicitly show an empty scope, regardless of extra fields.
+  const formerNames = statuspage && publicFeed ? incident.former_components : undefined;
+  const pageWide = formerNames !== undefined || (statuspage && !publicFeed && incident.components?.length === 0 &&
+    incident.incident_updates.every(update => !update.affected_components?.length));
   const allowUnattached = pageWide || publicFeed || (namespace === "sorry" && incident.impact === "none");
   const wholeSourceText = statuspage || namespace === "sorry";
   const sourceEndedAt = ["betterstack", "sorry"].includes(namespace) || (statuspage && incident.status === "resolved") ? incident.resolved_at : null;
@@ -331,7 +331,7 @@ function mapIncident(incident: SourceIncident, components: Map<string, { id: str
     if (wholeSourceText && body !== impact) notes.add("long update text is retained in full with its imported history");
     if (!wholeSourceText && points.length > 749) notes.add("long update text was shortened to Lamp's update fields");
     const stated = [...current.keys()].map((code) => components.get(code)!.name);
-    const names = stated.length ? stated : listedNames;
+    const names = formerNames ?? (stated.length ? stated : listedNames);
     const affectedAudience = clip(names.length ? `Customers using ${names.join(", ")}` : "All customers", 250);
     const createdAt = statuspage ? iso(update.created_at) : asOf;
     const updatedAt = statuspage ? iso(update.updated_at ?? update.created_at) : asOf;

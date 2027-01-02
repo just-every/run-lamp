@@ -54,7 +54,12 @@ export type SourceUpdate = z.infer<z.ZodObject<typeof shapes.update>> & {
    * projected lifecycle from the notice's times. */
   authored_status?: null;
 };
-export type SourceIncident = Omit<z.infer<z.ZodObject<typeof shapes.incident>>, "incident_updates" | "status"> & { status: z.infer<z.ZodObject<typeof shapes.incident>>["status"] | "cancelled"; incident_updates: SourceUpdate[] };
+export type SourceIncident = Omit<z.infer<z.ZodObject<typeof shapes.incident>>, "incident_updates" | "status"> & {
+  status: z.infer<z.ZodObject<typeof shapes.incident>>["status"] | "cancelled";
+  incident_updates: SourceUpdate[];
+  /** Only the public Statuspage reader supplies these names. An empty list is a general notice. */
+  former_components?: string[];
+};
 export type SubscriberCohort = "active" | "unconfirmed" | "quarantined" | "unsubscribed" | "inactive" | "suspended";
 export type SourceSubscriber = z.infer<z.ZodObject<typeof shapes.subscriber>> & {
   sourceCohort?: SubscriberCohort;

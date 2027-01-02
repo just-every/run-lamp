@@ -91,7 +91,9 @@ export function createReportsService(repository: ReportRepository, duePolicy: Po
     },
     async owing(now = nowIso()) {
       const incidents = await repository.listResolvedWithoutPublishedReport();
-      return incidents.filter((incident) => duePolicy.isDue({ resolvedAt: incident.resolvedAt, impact: incident.impact as ComponentState | null, hasPublishedReport: false, now })).map((incident) => incident.id);
+      return incidents.filter((incident) => incident.reminderEligible && duePolicy.isDue({
+        resolvedAt: incident.resolvedAt, impact: incident.impact as ComponentState | null, hasPublishedReport: false, now,
+      })).map((incident) => incident.id);
     },
   };
 }

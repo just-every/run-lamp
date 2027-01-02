@@ -15,7 +15,7 @@ export const lampTitle = 'Lamp — When something breaks, turn the light on.';
 export const lampAlternativeLead = 'Open source alternative to';
 export const lampReplaces = ['Atlassian Statuspage', 'Instatus', 'Better Stack'] as const;
 const lampAlternative = `${lampAlternativeLead} ${lampReplaces.slice(0, -1).join(', ')} and ${lampReplaces[lampReplaces.length - 1]}`;
-export const lampDescription = `Lamp is the status page that never leaves your customers in the dark: when something breaks, turn the light on and tell them what is happening, clearly and quickly. ${lampAlternative}.`;
+export const lampDescription = `Try a snapshot of your public Statuspage history in Lamp on your computer, without an API key. ${lampAlternative}.`;
 
 const spritePreload = (srcSet: string) => ({ rel: 'preload', as: 'image', type: 'image/avif', imageSrcSet: srcSet, imageSizes: LAMP_SIZES, fetchPriority: 'high' as const });
 

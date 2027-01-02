@@ -1,5 +1,6 @@
 import { Intro } from './Intro';
 import { SiteHeader } from './SiteHeader';
+import { StatuspageSection } from './sections/StatuspageSection';
 import { BuiltInSection } from './sections/BuiltInSection';
 import { CloseSection } from './sections/CloseSection';
 import { GlanceSection } from './sections/GlanceSection';
@@ -16,7 +17,7 @@ import './reveal/reveal.css';
 
 // The Lamp product landing page, in the owner-approved modern design C (2026-10-09), the run site's home page. The intro hangs the pendant over
 // the page, switches it on and reveals the headline, the subline and the two ways in; scrolling hands the lamp back to
-// the header mark. Below it, eight sections show the product through cards of its real UI, on one 12-column grid, then
+// the header mark. Below it, a first look for Statuspage users and eight sections show the product on one 12-column grid, then
 // the close and the footer.
 // Every style is scoped to .lamp-home, so nothing leaks into the operator app.
 export default function LampHome() {
@@ -25,6 +26,7 @@ export default function LampHome() {
     <SiteHeader variant="site" />
     <main id="lamp-main">
       <Intro />
+      <StatuspageSection />
       <GlanceSection />
       <SameWordsSection />
       <ResilienceSection />

@@ -43,10 +43,22 @@ export function statuspageIncidents(value: unknown, known: Set<string>): StatusF
   if (!Array.isArray(body.incidents)) throw new Error("Not a Statuspage incident list.");
   return body.incidents.map(object).flatMap((row): StatusFeedIncident[] => {
     if (typeof row.id !== "string" || !["resolved", "postmortem"].includes(text(row.status)) || row.scheduled_for || row.impact === "maintenance" || !Array.isArray(row.incident_updates)) return [];
+    // Decide scope against the source page, before setup removes any services.
+    // An update can name a current service without giving it a usable state.
+    const listed = (Array.isArray(row.components) ? row.components : []).map(object);
+    const components = listed.map((entry) => String(entry.id)).filter((id) => known.has(id));
+    const names = new Set(listed.map((entry) => pageComponentName(text(entry.name))).filter(Boolean));
+    let pageWide = components.length === 0;
     const updates = row.incident_updates.map(object).flatMap((update): StatusFeedUpdate[] => {
+      const affected = (Array.isArray(update.affected_components) ? update.affected_components : []).map(object);
+      if (affected.some((entry) => known.has(String(entry.code)))) pageWide = false;
       const at = time(update.display_at) ?? time(update.created_at);
       if (typeof update.id !== "string" || !at) return [];
-      const states = (Array.isArray(update.affected_components) ? update.affected_components : []).map(object)
+      if (pageWide) for (const entry of affected) {
+        const name = pageComponentName(text(entry.name));
+        if (name) names.add(name);
+      }
+      const states = affected
         .filter((affected) => known.has(String(affected.code)) && STATES.has(affected.new_status as StatusFeedState))
         .map((affected) => ({ componentId: String(affected.code), state: affected.new_status as StatusFeedState }));
       const status = text(update.status);
@@ -60,7 +72,8 @@ export function statuspageIncidents(value: unknown, known: Set<string>): StatusF
       id: row.id, title: text(row.name).trim(), url: null, shortlink: typeof row.shortlink === "string" ? row.shortlink : null,
       impact: (["none", "minor", "major", "critical"].includes(impact) ? impact : null) as StatusFeedIncident["impact"],
       startedAt, resolvedAt: time(row.resolved_at) ?? updates.at(-1)!.at,
-      components: (Array.isArray(row.components) ? row.components : []).map(object).map((listed) => String(listed.id)).filter((id) => known.has(id)),
+      components,
+      ...(pageWide ? { formerComponents: [...names] } : {}),
       updates, raw: row,
     }];
   });

@@ -186,7 +186,9 @@ Each maintenance has **Auto-start maintenance** and **Auto-complete maintenance*
 
 Overview's **Follow-ups** lists commitments, scheduled publications, maintenance work and reminders, reports owed, imported invitations approaching expiry and notifications awaiting retry. Each item shows its owner, due time, what ends it and any failure, with a link to the work. Completing the work removes it. A failed item can be dismissed with a non-empty reason recorded in the audit log; a later failure appears again. **Retry notification dispatch** explicitly queues another attempt for an unfinished dispatch, and a queue failure remains visible. Accepted deliveries are not reopened. This list is private to operators. Vendor-feed staleness, secondary-origin lag and SMS spend-cap holds remain unavailable under DEP-001, PAGE-022 and NOTIFY-021.
 
-Imported historical incidents remain silent. An owed report can appear in Follow-ups, while automatic report reminders begin only after a live published update on that incident.
+Imported history owes no report. You can write an optional report, and saving a draft does not start reminders. This also applies to earlier imports.
+
+Once you publish a live update in Lamp, the usual rules apply. If you reopen a severe incident and resolve it again, Follow-ups shows the new deadline. Seven days after that resolution, an unpublished report becomes overdue on the incident and in Overview. Publishing the report or recording a waiver with a reason stops the reminders.
 
 When resolving an incident, check the warning for any component with a manual status: resolving leaves that status in place, and **Set to Automatic** lets the component follow other incidents and maintenance. The email preview shows the customer’s message, explains where incident impact comes from, and tells you when this computer sends no email.
 

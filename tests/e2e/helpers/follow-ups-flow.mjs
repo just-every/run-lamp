@@ -97,7 +97,7 @@ export async function followUpsFlow(t) {
     }
     const rows = await read();
     for (const historical of imported.reports) {
-      assert.ok(find(rows, "report", historical), "silent imported history can still owe an operator report");
+      assert.equal(find(rows, "report", historical), undefined, "history brought from another page owes no report");
       assert.equal(find(rows, "report-reminder", historical), undefined, "MOVE-002 historical imports create no automatic reminder obligation");
     }
     const promise = rows.find(row => row.id === `next-update:${update.id}`);

@@ -11,6 +11,7 @@ const releaseCheckout = `${findRelease} && git clone --branch "$LAMP_TAG" --sing
 
 export const run: RunData = checkRunData({
   name: 'Lamp',
+  leadLine: 'Coming from Statuspage? Start on your computer. Choose Read website in setup to find your linked public page and opt into its history without an API key.',
   repository,
   clone: 'npx -y @runeditrun/rer dev just-every/run-lamp',
   releaseCheckout,

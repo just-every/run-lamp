@@ -86,7 +86,7 @@ export async function reportRemindersFlow(t) {
     assert.equal(partial.resolvedAt, incident.resolvedAt, "both severe cases resolve at the controlled instant");
     const DAY = 86_400_000;
     const dueAt = new Date(resolvedAt + 7 * DAY).toISOString();
-    const assertReportState = async due => {
+    const assertReportState = async (due, records = [incident, partial], deadline = dueAt) => {
       const owing = await api("/api/app/reports/owing");
       assert.equal(owing.status, 200, owing.text);
       const overview = await api("/api/app/overview/follow-ups");
@@ -96,19 +96,19 @@ export async function reportRemindersFlow(t) {
       assert.equal(optional.status, 200, optional.text);
       assert.equal(optional.body.owed, false, "the minor incident panel receives the same optional state as Reports");
       assert.ok(!overview.body.followUps.some(row => row.id === `report:${minor.id}`));
-      for (const record of [incident, partial]) {
+      for (const record of records) {
         assert.equal(owing.body.incidentIds.includes(record.id), due, `${record.impact} report-due listing at the seven-day boundary`);
         const panel = await api(`/api/app/incidents/${record.id}/report`);
         assert.equal(panel.status, 200, panel.text);
         assert.equal(panel.body.owed, due, "the incident panel and Reports share the seven-day policy result");
         const followUp = overview.body.followUps.find(row => row.id === `report:${record.id}`);
         assert.ok(followUp, `${record.impact} has an Overview report obligation`);
-        assert.equal(followUp.dueAt, dueAt);
+        assert.equal(followUp.dueAt, deadline);
         assert.equal(followUp.link, `/app/incidents/${record.id}#post-incident-report`);
         assert.deepEqual(followUp.owner, { id: owner.id, displayName: owner.displayName });
         if (due) {
           assert.equal(followUp.failure?.state, "failed", "Overview marks the report overdue at the same instant");
-          assert.equal(followUp.failure.occurredAt, dueAt);
+          assert.equal(followUp.failure.occurredAt, deadline);
         } else assert.equal(followUp.failure, null, "Overview does not mark a report overdue before seven days");
       }
     };
@@ -118,9 +118,11 @@ export async function reportRemindersFlow(t) {
       const overview = await api("/api/app/overview/follow-ups");
       assert.equal(overview.status, 200, overview.text);
       for (const record of records) {
-        assert.ok(!owing.body.incidentIds.includes(record.id), "published or waived reports are absent from the report-due listing");
-        assert.equal((await api(`/api/app/incidents/${record.id}/report`)).body.owed, false, "the incident panel also clears the report obligation after publication or waiver");
-        for (const kind of ["report", "report-reminder"]) assert.ok(!overview.body.followUps.some(row => row.id === `${kind}:${record.id}`), "publication or waiver removes the Overview obligation");
+        assert.ok(!owing.body.incidentIds.includes(record.id), `${record.reference} is absent from the report-due listing`);
+        const panel = await api(`/api/app/incidents/${record.id}/report`);
+        assert.equal(panel.status, 200, panel.text);
+        assert.equal(panel.body.owed, false, `${record.reference} owes no report on the incident panel`);
+        for (const kind of ["report", "report-reminder"]) assert.ok(!overview.body.followUps.some(row => row.id === `${kind}:${record.id}`), `${record.reference} has no ${kind} in Overview`);
       }
     };
     const subject = record => `Lamp report follow-up: ${record.reference}`;
@@ -152,14 +154,8 @@ export async function reportRemindersFlow(t) {
       assert.equal(fixture.messages.filter(message => message.to.includes(imported.subscriber.destination)).length, 0, "historical import does not mail its pending subscriber");
     };
     const assertHistoricalSilence = async () => {
-      const owing = (await api("/api/app/reports/owing")).body.incidentIds;
-      const followUps = (await api("/api/app/overview/follow-ups")).body.followUps;
-      for (const historical of imported.reports) {
-        assert.ok(owing.includes(historical.id), "historical-only imports can owe reports privately");
-        assert.ok(followUps.some(row => row.id === `report:${historical.id}`));
-        assert.ok(!followUps.some(row => row.id === `report-reminder:${historical.id}`), "historical-only imports create no automatic reminder obligation");
-        await assertReminders(historical, 0);
-      }
+      await assertExcluded(imported.reports);
+      for (const historical of imported.reports) await assertReminders(historical, 0);
     };
     const publishUpdate = async (record, lifecycle) => {
       const saved = await api(`/api/app/incidents/${record.id}/draft`, { method: "PUT", body: JSON.stringify({ lifecycle, affectedAudience: "Synthetic Lamp readers", customerImpact: "Requests were unavailable.", whatStillWorks: "", details: "Service has recovered.", nextUpdateAt: lifecycle === "Resolved" ? null : new Date(now + 3_600_000).toISOString() }) });
@@ -238,6 +234,7 @@ export async function reportRemindersFlow(t) {
     await assertHistoricalSilence();
     const historical = imported.reports[0];
     await publishUpdate(historical, "Identified");
+    await assertExcluded([historical]);
     await advanceClock(now + 1_000);
     await publishUpdate(historical, "Resolved");
     const live = (await api(`/api/app/incidents/${historical.id}`)).body.incident;
@@ -246,10 +243,16 @@ export async function reportRemindersFlow(t) {
     const reminder = (await api("/api/app/overview/follow-ups")).body.followUps.find(row => row.id === `report-reminder:${live.id}`);
     assert.equal(reminder?.dueAt, new Date(liveDueAt).toISOString(), "a live publication makes the imported incident eligible for automatic report follow-up");
     await tick(liveDueAt - 1);
+    await assertReportState(false, [live], new Date(liveDueAt).toISOString());
     await assertReminders(live, 0);
     await tick(liveDueAt);
+    await assertReportState(true, [live], new Date(liveDueAt).toISOString());
     await assertReminders(live, 1);
     await tick(liveDueAt);
+    await assertReminders(live, 1);
+    await publishReport(live);
+    await tick(liveDueAt + 7 * DAY);
+    await assertExcluded([live, imported.reports[1]]);
     await assertReminders(live, 1);
     await assertReminders(imported.reports[1], 0);
     await assertReminders(incident, 2);

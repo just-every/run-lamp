@@ -96,12 +96,29 @@ Statuspage's `/api/v2/summary.json` and `/api/v2/incidents.json` (its 50 newest
 incidents), Instatus's `/summary.json`, `/v2/components.json` and `/history.atom`,
 and Better Stack's `/index.json` and `/feed`. The envelope's `files` are those
 responses, and `components` lists the components you kept at setup, by the page's
-own IDs, with your names. Only resolved incidents come, each update at its original
-time; nothing still open on the page, no maintenance and no subscribers. Component
-states come only where the feeds state them (Statuspage updates, and the reports a
-Better Stack page still shows); any other incident is history that names the
-components it lists, without changing their history. An incident about components
-you left out stays out. **Your imports** lists the import, and Undo removes it.
+own IDs, with your names. Only resolved incidents come, including those marked
+postmortem on Statuspage. Updates keep their original times. Open incidents,
+maintenance and subscribers stay behind. Lamp uses the component states in
+Statuspage updates and in reports a Better Stack page still shows. Otherwise it
+names the listed components without changing their history. Services start
+Operational, shown as **Working** on the page.
+This is a snapshot. Lamp sends no notices and does not follow later changes.
+
+For new public Statuspage imports, Lamp checks the incident and its updates
+against the services on the source page before applying your choices. A notice
+with no service, or only retired services, appears page-wide in visitor **History**.
+Lamp shows former names under **Who is affected** when the public feed supplies
+them. Long lists can be shortened to fit that field. Lamp does not recreate
+those services. An incident that names only current services you left out stays
+off the public page. You may still see it privately if only its updates named
+those services.
+
+Upgrading does not make previously hidden incidents public, undo an import or
+read the source again. To see the new behavior without disturbing your records,
+try a fresh local installation. Imported history owes no report until a live
+publication in Lamp makes the usual [report rules](incidents-and-updates.md) apply.
+
+**Your imports** lists the import. [Undo](#repeat-undo-and-full-install-restore) is a separate decision.
 A full Move in of the same page later, with its key or saved responses, is that
 import's catch-up (see below): the history it brought is replaced in place unless
 you changed it in Lamp, nothing it holds is imported again, and what setup did not

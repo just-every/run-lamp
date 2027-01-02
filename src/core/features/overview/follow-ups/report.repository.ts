@@ -2,7 +2,6 @@ import { reportReminderEligibleSql } from "../../reports/reminder-eligibility";
 
 export const reportCandidatesSql = `
 SELECT i.id,i.reference,i.title,i.resolved_at,o.id AS owner_id,o.display_name AS owner_name,
-  ${reportReminderEligibleSql("i")} AS reminder_eligible,
   strftime('%Y-%m-%dT%H:%M:%fZ',i.resolved_at,'+7 days') AS due_at,
   MAX(0,CAST((julianday(c.now)-julianday(i.resolved_at)-7)/7 AS INTEGER)) AS current_week
 FROM incidents i
@@ -11,6 +10,7 @@ LEFT JOIN oa_operators o ON o.id=COALESCE(a.operator_id,i.created_by_operator_id
 CROSS JOIN follow_up_clock c
 WHERE i.deleted_at IS NULL AND i.lifecycle='Resolved' AND i.resolved_at IS NOT NULL
   AND i.peak_impact IN ('Partially unavailable','Major outage')
+  AND ${reportReminderEligibleSql("i")}
   AND NOT EXISTS(SELECT 1 FROM incident_reports r WHERE r.incident_id=i.id AND r.published_at IS NOT NULL)
   AND NOT EXISTS(SELECT 1 FROM report_waivers w WHERE w.incident_id=i.id)`;
 
@@ -32,5 +32,4 @@ SELECT 'report-reminder:' || r.id,'report-reminder',r.reference || ': report rem
   '/app/incidents/' || r.id || '#post-incident-report',
   json_array(r.id,r.resolved_at,r.current_week+CASE WHEN sent.incident_id IS NULL THEN 0 ELSE 1 END,julianday(r.due_at)<=julianday(c.now) AND sent.incident_id IS NULL)
 FROM follow_up_reports r CROSS JOIN follow_up_clock c
-LEFT JOIN report_reminders sent ON sent.incident_id=r.id AND sent.week=r.current_week
-WHERE r.reminder_eligible=1`;
+LEFT JOIN report_reminders sent ON sent.incident_id=r.id AND sent.week=r.current_week`;

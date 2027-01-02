@@ -78,8 +78,11 @@ export function incidentMarkup(incident: PublicIncident, timezone: string, maxim
 export function resolvedMarkup(incident: PublicIncident, timezone: string) {
   const title = `<a href="/incidents/${encodeURIComponent(incident.reference)}">${escapeHtml(incident.title)}</a>`;
   const impact = incident.updates[0]?.customerImpact.trim();
-  const ended = incident.resolvedAt ? `Resolved ${timestamp(incident.resolvedAt, timezone)} · lasted ${escapeHtml(durationText(incident.openedAt, incident.resolvedAt))} · ` : "";
-  return `<article class="incident resolved-incident" data-incident-impact="${incident.effectiveImpact}">${recordHead("Resolved incident", title, "h4", incident.lifecycle)}<p class="incident-meta">${ended}Affected ${escapeHtml(incident.components.join(", "))}</p>${impact ? `<p class="resolved-summary">${renderUpdateHtml(impact)}</p>` : ""}${incident.updates[0] ? correctionMarkup(incident, incident.updates[0], timezone) : ""}</article>`;
+  const meta = [
+    incident.resolvedAt ? `Resolved ${timestamp(incident.resolvedAt, timezone)} · lasted ${escapeHtml(durationText(incident.openedAt, incident.resolvedAt))}` : "",
+    incident.components.length ? `Affected ${escapeHtml(incident.components.join(", "))}` : "",
+  ].filter(Boolean).join(" · ");
+  return `<article class="incident resolved-incident" data-incident-impact="${incident.effectiveImpact}">${recordHead("Resolved incident", title, "h4", incident.lifecycle)}<p class="incident-meta">${meta}</p>${impact ? `<p class="resolved-summary">${renderUpdateHtml(impact)}</p>` : ""}${incident.updates[0] ? correctionMarkup(incident, incident.updates[0], timezone) : ""}</article>`;
 }
 
 type MaintenanceNotice = PublicMaintenance["notices"][number] & { previousBody?: string };

@@ -41,6 +41,9 @@ export interface StatusFeedIncident {
   resolvedAt: string;
   /** Components the page names for it, by id. Only updates carry states. */
   components: string[];
+  /** Set when no component it names is on the page today: empty for a notice about the whole page,
+   * otherwise the names of the components the page has since dropped. */
+  formerComponents?: string[];
   /** Oldest first. */
   updates: StatusFeedUpdate[];
   /** The record as read: the JSON element, or the feed entry's fields. */

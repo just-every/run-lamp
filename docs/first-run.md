@@ -49,8 +49,19 @@ components and groups from its public feeds instead of guessing them from your
 site's menus, and says where they came from. Edit them as one list per group.
 **Bring its incident history too**, off unless you choose it, imports the page's
 past incidents with their updates and times as resolved history through
-[Move in](moving-in.md#from-setup-without-a-key). No one is notified. Subscribers
-need the page's API key; move them in later from Settings → Move in.
+[Move in](moving-in.md#from-setup-without-a-key). No one is notified.
+
+For a first look at a public Statuspage, [run Lamp on your computer](https://run-lamp.com/run)
+and open the private link after `RER_OPEN`. Enter the website that links to your
+Statuspage and choose **Read website**. Review the services, tick **Bring its incident
+history too** and choose **Looks right, open Lamp**. Select **View your page**
+(under **Menu** on small screens), then **History** to see what visitors can open.
+
+This takes a snapshot without an API key. Services start **Operational**, shown
+as **Working** on your page. Lamp copies eligible resolved and postmortem incidents
+among the newest 50. It leaves out open incidents, maintenance and followers.
+Your Statuspage stays as it is, and later changes do not sync. For a full transfer,
+open **Settings → Move in** in the installation you plan to keep.
 
 Lamp reads only public addresses, follows at most five redirects, and runs
 nothing from the site. Settings → Page can read the site again later.
